@@ -48,7 +48,8 @@ import kotlin.random.Random
 @Composable
 fun CampaignScreen(vm: GameViewModel, insets: PaddingValues) {
     val s = vm.state
-    var picked by remember { mutableStateOf(nextGoal(s)?.id ?: Campaign.TARGETS.first().id) }
+    // Taking a place moves the selection on to the next goal.
+    var picked by remember(s.taken) { mutableStateOf(nextGoal(s)?.id ?: Campaign.TARGETS.first().id) }
     val target = Campaign.target(picked) ?: Campaign.TARGETS.first()
     val density = LocalDensity.current
     val top = with(density) { (insets.calculateTopPadding() + 96.dp).toPx() }
