@@ -41,7 +41,7 @@ import io.github.sceneview.loaders.ModelLoader
 import kotlin.math.roundToInt
 
 /**
- * The army on parade: ready troops stand in ranks, the wounded lie at the side until they heal.
+ * The army on parade: every troop in camp stands in ranks.
  * Below, each troop can be trained and, with a forge, researched.
  */
 @Composable
@@ -74,10 +74,9 @@ fun ArmyScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, inse
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (s.wounded.values.any { it > 0 }) Wounded(vm)
                 for (t in Troop.entries) TroopCard(vm, t)
                 Text(
-                    "Fallen troops are only wounded. Nobody you train is ever lost.",
+                    "Troops you send into an attack are spent, win or lose. Those you keep back stay in camp.",
                     style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                 )
@@ -94,20 +93,13 @@ private fun Parade(engine: Engine, modelLoader: ModelLoader, s: GameState) {
     IsoStage(engine, modelLoader, cam) {
         Model(modelLoader, "field", Float3(0f))
         spots.forEachIndexed { i, p ->
-            key(i, p.troop, p.wounded) {
-                // Ranks face the camera; the wounded lie on their backs.
-                Model(
-                    modelLoader, Models.unit(p.troop.unit),
-                    Float3(p.x, if (p.wounded) 0.12f else 0f, p.z),
-                    rotY = if (p.wounded) -45f else 45f,
-                    rotX = if (p.wounded) -85f else 0f,
-                )
-            }
+            // Ranks face the camera.
+            key(i, p.troop) { Model(modelLoader, Models.unit(p.troop.unit), Float3(p.x, 0f, p.z), rotY = 45f) }
         }
     }
 }
 
-private class Spot(val troop: Troop, val wounded: Boolean, val x: Float, val z: Float)
+private class Spot(val troop: Troop, val x: Float, val z: Float)
 
 /**
  * One rank per troop, front to back, centred on the screen's horizontal. Screen-right in this view
@@ -122,35 +114,11 @@ private fun paradeSpots(s: GameState): List<Spot> {
         for (j in 0 until n) {
             val along = (j - (n - 1) / 2f) * 0.8f
             val back = rank * 1.1f - 0.6f
-            out += Spot(t, false, 8f + along * 0.707f - back * 0.707f, 8f - along * 0.707f - back * 0.707f)
+            out += Spot(t, 8f + along * 0.707f - back * 0.707f, 8f - along * 0.707f - back * 0.707f)
         }
         rank++
     }
-    // The wounded lie in a row on the left.
-    val hurt = Troop.entries.flatMap { t -> List(s.wounded[t] ?: 0) { t } }.take(6)
-    // Each lies across the screen, so the body shows its full length; they stack towards the camera.
-    hurt.forEachIndexed { j, t ->
-        val along = -2.9f + (j % 2) * 1.2f
-        val back = 1.4f - (j / 2) * 0.95f
-        out += Spot(t, true, 8f + along * 0.707f - back * 0.707f, 8f - along * 0.707f - back * 0.707f)
-    }
     return out
-}
-
-@Composable
-private fun Wounded(vm: GameViewModel) {
-    val s = vm.state
-    val n = s.wounded.values.sum()
-    val cost = Actions.healCost(s)
-    Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
-        Text(if (n == 1) "1 wounded" else "$n wounded", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-        Text(
-            "They heal on your next active day, or after a focus session of ${Village.HEAL_MINUTES} minutes or more.",
-            style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
-        )
-        Spacer(Modifier.height(12.dp))
-        Pill("Tend them now", GlyphKind.Food, sub = cost.describe(), solid = false, onClick = vm::heal, modifier = Modifier.fillMaxWidth())
-    }
 }
 
 @Composable
@@ -169,13 +137,8 @@ private fun TroopCard(vm: GameViewModel, t: Troop) {
                     Text("level $level", style = MaterialTheme.typography.labelMedium, color = Glass.Label)
                 }
                 val have = s.army[t] ?: 0
-                val hurt = s.wounded[t] ?: 0
                 Text(
-                    when {
-                        have == 0 -> "None yet"
-                        hurt > 0 -> "${Village.ready(s, t)} ready, $hurt wounded"
-                        else -> "$have ready"
-                    },
+                    if (have == 0) "None yet" else "$have ready",
                     style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
                 )
             }

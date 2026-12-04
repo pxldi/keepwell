@@ -47,7 +47,7 @@ object Campaign {
             ),
             many(UnitKind.Bandit, 7f to 10f, 9.5f to 8.5f, 6.5f to 6.5f, 11.5f to 8f, 5f to 7.5f),
             Stock(food = 40, timber = 80, iron = 12),
-            tribute = Stock(timber = 15),
+            tribute = Stock(food = 20, timber = 15),
             mapX = 0.42f, mapY = 0.62f,
         ),
         Target(
@@ -58,7 +58,7 @@ object Campaign {
             ),
             many(UnitKind.Bandit, 7f to 6f, 10f to 7f, 9.5f to 11.5f, 6f to 8.5f) + many(UnitKind.Bowman, 8.5f to 9.6f, 7f to 9.5f),
             Stock(food = 50, timber = 30, iron = 10),
-            repeatable = true, again = Stock(food = 30, iron = 8),
+            repeatable = true, again = Stock(food = 120, iron = 15),
             mapX = 0.38f, mapY = 0.36f,
         ),
         Target(
@@ -69,7 +69,7 @@ object Campaign {
             ),
             many(UnitKind.Guard, 7f to 10f, 10f to 8f, 6.5f to 7.5f, 9f to 6f) + many(UnitKind.Bowman, 8f to 10.5f, 10.5f to 7.5f),
             Stock(stone = 120, iron = 15, relics = 1),
-            tribute = Stock(stone = 15),
+            tribute = Stock(food = 20, stone = 15),
             mapX = 0.62f, mapY = 0.78f,
         ),
         Target(
@@ -81,7 +81,7 @@ object Campaign {
             many(UnitKind.Guard, 6f to 8f, 10f to 8f, 8f to 6f, 8f to 10.2f, 12f to 8f, 4.5f to 8f) +
                 many(UnitKind.Bowman, 6.5f to 6.5f, 9.5f to 9.8f, 9.6f to 6.2f),
             Stock(iron = 30, lore = 60, relics = 1),
-            tribute = Stock(stone = 10, lore = 5),
+            tribute = Stock(food = 20, stone = 10, lore = 5),
             mapX = 0.7f, mapY = 0.5f,
         ),
         Target(
@@ -92,7 +92,7 @@ object Campaign {
             ),
             many(UnitKind.Knight, 6.5f to 9.5f, 9.8f to 6.4f, 10f to 9.5f) + many(UnitKind.Bowman, 7f to 6f, 9.5f to 11f, 6f to 8.2f),
             Stock(lore = 120, iron = 20, relics = 1),
-            tribute = Stock(lore = 10),
+            tribute = Stock(food = 20, lore = 10),
             mapX = 0.56f, mapY = 0.22f,
         ),
         Target(
@@ -167,7 +167,7 @@ object Campaign {
         )
     }
 
-    /** Every ready troop stands in a ring around the hall. Wounded ones stay in bed. */
+    /** Every troop in the camps stands in a ring around the hall. */
     fun villagePosts(s: GameState): List<Post> {
         val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }
         val cx = hall?.cx ?: (Village.SIZE / 2f)

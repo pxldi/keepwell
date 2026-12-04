@@ -145,7 +145,7 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
                 GlyphKind.Army,
                 Modifier.fillMaxWidth(),
                 enabled = ready > 0,
-                sub = if (ready == 0) "Train troops or let the wounded heal" else if (ready == 1) "1 troop ready" else "$ready troops ready",
+                sub = if (ready == 0) "Train troops in the Army tab" else if (ready == 1) "1 troop ready" else "$ready troops ready",
             ) { vm.attack(t) }
         }
     }

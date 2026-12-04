@@ -414,12 +414,12 @@ private fun ResultCard(vm: GameViewModel, f: Fight) {
             Spacer(Modifier.height(6.dp))
             CostLine(f.paid, null)
         }
-        val fallen = r.fallen.filterValues { it > 0 }
-        if (t != null && fallen.isNotEmpty()) {
+        val spent = r.spent.filterValues { it > 0 }
+        if (t != null && spent.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
             Text(
-                "Wounded: " + fallen.entries.joinToString(", ") { (k, n) -> "$n ${if (n == 1) k.label else k.plural}" } +
-                    ". They heal tomorrow, after a ${Village.HEAL_MINUTES}-minute focus session, or now for food in the Army tab.",
+                "Spent: " + spent.entries.joinToString(", ") { (k, n) -> "$n ${if (n == 1) k.label else k.plural}" } +
+                    ". Train more in the Army tab.",
                 style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
             )
         }

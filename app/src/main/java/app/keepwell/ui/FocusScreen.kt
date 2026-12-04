@@ -34,7 +34,7 @@ import app.keepwell.core.Village
 /**
  * A focus session puts the builders to work: every minute is one work, with a bonus for finishing.
  * Switching to another app ends the session early at half the minutes; locking the phone does not.
- * Ten minutes or more also heals the wounded. Nothing earned is taken away.
+ * Nothing earned is taken away.
  */
 @Composable
 fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, modifier: Modifier = Modifier) {
@@ -61,7 +61,7 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
             Text(if (running) "Builders at work" else "Focus", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
             Text(
                 if (running) "Lock the phone if you like. Switching apps ends the session early, at half the work."
-                else "Each minute is 1 work for your builders, +20% if you finish. ${Village.HEAL_MINUTES} minutes or more also heals the wounded.",
+                else "Each minute is 1 work for your builders, +20% if you finish.",
                 style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
             )
             builderLine(vm.state, running)?.let {

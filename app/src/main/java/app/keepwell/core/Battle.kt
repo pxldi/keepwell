@@ -71,8 +71,8 @@ data class BattleResult(
     /** Share of the defending buildings destroyed, 0..1. */
     val destroyed: Float,
     val mainDown: Boolean,
-    /** Attacking troops that fell, by kind. They are wounded, never lost. */
-    val fallen: Map<Troop, Int>,
+    /** Every troop sent onto the field, by kind, standing or fallen. They do not come back. */
+    val spent: Map<Troop, Int>,
     val foesFallen: Int,
     val seconds: Int,
 ) {
@@ -162,12 +162,12 @@ class Battle(
     fun result(): BattleResult {
         val counted = structures.filter { it.site.hp > 0 }
         val down = counted.count { !it.alive }
-        val fallen = fighters.filter { it.side == Side.Attack && !it.alive && it.troop != null }
+        val spent = fighters.filter { it.side == Side.Attack && it.troop != null }
             .groupingBy { it.troop!! }.eachCount()
         return BattleResult(
             destroyed = if (counted.isEmpty()) 0f else down.toFloat() / counted.size,
             mainDown = structures.any { it.site.main && !it.alive },
-            fallen = fallen,
+            spent = spent,
             foesFallen = fighters.count { it.side == Side.Attack && !it.alive && it.troop == null } +
                 fighters.count { it.side == Side.Defend && !it.alive },
             seconds = time.toInt(),

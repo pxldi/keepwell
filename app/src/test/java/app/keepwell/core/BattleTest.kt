@@ -57,7 +57,7 @@ class BattleTest {
         for (t in Campaign.TARGETS) {
             val (army, levels) = AgeArmy[t.age]!!
             val win = attack(t, army, levels)
-            println("${t.id}: age army ${win.stars} stars, ${(win.destroyed * 100).toInt()}%, fallen ${win.fallen}, ${win.seconds}s")
+            println("${t.id}: age army ${win.stars} stars, ${(win.destroyed * 100).toInt()}%, spent ${win.spent}, ${win.seconds}s")
             assertTrue("${t.id} with the age ${t.age} army: $win", win.stars >= 2)
             val few = attack(t, mapOf(Troop.Warden to 3))
             println("${t.id}: 3 wardens ${few.stars} stars, ${(few.destroyed * 100).toInt()}%")
@@ -68,7 +68,7 @@ class BattleTest {
     @Test fun aDefenceWithTheAgeArmyHolds() {
         for (age in 1..3) {
             var s = Playthrough.villageAt(age)
-            s = s.copy(army = AgeArmy[age]!!.first, troopLevels = AgeArmy[age]!!.second, wounded = emptyMap())
+            s = s.copy(army = AgeArmy[age]!!.first, troopLevels = AgeArmy[age]!!.second)
             val b = Battle(Campaign.villageSites(s), Campaign.villagePosts(s), waves = Campaign.waves(age), seed = 5)
             b.run()
             println("defence age $age: holding ${b.holding} at ${b.time.toInt()}s")

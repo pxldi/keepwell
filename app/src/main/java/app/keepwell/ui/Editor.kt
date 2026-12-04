@@ -163,7 +163,7 @@ private fun HabitFields(h: Habit, onChange: (Habit) -> Unit) {
     Spacer(Modifier.height(6.dp))
     Text(
         when (h.yields) {
-            Res.Food -> "Feeds and heals your troops."
+            Res.Food -> "Trains and feeds your troops."
             Res.Timber -> "Builds houses, farms and towers."
             Res.Stone -> "Builds the hall, towers and walls."
             else -> "Pays for the library and forge research."

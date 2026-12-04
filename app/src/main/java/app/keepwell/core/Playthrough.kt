@@ -4,7 +4,8 @@ import java.time.LocalDate
 
 /**
  * A plain player who keeps four habits and holds one 25-minute session a day, builds whatever it
- * can afford, fills its houses and attacks the next target from the west. The tests use it to
+ * can afford, fills its camps and, once they are full, attacks the next target from the west.
+ * Every troop it sends in is spent. The tests use it to
  * prove the game can be finished; debug builds use it to start at a later age.
  */
 object Playthrough {
@@ -37,18 +38,20 @@ object Playthrough {
             t += next
             s = Actions.advance(s, t)
         }
-        s = fill(s)
-        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
-        // The camp is for iron: raid it when iron is short, or when the next target is beyond reach.
-        val camp = Campaign.target("camp")!!
-        val targets = listOfNotNull(next, camp.takeIf { Campaign.open(s, it) && s.store.iron < 60 })
-        for (t in targets) {
-            if (t.age > Village.age(s)) continue
+        s = fill(s, reserve(s))
+        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.age(s) }
+        // The camp is for iron: raid it first while the next age, or the Wonder once both relics are in, is short of iron.
+        val hall = s.buildings.first { it.kind == Kind.Hall }
+        val ironNeed = hall.kind.levels.getOrNull(hall.level)?.cost?.iron
+            ?: if (s.buildings.none { it.kind == Kind.Wonder } && s.store.relics >= 2) Kind.Wonder.levels[0].cost.iron else 0
+        val camp = Campaign.target("camp")!!.takeIf { Campaign.open(s, it) && s.store.iron < ironNeed }
+        val target = camp ?: next
+        // One attack a day, and only with full camps: a half army is spent for nothing.
+        if (target != null && Village.used(s) >= Village.space(s)) {
             val ready = Troop.entries.associateWith { Village.ready(s, it) }.filterValues { it > 0 }
-            if (ready.values.sum() == 0) break
-            val r = attackWest(t, ready, s.troopLevels, seed = day.toEpochDay())
-            log?.add("$day ${t.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}%")
-            s = Actions.settleRaid(s, t.id, r)
+            val r = attackWest(target, ready, s.troopLevels, seed = day.toEpochDay())
+            log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}%")
+            s = Actions.settleRaid(s, target.id, r)
         }
         val b = Battle(Campaign.villageSites(s), Campaign.villagePosts(s), waves = Campaign.waves(Village.age(s)), seed = day.toEpochDay())
         b.run()
@@ -85,8 +88,18 @@ object Playthrough {
         return s
     }
 
-    /** Trains until the houses are full: a third of the room for riders when it can, then archers, then wardens. */
-    fun fill(start: GameState): GameState {
+    /** The food the next hall level needs, once the days allow it, so training does not eat it. */
+    private fun reserve(s: GameState): Int {
+        val hall = s.buildings.first { it.kind == Kind.Hall }
+        val next = hall.kind.levels.getOrNull(hall.level) ?: return 0
+        return if (s.activeDays.size >= next.activeDays) next.cost.food else 0
+    }
+
+    /**
+     * Trains until the houses are full, keeping [keepFood] in store: a third of the room for riders
+     * when it can, then archers, then wardens.
+     */
+    fun fill(start: GameState, keepFood: Int = 0): GameState {
         var s = start
         while (true) {
             val room = Village.space(s)
@@ -95,7 +108,9 @@ object Playthrough {
                 Actions.blockedTrain(s, Troop.Archer) == null && (s.army[Troop.Archer] ?: 0) < room * 2 / 5 -> Troop.Archer
                 else -> Troop.Warden
             }
-            s = Actions.train(s, want) ?: Actions.train(s, Troop.Warden) ?: return s
+            val next = Actions.train(s, want) ?: Actions.train(s, Troop.Warden) ?: return s
+            if (next.store.food < keepFood) return s
+            s = next
         }
     }
 

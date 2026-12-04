@@ -26,7 +26,7 @@ Keepwell turns habits, task steps and focus sessions into the resources of a sma
 - **War is yours to start.** The campaign map has seven places, from a wolf den to the old capital. You pick a target, drop your troops on the field and watch them fight. Iron and relics only come from war, and a place you take sends tribute every active day.
 - **Defend when you like.** Raiders come in three waves for your hall. Your troops and towers hold it. Whatever they break is repaired the moment the fight ends, win or lose.
 
-Nothing is ever lost. Troops that fall are only wounded and heal on your next active day, after a focus session of 10 minutes or more, or right away for food. A missed day lowers your momentum by one point, and the first habit after a miss pays a comeback bonus.
+Your village is never lost: a defence repairs everything. Troops you send into an attack are spent, win or lose, and the ones you keep back stay in camp. A missed day lowers your momentum by one point, and the first habit after a miss pays a comeback bonus.
 
 ## What it is not
 

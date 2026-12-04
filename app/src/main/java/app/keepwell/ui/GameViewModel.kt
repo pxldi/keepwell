@@ -296,14 +296,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = "${t.plural.replaceFirstChar { it.uppercase() }} reach level ${Village.troopLevel(state, t)}"
     }
 
-    /** Pays food to have every wounded troop ready now. */
-    fun heal() {
-        val cost = Actions.healCost(state)
-        if (!state.store.covers(cost)) { message = short(cost); return }
-        update(Actions.heal(state) ?: return)
-        message = "The wounded are back on their feet"
-    }
-
     /** "Needs 20 more timber". */
     fun short(cost: Stock): String {
         val missing = cost.parts.filter { (r, n) -> state.store[r] < n }.map { (r, n) -> "${n - state.store[r]} more ${r.label}" }
@@ -318,7 +310,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun attack(t: Target) {
         if (fight != null) return
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
-        if (ready.isEmpty()) { message = "Nobody is ready to fight. Train troops or let the wounded heal."; return }
+        if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
         fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime()), t)
     }
 
@@ -416,14 +408,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         tick()
         // A session that ended while the phone slept counts for the day it ended on.
         val day = Instant.ofEpochMilli(minOf(at, session.endsAt)).atZone(ZoneId.systemDefault()).toLocalDate()
-        val healed = result.minutesDone >= Village.HEAL_MINUTES && state.wounded.isNotEmpty()
         update(Actions.finishFocus(state, result, day))
         focusJob?.cancel()
         Focus.stop(app)
         val reward = Rules.focusReward(result)
-        val heal = if (healed) " The wounded are back on their feet." else ""
-        message = if (result.finished) "Session held. +$reward work.$heal"
-        else "You left after ${result.minutesDone} min. +$reward work, half the minutes.$heal"
+        message = if (result.finished) "Session held. +$reward work."
+        else "You left after ${result.minutesDone} min. +$reward work, half the minutes."
     }
 
     // Debug builds only: shortcuts for trying every screen without waiting days.
@@ -441,8 +431,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun debugJump(age: Int) {
-        val s = Actions.finishAll(Playthrough.villageAt(age), System.currentTimeMillis())
-        update(s.copy(habits = state.habits, tasks = state.tasks, focus = state.focus, activeDays = s.activeDays + state.activeDays, wounded = emptyMap()))
+        val reached = Actions.finishAll(Playthrough.villageAt(age), System.currentTimeMillis())
+        // The scripted player has often just spent its army, so the camps are filled for testing.
+        val s = Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)))
+        update(s.copy(habits = state.habits, tasks = state.tasks, focus = state.focus, activeDays = s.activeDays + state.activeDays, army = s.army))
         message = "Jumped to the ${Village.ageName(age)} age"
     }
 

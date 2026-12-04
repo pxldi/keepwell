@@ -116,21 +116,21 @@ class VillageTest {
         assertEquals(Campaign.target("mill")!!.tribute, Village.dailyYield(s))
     }
 
-    @Test fun theFallenAreWoundedAndHealNextDay() {
+    @Test fun troopsSentIntoAnAttackAreSpent() {
+        val s = start.copy(army = mapOf(Troop.Warden to 5, Troop.Archer to 2))
         val r = BattleResult(0.6f, true, mapOf(Troop.Warden to 3), 2, 40)
-        var s = Actions.settleRaid(start, "den", r)
-        assertEquals(4, s.army[Troop.Warden])
-        assertEquals(1, Village.ready(s, Troop.Warden))
-        s = Actions.markActive(s, day)
-        assertEquals(4, Village.ready(s, Troop.Warden))
+        val after = Actions.settleRaid(s, "den", r)
+        assertEquals(2, Village.ready(after, Troop.Warden))
+        assertEquals(2, Village.ready(after, Troop.Archer))
+        // Spending them all leaves no empty entry behind.
+        val all = Actions.settleRaid(s, "den", BattleResult(0.6f, true, mapOf(Troop.Warden to 5, Troop.Archer to 2), 2, 40))
+        assertTrue(all.army.isEmpty())
     }
 
-    @Test fun focusOrFoodHealsTheWounded() {
-        val hurt = start.copy(wounded = mapOf(Troop.Warden to 2), activeDays = setOf(day))
-        assertEquals(hurt.wounded, Actions.finishFocus(hurt, FocusResult(5, 25), day).wounded)
-        assertEquals(emptyMap<Troop, Int>(), Actions.finishFocus(hurt, FocusResult(10, 25), day).wounded)
-        val healed = Actions.heal(hurt)!!
-        assertEquals(hurt.store.food - 2 * Village.HEAL_FOOD, healed.store.food)
+    @Test fun aDefenceSpendsNobody() {
+        val s = start.copy(army = mapOf(Troop.Warden to 5))
+        assertEquals(s.army, Actions.settleDefence(s, day, held = false).army)
+        assertEquals(s.army, Actions.settleDefence(s, day, held = true).army)
     }
 
     @Test fun trainingNeedsBarracksAndRoom() {

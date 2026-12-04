@@ -207,9 +207,9 @@ data class Building(val id: Int, val kind: Kind, val level: Int, val x: Int, val
 /** A troop the barracks trains. The serial names are part of the save format. */
 @Serializable
 enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int) {
-    Warden("warden", "wardens", UnitKind.Warden, Stock(food = 30), 1, 1),
-    Archer("archer", "archers", UnitKind.Archer, Stock(food = 30, timber = 10), 1, 1),
-    Rider("rider", "riders", UnitKind.Rider, Stock(food = 60, iron = 4), 2, 2),
+    Warden("warden", "wardens", UnitKind.Warden, Stock(food = 12), 1, 1),
+    Archer("archer", "archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, 1),
+    Rider("rider", "riders", UnitKind.Rider, Stock(food = 25, iron = 2), 2, 2),
 }
 
 /**
@@ -250,12 +250,6 @@ object Village {
     /** Forge research: iron and lore to reach troop level 2 and 3. */
     val RESEARCH = listOf(Stock(iron = 20, lore = 40), Stock(iron = 40, lore = 80))
 
-    /** A focus session this long or longer heals every wounded troop. */
-    const val HEAL_MINUTES = 10
-
-    /** Food to tend one wounded troop per unit of army space. */
-    const val HEAL_FOOD = 15
-
     val AGES = listOf("Hamlet", "Town", "Keep")
 
     fun age(s: GameState): Int = s.buildings.firstOrNull { it.kind == Kind.Hall }?.level ?: 1
@@ -285,7 +279,7 @@ object Village {
 
     fun used(s: GameState): Int = Troop.entries.sumOf { (s.army[it] ?: 0) * it.space }
 
-    fun ready(s: GameState, t: Troop): Int = ((s.army[t] ?: 0) - (s.wounded[t] ?: 0)).coerceAtLeast(0)
+    fun ready(s: GameState, t: Troop): Int = s.army[t] ?: 0
 
     fun troopLevel(s: GameState, t: Troop): Int = s.troopLevels[t] ?: 1
 

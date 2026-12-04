@@ -152,13 +152,13 @@ Tapping a building in the Build sheet puts a ghost of it on the first free spot 
 A building under way stands in a timber scaffold (#c8925a) with a timber footprint frame. A new building rises from a fifth of its height to full height as the work goes on; an upgrade keeps its old model. A small dark chip over the site shows the time left and a moss progress bar. While a focus session runs the time is moss and carries "×5". The site's card shows the same bar, the time left now and with focus, and a Focus button.
 
 ### Battle
-Full-screen scene with a top bar (target, share destroyed, time left, stars) and a bottom bar (troop chips with how many are left, Call them back or Leave, Speed). Hit bars, arrows and blows are drawn on a pixelated overlay. Before the first drop, the zones where you may not deploy show as soft circles around enemy buildings. The result card shows stars, what was brought home and who is wounded.
+Full-screen scene with a top bar (target, share destroyed, time left, stars) and a bottom bar (troop chips with how many are left, Call them back or Leave, Speed). Hit bars, arrows and blows are drawn on a pixelated overlay. Before the first drop, the zones where you may not deploy show as soft circles around enemy buildings. The result card shows stars, what was brought home and which troops were spent.
 
 ### Campaign Map
 A drawn map with the same pixel shader: grass with darker patches, a river, pines, grey hills, dashed roads to places not yet open. Markers are round: moss with a flag for taken places, coral with crossed blades for open ones, grey under fog for the rest. The card below names the selected place, what holds it, its spoils and tribute, and the Attack button.
 
 ### Army
-A parade ground at the top with every ready troop in ranks and the wounded lying to one side. Below, a card per troop with its level, stats, cost and Train button, and a forge row once a forge exists.
+A parade ground at the top with every troop in camp standing in ranks. Below, a card per troop with its level, stats, cost and Train button, and a forge row once a forge exists.
 
 ### Sheets
 Build, the building card and the editor are glass sheets that slide up over the navigation bar.
@@ -176,7 +176,7 @@ The Keep-age hall, rendered in Blender from the game's own model at the game's c
 
 ### Don't:
 - Don't put gems, speed-ups for sale or anything that pressures the owner to come back at a set hour. Build times are shown, but no notification calls the owner back when a building is ready.
-- Don't show loss: no dead troops, no destroyed village. Fallen troops are "wounded".
+- Don't destroy the village: a defence repairs everything, win or lose. Troops sent into an attack are spent, as in other base builders; the home village never loses anything.
 - Don't use flags or emblems tied to real armies or movements on banners and markers.
 - Don't add opaque cards over the world when a glass pane will do.
 

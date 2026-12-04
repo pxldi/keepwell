@@ -19,7 +19,7 @@ I could not read live Play reviews for Finch, Forest or Habitica. Those ratings 
 
 Lessons:
 1. People love the companion and the world. They hate paywalls and punishment, and the paid apps get 1-star reviews for both. A free GPL app that never takes away what you built has a clear position.
-2. Forest's "your tree dies" and Monke's hardcore banana penalty work for some people and drive others away. Keepwell uses a gentle cost instead: leaving focus early pays half, fallen troops are only wounded, and nothing is confiscated.
+2. Forest's "your tree dies" and Monke's hardcore banana penalty work for some people and drive others away. Keepwell uses a gentle cost instead: leaving focus early pays half, a defence repairs everything, and nothing in the village is confiscated.
 3. Monke treats starting as a side feature, but procrastination is a starting problem. Keepwell pays for pressing "start" before any work is done.
 
 ## 2. Game design
@@ -42,7 +42,6 @@ habit / task step / focus minute ──► resources and work ──► build, t
 | Finish a task step | +5 work |
 | Focus session finished | 1 work per minute, +20% |
 | Focus session left early | half the minutes done |
-| Focus session of 10 minutes or more | also heals every wounded troop |
 | Any focus time | builders work 5× faster while it runs |
 | Each active day | every building's yield, plus tribute from every place taken |
 
@@ -67,7 +66,7 @@ Buildings are placed by hand and can be moved for free, also while they are bein
 Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the Keep-age hall and 12 for the Wonder. You have two builders in the Hamlet age and one more each age, and each works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
 
 ### Troops and battles (`core/Battle.kt`)
-Wardens fight up close, archers shoot from range, riders are fast and go for towers. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Troops that fall are wounded and heal on the next active day, after a 10-minute focus session, or at once for 15 food per unit of army space.
+Wardens fight up close, archers shoot from range, riders are fast and go for towers. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Every troop you send onto the field is spent, win or lose; the ones you keep back stay in camp. A defence spends nobody.
 
 ### Campaign (`core/Campaign.kt`)
 Seven places on one map, each opened by taking the one before: Wolf den, Old Mill outpost, Bandit camp (repeatable, pays iron each time), Ford tower, Hill fort, Abbey ruins and the City of Varn. Defenders fight at the level of the place's age. Taken places pay tribute on every active day.
@@ -82,7 +81,7 @@ The owner can start a defence at any time. Raiders come in three waves sized by 
 - **2-minute start:** pressing start pays before any work is done.
 
 ### Pacing
-`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its houses and attacking the next target each day. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches the Town age on day 8, the Keep age on day 17, and has built the Wonder and taken the City of Varn on day 52. Every target falls to its age's army and none falls to three wardens.
+`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next age, and attacking once its camps are full. It raids the bandit camp first while the next age, or the Wonder once both relics are in, is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches the Town age on day 9, the Keep age on day 19, and has built the Wonder and taken the City of Varn on day 72. Every target falls to its age's army and none falls to three wardens.
 
 ### Not in v1
 Gods and myth powers. App blocking and app limits (they need Accessibility or Usage Access). Other players, leagues and cloud sync.

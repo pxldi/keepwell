@@ -70,10 +70,8 @@ data class GameState(
     val focus: FocusSession? = null,
     val store: Stock = Stock(),
     val buildings: List<Building> = emptyList(),
-    /** Trained troops, wounded ones included. */
+    /** Trained troops in the camps. Troops sent into an attack are spent and leave this count. */
     val army: Map<Troop, Int> = emptyMap(),
-    /** Troops that fell in battle. They heal on the next active day or after a focus session. */
-    val wounded: Map<Troop, Int> = emptyMap(),
     val troopLevels: Map<Troop, Int> = emptyMap(),
     /** Campaign targets that are yours. */
     val taken: Set<String> = emptySet(),
@@ -153,12 +151,11 @@ object Rules {
 /** State transitions, one per player action. A function that cannot act returns the state unchanged or null. */
 object Actions {
     /**
-     * The first action of a day makes it active: the village yields, tribute comes in, and the
-     * wounded are back on their feet.
+     * The first action of a day makes it active: the village yields and tribute comes in.
      */
     fun markActive(s: GameState, day: LocalDate): GameState {
         if (day in s.activeDays) return s
-        return s.copy(activeDays = s.activeDays + day, store = s.store + Village.dailyYield(s), wounded = emptyMap())
+        return s.copy(activeDays = s.activeDays + day, store = s.store + Village.dailyYield(s))
     }
 
     fun checkHabit(s: GameState, habitId: String, day: LocalDate): GameState {
@@ -186,14 +183,9 @@ object Actions {
     fun startFocus(s: GameState, minutes: Int, now: Long): GameState =
         if (s.focus != null || minutes <= 0) s else s.copy(focus = FocusSession(minutes, now))
 
-    /** Focus minutes become work. A long enough session also heals the wounded. */
+    /** Focus minutes become work. */
     fun finishFocus(s: GameState, result: FocusResult, day: LocalDate): GameState {
-        val heals = result.minutesDone >= Village.HEAL_MINUTES
-        val next = s.copy(
-            focus = null,
-            store = s.store + Stock(work = Rules.focusReward(result)),
-            wounded = if (heals) emptyMap() else s.wounded,
-        )
+        val next = s.copy(focus = null, store = s.store + Stock(work = Rules.focusReward(result)))
         return if (result.minutesDone > 0) markActive(next, day) else next
     }
 
@@ -291,31 +283,21 @@ object Actions {
         return s.copy(store = s.store - Village.RESEARCH[now - 1], troopLevels = s.troopLevels + (t to now + 1))
     }
 
-    /** Food to tend the wounded now instead of waiting for the next day or a focus session. */
-    fun healCost(s: GameState): Stock = Stock(food = Village.HEAL_FOOD * Troop.entries.sumOf { (s.wounded[it] ?: 0) * it.space })
-
-    fun heal(s: GameState): GameState? {
-        val cost = healCost(s)
-        if (s.wounded.isEmpty() || !s.store.covers(cost)) return null
-        return s.copy(store = s.store - cost, wounded = emptyMap())
-    }
-
-    /** After an attack: spoils, stars, the target taken, and the fallen wounded until they heal. */
+    /** After an attack: spoils, stars, the target taken, and every troop sent in gone from the camps. */
     fun settleRaid(s: GameState, targetId: String, r: BattleResult): GameState {
         val t = Campaign.target(targetId) ?: return s
         val spoils = Campaign.spoils(s, t, r)
         val best = maxOf(s.stars[targetId] ?: 0, r.stars)
-        val wounded = Troop.entries.associateWith { (s.wounded[it] ?: 0) + (r.fallen[it] ?: 0) }
-            .mapValues { (k, v) -> v.coerceAtMost(s.army[k] ?: 0) }.filterValues { it > 0 }
+        val army = Troop.entries.associateWith { ((s.army[it] ?: 0) - (r.spent[it] ?: 0)).coerceAtLeast(0) }.filterValues { it > 0 }
         return s.copy(
             store = s.store + spoils,
             stars = s.stars + (targetId to best),
             taken = if (r.stars > 0 && !t.repeatable) s.taken + targetId else s.taken,
-            wounded = wounded,
+            army = army,
         )
     }
 
-    /** A held defence pays once a day. Nothing breaks and nobody is wounded, win or lose. */
+    /** A held defence pays once a day. Nothing breaks and no troop is spent, win or lose. */
     fun settleDefence(s: GameState, day: LocalDate, held: Boolean): GameState {
         if (!held || s.defendedOn == day) return s
         return s.copy(store = s.store + Campaign.defenceReward(Village.age(s)), defendedOn = day, banners = s.banners + 1)

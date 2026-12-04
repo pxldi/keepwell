@@ -54,7 +54,7 @@ None. No users, ratings, testimonials or press exist. Do not invent any.
 
 ## Product Principles
 
-- Nothing earned is ever taken away. Troops that fall are wounded, never lost. A defence repairs everything. A missed day costs momentum, never the village.
+- The village is never taken away. A defence repairs everything. Troops sent into an attack are spent, as in Clash of Clans; the ones kept back stay in camp. A missed day costs momentum, never the village.
 - War and defence happen only when the user starts them.
 - Starting beats finishing: the smallest possible start is always one tap away.
 - Every game layer serves a habit or a start; decoration that does neither is cut.
