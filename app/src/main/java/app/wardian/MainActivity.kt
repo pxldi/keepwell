@@ -61,6 +61,13 @@ import app.wardian.ui.RubReveal
 import app.wardian.ui.ShelfScreen
 import app.wardian.ui.VesselScreen
 import io.github.sceneview.rememberEngine
+import android.os.PowerManager
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
+import app.wardian.focus.Focus
+import kotlinx.coroutines.launch
 import io.github.sceneview.rememberModelLoader
 
 class MainActivity : ComponentActivity() {
@@ -70,6 +77,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { WardianTheme { App(vm) } }
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, e ->
+                when (e) {
+                    Lifecycle.Event.ON_START -> { Focus.appVisible = true; vm.onAppStart() }
+                    Lifecycle.Event.ON_STOP -> {
+                        Focus.appVisible = false
+                        // A configuration change stops and restarts the activity without anyone leaving.
+                        if (!isChangingConfigurations) vm.onAppStop(screenOn = getSystemService(PowerManager::class.java).isInteractive)
+                    }
+                    else -> {}
+                }
+            },
+        )
+        // While a session runs, waking the phone shows the jar over the lock screen. Leaving from
+        // there stops the activity with the screen on, which ends the session early.
+        lifecycleScope.launch { snapshotFlow { vm.focusSecondsLeft != null }.collect { setShowWhenLocked(it) } }
     }
 }
 

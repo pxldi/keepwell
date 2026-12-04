@@ -24,7 +24,7 @@ Wardian gives you one of those cases. Keeping habits, starting the task you have
 - **Wipe the fog to start.** Each morning the glass is fogged. One stroke of your finger wipes it and starts a 2-minute timer on your next step. Starting pays before any work is done.
 - **Habits are plant stakes.** Tick one and it sinks into the soil. Every habit can carry a smallest version ("1 page") that still counts on a bad day.
 - **Tasks come in steps.** The big button shows only the next step ("Open the envelope", not "Do taxes").
-- **Focus with the lid on.** Close the lid and condensation builds while you work. Leaving early pays half and your isopod curls up until you come back.
+- **Focus with the lid on.** Close the lid and condensation builds while you work. A notification counts down, and locking the phone is fine. Switching to another app ends the session early: it pays half and your isopod curls up until you come back.
 - **Rub it clean.** Anything you buy arrives caked in peat. Rub the mud off with your thumb, then plant it.
 - **Things grow by days you show up.** Dew can't buy growth.
 
