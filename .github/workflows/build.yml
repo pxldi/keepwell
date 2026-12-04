@@ -44,8 +44,13 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml', 'gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      # Pull requests check debug only. Pushes to main also build the minified release, because
+      # R8 can break a library at runtime in ways the debug build never shows.
       - name: Build and test
-        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon --max-workers=2
+        run: |
+          TASKS=":app:assembleDebug :app:testDebugUnitTest"
+          if [ "${{ github.event_name }}" != "pull_request" ]; then TASKS="$TASKS :app:assembleRelease"; fi
+          ./gradlew $TASKS --no-daemon --max-workers=2
 
       - name: Upload debug APK
         if: github.event_name != 'pull_request'
