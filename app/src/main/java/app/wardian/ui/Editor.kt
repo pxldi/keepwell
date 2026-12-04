@@ -17,7 +17,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.content.pm.PackageManager
+import android.text.format.DateFormat
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -154,6 +168,78 @@ private fun HabitFields(h: Habit, onChange: (Habit) -> Unit) {
         "Smallest version", h.smallestVersion.orEmpty(), "1 page",
         help = "Still counts on a bad day.",
     ) { onChange(h.copy(smallestVersion = it.ifBlank { null })) }
+    Spacer(Modifier.height(20.dp))
+    ReminderField(h.remindAt) { onChange(h.copy(remindAt = it)) }
+}
+
+/** Off, or a time of day. The reminder only comes on days the habit is still open. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderField(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
+    val context = LocalContext.current
+    val h24 = DateFormat.is24HourFormat(context)
+    var picking by remember { mutableStateOf(false) }
+    // Reminders are notifications; a no leaves the time saved and the alarm silent.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    Text("Reminder", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp))
+                .background(if (at != null) Glass.Slate.copy(alpha = 0.8f) else Glass.Pane.copy(alpha = 0.07f))
+                .clickable(role = Role.Button, onClickLabel = "Pick a reminder time") { picking = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                at?.let { "At " + it.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a")) } ?: "No reminder",
+                style = MaterialTheme.typography.titleSmall, color = if (at != null) Glass.Ink else Glass.Muted,
+            )
+        }
+        if (at != null) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Remove the reminder") { onChange(null) },
+                contentAlignment = Alignment.Center,
+            ) { Glyph(GlyphKind.Close, Glass.Muted, size = 18.dp) }
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text("Only on days it is still open.", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
+    if (picking) {
+        val state = rememberTimePickerState(at?.hour ?: 8, at?.minute ?: 0, is24Hour = h24)
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            containerColor = Glass.Ground,
+            confirmButton = {
+                TextButton(onClick = {
+                    picking = false
+                    onChange(LocalTime.of(state.hour, state.minute))
+                    if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }) { Text("Set", color = Glass.Moss) }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel", color = Glass.Muted) } },
+            text = {
+                TimePicker(
+                    state,
+                    colors = TimePickerDefaults.colors(
+                        clockDialColor = Glass.Deep,
+                        clockDialSelectedContentColor = Glass.OnMoss,
+                        clockDialUnselectedContentColor = Glass.Ink,
+                        selectorColor = Glass.Moss,
+                        periodSelectorSelectedContainerColor = Glass.Slate,
+                        periodSelectorUnselectedContainerColor = Glass.Deep,
+                        periodSelectorSelectedContentColor = Glass.Ink,
+                        periodSelectorUnselectedContentColor = Glass.Muted,
+                        timeSelectorSelectedContainerColor = Glass.Slate,
+                        timeSelectorUnselectedContainerColor = Glass.Deep,
+                        timeSelectorSelectedContentColor = Glass.Ink,
+                        timeSelectorUnselectedContentColor = Glass.Muted,
+                    ),
+                )
+            },
+        )
+    }
 }
 
 @Composable
