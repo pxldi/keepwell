@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Wardian"
+rootProject.name = "Keepwell"
 include(":app")

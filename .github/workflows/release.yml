@@ -61,7 +61,7 @@ jobs:
       - name: Assemble release
         run: |
           ./gradlew :app:assembleRelease --no-daemon
-          mv app/build/outputs/apk/release/app-release.apk "wardian-$TAG.apk"
+          mv app/build/outputs/apk/release/app-release.apk "keepwell-$TAG.apk"
         env:
           WARDIAN_STORE_PASSWORD: ${{ secrets.WARDIAN_STORE_PASSWORD }}
           WARDIAN_KEY_ALIAS: ${{ secrets.WARDIAN_KEY_ALIAS }}
@@ -84,4 +84,4 @@ jobs:
           if ! grep -q '^### ' git-cliff/NOTES.md 2>/dev/null; then
             echo "Maintenance release: no user-facing changes." > git-cliff/NOTES.md
           fi
-          gh release create "$TAG" --notes-file git-cliff/NOTES.md --title "$TAG" "wardian-$TAG.apk"
+          gh release create "$TAG" --notes-file git-cliff/NOTES.md --title "$TAG" "keepwell-$TAG.apk"
