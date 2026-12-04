@@ -9,7 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Every colour is a material from inside the vessel; nothing comes from a stock palette. */
+/** The palette: moss, peat, clay and glass greens, so the panes sit with the village scene. */
 object Glass {
     val Ground = Color(0xFF0E2B23)
     val Deep = Color(0xFF081A15)
@@ -19,14 +19,14 @@ object Glass {
     val OnMoss = Color(0xFF1A2405)
     val Peat = Color(0xFF4A2E1C)
     val Clay = Color(0xFF8A5A33)
-    val Dew = Color(0xFFCFEEF9)
+    val Sky = Color(0xFFCFEEF9)
     val Cap = Color(0xFFFF7A59)
     val Ink = Color(0xFFE9F3D6)
     val Muted = Color(0xFF9FBF9A)
     val Label = Color(0xFFE8D9B0)
     val OnLabel = Color(0xFF3B2A18)
     val Slate = Color(0xFF5A7D74)
-    /** Vessel glass. In 3D it is the jar at 18%; in 2D it lights pane rims and tints frosted panes. */
+    /** Lights pane rims and tints frosted panes. */
     val Pane = Color(0xFFD8F3EE)
 }
 
@@ -35,7 +35,7 @@ private val scheme = darkColorScheme(
     onPrimary = Glass.OnMoss,
     primaryContainer = Glass.MossDark,
     onPrimaryContainer = Glass.Ink,
-    secondary = Glass.Dew,
+    secondary = Glass.Sky,
     onSecondary = Glass.Deep,
     secondaryContainer = Color(0xFF1F4A3E),
     onSecondaryContainer = Glass.Ink,
@@ -58,6 +58,7 @@ private val scheme = darkColorScheme(
 private val type = Typography(
     displaySmall = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-0.5).sp),
     headlineMedium = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
     titleMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 21.sp),
     titleSmall = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),

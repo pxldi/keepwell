@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Habit
+import app.keepwell.core.Res
 import app.keepwell.core.Schedule
 import app.keepwell.core.Step
 import app.keepwell.core.Task
@@ -132,7 +133,7 @@ fun EditorContent(
                 ) {
                     val kind = if (d is Draft.HabitDraft) "habit" else "task"
                     Text(
-                        if (armed) "Tap again to delete. The dew it earned stays." else "Delete $kind",
+                        if (armed) "Tap again to delete. What it earned stays." else "Delete $kind",
                         style = MaterialTheme.typography.titleSmall,
                         color = if (armed) Glass.Cap else Glass.Muted,
                     )
@@ -150,6 +151,25 @@ private fun nameOf(d: Draft) = when (d) {
 @Composable
 private fun HabitFields(h: Habit, onChange: (Habit) -> Unit) {
     Field("Name", h.name, "Read, stretch, water the plants") { onChange(h.copy(name = it)) }
+    Spacer(Modifier.height(20.dp))
+    Text("Brings in", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
+    Spacer(Modifier.height(8.dp))
+    val yields = listOf(Res.Food, Res.Timber, Res.Stone, Res.Lore)
+    Choices(
+        options = yields.map { it.label.replaceFirstChar { c -> c.uppercase() } },
+        selected = yields.indexOf(h.yields).coerceAtLeast(0),
+        wideFirst = false,
+    ) { i -> onChange(h.copy(yields = yields[i])) }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        when (h.yields) {
+            Res.Food -> "Feeds and heals your troops."
+            Res.Timber -> "Builds houses, farms and towers."
+            Res.Stone -> "Builds the hall, towers and walls."
+            else -> "Pays for the library and forge research."
+        },
+        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    )
     Spacer(Modifier.height(20.dp))
     Text("How often", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
     Spacer(Modifier.height(8.dp))
@@ -321,14 +341,14 @@ private fun Field(
 
 /** Equal, fully round chips acting as radio buttons; the selected one is Slate, as on the Focus screen. */
 @Composable
-private fun Choices(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+private fun Choices(options: List<String>, selected: Int, wideFirst: Boolean = true, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             Box(
                 // Plain fills, not panes: glass inside the glass sheet would sample the scene behind
                 // the sheet and read as a hole in it.
-                Modifier.weight(if (options.size > 2 && i == 0) 1.8f else 1f).height(48.dp).clip(RoundedCornerShape(24.dp))
+                Modifier.weight(if (wideFirst && options.size > 2 && i == 0) 1.8f else 1f).height(48.dp).clip(RoundedCornerShape(24.dp))
                     .background(if (on) Glass.Slate.copy(alpha = 0.8f) else Glass.Pane.copy(alpha = 0.07f))
                     .clickable(role = Role.RadioButton, onClickLabel = label) { onSelect(i) },
                 contentAlignment = Alignment.Center,

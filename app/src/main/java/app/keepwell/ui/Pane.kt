@@ -18,11 +18,11 @@ import dev.chrisbanes.haze.glass.hazeGlass
 /** The blur source every pane samples: the 3D scene and its background. */
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
-/** The ground behind every vessel: lit at the centre, where the jar stands. */
+/** The ground behind every screen: lit at the centre. */
 val GroundGradient = Brush.radialGradient(listOf(Glass.Air, Glass.Ground, Glass.Deep), radius = 1500f)
 
 /**
- * Pane glass: the vessel's own glass, as controls. It refracts and blurs what is behind it.
+ * Pane glass: frosted controls over the scene. It refracts and blurs what is behind it.
  * [fallbackColor] only shows if the blur cannot run.
  */
 private val PaneGlass = GlassStyle.regular.then {

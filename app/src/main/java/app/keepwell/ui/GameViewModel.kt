@@ -247,6 +247,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = "${t.plural.replaceFirstChar { it.uppercase() }} reach level ${Village.troopLevel(state, t)}"
     }
 
+    /** Pays food to have every wounded troop ready now. */
+    fun heal() {
+        val cost = Actions.healCost(state)
+        if (!state.store.covers(cost)) { message = short(cost); return }
+        update(Actions.heal(state) ?: return)
+        message = "The wounded are back on their feet"
+    }
+
     /** "Needs 20 more timber". */
     fun short(cost: Stock): String {
         val missing = cost.parts.filter { (r, n) -> state.store[r] < n }.map { (r, n) -> "${n - state.store[r]} more ${r.label}" }
@@ -376,7 +384,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun debugJump(age: Int) {
         val s = Playthrough.villageAt(age)
-        update(s.copy(habits = state.habits, tasks = state.tasks, focus = state.focus, activeDays = s.activeDays + state.activeDays))
+        update(s.copy(habits = state.habits, tasks = state.tasks, focus = state.focus, activeDays = s.activeDays + state.activeDays, wounded = emptyMap()))
         message = "Jumped to the ${Village.ageName(age)} age"
     }
 

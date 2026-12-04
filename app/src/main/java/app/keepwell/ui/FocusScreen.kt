@@ -29,11 +29,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import com.google.android.filament.Engine
 import io.github.sceneview.loaders.ModelLoader
+import app.keepwell.core.Village
 
 /**
- * The timer is the condensation: the glass fogs up as the session runs. Switching to another app
- * ends the session early (half the minutes, the companions curl up); locking the phone does not.
- * Nothing earned is taken away.
+ * A focus session puts the builders to work: every minute is one work, with a bonus for finishing.
+ * Switching to another app ends the session early at half the minutes; locking the phone does not.
+ * Ten minutes or more also heals the wounded. Nothing earned is taken away.
  */
 @Composable
 fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, modifier: Modifier = Modifier) {
@@ -45,21 +46,22 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
     // The countdown notification needs this. A no still lets the session run, with no notification.
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.startFocus() }
-    val closeLid = {
+    val begin = {
         val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (granted) vm.startFocus() else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     Box(modifier.fillMaxSize()) {
     World {
-        VillageScene(engine, modelLoader, vm.state, Modifier.fillMaxSize(), working = running)
-        Fog(density = progress * 0.6f, interactive = false, onWiped = {}, modifier = Modifier.fillMaxSize().pixelated(rim = false))
+        VillageScene(engine, modelLoader, vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = 9f, half = 9f))
     }
+    Scrims()
     Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
         Column(Modifier.padding(start = 24.dp, top = 14.dp, end = 24.dp)) {
-            Text(if (running) "Holding the lid shut" else "Focus", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+            Text(if (running) "Builders at work" else "Focus", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
             Text(
-                if (running) "Lock the phone if you like. Switching apps ends the session early." else "The glass fogs up while you work. 1 dew a minute, +20% if you finish.",
+                if (running) "Lock the phone if you like. Switching apps ends the session early, at half the work."
+                else "Each minute is 1 work for your builders, +20% if you finish. ${Village.HEAL_MINUTES} minutes or more also heals the wounded.",
                 style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
             )
         }
@@ -69,12 +71,22 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
                 "%d:%02d".format(left / 60, left % 60),
                 style = MaterialTheme.typography.displaySmall,
                 color = Glass.Ink,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            // How far the session has come, as a bar the width of the controls.
+            Box(Modifier.padding(horizontal = 40.dp, vertical = 12.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Glass.Pane.copy(alpha = 0.15f))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(6.dp).background(Glass.Moss))
+            }
+            val earned = (total - left) / 60
+            Text(
+                if (earned == 0) "The first work comes after a minute" else "$earned work so far",
+                style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp),
             )
         }
         if (!running) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1, 25, 50).forEach { m ->
+                (if (vm.debug) listOf(1, 25, 50) else listOf(10, 25, 50)).forEach { m ->
                     val on = vm.focusPlanned == m
                     Box(
                         Modifier.weight(1f).height(52.dp)
@@ -87,9 +99,9 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
             Spacer(Modifier.height(12.dp))
             Box(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(68.dp).clip(RoundedCornerShape(34.dp))
-                    .background(Glass.Moss).clickable(role = Role.Button, onClick = closeLid),
+                    .background(Glass.Moss).clickable(role = Role.Button, onClick = begin),
                 contentAlignment = Alignment.Center,
-            ) { Text("Close the lid · ${vm.focusPlanned} min", style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss) }
+            ) { Text("Start · ${vm.focusPlanned} min", style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss) }
         } else {
             Box(
                 Modifier.align(Alignment.CenterHorizontally).height(56.dp).pane(RoundedCornerShape(28.dp))

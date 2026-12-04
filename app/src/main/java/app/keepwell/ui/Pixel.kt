@@ -56,7 +56,7 @@ fun Modifier.pixelated(block: Dp = WorldPixel, rim: Boolean = true): Modifier {
         val shader = RuntimeShader(PIXEL_AGSL).apply {
             setFloatUniform("k", k)
             setFloatUniform("rim", if (rim) 1f else 0f)
-            setFloatUniform("sat", if (rim) 1.25f else 1f)
+            setFloatUniform("sat", if (rim) 1.1f else 1f)
             setFloatUniform("contrast", if (rim) 1.08f else 1f)
         }
         RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()

@@ -53,7 +53,7 @@ object Focus {
     internal fun running(context: Context, session: FocusSession): Notification =
         Notification.Builder(context, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("The lid is closed")
+            .setContentTitle("Builders at work")
             .setContentText("${session.minutes} min focus. Switching apps ends it early.")
             // The system counts down by itself, so the app sends no update per second.
             .setWhen(session.endsAt)
@@ -71,7 +71,7 @@ object Focus {
         val note = Notification.Builder(context, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("Session held")
-            .setContentText("$minutes min of focus. +$reward dew is waiting in the jar.")
+            .setContentText("$minutes min of focus. +$reward work for your builders.")
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
@@ -89,7 +89,7 @@ object Focus {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_RUNNING, "Running focus session", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "The countdown while the lid is closed"
+                description = "The countdown while a session runs"
                 setShowBadge(false)
             },
         )

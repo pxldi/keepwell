@@ -36,6 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import app.keepwell.ui.FocusScreen
+import app.keepwell.ui.VillageScreen
+import app.keepwell.ui.ArmyScreen
+import app.keepwell.ui.CampaignScreen
+import app.keepwell.ui.BattleScreen
+import app.keepwell.ui.BuildSheet
+import app.keepwell.ui.BuildingCard
+import app.keepwell.ui.Overlays
 import app.keepwell.ui.GameViewModel
 import app.keepwell.ui.Glass
 import app.keepwell.ui.KeepwellTheme
@@ -44,7 +51,6 @@ import app.keepwell.ui.GlyphKind
 import app.keepwell.ui.Draft
 import app.keepwell.ui.EditorContent
 import app.keepwell.ui.GlassSheet
-import app.keepwell.ui.Overlays
 import app.keepwell.ui.GroundGradient
 import app.keepwell.ui.LocalHaze
 import app.keepwell.ui.pane
@@ -85,14 +91,14 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
-        // While a session runs, waking the phone shows the jar over the lock screen. Leaving from
+        // While a session runs, waking the phone shows the app over the lock screen. Leaving from
         // there stops the activity with the screen on, which ends the session early.
         lifecycleScope.launch { snapshotFlow { vm.focusSecondsLeft != null }.collect { setShowWhenLocked(it) } }
     }
 }
 
 private enum class Tab(val label: String, val glyph: GlyphKind) {
-    Jar("Jar", GlyphKind.Jar), Focus("Focus", GlyphKind.Focus), Glasshouse("Glasshouse", GlyphKind.Glasshouse)
+    Village("Village", GlyphKind.Village), Focus("Focus", GlyphKind.Focus), Army("Army", GlyphKind.Army), Campaign("Campaign", GlyphKind.Campaign)
 }
 
 @Composable
@@ -103,20 +109,25 @@ private fun App(vm: GameViewModel) {
     // One Filament engine for every screen: each SceneView would otherwise build its own.
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    var tab by rememberSaveable { mutableStateOf(Tab.Jar) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Village) }
     val snackbar = remember { SnackbarHostState() }
     val haze = rememberHazeState()
     val overlays = remember { Overlays() }
-    // The last draft stays composed while its sheet slides away.
+    // The last draft and building stay composed while their sheets slide away.
     var lastDraft by remember { mutableStateOf<Draft?>(null) }
     overlays.editing?.let { lastDraft = it }
+    var lastBuilding by remember { mutableStateOf<Int?>(null) }
+    vm.selected?.let { lastBuilding = it }
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
     }
-    BackHandler(enabled = tab != Tab.Jar) { tab = Tab.Jar }
+    LaunchedEffect(vm.dayMessage) {
+        vm.dayMessage?.let { snackbar.showSnackbar(it); vm.dayMessage = null }
+    }
+    BackHandler(enabled = tab != Tab.Village && vm.fight == null) { tab = Tab.Village }
+    BackHandler(enabled = vm.placing != null) { vm.placing = null }
 
-    // The reveal covers the navigation bar too: it is modal until the item is planted.
     // Keepwell is dark only; the glass takes its light or dark response from uiMode, so it is
     // told night here whatever the phone is set to.
     val base = LocalConfiguration.current
@@ -127,8 +138,7 @@ private fun App(vm: GameViewModel) {
         Scaffold(
             containerColor = Glass.Deep,
             bottomBar = {
-                // Glass over the world: on the Jar screen the scene runs on behind it.
-                NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
+                if (vm.placing == null) NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t,
@@ -145,15 +155,13 @@ private fun App(vm: GameViewModel) {
                 }
             },
         ) { pad ->
-            Box(
-                Modifier.fillMaxSize()
-                    .background(GroundGradient),
-            ) {
-                AnimatedContent(tab, transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(250)) }, label = "tab") { t ->
+            Box(Modifier.fillMaxSize().background(GroundGradient)) {
+                AnimatedContent(tab, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "tab") { t ->
                     when (t) {
-                        Tab.Jar -> app.keepwell.ui.Spike(engine, modelLoader)
+                        Tab.Village -> VillageScreen(vm, engine, modelLoader, insets = pad, overlays = overlays)
                         Tab.Focus -> FocusScreen(vm, engine, modelLoader, insets = pad)
-                        Tab.Glasshouse -> Box(Modifier)
+                        Tab.Army -> ArmyScreen(vm, engine, modelLoader, insets = pad)
+                        Tab.Campaign -> CampaignScreen(vm, insets = pad)
                     }
                 }
             }
@@ -175,7 +183,16 @@ private fun App(vm: GameViewModel) {
                 )
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp)) {
+        GlassSheet(visible = overlays.building, onDismiss = { overlays.building = false }) {
+            BuildSheet(vm, onClose = { overlays.building = false })
+        }
+        GlassSheet(visible = vm.selected != null, onDismiss = { vm.selected = null }) {
+            vm.state.buildings.firstOrNull { it.id == lastBuilding }?.let { BuildingCard(vm, it, onClose = { vm.selected = null }) }
+        }
+        vm.fight?.let { BattleScreen(vm, it, engine, modelLoader) }
+        // Messages sit under the header. Material's Snackbar would draw its own surface inside
+        // the pane, so the message is set directly.
+        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 112.dp)) {
             Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Text(it.visuals.message, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
             }
