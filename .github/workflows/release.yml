@@ -1,0 +1,87 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  # A tag on a commit whose message says [skip ci] never triggers; this rebuilds it by hand.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v0.2.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          # git-cliff needs every tag and the history between them.
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml', 'gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.WARDIAN_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "WARDIAN_STORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No WARDIAN_KEYSTORE_BASE64 secret: the APK is signed with a throwaway debug key."
+          fi
+
+      - name: Assemble release
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon
+          mv app/build/outputs/apk/release/app-release.apk "wardian-$TAG.apk"
+        env:
+          WARDIAN_STORE_PASSWORD: ${{ secrets.WARDIAN_STORE_PASSWORD }}
+          WARDIAN_KEY_ALIAS: ${{ secrets.WARDIAN_KEY_ALIAS }}
+          WARDIAN_KEY_PASSWORD: ${{ secrets.WARDIAN_KEY_PASSWORD }}
+
+      # --current is the tag HEAD is on, which is the tag being released however the job started.
+      - name: Write release notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --current --strip all
+        env:
+          OUTPUT: git-cliff/NOTES.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # git-cliff prints a bare version line when nothing user-facing changed.
+          if ! grep -q '^### ' git-cliff/NOTES.md 2>/dev/null; then
+            echo "Maintenance release: no user-facing changes." > git-cliff/NOTES.md
+          fi
+          gh release create "$TAG" --notes-file git-cliff/NOTES.md --title "$TAG" "wardian-$TAG.apk"

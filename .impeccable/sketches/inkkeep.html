@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=390"><title>Ink Keep sketch</title>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Gochi+Hand&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:390px;height:844px;overflow:hidden;background:#d9d5cb;font-family:"Courier Prime",monospace;color:#1c1b19}
+.card{position:absolute;inset:36px 12px 92px 12px;background:#efece4;box-shadow:0 10px 24px rgba(0,0,0,.25);display:flex}
+.spine{width:58px;border-right:2px solid #1c1b19;padding:14px 6px;display:flex;flex-direction:column;align-items:center}
+.spine .v{writing-mode:vertical-rl;transform:rotate(180deg);font-family:"Pirata One";font-size:30px;letter-spacing:.04em;margin-top:8px}
+.spine .n{font-family:"Gochi Hand";font-size:16px;margin-top:auto}
+.main{flex:1;padding:14px 14px 10px}
+h1{font-family:"Pirata One";font-size:44px;line-height:.9}
+.sub{font-family:"Gochi Hand";font-size:16px;color:#55524b;margin-top:2px}
+.scene{margin:8px -2px 0;border:2px solid #1c1b19;height:280px;position:relative;overflow:hidden;background:#efece4}
+ol{list-style:none;padding:0;margin-top:12px}
+li{display:flex;align-items:baseline;gap:8px;font-size:16px;padding:7px 0;border-bottom:1px dashed #8d8a83}
+li .num{font-family:"Gochi Hand";font-size:20px;width:22px}
+li .t{flex:1}
+li.done{color:#8d8a83}li.done .t{text-decoration:line-through}
+li.now .t::before{content:"[ ";font-family:"Gochi Hand";color:#b3261e;font-size:22px}
+li.now .t::after{content:" ]";font-family:"Gochi Hand";color:#b3261e;font-size:22px}
+li .ink{font-size:12px;color:#55524b}
+.cta{margin-top:12px;border:2px solid #1c1b19;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:17px;background:#1c1b19;color:#efece4}
+.cta small{font-family:"Gochi Hand";font-weight:400;font-size:15px;color:#cfcbc0}
+nav{position:absolute;bottom:0;left:0;right:0;height:80px;display:flex;justify-content:space-around;padding-top:16px;font-family:"Gochi Hand";font-size:17px;color:#55524b}
+nav .on{color:#b3261e;text-decoration:underline}
+</style></head><body>
+<div class="card">
+ <div class="spine"><div class="v">Ink Keep</div><div class="n">side A<br>wk 49</div></div>
+ <div class="main">
+  <h1>The Keep</h1><div class="sub">414 drops of ink · a tower stands</div>
+  <div class="scene"><svg width="100%" height="100%" viewBox="0 0 270 280" preserveAspectRatio="xMidYMid slice">
+   <defs><pattern id="h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v5" stroke="#1c1b19" stroke-width="1.2"/></pattern>
+   <pattern id="x" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 0v5" stroke="#1c1b19" stroke-width="1"/></pattern>
+   <filter id="rough"><feTurbulence baseFrequency=".9" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></defs>
+   <g filter="url(#rough)" stroke="#1c1b19" stroke-width="2" fill="none">
+    <circle cx="210" cy="54" r="22" fill="#efece4"/><path d="M200 44 a14 14 0 0 1 18 22" />
+    <path d="M0 230 Q60 170 120 190 Q170 150 270 200 L270 280 L0 280Z" fill="url(#h)"/>
+    <path d="M0 250 Q80 220 150 240 Q210 226 270 246 L270 280 L0 280Z" fill="url(#x)"/>
+    <rect x="104" y="90" width="44" height="100" fill="#efece4"/><rect x="104" y="90" width="44" height="100" fill="url(#h)" opacity=".5"/>
+    <path d="M100 90 h52 v-12 h-8 v6 h-8 v-6 h-8 v6 h-8 v-6 h-8 v6 h-8 v-6 h-4z" fill="#efece4"/>
+    <path d="M120 120 q6 -10 12 0 v14 h-12z" fill="#1c1b19"/>
+    <path d="M126 78 v-30 l18 8 -18 8" fill="#efece4"/>
+    <rect x="160" y="150" width="40" height="44" fill="#efece4"/><path d="M156 150 l24 -22 24 22z" fill="url(#x)"/><rect x="174" y="170" width="12" height="24" fill="#1c1b19"/>
+    <path d="M40 200 l10 -40 10 40z M30 210 l12 -46 12 46z" fill="url(#h)"/>
+    <path d="M220 160 v40 M214 168 h12" stroke-dasharray="3 4" opacity=".6"/>
+   </g>
+   <text x="218" y="150" font-family="Gochi Hand" font-size="13" fill="#b3261e">next: forge?</text>
+  </svg></div>
+  <ol>
+   <li class="done"><span class="num">1.</span><span class="t">Read 10 pages</span><span class="ink">+12</span></li>
+   <li class="now"><span class="num">2.</span><span class="t">Tax letter</span><span class="ink">step 1/4</span></li>
+   <li><span class="num">3.</span><span class="t">Run</span><span class="ink">3/4 wk</span></li>
+   <li><span class="num">4.</span><span class="t">Stretch</span><span class="ink">eve</span></li>
+  </ol>
+  <div class="cta">Play track 2<small>2 minutes</small></div>
+ </div>
+</div>
+<nav><div class="on">keep</div><div>focus</div><div>build</div><div>liner notes</div></nav>
+</body></html>

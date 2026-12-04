@@ -1,0 +1,626 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T15:16:24+00:00",
+  "title": "Design System: Wardian",
+  "extensions": {
+    "colorMeta": {
+      "moss": {
+        "role": "primary",
+        "displayName": "Moss Chartreuse",
+        "canonical": "#b8d534",
+        "tonalRamp": [
+          "#090d00",
+          "#222900",
+          "#3d4806",
+          "#5a6917",
+          "#798d21",
+          "#99b322",
+          "#bcd93a",
+          "#e2fe7a"
+        ]
+      },
+      "moss-dark": {
+        "role": "primary",
+        "displayName": "Deep Moss",
+        "canonical": "#6f9a1d",
+        "tonalRamp": [
+          "#070e00",
+          "#1c2b02",
+          "#344a0b",
+          "#4d6d08",
+          "#68920e",
+          "#8ab641",
+          "#addc68",
+          "#d7ffa3"
+        ]
+      },
+      "on-moss": {
+        "role": "primary",
+        "displayName": "Moss Ink",
+        "canonical": "#1a2405",
+        "tonalRamp": [
+          "#080e00",
+          "#1f290a",
+          "#3b4727",
+          "#5a6746",
+          "#7b8866",
+          "#9dab88",
+          "#c1d0ab",
+          "#e6f5cf"
+        ]
+      },
+      "dew": {
+        "role": "secondary",
+        "displayName": "Dew Blue",
+        "canonical": "#cfeef9",
+        "tonalRamp": [
+          "#010e13",
+          "#0e2931",
+          "#2c474f",
+          "#4b6670",
+          "#6b8892",
+          "#8dabb5",
+          "#b1cfda",
+          "#d8f4fe"
+        ]
+      },
+      "cap-coral": {
+        "role": "tertiary",
+        "displayName": "Mushroom Coral",
+        "canonical": "#ff7a59",
+        "tonalRamp": [
+          "#1c0200",
+          "#470d01",
+          "#752008",
+          "#ac2c04",
+          "#d45333",
+          "#fc7857",
+          "#feb5a1",
+          "#fde9e4"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#0e2b23",
+        "tonalRamp": [
+          "#081a15",
+          "#0a1f19",
+          "#0b231c",
+          "#0e2b23",
+          "#12342a",
+          "#1d4a3b",
+          "#1f4a3e",
+          "#3f6a5a"
+        ]
+      },
+      "deep": {
+        "role": "neutral",
+        "displayName": "Deep",
+        "canonical": "#081a15",
+        "tonalRamp": [
+          "#010f0a",
+          "#172924",
+          "#344741",
+          "#526660",
+          "#738881",
+          "#95aba3",
+          "#b9cfc7",
+          "#def5ed"
+        ]
+      },
+      "air": {
+        "role": "neutral",
+        "displayName": "Air",
+        "canonical": "#1d4a3b",
+        "tonalRamp": [
+          "#000f09",
+          "#032d21",
+          "#1f4c3d",
+          "#3f6c5b",
+          "#608e7c",
+          "#82b19f",
+          "#a6d6c3",
+          "#cbfbe8"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#e9f3d6",
+        "tonalRamp": [
+          "#090d00",
+          "#212812",
+          "#3e462e",
+          "#5d654c",
+          "#7e876c",
+          "#a0a98e",
+          "#c4ceb2",
+          "#e9f3d6"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Sage",
+        "canonical": "#9fbf9a",
+        "tonalRamp": [
+          "#011000",
+          "#122c0e",
+          "#2f4a2b",
+          "#4d6a49",
+          "#6e8c69",
+          "#90af8b",
+          "#b3d4ae",
+          "#d8fad3"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#5a7d74",
+        "tonalRamp": [
+          "#000f0b",
+          "#082c25",
+          "#284941",
+          "#476961",
+          "#688b82",
+          "#8aaea4",
+          "#add3c8",
+          "#d2f8ee"
+        ]
+      },
+      "stake-label": {
+        "role": "neutral",
+        "displayName": "Stake Label",
+        "canonical": "#e8d9b0",
+        "tonalRamp": [
+          "#100a00",
+          "#2e2403",
+          "#4d411c",
+          "#6d603b",
+          "#8f815b",
+          "#b3a47d",
+          "#d7c8a0",
+          "#fdeec4"
+        ]
+      },
+      "on-label": {
+        "role": "neutral",
+        "displayName": "Label Ink",
+        "canonical": "#3b2a18",
+        "tonalRamp": [
+          "#140800",
+          "#32210f",
+          "#503e2c",
+          "#705d4a",
+          "#937e6a",
+          "#b6a18c",
+          "#dbc5af",
+          "#fdebd9"
+        ]
+      },
+      "peat": {
+        "role": "neutral",
+        "displayName": "Peat",
+        "canonical": "#4a2e1c",
+        "tonalRamp": [
+          "#170600",
+          "#381d0b",
+          "#573a28",
+          "#795946",
+          "#9b7a66",
+          "#bf9d88",
+          "#e5c1ab",
+          "#feeade"
+        ]
+      },
+      "clay": {
+        "role": "neutral",
+        "displayName": "Clay",
+        "canonical": "#8a5a33",
+        "tonalRamp": [
+          "#160700",
+          "#3a1c02",
+          "#62350a",
+          "#84552e",
+          "#a8764e",
+          "#cd9870",
+          "#f3bc93",
+          "#feeadc"
+        ]
+      },
+      "stratum-loam": {
+        "role": "neutral",
+        "displayName": "Loam",
+        "canonical": "#6b4126",
+        "tonalRamp": [
+          "#170600",
+          "#3c1a02",
+          "#5f361b",
+          "#81553a",
+          "#a5775a",
+          "#c9997c",
+          "#efbd9f",
+          "#feeade"
+        ]
+      },
+      "stratum-umber": {
+        "role": "neutral",
+        "displayName": "Umber",
+        "canonical": "#3b2416",
+        "tonalRamp": [
+          "#170600",
+          "#351f11",
+          "#543c2d",
+          "#755b4b",
+          "#987c6b",
+          "#bc9e8d",
+          "#e1c2b1",
+          "#ffeade"
+        ]
+      },
+      "stratum-dark": {
+        "role": "neutral",
+        "displayName": "Dark Stratum",
+        "canonical": "#2a1a10",
+        "tonalRamp": [
+          "#150701",
+          "#312117",
+          "#503e33",
+          "#705d51",
+          "#927e71",
+          "#b6a093",
+          "#dac4b7",
+          "#ffeade"
+        ]
+      },
+      "cork": {
+        "role": "neutral",
+        "displayName": "Cork",
+        "canonical": "#b98a55",
+        "tonalRamp": [
+          "#140800",
+          "#361f03",
+          "#5e3802",
+          "#825720",
+          "#a67843",
+          "#cb9b65",
+          "#f0bf88",
+          "#ffebd6"
+        ]
+      },
+      "fern": {
+        "role": "neutral",
+        "displayName": "Fern",
+        "canonical": "#4f8f2f",
+        "tonalRamp": [
+          "#030f00",
+          "#102d02",
+          "#234e0a",
+          "#337307",
+          "#559536",
+          "#78ba5a",
+          "#9bdf7e",
+          "#d1febf"
+        ]
+      },
+      "glass-tint": {
+        "role": "neutral",
+        "displayName": "Glass Tint",
+        "canonical": "#d8f3ee",
+        "tonalRamp": [
+          "#000f0c",
+          "#142a26",
+          "#304743",
+          "#4f6763",
+          "#708884",
+          "#92aba7",
+          "#b5d0cb",
+          "#daf5f0"
+        ]
+      },
+      "fog": {
+        "role": "neutral",
+        "displayName": "Fog",
+        "canonical": "#e8f6f2",
+        "tonalRamp": [
+          "#050d0b",
+          "#1d2825",
+          "#394542",
+          "#586461",
+          "#798682",
+          "#9ba8a5",
+          "#bfcdc9",
+          "#e4f2ee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The running focus timer under the jar."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "One per screen or overlay."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Stake titles, vessel tags, shop names and prices."
+      },
+      "title-small": {
+        "displayName": "Title Small",
+        "purpose": "Fog hint and duration chip labels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Date, subtitles, the Start pill's second line."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Stake and vessel tag meta lines."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Text in filled Moss controls and the dew count."
+      },
+      "label-nav": {
+        "displayName": "Label Nav",
+        "purpose": "Navigation bar labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "stake",
+        "value": "Compose shadow(6.dp) under RoundedCornerShape(6, 6, 2, 2)",
+        "purpose": "Lifts plant stakes off the ground. The only shadowed Compose element."
+      }
+    ],
+    "motion": [
+      {
+        "name": "tab-crossfade",
+        "value": "fadeIn tween(350) / fadeOut tween(250)",
+        "purpose": "Switching nav tabs."
+      },
+      {
+        "name": "headline-swap",
+        "value": "fadeIn tween(500) / fadeOut tween(300)",
+        "purpose": "Jar headline changes with fog state."
+      },
+      {
+        "name": "dew-count",
+        "value": "tween(900); drop bump spring(dampingRatio 0.4) to 1.18",
+        "purpose": "Balance changes."
+      },
+      {
+        "name": "stake-sink",
+        "value": "spring(dampingRatio 0.5, StiffnessMediumLow), 16dp",
+        "purpose": "A habit stake sinks when done."
+      },
+      {
+        "name": "item-drop",
+        "value": "spring(dampingRatio 0.45, StiffnessLow)",
+        "purpose": "Placed items drop in and grow between stages."
+      },
+      {
+        "name": "fog-clear",
+        "value": "tween(1400) clearing, tween(600) building",
+        "purpose": "Fog fades after a wipe or builds during focus."
+      },
+      {
+        "name": "mud-off",
+        "value": "tween(650) fade, then 360 degree turn over tween(1600)",
+        "purpose": "Rub-to-clean completion."
+      },
+      {
+        "name": "plant-in",
+        "value": "fadeIn tween(400) + scaleIn from 0.85",
+        "purpose": "The Plant it pill appears."
+      },
+      {
+        "name": "isopod-walk",
+        "value": "heading tween(500), move tween(2600), rest 3.5 to 7 s; curl tween(700)",
+        "purpose": "Companion wandering and curling."
+      }
+    ],
+    "scene3d": {
+      "shading": "Flat-shaded low-poly, roughness 0.8 to 1.0; glass smooth-shaded, roughness 0.05, alphaMode BLEND, double-sided",
+      "glassAlpha": {
+        "jar": 0.18,
+        "carboy-tank": 0.14,
+        "tube": 0.22
+      },
+      "jarCamera": {
+        "home": [
+          0,
+          1.05,
+          2.35
+        ],
+        "target": [
+          0,
+          0.62,
+          0
+        ]
+      },
+      "glasshouseCamera": {
+        "home": [
+          0.2,
+          1.6,
+          3.9
+        ],
+        "target": [
+          0,
+          0.45,
+          0
+        ]
+      },
+      "revealCamera": {
+        "home": [
+          0,
+          0.32,
+          0.62
+        ],
+        "target": [
+          0,
+          0.08,
+          0
+        ]
+      },
+      "growthScale": {
+        "seed": 0.45,
+        "sprout": 0.7,
+        "grown": 1.0,
+        "flowering": 1.15
+      },
+      "surface": "TextureSurface, non-opaque, so the Compose radial gradient shows through the glass"
+    },
+    "background": {
+      "type": "radial-gradient",
+      "stops": [
+        "#1d4a3b",
+        "#0e2b23",
+        "#081a15"
+      ],
+      "radius": "1500px"
+    },
+    "fonts": {
+      "shipped": "device default (Roboto on stock Android); Theme.kt sets no fontFamily",
+      "planned": "Bricolage Grotesque, not bundled"
+    }
+  },
+  "components": [
+    {
+      "name": "Start Pill",
+      "kind": "button",
+      "refersTo": "start-pill",
+      "description": "The one primary action: start the smallest next step for two minutes. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<button class=\"ds-start-pill\"><span class=\"ds-start-text\"><span class=\"ds-start-l1\">Start: Open the envelope</span><span class=\"ds-start-l2\">just 2 minutes · Tax letter</span></span><span class=\"ds-start-disc\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\"><path d=\"M8 5L19 12L8 19Z\" fill=\"#b8d534\"/></svg></span></button>",
+      "css": ".ds-start-pill { font-family: Roboto, system-ui, sans-serif; display: flex; align-items: center; width: 340px; height: 68px; padding: 0 10px 0 24px; border: none; border-radius: 34px; background: #b8d534; color: #1a2405; text-align: left; cursor: pointer; transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1); } .ds-start-text { flex: 1; display: flex; flex-direction: column; } .ds-start-l1 { font-size: 18px; font-weight: 800; line-height: 22px; } .ds-start-l2 { font-size: 14px; line-height: 19px; opacity: 0.8; } .ds-start-disc { width: 48px; height: 48px; border-radius: 50%; background: #1a2405; display: grid; place-items: center; } .ds-start-pill:active { transform: scale(0.97); } .ds-start-pill:focus-visible { outline: 2px solid #e9f3d6; outline-offset: 3px; }"
+    },
+    {
+      "name": "Start Pill (running)",
+      "kind": "button",
+      "refersTo": "start-pill-running",
+      "description": "The Start pill while the two-minute timer runs. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<button class=\"ds-start-run\"><span class=\"ds-start-text\"><span class=\"ds-start-l1\">Open the envelope</span><span class=\"ds-start-l2\">1:42 left · tap when the step is done</span></span><span class=\"ds-start-disc2\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\"><path d=\"M12 5V19M5 12H19\" stroke=\"#1a2405\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg></span></button>",
+      "css": ".ds-start-run { font-family: Roboto, system-ui, sans-serif; display: flex; align-items: center; width: 340px; height: 68px; padding: 0 10px 0 24px; border: none; border-radius: 34px; background: #0e2b23; color: #e9f3d6; text-align: left; cursor: pointer; } .ds-start-text { flex: 1; display: flex; flex-direction: column; } .ds-start-l1 { font-size: 18px; font-weight: 800; line-height: 22px; } .ds-start-l2 { font-size: 14px; line-height: 19px; opacity: 0.8; } .ds-start-disc2 { width: 48px; height: 48px; border-radius: 50%; background: #b8d534; display: grid; place-items: center; } .ds-start-run:focus-visible { outline: 2px solid #b8d534; outline-offset: 3px; }"
+    },
+    {
+      "name": "Plant Stakes",
+      "kind": "custom",
+      "refersTo": "stake-daily",
+      "description": "Habits and the now-task as labels pushed into the moss. Done stakes turn Slate and sink 16dp. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<div class=\"ds-stakes\"><button class=\"ds-stake ds-daily\"><span class=\"ds-stake-face\"><b>Read</b><small>or just 1 page</small></span><i></i></button><button class=\"ds-stake ds-weekly\"><span class=\"ds-stake-face\"><b>Run</b><small>1 of 3 this week</small></span><i></i></button><button class=\"ds-stake ds-task\"><span class=\"ds-stake-face\"><b>Tax letter</b><small>task · 0 of 3 steps</small></span><i></i></button><button class=\"ds-stake ds-done\"><span class=\"ds-stake-face\"><b>Stretch</b><small>done today</small></span><i></i></button></div>",
+      "css": ".ds-stakes { display: flex; gap: 10px; padding: 8px 16px 24px; } .ds-stake { font-family: Roboto, system-ui, sans-serif; width: 104px; padding: 0; border: none; background: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform 0.45s cubic-bezier(0.34,1.56,0.64,1); } .ds-stake-face { box-sizing: border-box; width: 104px; height: 88px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; border-radius: 6px 6px 2px 2px; box-shadow: 0 3px 6px rgba(0,0,0,0.35); background: var(--c); color: var(--on); } .ds-stake b { font-size: 17px; font-weight: 700; line-height: 21px; } .ds-stake small { font-size: 12px; line-height: 15px; opacity: 0.78; } .ds-stake i { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 22px solid var(--c); } .ds-daily { --c: #e8d9b0; --on: #3b2a18; } .ds-weekly { --c: #b8d534; --on: #1a2405; } .ds-task { --c: #4a2e1c; --on: #e8d9b0; } .ds-done { --c: #5a7d74; --on: #e9f3d6; transform: translateY(16px); } .ds-stake:focus-visible .ds-stake-face { outline: 2px solid #e9f3d6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Dew Chip",
+      "kind": "chip",
+      "refersTo": "dew-chip",
+      "description": "Dew balance and the shop entry, top right of the Jar header. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<button class=\"ds-dew\"><span class=\"ds-dew-drop\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\"><path d=\"M12 2C12 2 4 11 4 15.5C4 20 7.6 23 12 23C16.4 23 20 20 20 15.5C20 11 12 2 12 2Z\" fill=\"#cfeef9\"/><path d=\"M8.5 16Q8.8 19 12 19.6\" stroke=\"#0e2b23\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\"/></svg></span><span class=\"ds-dew-n\">128</span><span class=\"ds-dew-plus\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\"><path d=\"M12 5V19M5 12H19\" stroke=\"#1a2405\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg></span></button>",
+      "css": ".ds-dew { font-family: Roboto, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; border: none; border-radius: 24px; background: rgba(207,238,249,0.13); color: #cfeef9; cursor: pointer; } .ds-dew-n { font-size: 18px; font-weight: 800; line-height: 22px; margin-right: 2px; } .ds-dew-plus { width: 32px; height: 32px; border-radius: 50%; background: #b8d534; display: grid; place-items: center; } .ds-dew:active .ds-dew-drop { transform: scale(1.18); } .ds-dew-drop { display: grid; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1); } .ds-dew:focus-visible { outline: 2px solid #cfeef9; outline-offset: 2px; }"
+    },
+    {
+      "name": "Duration Chips",
+      "kind": "chip",
+      "refersTo": "duration-chip",
+      "description": "Focus length picker, acting as radio buttons. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<div class=\"ds-dur\" role=\"radiogroup\"><button class=\"ds-dur-chip\" aria-checked=\"false\">1 min (demo)</button><button class=\"ds-dur-chip ds-on\" aria-checked=\"true\">25 min</button><button class=\"ds-dur-chip\" aria-checked=\"false\">50 min</button></div>",
+      "css": ".ds-dur { display: flex; gap: 8px; width: 340px; } .ds-dur-chip { font-family: Roboto, system-ui, sans-serif; flex: 1; height: 52px; border: none; border-radius: 26px; background: #0e2b23; color: #e9f3d6; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; } .ds-dur-chip:hover { background: #12342a; } .ds-dur-chip.ds-on { background: #5a7d74; } .ds-dur-chip:focus-visible { outline: 2px solid #b8d534; outline-offset: 2px; }"
+    },
+    {
+      "name": "Vessel Tags",
+      "kind": "card",
+      "refersTo": "vessel-tag-open",
+      "description": "One tag per vessel under the Glasshouse scene. Locked tags show the dew price. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<div class=\"ds-tags\"><button class=\"ds-tag ds-open\"><b>Body</b><small>Jar · open</small></button><button class=\"ds-tag ds-locked\" disabled><b>Mind</b><small>Carboy · 600 dew</small></button><button class=\"ds-tag ds-locked\" disabled><b>Work</b><small>Tank · 1200 dew</small></button></div>",
+      "css": ".ds-tags { display: flex; gap: 8px; width: 340px; } .ds-tag { font-family: Roboto, system-ui, sans-serif; flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 12px; border: none; border-radius: 6px 6px 2px 2px; text-align: left; } .ds-tag b { font-size: 17px; font-weight: 700; line-height: 21px; } .ds-tag small { font-size: 12px; line-height: 15px; } .ds-open { background: #e8d9b0; color: #3b2a18; cursor: pointer; } .ds-open small { opacity: 0.8; } .ds-locked { background: #0e2b23; color: #e9f3d6; } .ds-locked small { color: #9fbf9a; } .ds-open:focus-visible { outline: 2px solid #e9f3d6; outline-offset: 2px; }"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Material 3 bottom bar with drawn glyphs: Jar, Focus, Glasshouse. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-i ds-sel\" href=\"#\"><span class=\"ds-ind\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#b8d534\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2\" width=\"10\" height=\"3\" rx=\"1\"/><path d=\"M6 6H18V19Q18 22 15 22H9Q6 22 6 19Z\"/><path d=\"M6 15Q12 12 18 15\"/></svg></span>Jar</a><a class=\"ds-nav-i\" href=\"#\"><span class=\"ds-ind\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#9fbf9a\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 13V9M10 2H14\"/></svg></span>Focus</a><a class=\"ds-nav-i\" href=\"#\"><span class=\"ds-ind\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#9fbf9a\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 21V10L12 3L21 10V21Z\"/><path d=\"M12 3V21M3 14H21\"/></svg></span>Glasshouse</a></nav>",
+      "css": ".ds-nav { font-family: Roboto, system-ui, sans-serif; display: flex; width: 360px; padding: 12px 0 16px; background: #081a15; } .ds-nav-i { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #9fbf9a; font-size: 12px; font-weight: 500; line-height: 16px; text-decoration: none; } .ds-ind { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background 0.2s; } .ds-nav-i:hover .ds-ind { background: rgba(233,243,214,0.08); } .ds-sel { color: #b8d534; } .ds-sel .ds-ind { background: rgba(184,213,52,0.16); } .ds-nav-i:focus-visible .ds-ind { outline: 2px solid #b8d534; }"
+    },
+    {
+      "name": "Snackbar",
+      "kind": "custom",
+      "refersTo": "snackbar",
+      "description": "Transient messages on Air. The HTML approximates a Compose component; hover and focus states exist only in the panel.",
+      "html": "<div class=\"ds-snack\">Snackbar message</div>",
+      "css": ".ds-snack { font-family: Roboto, system-ui, sans-serif; display: inline-block; min-width: 280px; padding: 14px 16px; border-radius: 4px; background: #1d4a3b; color: #e9f3d6; font-size: 14px; line-height: 20px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Weather Inside the Glass",
+    "overview": "Wardian is a dark Android app built from the materials of a sealed terrarium. The ground is bottle-glass green. The action colour is the moss growing inside. Habits sit on plant-stake labels, the currency is dew, and an unstarted day is fog on the glass. Every UI colour in `Glass` (Theme.kt) names a material from inside the vessel.\n\nThe screen has one subject: a 3D vessel rendered with SceneView and Filament. The flat Compose layer frames it with a header above and a row of stakes and one wide pill below. Density is low. A screen carries one headline, one 3D scene, one row of objects and at most one filled primary control.\n\nInteraction is physical. The owner wipes fog off the jar to start the timer, rubs peat off a new item to reveal it, and watches stakes sink into the soil when a habit is done. Motion uses springs with low damping and slow fades.",
+    "keyCharacteristics": [
+      "Dark only. The ground is a radial gradient from Air through Ground to Deep.",
+      "A 3D vessel fills the space between header and controls on the Jar and Focus screens.",
+      "Flat-shaded low-poly models with one smooth, almost clear glass shell.",
+      "Each component is drawn as a terrarium object: a stake, a dew counter, fog, mud.",
+      "Custom drawn line icons in one 2-unit stroke on a 24-unit grid."
+    ],
+    "rules": [
+      {
+        "name": "The Material Palette Rule",
+        "body": "`Glass` in Theme.kt holds 15 named materials, and the 3D models take their colours from `make_models.py`. A new UI colour gets a material name in `Glass` before a screen uses it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dew Means Currency Rule",
+        "body": "In Compose text and glyphs, Dew Blue marks a dew balance or price. Prices the owner cannot afford drop to Muted Sage.",
+        "section": "colors"
+      },
+      {
+        "name": "The Coral Rarity Rule",
+        "body": "Coral appears on mushrooms and on error states only.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Headline Rule",
+        "body": "Each screen and each overlay sets exactly one Headline in Ink. On Focus, Glasshouse, the shop and the rub-to-clean overlay, supporting text sits below it in Body, Muted Sage.",
+        "section": "typography"
+      },
+      {
+        "name": "The Heavy Action Rule",
+        "body": "Text inside a Moss pill uses Label (ExtraBold, 18sp). A second line in the same pill uses Body at 80% alpha.",
+        "section": "typography"
+      },
+      {
+        "name": "The Thumb Row Rule",
+        "body": "The stake row, the Start pill and the nav bar sit in the bottom third. The dew chip is the only daily control above the vessel.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Panel Rule",
+        "body": "Sheets, chips, pills and tags carry no shadow. Only objects that stand in the soil (stakes) cast one.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Clear Glass Rule",
+        "body": "Vessel glass stays between 14% and 22% alpha. The soil, moss and companion inside must read through it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every new colour from a vessel material and add it to `Glass` before use.",
+      "Do keep one Moss pill as the primary control of a screen, 68dp tall and fully round.",
+      "Do draw new icons with the `Glyph` Canvas set: 2-unit round stroke, 24-unit grid.",
+      "Do give tappable objects a physical response: a spring, a sink, a haptic.",
+      "Do let the transparent 3D surface show the radial ground gradient through the glass.",
+      "Do keep every new 3D model low-poly and flat-shaded, with roughness 0.8 or higher, except glass."
+    ],
+    "donts": [
+      "Don't set Compose text or glyphs in Dew Blue unless they show dew.",
+      "Don't use Coral outside mushrooms and error states.",
+      "Don't put shadows on sheets, chips or pills.",
+      "Don't stack generic rounded cards for habits. Draw each habit as a stake.",
+      "Don't put a label or date line above a headline on new screens.",
+      "Don't use emoji or Unicode symbols as icons."
+    ]
+  }
+}
