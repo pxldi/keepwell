@@ -72,6 +72,16 @@ data class FocusSession(val minutes: Int, val startedAt: Long) {
     fun secondsLeft(now: Long): Int = ((endsAt - now + 999) / 1000).coerceAtLeast(0).toInt()
 }
 
+/**
+ * A kept companion. [species] is an id from [Rules.SPECIES] and [variant] indexes its colours; both
+ * are part of the save format. An id this version does not know is kept in the save but not drawn.
+ */
+@Serializable
+data class Critter(val species: String, val variant: Int = 0)
+
+/** A kind of companion. [weight] is its share of the cocoon draw; [colours] name its variants. */
+data class Species(val id: String, val name: String, val weight: Int, val colours: List<String>)
+
 @Serializable
 data class GameState(
     val balance: Int = 0,
@@ -82,6 +92,10 @@ data class GameState(
     val mood: Mood = Mood.Content,
     val activeDays: Set<LocalDate> = emptySet(),
     val focus: FocusSession? = null,
+    /** Every save before cocoons had the one isopod, so the default keeps it. */
+    val critters: List<Critter> = listOf(Critter("isopod")),
+    /** Cocoons opened so far. The ones owed follow from the active days, so none is ever lost. */
+    val hatched: Int = 0,
 )
 
 /**
@@ -151,6 +165,41 @@ object Rules {
         return FocusResult(done, f.minutes)
     }
 
+    const val DAYS_PER_COCOON = 7
+
+    val SPECIES = listOf(
+        Species("isopod", "isopod", 45, listOf("slate", "amber", "ivory")),
+        Species("snail", "snail", 35, listOf("amber", "banded", "pale")),
+        Species("newt", "newt", 15, listOf("ember", "olive", "ink")),
+        Species("firefly", "firefly swarm", 5, listOf("green", "blue", "gold")),
+    )
+
+    fun species(id: String): Species? = SPECIES.firstOrNull { it.id == id }
+
+    /** One cocoon for every [DAYS_PER_COCOON] active days, less the ones already opened. */
+    fun cocoonsWaiting(s: GameState): Int = (s.activeDays.size / DAYS_PER_COCOON - s.hatched).coerceAtLeast(0)
+
+    /**
+     * What a cocoon holds, for a [roll] in 0..1. The draw skips species whose every colour is
+     * already kept, so a duplicate is always a new colour. Once all of them are kept, any species
+     * can come again.
+     */
+    fun hatch(owned: List<Critter>, roll: Double): Critter {
+        fun has(sp: Species) = owned.filter { it.species == sp.id }.map { it.variant }.toSet()
+        val pool = SPECIES.filter { sp -> sp.colours.indices.any { it !in has(sp) } }.ifEmpty { SPECIES }
+        var left = roll.coerceIn(0.0, 0.999_999) * pool.sumOf { it.weight }
+        val sp = pool.firstOrNull { left -= it.weight; left < 0 } ?: pool.last()
+        val variant = sp.colours.indices.firstOrNull { it !in has(sp) } ?: (owned.count { it.species == sp.id } % sp.colours.size)
+        return Critter(sp.id, variant)
+    }
+
+    /** "An amber isopod", for the hatch and the toast. */
+    fun describe(c: Critter): String {
+        val sp = species(c.species) ?: return "A companion"
+        val words = "${sp.colours[c.variant % sp.colours.size]} ${sp.name}"
+        return (if (words.first() in "aeiou") "An " else "A ") + words
+    }
+
     fun growthFor(activeDays: Int): Growth = when {
         activeDays >= 14 -> Growth.Flowering
         activeDays >= 6 -> Growth.Grown
@@ -201,6 +250,10 @@ object Actions {
         )
         return if (result.minutesDone > 0) markActive(next, day) else next
     }
+
+    /** Opens one waiting cocoon and keeps what was inside. Without a cocoon waiting nothing changes. */
+    fun hatch(s: GameState, critter: Critter): GameState =
+        if (Rules.cocoonsWaiting(s) == 0) s else s.copy(critters = s.critters + critter, hatched = s.hatched + 1)
 
     /** Returns null when the owner cannot afford the item or has not reached its level. */
     fun buy(s: GameState, item: ShopItem, x: Float, y: Float): GameState? {

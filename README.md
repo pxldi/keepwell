@@ -24,9 +24,10 @@ Wardian gives you one of those cases. Keeping habits, starting the task you have
 - **Wipe the fog to start.** Each morning the glass is fogged. One stroke of your finger wipes it and starts a 2-minute timer on your next step. Starting pays before any work is done.
 - **Habits are plant stakes.** Tick one and it sinks into the soil. Every habit can carry a smallest version ("1 page") that still counts on a bad day.
 - **Tasks come in steps.** The big button shows only the next step ("Open the envelope", not "Do taxes").
-- **Focus with the lid on.** Close the lid and condensation builds while you work. A notification counts down, and locking the phone is fine. Switching to another app ends the session early: it pays half and your isopod curls up until you come back.
+- **Focus with the lid on.** Close the lid and condensation builds while you work. A notification counts down, and locking the phone is fine. Switching to another app ends the session early: it pays half and your companions curl up until you come back.
 - **Rub it clean.** Anything you buy arrives caked in peat. Rub the mud off with your thumb, then plant it.
 - **Things grow by days you show up.** Dew can't buy growth.
+- **A cocoon every seven days.** Each seven days you show up leave a cocoon in the jar. Hold it and rub it warm until it splits: an isopod, a snail, a newt or, rarely, a firefly swarm. A second one of a kind comes in a new colour.
 
 Nothing ever takes away what you built. A missed day lowers your momentum by one point, and the first habit after a miss pays a comeback bonus.
 
@@ -36,7 +37,7 @@ No account, no ads, no tracking, no subscription and no paywall. Everything runs
 
 ## Status
 
-Wardian is an early prototype. It has one 3D jar you can turn, the fog wipe, habit stakes, the shop with the rub-clean reveal, focus sessions and a glasshouse view with three vessels. Progress is saved on the phone. The New stake adds a habit or a task with steps, and a long press on a stake edits or deletes it. A habit can remind you at a time of day, only on days it is still open. [PLAN.md](PLAN.md) has the game design, the visual identity and the roadmap.
+Wardian is an early prototype. It has one 3D jar you can turn, the fog wipe, habit stakes, the shop with the rub-clean reveal, focus sessions, cocoons that hatch into companions, and a glasshouse view with three vessels. Progress is saved on the phone. The New stake adds a habit or a task with steps, and a long press on a stake edits or deletes it. A habit can remind you at a time of day, only on days it is still open. [PLAN.md](PLAN.md) has the game design, the visual identity and the roadmap.
 
 ## Install
 

@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.wardian.BuildConfig
 import app.wardian.core.Actions
+import app.wardian.core.Critter
 import app.wardian.core.FocusResult
 import app.wardian.core.GameState
 import app.wardian.core.Growth
@@ -33,6 +34,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 val Catalog = listOf(
     ShopItem("stone", "River stone", 20),
@@ -170,6 +172,38 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = "${item.name} planted. It grows on the days you show up."
     }
 
+    /** What the open cocoon holds, drawn when it opens. Null while no cocoon is open. */
+    var hatching by mutableStateOf<Critter?>(null)
+        private set
+
+    /** True when the open cocoon holds a species the owner does not keep yet. */
+    var hatchingFirst by mutableStateOf(false)
+        private set
+
+    // Closing before the split and opening again draws anew. Nothing is spent until the split,
+    // so a second draw costs the owner nothing and gains them little.
+    fun openCocoon() {
+        if (hatching != null || Rules.cocoonsWaiting(state) == 0) return
+        val c = Rules.hatch(state.critters, Random.nextDouble())
+        hatchingFirst = state.critters.none { it.species == c.species }
+        hatching = c
+    }
+
+    /** The cocoon split: the companion is kept now, before the owner taps through. */
+    fun splitCocoon() {
+        hatching?.let { update(Actions.hatch(state, it)) }
+    }
+
+    fun letIn() {
+        val c = hatching ?: return
+        hatching = null
+        message = "${Rules.describe(c)} moved into the jar."
+    }
+
+    fun closeCocoon() {
+        hatching = null
+    }
+
     fun startFocus() {
         if (!loaded || state.focus != null) return
         update(Actions.startFocus(state, focusPlanned, System.currentTimeMillis()))
@@ -220,7 +254,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         Focus.stop(app)
         val reward = Rules.focusReward(result)
         message = if (result.finished) "Session held. +$reward dew"
-        else "You left after ${result.minutesDone} min. +$reward dew, and the isopod curled up."
+        else "You left after ${result.minutesDone} min. +$reward dew, and ${curledUp()}."
+    }
+
+    private fun curledUp(): String {
+        val kinds = state.critters.mapNotNull { Rules.species(it.species) }
+        return if (kinds.size == 1) "the ${kinds.single().name} curled up" else "your companions curled up"
     }
 
     fun newId(): String = UUID.randomUUID().toString()

@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Drawn icons in one 2px stroke on a 24-unit grid, so they share a weight with the stakes. */
-enum class GlyphKind { Jar, Focus, Glasshouse, Drop, Plus, Play, Close, Check }
+enum class GlyphKind { Jar, Focus, Glasshouse, Drop, Plus, Play, Close, Check, Cocoon }
 
 @Composable
 fun Glyph(kind: GlyphKind, color: Color, modifier: Modifier = Modifier, size: Dp = 24.dp) {
@@ -48,6 +48,11 @@ fun Glyph(kind: GlyphKind, color: Color, modifier: Modifier = Modifier, size: Dp
             GlyphKind.Close -> {
                 drawLine(color, Offset(6 * u, 6 * u), Offset(18 * u, 18 * u), 2.2f * u, StrokeCap.Round)
                 drawLine(color, Offset(18 * u, 6 * u), Offset(6 * u, 18 * u), 2.2f * u, StrokeCap.Round)
+            }
+            GlyphKind.Cocoon -> {
+                drawOval(color, Offset(7 * u, 3 * u), Size(10 * u, 18 * u), style = st)
+                drawPath(path(u) { moveTo(7.6f, 9f); quadraticTo(12f, 11f, 16.4f, 8.5f) }, color, style = st)
+                drawPath(path(u) { moveTo(7.4f, 15f); quadraticTo(12f, 17f, 16.6f, 14.5f) }, color, style = st)
             }
             GlyphKind.Check -> drawPath(path(u) { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) }, color, style = Stroke(2.4f * u, cap = StrokeCap.Round))
         }

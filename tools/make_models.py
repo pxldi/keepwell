@@ -211,6 +211,149 @@ def mat(name, hexstr, rough=0.8, alpha=1.0, double=False, emissive=None):
         m["emissiveFactor"] = srgb(emissive)[:3]
     return m
 
+# Colours per companion variant. Index 0 is each species' first colour; the app names the
+# variants in Rules.SPECIES in the same order.
+ISOPOD = [("#5b6f86", "#8197ae", "#3e4f63"), ("#b5652a", "#e09a4f", "#6e3a18"), ("#cfc3a6", "#efe6cf", "#8a7f66")]
+SNAIL = [("#9a5a2a", "#d79b55", "#b9a58a"), ("#4d3a2a", "#e3c98f", "#8f8a7a"), ("#e7dcc5", "#bfae8c", "#c7b9a2")]
+NEWT = [("#d9542b", "#ffb347", "#2a1a10"), ("#6b7a2f", "#f08a24", "#2f3a12"), ("#2b2f36", "#e8c33a", "#e8c33a")]
+FIREFLY = ["#d7f25a", "#7fe3ff", "#ffc94a"]
+
+
+def variant_path(out, name, v):
+    return out / (f"{name}.glb" if v == 0 else f"{name}_{v}.glb")
+
+
+def isopod(path, colours):
+    shell_c, plate_c, leg_c = colours
+    shell_m = mat("isopod", shell_c, rough=0.55)
+    plate_m = mat("isopod_light", plate_c, rough=0.5)
+    eye_m = mat("eye", "#101820", rough=0.2)
+    leg_m = mat("legs", leg_c, rough=0.7)
+    body, plates, eyes, legs = Mesh(shell_m), Mesh(plate_m), Mesh(eye_m), Mesh(leg_m)
+    for i in range(7):
+        x = -0.07 + i * 0.022
+        w = 0.05 * math.sin(math.pi * (i + 1) / 8) + 0.012
+        blob(body if i % 2 else plates, (x, 0.025, 0), 1.0, squash=(0.016, 0.028, w), detail=1, jitter=0.03)
+    blob(body, (0.085, 0.02, 0), 1.0, squash=(0.022, 0.02, 0.028), detail=1, jitter=0.03)
+    for side in (-1, 1):
+        blob(eyes, (0.097, 0.03, side * 0.016), 0.007, detail=1, jitter=0.0)
+        leaf(legs, (0.1, 0.03, side * 0.01), (side * 0.5, 0.5), length=0.07, width=0.003, droop=1.6)
+        for i in range(5):
+            leaf(legs, (-0.05 + i * 0.025, 0.012, side * 0.03), (side * math.pi / 2, -0.2), length=0.03, width=0.004, droop=0.8)
+    write_glb(path, [body, plates, eyes, legs], [shell_m, plate_m, eye_m, leg_m])
+
+
+def snail(path, colours):
+    """A garden snail facing +X: a coiled shell of shrinking whorls on a long foot."""
+    shell_c, band_c, body_c = colours
+    shell_m, band_m = mat("shell", shell_c, rough=0.45), mat("shell_band", band_c, rough=0.45)
+    body_m, eye_m = mat("snail_body", body_c, rough=0.8), mat("eye", "#101820", rough=0.2)
+    sh, band, body, eyes = Mesh(shell_m), Mesh(band_m), Mesh(body_m), Mesh(eye_m)
+    blob(body, (0.0, 0.016, 0), 1.0, squash=(0.1, 0.018, 0.032), detail=1, jitter=0.04)
+    blob(body, (0.085, 0.03, 0), 1.0, squash=(0.03, 0.026, 0.024), detail=1, jitter=0.04)
+    for side in (-1, 1):
+        leaf(body, (0.1, 0.045, side * 0.008), (side * 0.35, 1.0), length=0.045, width=0.004, droop=0.3)
+        blob(eyes, (0.112, 0.085, side * 0.018), 0.009, detail=1, jitter=0.0)
+    # The coil winds in the XY plane, so the shell stands on the foot like a wheel.
+    cx, cy = -0.02, 0.075
+    for i in range(9):
+        a = -0.6 + i * 0.8
+        rr = 0.042 * 0.8 ** i
+        x, y = cx + 0.035 * 0.8 ** i * math.cos(a), cy + 0.035 * 0.8 ** i * math.sin(a)
+        blob(band if i % 3 == 1 else sh, (x, y, 0), 1.0, squash=(rr, rr, rr * 0.9), detail=1, jitter=0.04)
+    write_glb(path, [body, sh, band, eyes], [body_m, shell_m, band_m, eye_m])
+
+
+def newt(path, colours):
+    """A newt facing +X: a tapering chain of segments, four splayed legs, a flat tail."""
+    body_c, belly_c, spot_c = colours
+    body_m, belly_m = mat("newt", body_c, rough=0.4), mat("newt_belly", belly_c, rough=0.5)
+    spot_m, eye_m = mat("newt_spots", spot_c, rough=0.4), mat("eye", "#101820", rough=0.2)
+    body, belly, spots, eyes = Mesh(body_m), Mesh(belly_m), Mesh(spot_m), Mesh(eye_m)
+    # (x, half height, half width): a broad head, a narrow neck, a deep body, and a tail that is
+    # tall and thin like a real newt's.
+    seg = [(0.118, 0.019, 0.03), (0.088, 0.015, 0.02), (0.055, 0.024, 0.03), (0.02, 0.026, 0.033), (-0.015, 0.024, 0.029),
+           (-0.05, 0.02, 0.02), (-0.085, 0.018, 0.01), (-0.12, 0.015, 0.007), (-0.155, 0.011, 0.005), (-0.188, 0.007, 0.003)]
+    for x, h, w in seg:
+        blob(body, (x, 0.014 + h * 0.7, 0), 1.0, squash=(0.024, h, w), detail=1, jitter=0.03)
+        if w > 0.015:
+            blob(belly, (x, 0.012, 0), 1.0, squash=(0.022, h * 0.45, w * 0.95), detail=0, jitter=0.02)
+    for x, w in ((0.055, 0.016), (0.02, 0.018), (-0.015, 0.016), (-0.05, 0.01)):
+        blob(spots, (x, 0.014 + 0.026 * 0.7 + 0.022, 0.0), 0.006, detail=0, jitter=0.1)
+        for side in (-1, 1):
+            blob(spots, (x + 0.01, 0.034, side * w), 0.0045, detail=0, jitter=0.1)
+    for side in (-1, 1):
+        blob(eyes, (0.126, 0.041, side * 0.019), 0.008, detail=1, jitter=0.0)
+        # Legs splay out sideways and a little forward or back, each ending in a round foot.
+        for x, lean in ((0.058, 0.6), (-0.02, -0.6)):
+            yaw = side * math.pi / 2 - side * lean
+            leaf(body, (x, 0.02, side * 0.024), (yaw, 0.05), length=0.045, width=0.009, droop=0.9)
+            fx, fz = x + 0.04 * math.cos(yaw), side * 0.024 + 0.04 * math.sin(yaw)
+            blob(body, (fx, 0.006, fz), 1.0, squash=(0.011, 0.005, 0.011), detail=0, jitter=0.05)
+    write_glb(path, [body, belly, spots, eyes], [body_m, belly_m, spot_m, eye_m])
+
+
+def fireflies(path, glow):
+    """A loose swarm of six around the origin; the glowing abdomens carry the swarm at night."""
+    body_m = mat("firefly", "#2a2a22", rough=0.6)
+    glow_m = mat("firefly_glow", glow, rough=0.4, emissive=glow)
+    wing_m = mat("firefly_wing", "#e8f6f2", rough=0.3, alpha=0.45, double=True)
+    body, light, wings = Mesh(body_m), Mesh(glow_m), Mesh(wing_m)
+    for x, y, z in [(0.0, 0.0, 0.0), (0.09, 0.05, 0.03), (-0.08, 0.03, 0.06), (0.04, 0.1, -0.07), (-0.05, 0.12, -0.03), (0.1, -0.02, -0.06)]:
+        blob(body, (x + 0.008, y, z), 1.0, squash=(0.01, 0.006, 0.006), detail=0, jitter=0.05)
+        blob(light, (x - 0.008, y - 0.001, z), 0.011, detail=1, jitter=0.05)
+        for side in (-1, 1):
+            leaf(wings, (x + 0.006, y + 0.004, z), (side * 2.2, 0.5), length=0.018, width=0.006, droop=0.2)
+    write_glb(path, [body, light, wings], [body_m, glow_m, wing_m])
+
+
+def cocoon(out):
+    """A silk cocoon standing on its tip, cut in two along a ragged seam so it can split open."""
+    silk = mat("silk", "#e6dcc3", rough=0.9, double=True)
+    thread = mat("silk_thread", "#fff6e2", rough=0.9, double=True)
+    whole, threads = Mesh(silk), Mesh(thread)
+    blob(whole, (0, 0.085, 0), 1.0, squash=(0.05, 0.085, 0.05), detail=2, jitter=0.06)
+    for i in range(5):
+        y = 0.03 + i * 0.03
+        r = 0.05 * math.sin(math.pi * y / 0.17) + 0.004
+        a = RNG.uniform(0, math.pi)
+        for s in range(10):
+            t0, t1 = a + s * 0.63, a + (s + 1) * 0.63
+            p0 = (r * math.cos(t0), y + 0.008 * math.sin(t0 * 2), r * math.sin(t0))
+            p1 = (r * math.cos(t1), y + 0.008 * math.sin(t1 * 2), r * math.sin(t1))
+            threads.quad(p0, p1, (p1[0], p1[1] + 0.004, p1[2]), (p0[0], p0[1] + 0.004, p0[2]))
+    for half, keep in (("a", lambda c: c < 0), ("b", lambda c: c >= 0)):
+        parts = []
+        for src in (whole, threads):
+            m = Mesh(src.material)
+            for i0, i1, i2 in src.tris:
+                a, b, c = src.verts[i0], src.verts[i1], src.verts[i2]
+                cx = (a[0] + b[0] + c[0]) / 3 + 0.012 * math.sin(((a[1] + b[1] + c[1]) / 3) * 90)
+                if keep(cx):
+                    m.tri(a, b, c)
+            parts.append(m)
+        write_glb(out / f"cocoon_{half}.glb", parts, [silk, thread])
+
+
+def companions(out):
+    """Companions other than the first isopod, appended last so the earlier models stay byte for byte."""
+    global RNG
+    for v, colours in enumerate(ISOPOD):
+        if v:
+            RNG = np.random.default_rng(100 + v)
+            isopod(variant_path(out, "isopod", v), colours)
+    for v, colours in enumerate(SNAIL):
+        RNG = np.random.default_rng(200 + v)
+        snail(variant_path(out, "snail", v), colours)
+    for v, colours in enumerate(NEWT):
+        RNG = np.random.default_rng(300 + v)
+        newt(variant_path(out, "newt", v), colours)
+    for v, glow in enumerate(FIREFLY):
+        RNG = np.random.default_rng(400 + v)
+        fireflies(variant_path(out, "firefly", v), glow)
+    RNG = np.random.default_rng(500)
+    cocoon(out)
+
 
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
@@ -322,22 +465,7 @@ def build(out):
     write_glb(out / "crystal.glb", [cr], [crystal_m])
 
     # The companion: an isopod, built from overlapping plates.
-    shell_m = mat("isopod", "#5b6f86", rough=0.55)
-    plate_m = mat("isopod_light", "#8197ae", rough=0.5)
-    eye_m = mat("eye", "#101820", rough=0.2)
-    leg_m = mat("legs", "#3e4f63", rough=0.7)
-    body, plates, eyes, legs = Mesh(shell_m), Mesh(plate_m), Mesh(eye_m), Mesh(leg_m)
-    for i in range(7):
-        x = -0.07 + i * 0.022
-        w = 0.05 * math.sin(math.pi * (i + 1) / 8) + 0.012
-        blob(body if i % 2 else plates, (x, 0.025, 0), 1.0, squash=(0.016, 0.028, w), detail=1, jitter=0.03)
-    blob(body, (0.085, 0.02, 0), 1.0, squash=(0.022, 0.02, 0.028), detail=1, jitter=0.03)
-    for side in (-1, 1):
-        blob(eyes, (0.097, 0.03, side * 0.016), 0.007, detail=1, jitter=0.0)
-        leaf(legs, (0.1, 0.03, side * 0.01), (side * 0.5, 0.5), length=0.07, width=0.003, droop=1.6)
-        for i in range(5):
-            leaf(legs, (-0.05 + i * 0.025, 0.012, side * 0.03), (side * math.pi / 2, -0.2), length=0.03, width=0.004, droop=0.8)
-    write_glb(out / "isopod.glb", [body, plates, eyes, legs], [shell_m, plate_m, eye_m, leg_m])
+    isopod(out / "isopod.glb", ISOPOD[0])
 
     # A cheaper vessel family for the shelf: a tall carboy and a wide tank.
     gl2 = mat("glass_cheap", "#d8f3ee", rough=0.05, alpha=0.14, double=True)
@@ -368,6 +496,8 @@ def build(out):
     rg = lathe(tube, [(0.05, -0.5), (0.05, 0.5)], segments=16)
     tube.verts = [(p[1], p[0], p[2]) for p in tube.verts]  # lie along X
     write_glb(out / "tube.glb", [tube], [tube_m])
+
+    companions(out)
 
     print("ground_y", round(ground_y + 0.08, 3))
 

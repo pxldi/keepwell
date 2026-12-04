@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import app.wardian.ui.CocoonHatch
 import app.wardian.ui.FocusScreen
 import app.wardian.ui.GameViewModel
 import app.wardian.ui.Glass
@@ -192,5 +193,11 @@ private fun App(vm: GameViewModel) {
             }
         }
         vm.pending?.let { RubReveal(it, engine, modelLoader, onPlant = vm::plant) }
+        vm.hatching?.let {
+            CocoonHatch(
+                inside = it, firstOfKind = vm.hatchingFirst, engine = engine, modelLoader = modelLoader,
+                onSplit = vm::splitCocoon, onLetIn = vm::letIn, onLater = vm::closeCocoon,
+            )
+        }
     } }
 }
