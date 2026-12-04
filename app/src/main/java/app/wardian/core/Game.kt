@@ -168,4 +168,33 @@ object Actions {
 
     fun move(s: GameState, index: Int, x: Float, y: Float): GameState =
         s.copy(world = s.world.mapIndexed { i, p -> if (i == index) p.copy(x = x, y = y) else p })
+
+    // Editing. None of these touch the balance, xp or the world: a deleted habit keeps
+    // everything it already earned.
+
+    fun saveHabit(s: GameState, habit: Habit): GameState {
+        val old = s.habits.firstOrNull { it.id == habit.id }
+            ?: return s.copy(habits = s.habits + habit.copy(name = habit.name.trim()))
+        // The editor never carries history: the days already done stay with the habit.
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn)
+        return s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it })
+    }
+
+    fun deleteHabit(s: GameState, id: String): GameState = s.copy(habits = s.habits.filterNot { it.id == id })
+
+    /** Blank steps are dropped; a task needs a name and at least one step. */
+    fun saveTask(s: GameState, task: Task): GameState {
+        val clean = task.copy(name = task.name.trim(), steps = task.steps.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() })
+        if (clean.name.isEmpty() || clean.steps.isEmpty()) return s
+        return if (s.tasks.any { it.id == task.id }) s.copy(tasks = s.tasks.map { if (it.id == task.id) clean else it })
+        else s.copy(tasks = s.tasks + clean)
+    }
+
+    fun deleteTask(s: GameState, id: String): GameState = s.copy(tasks = s.tasks.filterNot { it.id == id })
+
+    /** The now-task is the first unfinished one; pinning moves a task to the front. */
+    fun pinTask(s: GameState, id: String): GameState {
+        val task = s.tasks.firstOrNull { it.id == id } ?: return s
+        return s.copy(tasks = listOf(task) + s.tasks.filterNot { it.id == id })
+    }
 }

@@ -21,6 +21,7 @@ import app.wardian.core.Step
 import app.wardian.core.Task
 import app.wardian.data.StateStore
 import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -172,6 +173,47 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         focusSecondsLeft = null
         message = if (result.finished) "Session held. +$reward dew"
         else "You left after $done min. +$reward dew, and the isopod curled up."
+    }
+
+    fun newId(): String = UUID.randomUUID().toString()
+
+    fun saveHabit(habit: Habit) {
+        val added = state.habits.none { it.id == habit.id }
+        update(Actions.saveHabit(state, habit))
+        message = if (added) "${habit.name.trim()} added. Long-press a stake to change it." else "Saved"
+    }
+
+    fun deleteHabit(id: String) {
+        val habit = state.habits.firstOrNull { it.id == id } ?: return
+        update(Actions.deleteHabit(state, id))
+        message = "${habit.name} deleted. The dew it earned stays."
+    }
+
+    fun saveTask(task: Task) {
+        val added = state.tasks.none { it.id == task.id }
+        val next = Actions.saveTask(state, task)
+        if (next == state) return
+        // An edit can change the step a running start is on, so that start ends here.
+        if (task.id == nowTask?.id) stopStart()
+        update(next)
+        message = if (added) "${task.name.trim()} added. Long-press a stake to change it." else "Saved"
+    }
+
+    fun deleteTask(id: String) {
+        val task = state.tasks.firstOrNull { it.id == id } ?: return
+        if (id == nowTask?.id) stopStart()
+        update(Actions.deleteTask(state, id))
+        message = "${task.name} deleted"
+    }
+
+    fun pinTask(id: String) {
+        if (startSecondsLeft != null) { message = "Finish the running step first"; return }
+        update(Actions.pinTask(state, id))
+    }
+
+    private fun stopStart() {
+        startJob?.cancel()
+        startSecondsLeft = null
     }
 
     private companion object {

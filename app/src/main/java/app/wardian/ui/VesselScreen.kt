@@ -12,7 +12,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,11 +43,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,6 +71,7 @@ import java.util.Locale
 fun VesselScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, modifier: Modifier = Modifier) {
     val s = vm.state
     var shopOpen by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Draft?>(null) }
 
     Column(modifier.fillMaxSize()) {
         Header(
@@ -95,7 +101,7 @@ fun VesselScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, mo
                 )
             }
         }
-        Stakes(vm)
+        Stakes(vm, onEdit = { editing = it })
         Spacer(Modifier.height(16.dp))
         StartPill(vm)
         Spacer(Modifier.height(12.dp))
@@ -109,6 +115,23 @@ fun VesselScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, mo
         ) {
             Shop(balance = s.balance, level = Rules.level(s.xp)) { item -> if (vm.buy(item)) shopOpen = false }
         }
+    }
+
+    editing?.let { start ->
+        EditorSheet(
+            start = start,
+            newId = vm::newId,
+            onSaveHabit = { vm.saveHabit(it); editing = null },
+            onSaveTask = { vm.saveTask(it); editing = null },
+            onDelete = { d ->
+                when (d) {
+                    is Draft.HabitDraft -> vm.deleteHabit(d.habit.id)
+                    is Draft.TaskDraft -> vm.deleteTask(d.task.id)
+                }
+                editing = null
+            },
+            onDismiss = { editing = null },
+        )
     }
 }
 
@@ -147,11 +170,15 @@ private fun Header(date: LocalDate, title: String, balance: Int, onShop: () -> U
     }
 }
 
-/** Habits and the now-task as plant-stake labels pushed into the moss. Done ones sink in. */
+/**
+ * Habits and open tasks as plant-stake labels pushed into the moss. Done habits sink in. A tap
+ * checks a habit or starts the now-task; a long press opens the editor. The last stake adds one.
+ */
 @Composable
-private fun Stakes(vm: GameViewModel) {
+private fun Stakes(vm: GameViewModel, onEdit: (Draft) -> Unit) {
     val today = vm.today
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptics = LocalHapticFeedback.current
+    val open = vm.state.tasks.filterNot { it.isDone }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -164,21 +191,37 @@ private fun Stakes(vm: GameViewModel) {
                 color = if (done) Glass.Slate else if (h.schedule is Schedule.TimesPerWeek) Glass.Moss else Glass.Label,
                 onColor = if (done) Glass.Ink else if (h.schedule is Schedule.TimesPerWeek) Glass.OnMoss else Glass.OnLabel,
                 sunk = done,
-                onClick = { if (!done) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm); vm.checkHabit(h.id) },
+                onClick = { if (!done) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) },
                 clickLabel = "Mark ${h.name} done",
+                onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
+                longClickLabel = "Edit ${h.name}",
             )
         }
-        vm.nowTask?.let { t ->
+        open.forEachIndexed { i, t ->
+            val now = i == 0
             Stake(
                 title = t.name,
-                meta = "task · ${t.steps.count { it.done }} of ${t.steps.size} steps",
+                meta = if (now) "now · ${t.steps.count { it.done }} of ${t.steps.size} steps" else "tap to do this first",
                 color = Glass.Peat,
                 onColor = Glass.Label,
                 sunk = false,
-                onClick = vm::startNow,
-                clickLabel = "Start ${t.name}",
+                onClick = if (now) vm::startNow else ({ vm.pinTask(t.id) }),
+                clickLabel = if (now) "Start ${t.name}" else "Do ${t.name} first",
+                onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.TaskDraft(t, isNew = false)) },
+                longClickLabel = "Edit ${t.name}",
+                faded = !now,
             )
         }
+        Stake(
+            title = "New",
+            meta = "habit or task",
+            color = Glass.Air,
+            onColor = Glass.Ink,
+            sunk = false,
+            onClick = { onEdit(Draft.HabitDraft(Habit(vm.newId(), ""), isNew = true)) },
+            clickLabel = "Add a habit or task",
+            icon = GlyphKind.Plus,
+        )
     }
 }
 
@@ -190,12 +233,28 @@ private fun habitMeta(h: Habit, today: LocalDate): String = when (val s = h.sche
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Stake(title: String, meta: String, color: Color, onColor: Color, sunk: Boolean, onClick: () -> Unit, clickLabel: String) {
+private fun Stake(
+    title: String,
+    meta: String,
+    color: Color,
+    onColor: Color,
+    sunk: Boolean,
+    onClick: () -> Unit,
+    clickLabel: String,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
+    faded: Boolean = false,
+    icon: GlyphKind? = null,
+) {
     val drop by animateDpAsState(if (sunk) 16.dp else 0.dp, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "sink")
     Column(
-        Modifier.width(104.dp).offset(y = drop)
-            .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick),
+        Modifier.width(104.dp).offset(y = drop).alpha(if (faded) 0.72f else 1f)
+            .combinedClickable(
+                role = Role.Button, onClickLabel = clickLabel, onClick = onClick,
+                onLongClickLabel = longClickLabel, onLongClick = onLongClick,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -203,7 +262,13 @@ private fun Stake(title: String, meta: String, color: Color, onColor: Color, sun
                 .shadow(6.dp, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
                 .background(color).padding(10.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = onColor, maxLines = 2)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Glyph(icon, onColor, size = 18.dp)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(title, style = MaterialTheme.typography.titleMedium, color = onColor, maxLines = 2)
+            }
             Spacer(Modifier.weight(1f))
             Text(meta, style = MaterialTheme.typography.bodySmall, color = onColor.copy(alpha = 0.78f), maxLines = 2)
         }
