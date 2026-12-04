@@ -52,8 +52,8 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
     Box(modifier.fillMaxSize()) {
     World {
         JarStage(insets) { _ ->
-            VesselScene(engine, modelLoader, vm.state.world, vm.state.mood, Modifier.fillMaxSize())
-            Fog(density = progress * 0.95f, interactive = false, onWiped = {}, modifier = Modifier.fillMaxSize())
+            VesselScene(engine, modelLoader, vm.state.world, vm.state.mood, Modifier.fillMaxSize().pixelated())
+            Fog(density = progress * 0.95f, interactive = false, onWiped = {}, modifier = Modifier.fillMaxSize().pixelated(rim = false))
         }
     }
     Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {

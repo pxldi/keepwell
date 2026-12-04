@@ -175,7 +175,7 @@ Interaction is physical. The owner wipes fog off the jar to start the timer, rub
 - Dark only. The ground is a radial gradient from Air through Ground to Deep.
 - The 3D scene runs full bleed behind the controls on every tab.
 - Controls are Pane glass: frosted, refracting glass with a light rim.
-- Flat-shaded low-poly models with one smooth, almost clear glass shell.
+- Flat-shaded low-poly models with one smooth, almost clear glass shell, drawn as pixel art.
 - Each component is drawn as a terrarium object: a glass tag, a dew counter, fog, mud.
 - Custom drawn line icons in one 2-unit stroke on a 24-unit grid.
 
@@ -195,7 +195,7 @@ The palette is a closed set of terrarium materials on a near-black green ground.
 - **Mushroom Coral** (cap-coral): the mushroom cap model and its shop swatch. Material's error role maps to it.
 
 ### Neutral
-- **Ground** (ground): the gradient's middle stop, Pane glass's fallback on Android 10 and 11 (at 94%), and the fog hint text. It also draws the highlight stroke inside the dew drop glyph.
+- **Ground** (ground): the gradient's middle stop, Pane glass's fallback (at 94%) where the blur cannot run, and the fog hint text. It also draws the highlight stroke inside the dew drop glyph.
 - **Deep** (deep): the darkest layer. Scaffold, nav bar, Material background and surface. At 90% alpha it is the scrim behind the rub-to-clean overlay.
 - **Air** (air): the lit centre of the background gradient.
 - **Ink** (ink): headlines and primary text on the dark ground.
@@ -335,6 +335,7 @@ A Glass sheet for adding and editing habits and tasks. A Glass sheet is Pane gla
 - Camera home position (0, 1.05, 2.35) looking at (0, 0.62, 0). The owner orbits it with a finger once the fog is gone. Rendering runs on demand.
 - Placed items drop in on a spring (damping 0.45, low stiffness). The isopod wanders every 3.5 to 7 seconds and curls when the owner leaves a focus session early.
 - The Glasshouse shows jar, carboy and tank joined by glass tubes, camera at (0.2, 1.6, 3.9).
+- Every 3D scene and the fog pass through `Modifier.pixelated` (ui/Pixel.kt): an AGSL shader on the layer that gives each 3dp block the colour at its centre. On models, a solid block next to a see-through one drops to 70% of its own colour, which outlines every silhouette, and the grade lifts saturation 1.25 and contrast 1.08. The fog gets the blocks only. The Compose UI stays sharp.
 
 ### Launcher Icon
 An adaptive icon. The foreground is a Blender render of a Victorian Wardian case seen isometrically: a pale frame with ridge finials, faint glass, a Moss fern rosette on a mound of moss, two coral caps and a stone, soil strata and a clay tray. `tools/icon/wardian_icon.py` builds and renders it from primitives; the PNGs sit in `mipmap-*/ic_launcher_foreground.png`. The background is a vector radial gradient from #1a4436 to Deep. The monochrome layer is the same render with soil, moss and mushrooms removed, so the frame and fern read in one colour. `docs/icon.png` is the composite for the README.
