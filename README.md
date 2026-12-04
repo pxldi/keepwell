@@ -40,7 +40,7 @@ Wardian is an early prototype. It has one 3D jar you can turn, the fog wipe, hab
 
 ## Install
 
-The Obtainium badge above adds this repository to [Obtainium](https://obtainium.imranr.dev), which installs each GitHub release and keeps it updated. You can also download the `.apk` from [Releases](https://github.com/pxldi/wardian/releases). There is no release yet.
+The Obtainium badge above adds this repository to [Obtainium](https://obtainium.imranr.dev), which installs each GitHub release and keeps it updated. You can also download the `.apk` from [Releases](https://github.com/pxldi/wardian/releases). The first release is [v0.1.0](https://github.com/pxldi/wardian/releases/tag/v0.1.0).
 
 Wardian needs Android 13 or newer and OpenGL ES 3.0. Release builds contain only the arm64 native libraries.
 
