@@ -35,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import app.keepwell.ui.CocoonHatch
 import app.keepwell.ui.FocusScreen
 import app.keepwell.ui.GameViewModel
 import app.keepwell.ui.Glass
@@ -46,8 +45,6 @@ import app.keepwell.ui.Draft
 import app.keepwell.ui.EditorContent
 import app.keepwell.ui.GlassSheet
 import app.keepwell.ui.Overlays
-import app.keepwell.ui.Shop
-import app.keepwell.core.Rules
 import app.keepwell.ui.GroundGradient
 import app.keepwell.ui.LocalHaze
 import app.keepwell.ui.pane
@@ -58,9 +55,6 @@ import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.rememberHazeState
-import app.keepwell.ui.RubReveal
-import app.keepwell.ui.ShelfScreen
-import app.keepwell.ui.VesselScreen
 import io.github.sceneview.rememberEngine
 import android.os.PowerManager
 import androidx.compose.runtime.snapshotFlow
@@ -157,9 +151,9 @@ private fun App(vm: GameViewModel) {
             ) {
                 AnimatedContent(tab, transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(250)) }, label = "tab") { t ->
                     when (t) {
-                        Tab.Jar -> VesselScreen(vm, engine, modelLoader, insets = pad, overlays = overlays)
+                        Tab.Jar -> app.keepwell.ui.Spike(engine, modelLoader)
                         Tab.Focus -> FocusScreen(vm, engine, modelLoader, insets = pad)
-                        Tab.Glasshouse -> ShelfScreen(engine, modelLoader, onOpenJar = { tab = Tab.Jar }, insets = pad)
+                        Tab.Glasshouse -> Box(Modifier)
                     }
                 }
             }
@@ -181,23 +175,10 @@ private fun App(vm: GameViewModel) {
                 )
             }
         }
-        GlassSheet(visible = overlays.shopOpen, onDismiss = { overlays.shopOpen = false }) {
-            Shop(balance = vm.state.balance, level = Rules.level(vm.state.xp)) { item -> if (vm.buy(item)) overlays.shopOpen = false }
-        }
-        // Messages sit under the header, over the lid: at the bottom they covered the tags and the
-        // Start pill the owner reaches for next. Material's Snackbar would draw its own surface
-        // inside the pane, so the message is set directly.
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp)) {
             Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Text(it.visuals.message, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
             }
-        }
-        vm.pending?.let { RubReveal(it, engine, modelLoader, onPlant = vm::plant) }
-        vm.hatching?.let {
-            CocoonHatch(
-                inside = it, firstOfKind = vm.hatchingFirst, engine = engine, modelLoader = modelLoader,
-                onSplit = vm::splitCocoon, onLetIn = vm::letIn, onLater = vm::closeCocoon,
-            )
         }
     } }
 }

@@ -10,15 +10,21 @@ class SaveTest {
     private val day = LocalDate.of(2026, 12, 4)
 
     private val full = GameState(
-        balance = 96,
-        xp = 140,
         habits = listOf(
-            Habit("read", "Read", Schedule.Daily, "1 page", setOf(day, day.minusDays(1))),
+            Habit("read", "Read", Schedule.Daily, "1 page", setOf(day, day.minusDays(1)), yields = Res.Lore),
             Habit("run", "Run", Schedule.TimesPerWeek(3), null, setOf(day.minusDays(2))),
         ),
         tasks = listOf(Task("tax", "Tax letter", listOf(Step("Open the envelope", done = true), Step("Post it")))),
-        world = listOf(Placed("fern", -0.2f, 0.12f, Growth.Grown, 8), Placed("log", -0.04f, 0.27f)),
-        mood = Mood.Curled,
+        store = Stock(food = 12, iron = 3, relics = 1),
+        buildings = listOf(Building(1, Kind.Hall, 2, 6, 6), Building(2, Kind.House, 1, 2, 3)),
+        army = mapOf(Troop.Warden to 4, Troop.Archer to 2),
+        wounded = mapOf(Troop.Warden to 1),
+        troopLevels = mapOf(Troop.Archer to 2),
+        taken = setOf("den"),
+        stars = mapOf("den" to 3, "mill" to 0),
+        defendedOn = day,
+        banners = 2,
+        nextId = 3,
         activeDays = setOf(day, day.minusDays(3)),
     )
 
@@ -37,8 +43,14 @@ class SaveTest {
     }
 
     @Test fun missingFieldsTakeDefaultsAndUnknownOnesAreIgnored() {
-        val s = Save.decode("""{"version":1,"state":{"balance":5,"later":"field"}}""")
-        assertEquals(GameState(balance = 5), s)
+        val s = Save.decode("""{"version":1,"state":{"banners":5,"later":"field"}}""")
+        assertEquals(GameState(banners = 5), s)
+    }
+
+    @Test fun enumsAreStoredByName() {
+        val text = Save.encode(full)
+        assertTrue(text.contains("\"Hall\""))
+        assertTrue(text.contains("\"Warden\":4"))
     }
 
     @Test fun refusesFilesFromANewerVersion() {

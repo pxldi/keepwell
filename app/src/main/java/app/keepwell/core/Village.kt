@@ -1,0 +1,317 @@
+package app.keepwell.core
+
+import kotlinx.serialization.Serializable
+
+/** A resource. Habits pay the first four; iron and relics only come from war; work comes from focus. */
+@Serializable
+enum class Res(val label: String) {
+    Food("food"), Timber("timber"), Stone("stone"), Lore("lore"), Iron("iron"), Relics("relics"), Work("work");
+
+    companion object {
+        /** What a habit can yield. */
+        val FromHabits = listOf(Food, Timber, Stone, Lore)
+    }
+}
+
+/** An amount of every resource. Used for the store, for costs and for spoils. */
+@Serializable
+data class Stock(
+    val food: Int = 0,
+    val timber: Int = 0,
+    val stone: Int = 0,
+    val lore: Int = 0,
+    val iron: Int = 0,
+    val relics: Int = 0,
+    val work: Int = 0,
+) {
+    operator fun get(r: Res): Int = when (r) {
+        Res.Food -> food
+        Res.Timber -> timber
+        Res.Stone -> stone
+        Res.Lore -> lore
+        Res.Iron -> iron
+        Res.Relics -> relics
+        Res.Work -> work
+    }
+
+    operator fun plus(o: Stock) = Stock(food + o.food, timber + o.timber, stone + o.stone, lore + o.lore, iron + o.iron, relics + o.relics, work + o.work)
+    operator fun minus(o: Stock) = Stock(food - o.food, timber - o.timber, stone - o.stone, lore - o.lore, iron - o.iron, relics - o.relics, work - o.work)
+
+    /** Every amount scaled and rounded down. Relics are whole things and are left out. */
+    fun share(f: Float) = Stock(
+        (food * f).toInt(), (timber * f).toInt(), (stone * f).toInt(), (lore * f).toInt(), (iron * f).toInt(), 0, (work * f).toInt(),
+    )
+
+    fun covers(cost: Stock): Boolean = Res.entries.all { this[it] >= cost[it] }
+
+    /** The resources in this amount that are not zero, in display order. */
+    val parts: List<Pair<Res, Int>> get() = Res.entries.map { it to this[it] }.filter { it.second != 0 }
+
+    val isEmpty: Boolean get() = parts.isEmpty()
+
+    companion object {
+        fun of(r: Res, n: Int) = Stock() + when (r) {
+            Res.Food -> Stock(food = n)
+            Res.Timber -> Stock(timber = n)
+            Res.Stone -> Stock(stone = n)
+            Res.Lore -> Stock(lore = n)
+            Res.Iron -> Stock(iron = n)
+            Res.Relics -> Stock(relics = n)
+            Res.Work -> Stock(work = n)
+        }
+    }
+}
+
+/** "40 timber, 20 stone". */
+fun Stock.describe(): String = parts.joinToString(", ") { (r, n) -> "$n ${r.label}" }
+
+/** One level of a building: what it costs to reach and what it gives. */
+data class Level(
+    val cost: Stock,
+    val hp: Int,
+    /** What a production building yields on each active day. */
+    val yields: Stock = Stock(),
+    /** Army space a house adds. */
+    val space: Int = 0,
+    /** A tower's shot. */
+    val damage: Int = 0,
+    /** Active days needed before the hall can reach this level. */
+    val activeDays: Int = 0,
+)
+
+/**
+ * A kind of building. [size] is its square footprint in tiles. [counts] and [maxLevel] are per age
+ * (index 0 is age I). The serial names are part of the save format.
+ */
+@Serializable
+enum class Kind(
+    val label: String,
+    val size: Int,
+    val counts: List<Int>,
+    val maxLevel: List<Int>,
+    val levels: List<Level>,
+    val blurb: String,
+) {
+    Hall(
+        "Town hall", 3, listOf(1, 1, 1), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(), 500),
+            Level(Stock(food = 100, timber = 150, stone = 120, lore = 40, work = 30), 700, activeDays = 3),
+            Level(Stock(food = 300, timber = 300, stone = 260, lore = 150, iron = 40, work = 60), 900, activeDays = 10),
+        ),
+        "Its level is your age. Each age opens more buildings and higher levels.",
+    ),
+    House(
+        "House", 2, listOf(2, 4, 6), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(timber = 40, work = 10), 120, space = 3),
+            Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, space = 4),
+            Level(Stock(food = 80, timber = 140, stone = 100, lore = 20, iron = 5, work = 25), 200, space = 5),
+        ),
+        "Room for troops.",
+    ),
+    Farm(
+        "Farm", 2, listOf(1, 2, 3), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(timber = 30, work = 10), 100, yields = Stock(food = 12)),
+            Level(Stock(timber = 70, stone = 30, work = 15), 130, yields = Stock(food = 20)),
+            Level(Stock(timber = 120, stone = 80, lore = 20, work = 25), 160, yields = Stock(food = 30)),
+        ),
+        "Yields food on every day you show up.",
+    ),
+    Lumber(
+        "Lumber camp", 2, listOf(1, 2, 3), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(food = 20, timber = 20, work = 10), 100, yields = Stock(timber = 18)),
+            Level(Stock(food = 40, timber = 60, stone = 20, work = 15), 130, yields = Stock(timber = 30)),
+            Level(Stock(food = 80, timber = 100, stone = 60, lore = 20, work = 25), 160, yields = Stock(timber = 45)),
+        ),
+        "Yields timber on every day you show up.",
+    ),
+    Quarry(
+        "Quarry", 2, listOf(1, 1, 2), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(timber = 50, work = 10), 120, yields = Stock(stone = 12)),
+            Level(Stock(timber = 90, food = 40, work = 15), 150, yields = Stock(stone = 20)),
+            Level(Stock(timber = 150, food = 80, lore = 20, iron = 5, work = 25), 180, yields = Stock(stone = 32)),
+        ),
+        "Yields stone on every day you show up.",
+    ),
+    Library(
+        "Library", 2, listOf(1, 1, 1), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(timber = 60, stone = 20, work = 15), 110, yields = Stock(lore = 5)),
+            Level(Stock(timber = 100, stone = 60, work = 20), 140, yields = Stock(lore = 8)),
+            Level(Stock(timber = 160, stone = 120, iron = 5, work = 30), 170, yields = Stock(lore = 12)),
+        ),
+        "Yields lore on every day you show up. Lore pays for ages and the forge.",
+    ),
+    Barracks(
+        "Barracks", 2, listOf(1, 1, 1), listOf(1, 2, 2),
+        listOf(
+            Level(Stock(timber = 60, work = 10), 150),
+            Level(Stock(timber = 120, stone = 80, iron = 10, work = 20), 200),
+        ),
+        "Trains wardens and archers. Level 2 trains riders.",
+    ),
+    Tower(
+        "Tower", 1, listOf(1, 2, 4), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(timber = 50, stone = 30, work = 10), 150, damage = 10),
+            Level(Stock(timber = 40, stone = 90, iron = 5, work = 15), 200, damage = 14),
+            Level(Stock(stone = 160, iron = 20, work = 25), 260, damage = 18),
+        ),
+        "Shoots raiders when you defend.",
+    ),
+    Forge(
+        "Forge", 2, listOf(0, 1, 1), listOf(0, 1, 2),
+        listOf(
+            Level(Stock(timber = 100, stone = 100, iron = 10, work = 20), 180),
+            Level(Stock(stone = 200, iron = 30, work = 30), 220),
+        ),
+        "Turns iron into better troops.",
+    ),
+    Watermill(
+        "Watermill", 2, listOf(0, 1, 1), listOf(0, 1, 1),
+        listOf(Level(Stock(timber = 120, stone = 60, relics = 1, work = 20), 160)),
+        "Farms yield half again as much food. Needs a relic.",
+    ),
+    Wonder(
+        "Wonder", 3, listOf(0, 0, 1), listOf(0, 0, 1),
+        listOf(Level(Stock(food = 400, timber = 400, stone = 500, lore = 400, iron = 100, relics = 2, work = 120), 1200)),
+        "The work of a lifetime. Needs two relics.",
+    ),
+}
+
+/** A placed building. [x] and [z] are its corner tile; it covers [Kind.size] tiles each way. */
+@Serializable
+data class Building(val id: Int, val kind: Kind, val level: Int, val x: Int, val z: Int) {
+    val cx: Float get() = x + kind.size / 2f
+    val cz: Float get() = z + kind.size / 2f
+    val spec: Level get() = kind.levels[level - 1]
+}
+
+/** A troop the barracks trains. The serial names are part of the save format. */
+@Serializable
+enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int) {
+    Warden("warden", "wardens", UnitKind.Warden, Stock(food = 30), 1, 1),
+    Archer("archer", "archers", UnitKind.Archer, Stock(food = 30, timber = 10), 1, 1),
+    Rider("rider", "riders", UnitKind.Rider, Stock(food = 60, iron = 4), 2, 2),
+}
+
+/**
+ * What fights, on either side. [range] is from the edge of the target; [speed] is tiles per second.
+ * [prefersDefence] units go for towers first.
+ */
+enum class UnitKind(
+    val label: String,
+    val hp: Int,
+    val damage: Int,
+    val range: Float,
+    val cooldown: Float,
+    val speed: Float,
+    val ranged: Boolean = false,
+    val prefersDefence: Boolean = false,
+) {
+    Warden("Warden", 120, 9, 0.6f, 1.0f, 1.3f),
+    Archer("Archer", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
+    Rider("Rider", 220, 16, 0.7f, 1.2f, 2.6f, prefersDefence = true),
+    Wolf("Wolf", 60, 9, 0.5f, 0.8f, 2.2f),
+    Bandit("Bandit", 100, 12, 0.6f, 1.0f, 1.3f),
+    Bowman("Bowman", 56, 10, 3.6f, 1.2f, 1.2f, ranged = true),
+    Guard("Guard", 180, 14, 0.6f, 1.0f, 1.1f),
+    Knight("Knight", 320, 22, 0.7f, 1.2f, 1.5f),
+}
+
+/** The numbers for the village. Pure, so they can be tuned and tested without a device. */
+object Village {
+    /** The village is a square of this many tiles. */
+    const val SIZE = 16
+
+    /** Army space before any house. */
+    const val BASE_SPACE = 4
+
+    /** Hit points and damage for troop levels 1 to 3. */
+    val LEVEL_MULT = listOf(1f, 1.3f, 1.6f)
+
+    /** Forge research: iron and lore to reach troop level 2 and 3. */
+    val RESEARCH = listOf(Stock(iron = 20, lore = 40), Stock(iron = 40, lore = 80))
+
+    /** A focus session this long or longer heals every wounded troop. */
+    const val HEAL_MINUTES = 10
+
+    /** Food to tend one wounded troop per unit of army space. */
+    const val HEAL_FOOD = 15
+
+    val AGES = listOf("Hamlet", "Town", "Keep")
+
+    fun age(s: GameState): Int = s.buildings.firstOrNull { it.kind == Kind.Hall }?.level ?: 1
+
+    fun ageName(age: Int) = AGES[(age - 1).coerceIn(0, AGES.lastIndex)]
+
+    fun count(s: GameState, k: Kind) = s.buildings.count { it.kind == k }
+
+    fun maxCount(s: GameState, k: Kind) = k.counts[age(s) - 1]
+
+    fun maxLevel(s: GameState, k: Kind) = k.maxLevel[age(s) - 1]
+
+    fun level(s: GameState, k: Kind) = s.buildings.filter { it.kind == k }.maxOfOrNull { it.level } ?: 0
+
+    fun space(s: GameState): Int = BASE_SPACE + s.buildings.filter { it.kind == Kind.House }.sumOf { it.spec.space }
+
+    fun used(s: GameState): Int = Troop.entries.sumOf { (s.army[it] ?: 0) * it.space }
+
+    fun ready(s: GameState, t: Troop): Int = ((s.army[t] ?: 0) - (s.wounded[t] ?: 0)).coerceAtLeast(0)
+
+    fun troopLevel(s: GameState, t: Troop): Int = s.troopLevels[t] ?: 1
+
+    /** Why the next level of [k] cannot be built or reached, or null when it can. Costs are checked apart. */
+    fun blockedBuild(s: GameState, k: Kind): String? = when {
+        k.counts.all { it == 0 } -> "Not available"
+        maxCount(s, k) == 0 -> "Opens in the ${ageName(k.counts.indexOfFirst { it > 0 } + 1)} age"
+        count(s, k) >= maxCount(s, k) -> {
+            val next = k.counts.indexOfFirst { it > count(s, k) }
+            if (next < 0) "You have all of them" else "More in the ${ageName(next + 1)} age"
+        }
+        else -> null
+    }
+
+    fun blockedUpgrade(s: GameState, b: Building): String? {
+        if (b.level >= b.kind.levels.size) return "Highest level"
+        if (b.kind == Kind.Hall) {
+            val need = b.kind.levels[b.level].activeDays
+            if (s.activeDays.size < need) return "Needs $need active days (you have ${s.activeDays.size})"
+            return null
+        }
+        if (b.level >= maxLevel(s, b.kind)) return "Upgrade the town hall first"
+        return null
+    }
+
+    /** True when every tile of a [size] square at ([x], [z]) is inside the village and free, ignoring [except]. */
+    fun fits(s: GameState, size: Int, x: Int, z: Int, except: Int? = null): Boolean {
+        if (x < 0 || z < 0 || x + size > SIZE || z + size > SIZE) return false
+        return s.buildings.none { b ->
+            b.id != except && x < b.x + b.kind.size && b.x < x + size && z < b.z + b.kind.size && b.z < z + size
+        }
+    }
+
+    /** The free spot for a new [k] closest to the hall, or null when the village is full. */
+    fun freeSpot(s: GameState, k: Kind): Pair<Int, Int>? {
+        val c = (SIZE - k.size) / 2f
+        return (0..SIZE - k.size).flatMap { x -> (0..SIZE - k.size).map { z -> x to z } }
+            .filter { (x, z) -> fits(s, k.size, x, z) }
+            .minByOrNull { (x, z) -> (x - c) * (x - c) + (z - c) * (z - c) + x * 0.001f }
+    }
+
+    /** What the village yields on one active day: buildings, the watermill's share, and tribute. */
+    fun dailyYield(s: GameState): Stock {
+        var total = Stock()
+        for (b in s.buildings) total += b.spec.yields
+        if (s.buildings.any { it.kind == Kind.Watermill }) {
+            val food = s.buildings.filter { it.kind == Kind.Farm }.sumOf { it.spec.yields.food }
+            total += Stock(food = food / 2)
+        }
+        for (id in s.taken) Campaign.target(id)?.let { total += it.tribute }
+        return total
+    }
+}

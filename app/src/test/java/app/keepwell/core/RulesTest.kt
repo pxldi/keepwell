@@ -38,33 +38,24 @@ class RulesTest {
     }
 
     @Test fun leavingFocusEarlyKeepsHalfAndTakesNothing() {
-        val s = GameState(balance = 50)
+        val s = GameState(store = Stock(work = 50))
         val after = Actions.finishFocus(s, FocusResult(minutesDone = 10, minutesPlanned = 25), today)
-        assertEquals(55, after.balance)
-        assertEquals(Mood.Curled, after.mood)
+        assertEquals(55, after.store.work)
     }
 
     @Test fun finishingFocusPaysTheBonus() {
         assertEquals(30, Rules.focusReward(FocusResult(25, 25)))
     }
 
-    @Test fun buyingNeedsBalanceAndLevel() {
-        val fern = ShopItem("fern", "Fern", price = 40)
-        assertNull(Actions.buy(GameState(balance = 39), fern, .5f, .5f))
-        assertNull(Actions.buy(GameState(balance = 999), fern.copy(unlockLevel = 3), .5f, .5f))
-        val bought = Actions.buy(GameState(balance = 40), fern, .5f, .5f)!!
-        assertEquals(0, bought.balance)
-        assertEquals(1, bought.world.size)
-    }
-
-    @Test fun placedThingsGrowWithActiveDaysNotMoney() {
-        var s = GameState(habits = listOf(Habit("a", "Read")), world = listOf(Placed("fern", .5f, .5f)))
-        repeat(6) { s = Actions.checkHabit(s, "a", today.plusDays(it.toLong())) }
-        assertEquals(Growth.Grown, s.world.single().growth)
+    @Test fun aHabitPaysTheResourceItYields() {
+        val s = GameState(habits = listOf(Habit("a", "Read", yields = Res.Lore)))
+        val after = Actions.checkHabit(s, "a", today)
+        assertEquals(Rules.HABIT_BASE, after.store.lore)
+        assertEquals(0, after.store.food)
     }
 
     @Test fun startingATaskPaysBeforeAnyWork() {
         val s = Actions.startTask(GameState(), today)
-        assertTrue(s.balance > 0)
+        assertEquals(Rules.START_BONUS, s.store.work)
     }
 }
