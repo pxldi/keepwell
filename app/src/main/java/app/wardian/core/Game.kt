@@ -57,6 +57,17 @@ data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
     val finished: Boolean get() = minutesDone >= minutesPlanned
 }
 
+/**
+ * A running focus session. Times are epoch milliseconds and the session is saved, so it keeps
+ * counting while the phone sleeps or the app is killed, and pays out when the app next runs.
+ */
+@Serializable
+data class FocusSession(val minutes: Int, val startedAt: Long) {
+    val endsAt: Long get() = startedAt + minutes * 60_000L
+
+    fun secondsLeft(now: Long): Int = ((endsAt - now + 999) / 1000).coerceAtLeast(0).toInt()
+}
+
 @Serializable
 data class GameState(
     val balance: Int = 0,
@@ -66,6 +77,7 @@ data class GameState(
     val world: List<Placed> = emptyList(),
     val mood: Mood = Mood.Content,
     val activeDays: Set<LocalDate> = emptySet(),
+    val focus: FocusSession? = null,
 )
 
 /**
@@ -114,6 +126,17 @@ object Rules {
         return if (r.finished) minutes + minutes * FOCUS_FINISH_BONUS_PERCENT / 100 else minutes / 2
     }
 
+    /**
+     * What [f] has earned at [now]: null while it still runs. A session past its end counts as
+     * held even if the owner left after the end; [left] before the end pays the minutes done.
+     */
+    fun settleFocus(f: FocusSession, now: Long, left: Boolean): FocusResult? {
+        if (now >= f.endsAt) return FocusResult(f.minutes, f.minutes)
+        if (!left) return null
+        val done = ((now - f.startedAt) / 60_000L).toInt().coerceIn(0, f.minutes)
+        return FocusResult(done, f.minutes)
+    }
+
     fun growthFor(activeDays: Int): Growth = when {
         activeDays >= 14 -> Growth.Flowering
         activeDays >= 6 -> Growth.Grown
@@ -151,8 +174,13 @@ object Actions {
         return markActive(s.copy(balance = s.balance + Rules.STEP_REWARD, xp = s.xp + 3, tasks = tasks, mood = Mood.Content), day)
     }
 
+    /** A second start while one runs is ignored, so a double tap cannot reset the clock. */
+    fun startFocus(s: GameState, minutes: Int, now: Long): GameState =
+        if (s.focus != null || minutes <= 0) s else s.copy(focus = FocusSession(minutes, now))
+
     fun finishFocus(s: GameState, result: FocusResult, day: LocalDate): GameState {
         val next = s.copy(
+            focus = null,
             balance = s.balance + Rules.focusReward(result),
             xp = s.xp + result.minutesDone,
             mood = if (result.finished) Mood.Content else Mood.Curled,

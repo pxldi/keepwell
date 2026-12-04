@@ -2,6 +2,7 @@ package app.wardian.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.app.Application
@@ -20,6 +21,9 @@ import app.wardian.core.ShopItem
 import app.wardian.core.Step
 import app.wardian.core.Task
 import app.wardian.data.StateStore
+import app.wardian.focus.Focus
+import java.time.Instant
+import java.time.ZoneId
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +71,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             state = withContext(Dispatchers.IO) { store.load() } ?: firstRun(today)
             loaded = true
+            resumeFocus()
             for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
         }
     }
@@ -81,10 +86,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var startSecondsLeft by mutableStateOf<Int?>(null)
         private set
 
+    /** The length picked on the Focus screen for the next session. */
     var focusPlanned by mutableIntStateOf(25)
-    var focusSecondsLeft by mutableStateOf<Int?>(null)
-        private set
+
+    /** The wall clock, refreshed every second while a session runs, so the countdown recomposes. */
+    private var now by mutableLongStateOf(System.currentTimeMillis())
+
+    /** Seconds left in the running session, or null when none runs. */
+    val focusSecondsLeft: Int? get() = state.focus?.secondsLeft(now)
+
+    /** Minutes of the running session; [focusPlanned] is only the next session's choice. */
+    val focusMinutes: Int get() = state.focus?.minutes ?: focusPlanned
+
     private var focusJob: Job? = null
+    private val app get() = getApplication<Application>()
     private var startJob: Job? = null
 
     var message by mutableStateOf<String?>(null)
@@ -151,28 +166,56 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startFocus() {
-        focusJob?.cancel()
-        focusSecondsLeft = focusPlanned * 60
+        if (!loaded || state.focus != null) return
+        update(Actions.startFocus(state, focusPlanned, System.currentTimeMillis()))
+        resumeFocus()
+    }
+
+    /** The "Leave early" button. */
+    fun leaveFocus() = settleFocus(left = true)
+
+    /**
+     * The activity was started: pay out a session that ended while the app was away. A session
+     * still running gets its ticker and notification back after the process was killed.
+     */
+    fun onAppStart() {
+        if (loaded) resumeFocus()
+    }
+
+    /**
+     * The activity was stopped. With the screen on that means the owner switched away, which ends
+     * the session early. With the screen off the phone was only locked, and the session runs on.
+     */
+    fun onAppStop(screenOn: Boolean) {
+        if (loaded && screenOn) settleFocus(left = true)
+    }
+
+    private fun resumeFocus() {
+        settleFocus(left = false)
+        val session = state.focus ?: return
+        Focus.start(app, session)
+        if (focusJob?.isActive == true) return
         focusJob = viewModelScope.launch {
-            while ((focusSecondsLeft ?: 0) > 0) {
-                delay(1000)
-                focusSecondsLeft = (focusSecondsLeft ?: 1) - 1
+            while (state.focus != null) {
+                now = System.currentTimeMillis()
+                settleFocus(left = false)
+                delay(1000 - now % 1000)
             }
-            endFocus(early = false)
         }
     }
 
-    /** Also called when the app goes to the background mid-session. */
-    fun endFocus(early: Boolean) {
-        val left = focusSecondsLeft ?: return
+    private fun settleFocus(left: Boolean) {
+        val session = state.focus ?: return
+        val at = System.currentTimeMillis()
+        val result = Rules.settleFocus(session, at, left) ?: return
+        // A session that ended while the phone slept counts for the day it ended on.
+        val day = Instant.ofEpochMilli(minOf(at, session.endsAt)).atZone(ZoneId.systemDefault()).toLocalDate()
+        update(Actions.finishFocus(state, result, day))
         focusJob?.cancel()
-        val done = (focusPlanned * 60 - left) / 60
-        val result = FocusResult(minutesDone = if (early) done else focusPlanned, minutesPlanned = focusPlanned)
+        Focus.stop(app)
         val reward = Rules.focusReward(result)
-        update(Actions.finishFocus(state, result, today))
-        focusSecondsLeft = null
         message = if (result.finished) "Session held. +$reward dew"
-        else "You left after $done min. +$reward dew, and the isopod curled up."
+        else "You left after ${result.minutesDone} min. +$reward dew, and the isopod curled up."
     }
 
     fun newId(): String = UUID.randomUUID().toString()
