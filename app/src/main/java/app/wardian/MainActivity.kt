@@ -12,6 +12,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,12 @@ import app.wardian.ui.Glass
 import app.wardian.ui.WardianTheme
 import app.wardian.ui.Glyph
 import app.wardian.ui.GlyphKind
+import app.wardian.ui.Draft
+import app.wardian.ui.EditorContent
+import app.wardian.ui.GlassSheet
+import app.wardian.ui.Overlays
+import app.wardian.ui.Shop
+import app.wardian.core.Rules
 import app.wardian.ui.GroundGradient
 import app.wardian.ui.LocalHaze
 import app.wardian.ui.pane
@@ -80,6 +88,10 @@ private fun App(vm: GameViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Jar) }
     val snackbar = remember { SnackbarHostState() }
     val haze = rememberHazeState()
+    val overlays = remember { Overlays() }
+    // The last draft stays composed while its sheet slides away.
+    var lastDraft by remember { mutableStateOf<Draft?>(null) }
+    overlays.editing?.let { lastDraft = it }
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
@@ -96,15 +108,6 @@ private fun App(vm: GameViewModel) {
     CompositionLocalProvider(LocalHaze provides haze, LocalConfiguration provides night) { Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Glass.Deep,
-            snackbarHost = {
-                // Material's Snackbar draws its own surface inside the pane, so the message is set directly.
-                // On the Jar tab it sits above the Start pill, so a message never hides the step button.
-                SnackbarHost(snackbar, Modifier.padding(bottom = if (tab == Tab.Jar) 84.dp else 0.dp)) {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 16.dp)) {
-                        Text(it.visuals.message, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
-                    }
-                }
-            },
             bottomBar = {
                 // Glass over the world: on the Jar screen the scene runs on behind it.
                 NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
@@ -130,11 +133,39 @@ private fun App(vm: GameViewModel) {
             ) {
                 AnimatedContent(tab, transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(250)) }, label = "tab") { t ->
                     when (t) {
-                        Tab.Jar -> VesselScreen(vm, engine, modelLoader, insets = pad)
-                        Tab.Focus -> FocusScreen(vm, engine, modelLoader, Modifier.padding(pad))
-                        Tab.Glasshouse -> ShelfScreen(engine, modelLoader, onOpenJar = { tab = Tab.Jar }, modifier = Modifier.padding(pad))
+                        Tab.Jar -> VesselScreen(vm, engine, modelLoader, insets = pad, overlays = overlays)
+                        Tab.Focus -> FocusScreen(vm, engine, modelLoader, insets = pad)
+                        Tab.Glasshouse -> ShelfScreen(engine, modelLoader, onOpenJar = { tab = Tab.Jar }, insets = pad)
                     }
                 }
+            }
+        }
+        GlassSheet(visible = overlays.editing != null, onDismiss = { overlays.editing = null }) {
+            lastDraft?.let { d ->
+                EditorContent(
+                    start = d,
+                    newId = vm::newId,
+                    onSaveHabit = { vm.saveHabit(it); overlays.editing = null },
+                    onSaveTask = { vm.saveTask(it); overlays.editing = null },
+                    onDelete = { del ->
+                        when (del) {
+                            is Draft.HabitDraft -> vm.deleteHabit(del.habit.id)
+                            is Draft.TaskDraft -> vm.deleteTask(del.task.id)
+                        }
+                        overlays.editing = null
+                    },
+                )
+            }
+        }
+        GlassSheet(visible = overlays.shopOpen, onDismiss = { overlays.shopOpen = false }) {
+            Shop(balance = vm.state.balance, level = Rules.level(vm.state.xp)) { item -> if (vm.buy(item)) overlays.shopOpen = false }
+        }
+        // Messages sit under the header, over the lid: at the bottom they covered the tags and the
+        // Start pill the owner reaches for next. Material's Snackbar would draw its own surface
+        // inside the pane, so the message is set directly.
+        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp)) {
+            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Text(it.visuals.message, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
             }
         }
         vm.pending?.let { RubReveal(it, engine, modelLoader, onPlant = vm::plant) }

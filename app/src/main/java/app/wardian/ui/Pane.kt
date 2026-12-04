@@ -27,7 +27,7 @@ val GroundGradient = Brush.radialGradient(listOf(Glass.Air, Glass.Ground, Glass.
  */
 private val PaneGlass = GlassStyle.regular.then {
     // Darkened toward Deep so Muted text stays readable over the bright moss behind it.
-    tint(Glass.Deep.copy(alpha = 0.32f))
+    tint(Glass.Deep.copy(alpha = 0.45f))
     fallbackColor(Glass.Ground.copy(alpha = 0.94f))
 }
 

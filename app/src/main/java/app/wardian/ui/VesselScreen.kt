@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -72,35 +73,25 @@ import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-/** The stage the fog outline was drawn for: the jar fills it at this width to height. */
-private const val STAGE_ASPECT = 411f / 488f
+/** Which sheet is open. The sheets are drawn at the app's top level, over the nav bar. */
+class Overlays {
+    var editing by mutableStateOf<Draft?>(null)
+    var shopOpen by mutableStateOf(false)
+}
 
-/** The stage is wider than the screen, so the jar fills the width. */
-private const val STAGE_SCALE = 1.3f
-
-/** Where the jar's base sits on the stage, as a fraction of its height (matches Fog's outline). */
-private const val STAGE_BASE = 0.68f
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VesselScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, modifier: Modifier = Modifier) {
+fun VesselScreen(
+    vm: GameViewModel,
+    engine: Engine,
+    modelLoader: ModelLoader,
+    insets: PaddingValues,
+    overlays: Overlays,
+    modifier: Modifier = Modifier,
+) {
     val s = vm.state
-    var shopOpen by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Draft?>(null) }
-    val haze = LocalHaze.current
-
     Box(modifier.fillMaxSize()) {
-        // The world, full bleed. Every pane above it blurs this layer.
-        BoxWithConstraints(
-            Modifier.fillMaxSize().then(if (haze != null) Modifier.hazeSource(haze) else Modifier).background(GroundGradient),
-        ) {
-            val stageW = maxWidth * STAGE_SCALE
-            val stageH = stageW / STAGE_ASPECT
-            // The jar's base stands behind the stakes, so they read as pushed into its soil.
-            val base = maxHeight - insets.calculateBottomPadding() - 250.dp
-            Box(
-                Modifier.align(Alignment.TopCenter).offset(y = base - stageH * STAGE_BASE).requiredSize(stageW, stageH),
-            ) {
+        World {
+            JarStage(insets) { stageH ->
                 VesselScene(engine, modelLoader, s.world, s.mood, Modifier.fillMaxSize())
                 Fog(
                     density = if (vm.fogged) 1f else 0f,
@@ -128,41 +119,14 @@ fun VesselScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, in
                     else -> "Growing"
                 },
                 balance = s.balance,
-                onShop = { shopOpen = true },
+                onShop = { overlays.shopOpen = true },
             )
             Spacer(Modifier.weight(1f))
-            Stakes(vm, onEdit = { editing = it })
-            Spacer(Modifier.height(14.dp))
-            StartPill(vm, onAddTask = { editing = Draft.TaskDraft(Task(vm.newId(), "", listOf(Step(""))), isNew = true) })
+            Stakes(vm, onEdit = { overlays.editing = it })
+            Spacer(Modifier.height(20.dp))
+            StartPill(vm, onAddTask = { overlays.editing = Draft.TaskDraft(Task(vm.newId(), "", listOf(Step(""))), isNew = true) })
             Spacer(Modifier.height(14.dp))
         }
-    }
-
-    if (shopOpen) {
-        ModalBottomSheet(
-            onDismissRequest = { shopOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Glass.Ground,
-        ) {
-            Shop(balance = s.balance, level = Rules.level(s.xp)) { item -> if (vm.buy(item)) shopOpen = false }
-        }
-    }
-
-    editing?.let { start ->
-        EditorSheet(
-            start = start,
-            newId = vm::newId,
-            onSaveHabit = { vm.saveHabit(it); editing = null },
-            onSaveTask = { vm.saveTask(it); editing = null },
-            onDelete = { d ->
-                when (d) {
-                    is Draft.HabitDraft -> vm.deleteHabit(d.habit.id)
-                    is Draft.TaskDraft -> vm.deleteTask(d.task.id)
-                }
-                editing = null
-            },
-            onDismiss = { editing = null },
-        )
     }
 }
 
@@ -222,8 +186,9 @@ private fun Stakes(vm: GameViewModel, onEdit: (Draft) -> Unit) {
                 meta = if (done) "done today" else habitMeta(h, today),
                 mark = if (done) Mark.Done else Mark.Open,
                 sunk = done,
-                onClick = { if (!done) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) },
-                clickLabel = "Mark ${h.name} done",
+                // A done habit stays tappable for the long press, but a tap does nothing and says so.
+                onClick = { if (!done) { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
+                clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
                 onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
                 longClickLabel = "Edit ${h.name}",
             )
@@ -282,10 +247,10 @@ private fun Stake(
     faded: Boolean = false,
 ) {
     val press = remember { MutableInteractionSource() }
-    val drop by animateDpAsState(if (sunk) 12.dp else 0.dp, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "sink")
+    val drop by animateDpAsState(if (sunk) 8.dp else 0.dp, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "sink")
     Column(
         Modifier.width(116.dp).height(StakeHeight).offset(y = drop).alpha(if (faded) 0.7f else 1f)
-            .pane(StakeShape, tint = if (mark == Mark.Done) Glass.MossDark.copy(alpha = 0.3f) else null, interaction = press)
+            .pane(StakeShape, interaction = press)
             .combinedClickable(
                 interactionSource = press, indication = ripple(),
                 role = Role.Button, onClickLabel = clickLabel, onClick = onClick,
@@ -296,7 +261,7 @@ private fun Stake(
         Row(verticalAlignment = Alignment.Top) {
             Text(
                 title, style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                color = if (mark == Mark.Done) Glass.Muted else Glass.Ink, modifier = Modifier.weight(1f),
+                color = Glass.Ink, modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(6.dp))
             MarkDot(mark)
@@ -382,8 +347,8 @@ private fun StartPill(vm: GameViewModel, onAddTask: () -> Unit) {
 }
 
 @Composable
-private fun Shop(balance: Int, level: Int, onBuy: (ShopItem) -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+fun Shop(balance: Int, level: Int, onBuy: (ShopItem) -> Unit) {
+    Column {
         Text("Plant something", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
         Text("Things grow on the days you show up, not by paying.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
         Spacer(Modifier.height(16.dp))
@@ -393,7 +358,7 @@ private fun Shop(balance: Int, level: Int, onBuy: (ShopItem) -> Unit) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClickLabel = "Buy ${item.name}") { onBuy(item) }
-                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                    .heightIn(min = 48.dp).padding(vertical = 12.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(12.dp).clip(CircleShape).background(itemColor(item.id)))

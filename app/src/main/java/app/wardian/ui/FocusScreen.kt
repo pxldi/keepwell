@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +35,7 @@ import io.github.sceneview.loaders.ModelLoader
  * the session early (half the minutes, the isopod curls up); nothing earned is taken away.
  */
 @Composable
-fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, modifier: Modifier = Modifier) {
+fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, modifier: Modifier = Modifier) {
     val left = vm.focusSecondsLeft
     val running = left != null
     val total = vm.focusPlanned * 60
@@ -48,25 +49,29 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, mod
         onDispose { lifecycle.removeObserver(obs) }
     }
 
-    Column(modifier.fillMaxSize()) {
-        Column(Modifier.padding(start = 24.dp, top = 12.dp, end = 24.dp)) {
+    Box(modifier.fillMaxSize()) {
+    World {
+        JarStage(insets) { _ ->
+            VesselScene(engine, modelLoader, vm.state.world, vm.state.mood, Modifier.fillMaxSize())
+            Fog(density = progress * 0.95f, interactive = false, onWiped = {}, modifier = Modifier.fillMaxSize())
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
+        Column(Modifier.padding(start = 24.dp, top = 14.dp, end = 24.dp)) {
             Text(if (running) "Holding the lid shut" else "Focus", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
             Text(
                 if (running) "Leave the app and the session ends early." else "The glass fogs up while you work. 1 dew a minute, +20% if you finish.",
                 style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
             )
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            VesselScene(engine, modelLoader, vm.state.world, vm.state.mood, Modifier.fillMaxSize())
-            Fog(density = progress * 0.95f, interactive = false, onWiped = {}, modifier = Modifier.fillMaxSize())
-            if (running) {
-                Text(
-                    "%d:%02d".format(left / 60, left % 60),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Glass.Ink,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-                )
-            }
+        Spacer(Modifier.weight(1f))
+        if (running) {
+            Text(
+                "%d:%02d".format(left / 60, left % 60),
+                style = MaterialTheme.typography.displaySmall,
+                color = Glass.Ink,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+            )
         }
         if (!running) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -87,10 +92,13 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, mod
                 contentAlignment = Alignment.Center,
             ) { Text("Close the lid · ${vm.focusPlanned} min", style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss) }
         } else {
-            TextButton(onClick = { vm.endFocus(early = true) }, modifier = Modifier.align(Alignment.CenterHorizontally).height(56.dp)) {
-                Text("Leave early", style = MaterialTheme.typography.titleMedium, color = Glass.Muted)
-            }
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).height(56.dp).pane(RoundedCornerShape(28.dp))
+                    .clickable(role = Role.Button) { vm.endFocus(early = true) }.padding(horizontal = 28.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Leave early", style = MaterialTheme.typography.titleMedium, color = Glass.Ink) }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
+    }
     }
 }
