@@ -45,7 +45,7 @@ private val vessels = listOf(
 fun ShelfScreen(engine: Engine, modelLoader: ModelLoader, onOpenJar: () -> Unit, insets: PaddingValues, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize()) {
     World {
-        GlasshouseScene(engine, modelLoader, Modifier.fillMaxSize().padding(top = insets.calculateTopPadding() + 60.dp, bottom = insets.calculateBottomPadding() + 40.dp))
+        GlasshouseScene(engine, modelLoader, Modifier.fillMaxSize().pixelated().padding(top = insets.calculateTopPadding() + 60.dp, bottom = insets.calculateBottomPadding() + 40.dp))
     }
     Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
         Column(Modifier.padding(start = 24.dp, top = 14.dp, end = 24.dp)) {

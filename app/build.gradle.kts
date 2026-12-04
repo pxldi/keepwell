@@ -16,7 +16,7 @@ android {
         applicationId = "app.wardian"
         // 29 keeps older phones in; shader effects switch on from 33 (RuntimeShader).
         // SceneView ships Java 21 bytecode, hence the JVM 21 target below.
-        minSdk = 29
+        minSdk = 33
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"

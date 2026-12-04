@@ -22,8 +22,8 @@ val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 val GroundGradient = Brush.radialGradient(listOf(Glass.Air, Glass.Ground, Glass.Deep), radius = 1500f)
 
 /**
- * Pane glass: the vessel's own glass, as controls. Android 13 and later refract and blur what is
- * behind it; 12 blurs it; older versions draw [fallbackColor] instead.
+ * Pane glass: the vessel's own glass, as controls. It refracts and blurs what is behind it.
+ * [fallbackColor] only shows if the blur cannot run.
  */
 private val PaneGlass = GlassStyle.regular.then {
     // Darkened toward Deep so Muted text stays readable over the bright moss behind it.

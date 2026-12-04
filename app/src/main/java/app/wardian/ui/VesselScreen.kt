@@ -92,12 +92,12 @@ fun VesselScreen(
     Box(modifier.fillMaxSize()) {
         World {
             JarStage(insets) { stageH ->
-                VesselScene(engine, modelLoader, s.world, s.mood, Modifier.fillMaxSize())
+                VesselScene(engine, modelLoader, s.world, s.mood, Modifier.fillMaxSize().pixelated())
                 Fog(
                     density = if (vm.fogged) 1f else 0f,
                     interactive = vm.fogged,
                     onWiped = vm::startNow,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().pixelated(rim = false),
                 )
                 if (vm.fogged) {
                     Text(
