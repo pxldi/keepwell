@@ -60,6 +60,9 @@ private enum class Tab(val label: String, val glyph: GlyphKind) {
 
 @Composable
 private fun App(vm: GameViewModel) {
+    // The save loads in a few milliseconds; until then the window background shows and no
+    // screen can act on an empty state.
+    if (!vm.loaded) return
     // One Filament engine for every screen: each SceneView would otherwise build its own.
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)

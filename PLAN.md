@@ -107,7 +107,7 @@ Small physical rituals that make the app satisfying, each with a haptic signatur
 | 3D | SceneView 4.x (Filament 1.77, gltfio) | Compose-native, small, renders on demand, glTF assets, glass via `KHR_materials_transmission` |
 | Assets | glTF/GLB from Blender. In the prototype, a Python script (`tools/make_models.py`) generates them procedurally. | Original and GPL-clean |
 | Fog | Compose Canvas overlay with a wipe mask. Later an AGSL `RuntimeShader` on API 33+ for droplets and refraction. | Cheap, works from API 29 |
-| Data | Room (habits, tasks, history, world), DataStore (settings) | Local-first |
+| Data | One versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile); DataStore for settings later | Local-first. The state is one small aggregate that the pure rules already pass around, the format round-trips in JVM tests, and it needs no annotation processor. Room can follow when history needs queries. |
 | Reminders | WorkManager + exact alarms for timed reminders | Survives reboots |
 | Focus | Foreground service with an ongoing notification for the timer. Leaving the app is detected with lifecycle `ON_STOP`. | Android's counterpart to Monke's Live Activity |
 | Widgets | Glance: today's stakes and the dew count | Later in v1 |
@@ -121,7 +121,7 @@ Battery: the 3D view renders only while something moves (drag, spring, growth an
 ## 5. Roadmap
 
 1. **Prototype (this folder):** one 3D vessel you can turn, fog wipe to start, habit stakes, buy and place, a focus session, and a shelf with three vessels and tubes. State is in memory only.
-2. **Alpha:** Room persistence, habit/task editor, reminders, the focus foreground service, cocoon hatching, strata from real history, Bricolage bundled. First GitHub release with an Obtainium badge.
+2. **Alpha:** persistence, habit/task editor, reminders, the focus foreground service, cocoon hatching, strata from real history, Bricolage bundled. First GitHub release with an Obtainium badge.
 3. **Beta:** vessel unlocks and tube building, Glance widget, backup/export to a file, the light scheme, AGSL droplets, a model pass in Blender.
 4. **Later:** more biomes (paludarium water, desert jar), seasonal items, implementation-intention reminders, tablet layout.
 

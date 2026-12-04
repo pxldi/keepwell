@@ -36,7 +36,7 @@ No account, no ads, no tracking, no subscription and no paywall. Everything runs
 
 ## Status
 
-Wardian is an early prototype. It has one 3D jar you can turn, the fog wipe, habit stakes, the shop with the rub-clean reveal, focus sessions and a glasshouse view with three vessels. Habits and the world live in memory and reset when the app closes. [PLAN.md](PLAN.md) has the game design, the visual identity and the roadmap.
+Wardian is an early prototype. It has one 3D jar you can turn, the fog wipe, habit stakes, the shop with the rub-clean reveal, focus sessions and a glasshouse view with three vessels. Progress is saved on the phone. Habits and tasks cannot be added in the app yet. [PLAN.md](PLAN.md) has the game design, the visual identity and the roadmap.
 
 ## Install
 

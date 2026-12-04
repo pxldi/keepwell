@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -48,7 +49,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    buildFeatures { compose = true }
+    // BuildConfig.DEBUG decides whether a first run gets the demo world.
+    buildFeatures { compose = true; buildConfig = true }
 
     kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
@@ -69,5 +71,6 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.sceneview)
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
 }
