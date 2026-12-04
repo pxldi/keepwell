@@ -8,7 +8,7 @@ android
 
 ## Stack
 
-Kotlin, Jetpack Compose, single-activity app. The user asked for "Android native only"; the Compose choice was delegated. Local-first: Room for data, DataStore for settings, WorkManager and AlarmManager for reminders, Glance for widgets later. No network, no account.
+Kotlin, Jetpack Compose, single-activity app, minSdk 33. Local-first: one versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile), AlarmManager for reminders and the end of a focus session, a foreground service for the running session. 3D with SceneView over Filament. No network, no account.
 
 ## Users
 
@@ -16,34 +16,37 @@ The owner first: one person who wants to keep good habits and stop putting thing
 
 ## Product Purpose
 
-A gamified habit tracker that also fights procrastination. Doing habits and focus sessions earns a currency; the currency buys things the user places in a small world they own. The world is the reason to come back. Success: the owner opens it daily, keeps more habits, and starts dreaded tasks sooner.
+A habit tracker that also fights procrastination, wrapped in a village builder. Habits, task steps and focus minutes become resources; resources build a village, train an army and win a campaign. The village and the war are the reason to come back. Success: the owner opens it daily, keeps more habits, and starts dreaded tasks sooner.
 
 ## Positioning
 
-The paid apps in this niche (Monke: every feature behind a subscription, 3.0 on Play; Finch, Focus Friend and Forest: upsells and paid skins are the top complaint) lock the game behind a paywall. This one is free, GPL-3.0, has no account and no tracking, and never takes back what the user built.
+The paid apps in this niche (Monke: every feature behind a subscription, 3.0 on Play; Finch, Focus Friend and Forest: upsells and paid skins are the top complaint) lock the game behind a paywall. Keepwell is free, GPL-3.0, has no account and no tracking, and never takes back what the user built. It borrows from Clash of Clans (base building, deploy-and-watch battles) and Age of Empires (ages, a campaign of places to take) without their timers, gems or other players.
 
 ## Operating Context
 
-- Daily check-ins on a phone, often in short bursts: tick a habit, glance at the world, leave.
+- Daily check-ins on a phone, often in short bursts: tick a habit, collect the day's yield, build or train, leave.
 - Focus sessions with the phone face-down or in hand, where leaving the app is the failure mode.
 - The moment of procrastination: the user knows the task and cannot start it.
+- Battles are short (15 to 50 seconds) and always started by the user.
 
 ## Capabilities and Constraints
 
-v1 pillars, confirmed:
-1. Habits build a world: habits and tasks earn currency; a shop sells items; the user places items freely; collectable companions.
-2. Focus timer with a companion that reacts; leaving early has a visible, gentle cost.
-3. Start-helpers: a 2-minute start, splitting a task into tiny steps, one "now" task at a time.
+v1 pillars:
+1. Habits build a village: each habit brings in one resource; focus minutes and finished steps pay work, which every building needs; buildings yield on active days.
+2. War the user starts: a campaign map of seven targets in three ages; deploy-and-watch battles; iron and relics only come from war; taken places pay tribute.
+3. Defence the user starts: raiders attack the hall in three waves; whatever breaks is repaired at once, win or lose.
+4. Start-helpers: a 2-minute start, tasks split into steps, one "now" task at a time.
 
-Out of v1: app blocking and app limits (needs Accessibility or Usage Access permission).
+Out of v1: gods and myth powers, app blocking (needs Accessibility), other players.
 
-Name: Wardian, after the sealed glass plant case. Currency: dew. World: glass vessels joined into a glasshouse. Companions: isopods first, more later.
+Name: Keepwell (a keep, kept well). Resources: food, timber, stone, lore, iron, relics, work. Ages: Hamlet, Town, Keep.
 
 ## Brand Commitments
 
 - GPL-3.0.
 - No store release for now. Releases are GitHub Releases, installable through Obtainium; the README carries an Obtainium badge.
 - Must not resemble Monke: no monkeys, bananas, islands-with-cartoon-animals look.
+- Must not copy a specific game's names, characters, art or maps.
 
 ## Evidence on Hand
 
@@ -51,7 +54,8 @@ None. No users, ratings, testimonials or press exist. Do not invent any.
 
 ## Product Principles
 
-- Nothing earned is ever taken away. A missed day costs momentum, never the world.
+- Nothing earned is ever taken away. Troops that fall are wounded, never lost. A defence repairs everything. A missed day costs momentum, never the village.
+- War and defence happen only when the user starts them.
 - Starting beats finishing: the smallest possible start is always one tap away.
-- Every gamified layer serves a habit or a start; decoration that does neither is cut.
+- Every game layer serves a habit or a start; decoration that does neither is cut.
 - Local and private by default.

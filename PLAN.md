@@ -1,6 +1,6 @@
-# Wardian: plan
+# Keepwell: plan
 
-Wardian is an open-source Android habit game. Keeping habits, starting dreaded tasks and holding focus sessions earns **dew**. You spend dew on plants, stones and creatures and place them inside glass vessels. Over weeks the vessels multiply into a glasshouse, one vessel per area of life, joined by glass tubes.
+Keepwell is an open-source Android habit game. Habits, task steps and focus sessions become the resources of a small village. The village grows through three ages, trains an army and takes the places on a campaign map. Battles are deploy-and-watch and only ever start when you start them.
 
 GPL-3.0. No account, no ads, no tracking, no paywall. Releases go to GitHub Releases, installable with Obtainium. There is no store release for now.
 
@@ -19,112 +19,106 @@ I could not read live Play reviews for Finch, Forest or Habitica. Those ratings 
 
 Lessons:
 1. People love the companion and the world. They hate paywalls and punishment, and the paid apps get 1-star reviews for both. A free GPL app that never takes away what you built has a clear position.
-2. Forest's "your tree dies" and Monke's hardcore banana penalty work for some people and drive others away. Wardian uses a gentle cost instead: leaving focus early pays half, the companion curls up until you act again, and nothing is confiscated.
-3. Monke treats starting as a side feature, but procrastination is a starting problem. Wardian pays for pressing "start" before any work is done.
+2. Forest's "your tree dies" and Monke's hardcore banana penalty work for some people and drive others away. Keepwell uses a gentle cost instead: leaving focus early pays half, fallen troops are only wounded, and nothing is confiscated.
+3. Monke treats starting as a side feature, but procrastination is a starting problem. Keepwell pays for pressing "start" before any work is done.
 
 ## 2. Game design
 
 ### Core loop
 ```
-habit / task step / focus minute ──► dew ──► shop ──► place in a vessel ──► it grows with active days
-        ▲                                                                             │
-        └──────────── a living glasshouse is the reason to come back ◄────────────────┘
+habit / task step / focus minute ──► resources and work ──► build, train, research
+        ▲                                                          │
+        │                       buildings yield on active days ◄───┤
+        │                                                          ▼
+        └── iron, relics, tribute ◄── campaign battles you start ◄─ army
 ```
 
 ### Earning (implemented in `core/Game.kt`, tested in `RulesTest.kt`)
-| Action | Dew |
+| Action | Pays |
 |---|---|
-| Habit done | 10 + momentum (days kept in the last 14, capped at 10) |
-| First habit after a missed day | +5 comeback bonus. The day after a miss pays the most. |
-| Press "just 2 minutes" on a task | +3, before any work |
-| Finish a task step | +5 |
-| Focus session finished | 1 per minute, +20% |
-| Focus session left early | half the minutes done; the companion curls up |
+| Habit done | 10 + momentum (days kept in the last 14, capped at 10) of the habit's resource: food, timber, stone or lore |
+| First habit after a missed day | +5 comeback bonus |
+| Press "just 2 minutes" on a task | +2 work, before any work is done |
+| Finish a task step | +5 work |
+| Focus session finished | 1 work per minute, +20% |
+| Focus session left early | half the minutes done |
+| Focus session of 10 minutes or more | also heals every wounded troop |
+| Each active day | every building's yield, plus tribute from every place taken |
 
-Momentum loses one point per miss and never resets to zero. Nothing ever lowers your balance except buying.
+Momentum loses one point per miss and never resets to zero. Nothing lowers your store except spending.
 
-### Spending and growing
-- **Shop:** plants, stones, mushrooms, moss, water features and props, gated by level (XP from habits and focus minutes).
-- **Process states:** each placed thing grows from seed to sprout to grown to flowering with *active days*. Money can't buy growth.
-- **Vessels:** a jar to start. You unlock bigger ones over time: carboy, tank, paludarium (water), greenhouse. Each vessel is tied to an area of life (body, mind, work, home), and the habits in that area water it.
-- **Tubes:** glass tubes join vessels. Companions walk through them, so the glasshouse becomes a network you lay out.
-- **Soil strata:** each week leaves a visible soil layer, coloured by how much you showed up. The side of the vessel is your history.
-- **Companions:** you keep isopods, snails, a newt and a firefly swarm. A cocoon appears after every 7 active days and hatches into a random companion, weighted by rarity. Duplicates become colour variants, so nothing is wasted.
+### The village (`core/Village.kt`)
+A 16 by 16 tile plot. The town hall's level is the age: Hamlet, Town, Keep. Each age raises how many of each building you may have and how high they go. Reaching the Town age needs 3 active days and the Keep age 10, so ages follow showing up, not only resources.
+
+| Building | Does |
+|---|---|
+| Town hall | Sets the age |
+| House | Army space |
+| Farm, lumber camp, quarry, library | Yield food, timber, stone, lore on each active day |
+| Barracks | Trains wardens and archers; level 2 trains riders |
+| Tower | Shoots raiders in a defence |
+| Forge (Town age) | Researches troop levels 2 and 3 with iron and lore |
+| Watermill (Town age) | Farms yield half again as much; needs a relic |
+| Wonder (Keep age) | The end goal; needs two relics |
+
+Buildings are placed by hand and can be moved for free.
+
+### Troops and battles (`core/Battle.kt`)
+Wardens fight up close, archers shoot from range, riders are fast and go for towers. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Troops that fall are wounded and heal on the next active day, after a 10-minute focus session, or at once for 15 food per unit of army space.
+
+### Campaign (`core/Campaign.kt`)
+Seven places on one map, each opened by taking the one before: Wolf den, Old Mill outpost, Bandit camp (repeatable, pays iron each time), Ford tower, Hill fort, Abbey ruins and the City of Varn. Defenders fight at the level of the place's age. Taken places pay tribute on every active day.
+
+### Defence
+The owner can start a defence at any time. Raiders come in three waves sized by the age. Your ready troops and towers hold the hall. Whatever breaks is repaired when the fight ends, win or lose. The first held defence each day pays iron and food and a banner.
 
 ### Start-helpers (anti-procrastination)
-- **Fogged glass:** every morning the vessel is fogged. To wipe it, you start: one finger stroke starts the 2-minute timer on your "now" task.
 - **Now task:** one task at a time is pinned to the big button. The rest wait.
-- **Split it:** a task is a list of steps, and the button always shows only the next one ("Open the tax letter", not "Do taxes").
+- **Split it:** a task is a list of steps, and the button always shows only the next one.
 - **Smallest version:** every habit can carry a version that still counts on a bad day ("1 page").
-- Later: implementation intentions ("after coffee → stretch") as reminder anchors.
+- **2-minute start:** pressing start pays before any work is done.
+
+### Pacing
+`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its houses and attacking the next target each day. It reaches the Town age on day 8, the Keep age on day 17, and has built the Wonder and taken the City of Varn on day 52. Every target falls to its age's army and none falls to three wardens.
 
 ### Not in v1
-App blocking and app limits. They need Accessibility or Usage Access permission, and they're the most fragile part of Monke. Leagues, social features and cloud sync are out too.
+Gods and myth powers. App blocking and app limits (they need Accessibility or Usage Access). Other players, leagues and cloud sync.
 
 ## 3. Visual identity
 
-The name comes from the Wardian case. In 1829 Nathaniel Bagshaw Ward sealed a moth chrysalis in a glass jar of damp soil, and a fern sprouted and lived in it without care. Sealed glass cases built on his find carried living plants across oceans. The app icon is a Victorian Wardian case with a fern, modelled and rendered isometrically in Blender (`tools/icon/wardian_icon.py`). "Glasshouse" stays the name of the screen with every vessel.
+A small isometric world in 3D, drawn as pixel art. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. A post-process shader turns the Filament render into blocks of 3 dp and outlines silhouettes. Controls are frosted glass panes over the scene, with moss chartreuse as the one action colour. `DESIGN.md` has the tokens and components.
 
-
-The decision page compared four directions (Terrarium, Sticker Album, Habit Groove, Ink Keep). You chose the Terrarium, extended to 3D and many vessels. The direction contract is in `.impeccable/surfaces/app-src-main-java-app-wardian-ui.md`.
-
-- **Ground:** bottle-glass green (#0e2b23 to #081a15), like looking through glass.
-- **Action colour:** moss chartreuse #b8d534. It is the only button colour.
-- **Currency:** dew blue #cfeef9.
-- **Soil:** peat and clay browns (#2a1a10, #4a2e1c, #6b4126, #8a5a33).
-- **Accent:** coral #ff7a59, used only on mushrooms and alerts.
-- **Components from the world:** plant-stake labels for habits, a cork band for headers, condensation as the "not started" state. There are no generic cards.
-- **Type:** Bricolage Grotesque (OFL), bundled, for display and UI. Roboto stays the fallback, sizes in sp, mapped to Material roles.
-- **Material 3** handles structure (navigation bar, sheets, snackbars, Back) and is themed from these colours. Dark is the default because the use scene is mornings and evenings indoors. A light "daylight greenhouse" scheme comes later.
+The models are generated by `tools/make_models.py` from boxes, gables, cones and cylinders. The launcher icon is the Keep-age hall rendered in Blender (`tools/icon/keepwell_icon.py`).
 
 ### Motion
-The motion should feel slow, wet and weighty.
-- The vessel turns with your finger and settles with a soft spring when you let go.
-- Fog fades under your finger along the wipe path. Droplets form and run down the glass.
-- A dew drop flies from the habit stake into the counter. The stake sinks into the soil when done.
-- A placed item drops in, squashes a little and stands up. Growth steps use a scale-and-wobble.
-- During focus the lid closes and condensation builds slowly. Leaving early curls the companion into a ball.
-- Every animation has a reduced-motion fallback (crossfade or instant).
-
-### Tactile moments
-Small physical rituals that make the app satisfying, each with a haptic signature. The prototype has the first two and the cocoon hatch, plus the haptic on ticking a habit.
-1. **Wipe the fog** to start the day's first step.
-2. **Rub it clean:** a new item arrives caked in peat. Rubbing removes the mud with grit-like haptic ticks and falling crumbs. Past 62% the rest slides off with a confirm buzz, and the item turns once before you plant it.
-3. **Push the stake in:** you hold a habit stake and it sinks into the soil with a soft thud.
-4. **A dew drop flies** from the stake into the counter, and the counter wobbles when it lands.
-5. **Tap the glass:** the isopod turns to look. If you tap twice, it curls up.
-6. **Pop the cork** to start a focus session. Pressing it back in at the end makes a squeak-and-seal haptic.
-7. **Cocoon hatch:** a cocoon shakes when held. Rubbing it warms it until it splits.
-8. **Water with a tilt:** tilting the phone pours the week's dew. Droplets run along the glass and soak into the soil as a new stratum.
-9. **Prune:** dragging a withered leaf off a plant snaps it with a crisp tick. The plant puffs up slightly afterwards.
-10. **Tube connect:** you drag a tube between two vessels and it clicks into place. The first companion through it is a little celebration.
+- A new or upgraded building drops in with a spring.
+- Ready troops stroll around the hall.
+- In battle, fighters bob as they walk, lean into each blow and fall over when beaten; a razed building turns to rubble; arrows and hit bars are drawn over the scene.
 
 ## 4. Tech stack
 
 | Concern | Choice | Why |
 |---|---|---|
 | Language/UI | Kotlin, Jetpack Compose, Material 3 | Native, as asked |
-| 3D | SceneView 4.x (Filament 1.77, gltfio) | Compose-native, small, renders on demand, glTF assets, glass via `KHR_materials_transmission` |
-| Assets | glTF/GLB from Blender. In the prototype, a Python script (`tools/make_models.py`) generates them procedurally. | Original and GPL-clean |
-| Fog | Compose Canvas overlay with a wipe mask. Later an AGSL `RuntimeShader` on API 33+ for droplets and refraction. | Cheap, works from API 29 |
-| Data | One versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile); DataStore for settings later | Local-first. The state is one small aggregate that the pure rules already pass around, the format round-trips in JVM tests, and it needs no annotation processor. Room can follow when history needs queries. |
-| Reminders | WorkManager + exact alarms for timed reminders | Survives reboots |
-| Focus | Foreground service with an ongoing notification for the timer. Leaving the app is detected with lifecycle `ON_STOP`. | Android's counterpart to Monke's Live Activity |
-| Widgets | Glance: today's stakes and the dew count | Later in v1 |
-| DI | Manual (one `AppContainer`) | Small app, fewer moving parts |
-| Tests | JUnit for rules; Compose UI tests and Roborazzi screenshots later | Rules are pure functions |
-| Build/release | Gradle 9.6, AGP 9.3, GitHub Actions builds signed APKs, git-cliff release notes, Conventional Commits | Obtainium reads GitHub Releases |
-| minSdk/target | 29 / 36 (compile 37) | Shader effects on 33+, fallbacks below |
+| 3D | SceneView 4.x over Filament, glTF models, a custom orthographic `CameraNode` | Compose-native, small, glTF assets |
+| Pixel look | AGSL `RuntimeShader` as a Compose `RenderEffect` (`ui/Pixel.kt`) | One pass over the whole scene |
+| Assets | GLB files generated by a Python script; icon rendered by Blender | Original and GPL-clean |
+| Data | One versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile) | The state is one small aggregate that the pure rules pass around |
+| Reminders | Exact alarms, rescheduled on boot | Survives reboots |
+| Focus | Foreground service with an ongoing countdown notification; leaving is detected with lifecycle `ON_STOP` | The system counts down; the app sends no per-second updates |
+| Tests | JUnit for rules, battles, the campaign and a full playthrough | Rules are pure functions |
+| Build/release | Gradle, AGP, GitHub Actions builds signed APKs, git-cliff release notes, Conventional Commits | Obtainium reads GitHub Releases |
+| minSdk/target | 33 / 36 (compile 37) | |
 
-Battery: the 3D view renders only while something moves (drag, spring, growth animation, focus fog) and is paused when off-screen. Only the focused vessel uses real refraction. The shelf uses a cheap glass material.
+Battery: the village scene renders continuously only while troops stroll on screen; screens without motion render on demand.
 
 ## 5. Roadmap
 
-1. **Prototype (this folder):** one 3D vessel you can turn, fog wipe to start, habit stakes, buy and place, a focus session, and a shelf with three vessels and tubes. State is in memory only.
-2. **Alpha:** persistence, habit/task editor, reminders, the focus foreground service, cocoon hatching, strata from real history, Bricolage bundled. First GitHub release with an Obtainium badge.
-3. **Beta:** vessel unlocks and tube building, Glance widget, backup/export to a file, the light scheme, AGSL droplets, a model pass in Blender.
-4. **Later:** more biomes (paludarium water, desert jar), seasonal items, implementation-intention reminders, tablet layout.
+1. **First version (this release):** village, three ages, eleven buildings, three troops, forge research, seven targets, defence, habits, tasks, reminders, focus.
+2. **Art pass:** modelled buildings, units and sites; less pixelation; walk and attack animations.
+3. **Next:** a Glance widget for today's habits, backup and export to a file, sound, a light scheme.
+4. **Later:** more campaign maps, seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.
 
 ## 6. Open decisions
-- Whether vessels map to areas of life (the current plan) or are free-form.
-- Sound: a soft glass-and-water palette, or silence.
+- How much pixelation the scene keeps after the art pass.
+- Whether the Wonder ends the game or opens a second map.
