@@ -52,6 +52,7 @@ class Fight(val battle: Battle, val target: Target?) {
     /** What the battle paid, set when it is settled. */
     var paid by mutableStateOf(Stock())
     var held by mutableStateOf(false)
+    var stopped by mutableStateOf(false)
     var firstToday by mutableStateOf(false)
 }
 
@@ -290,7 +291,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             f.paid = Campaign.spoils(before, f.target, r)
             update(Actions.settleRaid(before, f.target.id, r))
         } else {
-            f.held = f.battle.holding
+            // A defence called off early has not been held, whatever still stands.
+            f.stopped = f.battle.retreated
+            f.held = f.battle.holding && !f.stopped
             f.firstToday = before.defendedOn != today
             update(Actions.settleDefence(before, today, f.held))
             f.paid = state.store - before.store

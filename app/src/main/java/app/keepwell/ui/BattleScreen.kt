@@ -120,8 +120,9 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
                         }
                         if (b.fighters.size != count) count = b.fighters.size
                     }
-                    if (b.ended) vm.settleFight()
                 }
+                // Also after a retreat, which ends the battle between ticks.
+                if (started && b.ended && f.result == null) vm.settleFight()
                 val a = if (b.ended) 1f else alpha()
                 for (fi in b.fighters) nodes[fi.id]?.let { place(it, fi, tracks[fi.id], a, b.time, t) }
                 flashes.removeAll { b.time - it.at > 0.6f }
@@ -391,11 +392,15 @@ private fun ResultCard(vm: GameViewModel, f: Fight) {
                 Text("From now on it pays you every day you show up.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
             }
         } else {
-            Glyph(GlyphKind.Shield, if (f.held) Glass.Moss else Glass.Cap, size = 44.dp)
+            Glyph(GlyphKind.Shield, if (f.held) Glass.Moss else if (f.stopped) Glass.Muted else Glass.Cap, size = 44.dp)
             Spacer(Modifier.height(8.dp))
-            Text(if (f.held) "The hall held" else "The hall fell", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+            Text(
+                if (f.held) "The hall held" else if (f.stopped) "You called it off" else "The hall fell",
+                style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
+            )
             Text(
                 when {
+                    f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."
                     !f.held -> "Train more troops or build towers, then try again. Everything is already repaired."
                     f.firstToday -> "Everything is repaired. You earned today's reward and a banner."
                     else -> "Everything is repaired. Today's reward was already paid; come back tomorrow."

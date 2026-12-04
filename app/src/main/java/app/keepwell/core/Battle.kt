@@ -104,7 +104,9 @@ class Battle(
         private set
     var ended = false
         private set
-    private var retreated = false
+    /** True when the owner called the fight off before it ended by itself. */
+    var retreated = false
+        private set
     private var wavesSent = 0
     val reserve: MutableMap<Troop, Int> = reserve.filterValues { it > 0 }.toMutableMap()
     val events = mutableListOf<BattleEvent>()
