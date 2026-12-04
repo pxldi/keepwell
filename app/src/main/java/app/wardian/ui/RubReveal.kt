@@ -114,7 +114,8 @@ fun RubReveal(item: ShopItem, engine: Engine, modelLoader: ModelLoader, onPlant:
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xE6081A15))
+        // The whole window frosts over: the jar stays behind the glass while the item is cleaned.
+        Modifier.fillMaxSize().pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.62f))
             // Modal: swallow every touch the mud and the button leave, so nothing behind reacts.
             .pointerInput(Unit) { awaitEachGesture { do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } },
         contentAlignment = Alignment.Center,

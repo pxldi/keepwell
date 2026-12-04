@@ -9,24 +9,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -59,86 +53,75 @@ sealed interface Draft {
  * One sheet for adding and editing habits and tasks. Saving is the only Moss action; deleting
  * needs a second tap, because it cannot be undone (what the habit earned stays either way).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorSheet(
+fun EditorContent(
     start: Draft,
     newId: () -> String,
     onSaveHabit: (Habit) -> Unit,
     onSaveTask: (Task) -> Unit,
     onDelete: (Draft) -> Unit,
-    onDismiss: () -> Unit,
 ) {
-    var draft by remember { mutableStateOf(start) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Glass.Ground,
-    ) {
-        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(Glass.Moss, Glass.Moss.copy(alpha = 0.35f))) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
-                    .padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            ) {
-                val d = draft
-                Text(
-                    when {
-                        d is Draft.HabitDraft && d.isNew -> "New habit"
-                        d is Draft.HabitDraft -> "Edit habit"
-                        d.isNew -> "New task"
-                        else -> "Edit task"
+    var draft by remember(start) { mutableStateOf(start) }
+    CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(Glass.Moss, Glass.Moss.copy(alpha = 0.35f))) {
+        Column(Modifier.fillMaxWidth()) {
+            val d = draft
+            Text(
+                when {
+                    d is Draft.HabitDraft && d.isNew -> "New habit"
+                    d is Draft.HabitDraft -> "Edit habit"
+                    d.isNew -> "New task"
+                    else -> "Edit task"
+                },
+                style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
+            )
+            if (d.isNew) {
+                Spacer(Modifier.height(16.dp))
+                Choices(
+                    options = listOf("Habit", "Task"),
+                    selected = if (d is Draft.HabitDraft) 0 else 1,
+                ) { i ->
+                    draft = if (i == 0) Draft.HabitDraft(Habit(newId(), nameOf(d)), true)
+                    else Draft.TaskDraft(Task(newId(), nameOf(d), listOf(Step(""))), true)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            when (d) {
+                is Draft.HabitDraft -> HabitFields(d.habit) { draft = d.copy(habit = it) }
+                is Draft.TaskDraft -> TaskFields(d.task) { draft = d.copy(task = it) }
+            }
+            Spacer(Modifier.height(28.dp))
+            val valid = when (d) {
+                is Draft.HabitDraft -> d.habit.name.isNotBlank()
+                is Draft.TaskDraft -> d.task.name.isNotBlank() && d.task.steps.any { it.text.isNotBlank() }
+            }
+            Box(
+                // Faded as a whole, fill included, so an unfinished draft does not look ready to save.
+                Modifier.fillMaxWidth().height(64.dp).alpha(if (valid) 1f else 0.4f).clip(RoundedCornerShape(32.dp)).background(Glass.Moss)
+                    .clickable(enabled = valid, role = Role.Button) {
+                        when (d) {
+                            is Draft.HabitDraft -> onSaveHabit(d.habit)
+                            is Draft.TaskDraft -> onSaveTask(d.task)
+                        }
                     },
-                    style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
-                )
-                if (d.isNew) {
-                    Spacer(Modifier.height(16.dp))
-                    Choices(
-                        options = listOf("Habit", "Task"),
-                        selected = if (d is Draft.HabitDraft) 0 else 1,
-                    ) { i ->
-                        draft = if (i == 0) Draft.HabitDraft(Habit(newId(), nameOf(d)), true)
-                        else Draft.TaskDraft(Task(newId(), nameOf(d), listOf(Step(""))), true)
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-                when (d) {
-                    is Draft.HabitDraft -> HabitFields(d.habit) { draft = d.copy(habit = it) }
-                    is Draft.TaskDraft -> TaskFields(d.task) { draft = d.copy(task = it) }
-                }
-                Spacer(Modifier.height(28.dp))
-                val valid = when (d) {
-                    is Draft.HabitDraft -> d.habit.name.isNotBlank()
-                    is Draft.TaskDraft -> d.task.name.isNotBlank() && d.task.steps.any { it.text.isNotBlank() }
-                }
+                contentAlignment = Alignment.Center,
+            ) {
+                val kind = if (d is Draft.HabitDraft) "habit" else "task"
+                Text(if (d.isNew) "Add $kind" else "Save $kind", style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss)
+            }
+            if (!d.isNew) {
+                var armed by remember(d is Draft.HabitDraft) { mutableStateOf(false) }
+                Spacer(Modifier.height(8.dp))
                 Box(
-                    Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(32.dp)).background(Glass.Moss)
-                        .alpha(if (valid) 1f else 0.45f)
-                        .clickable(enabled = valid, role = Role.Button) {
-                            when (d) {
-                                is Draft.HabitDraft -> onSaveHabit(d.habit)
-                                is Draft.TaskDraft -> onSaveTask(d.task)
-                            }
-                        },
+                    Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp))
+                        .clickable(role = Role.Button) { if (armed) onDelete(d) else armed = true },
                     contentAlignment = Alignment.Center,
                 ) {
                     val kind = if (d is Draft.HabitDraft) "habit" else "task"
-                    Text(if (d.isNew) "Add $kind" else "Save $kind", style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss)
-                }
-                if (!d.isNew) {
-                    var armed by remember(d is Draft.HabitDraft) { mutableStateOf(false) }
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp))
-                            .clickable(role = Role.Button) { if (armed) onDelete(d) else armed = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val kind = if (d is Draft.HabitDraft) "habit" else "task"
-                        Text(
-                            if (armed) "Tap again to delete. The dew it earned stays." else "Delete $kind",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (armed) Glass.Cap else Glass.Muted,
-                        )
-                    }
+                    Text(
+                        if (armed) "Tap again to delete. The dew it earned stays." else "Delete $kind",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (armed) Glass.Cap else Glass.Muted,
+                    )
                 }
             }
         }
@@ -257,8 +240,10 @@ private fun Choices(options: List<String>, selected: Int, onSelect: (Int) -> Uni
         options.forEachIndexed { i, label ->
             val on = i == selected
             Box(
+                // Plain fills, not panes: glass inside the glass sheet would sample the scene behind
+                // the sheet and read as a hole in it.
                 Modifier.weight(if (options.size > 2 && i == 0) 1.8f else 1f).height(48.dp).clip(RoundedCornerShape(24.dp))
-                    .background(if (on) Glass.Slate else Glass.Deep)
+                    .background(if (on) Glass.Slate.copy(alpha = 0.8f) else Glass.Pane.copy(alpha = 0.07f))
                     .clickable(role = Role.RadioButton, onClickLabel = label) { onSelect(i) },
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = MaterialTheme.typography.titleSmall, color = if (on) Glass.Ink else Glass.Muted) }
