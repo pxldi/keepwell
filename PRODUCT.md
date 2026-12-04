@@ -20,7 +20,7 @@ A habit tracker that also fights procrastination, wrapped in a village builder. 
 
 ## Positioning
 
-The paid apps in this niche (Monke: every feature behind a subscription, 3.0 on Play; Finch, Focus Friend and Forest: upsells and paid skins are the top complaint) lock the game behind a paywall. Keepwell is free, GPL-3.0, has no account and no tracking, and never takes back what the user built. It borrows from Clash of Clans (base building, deploy-and-watch battles) and Age of Empires (ages, a campaign of places to take) without their timers, gems or other players.
+The paid apps in this niche (Monke: every feature behind a subscription, 3.0 on Play; Finch, Focus Friend and Forest: upsells and paid skins are the top complaint) lock the game behind a paywall. Keepwell is free, GPL-3.0, has no account and no tracking, and never takes back what the user built. It borrows from Clash of Clans (base building, deploy-and-watch battles) and Age of Empires (ages, a campaign of places to take) with their build timers but without gems, paid speed-ups or other players. Focus is the only speed-up.
 
 ## Operating Context
 
