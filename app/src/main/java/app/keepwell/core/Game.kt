@@ -1,0 +1,347 @@
+@file:UseSerializers(DaySerializer::class, TimeSerializer::class)
+
+package app.keepwell.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
+
+/** How often a habit is due. The serial names are part of the save format: never rename them. */
+@Serializable
+sealed interface Schedule {
+    @Serializable
+    @SerialName("daily")
+    data object Daily : Schedule
+
+    @Serializable
+    @SerialName("per-week")
+    data class TimesPerWeek(val times: Int) : Schedule
+}
+
+@Serializable
+data class Habit(
+    val id: String,
+    val name: String,
+    val schedule: Schedule = Schedule.Daily,
+    /** The version that still counts on a bad day, e.g. "1 page". */
+    val smallestVersion: String? = null,
+    val doneOn: Set<LocalDate> = emptySet(),
+    /** The time of day to be reminded, or null for no reminder. */
+    val remindAt: LocalTime? = null,
+    /** What keeping it brings to the village. */
+    val yields: Res = Res.Food,
+)
+
+@Serializable
+data class Step(val text: String, val done: Boolean = false)
+
+/** A dreaded one-off task, split into steps so the first one is small enough to start. */
+@Serializable
+data class Task(val id: String, val name: String, val steps: List<Step>) {
+    val nextStep: Step? get() = steps.firstOrNull { !it.done }
+    val isDone: Boolean get() = steps.all { it.done }
+}
+
+data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
+    val finished: Boolean get() = minutesDone >= minutesPlanned
+}
+
+/**
+ * A running focus session. Times are epoch milliseconds and the session is saved, so it keeps
+ * counting while the phone sleeps or the app is killed, and pays out when the app next runs.
+ */
+@Serializable
+data class FocusSession(val minutes: Int, val startedAt: Long) {
+    val endsAt: Long get() = startedAt + minutes * 60_000L
+
+    fun secondsLeft(now: Long): Int = ((endsAt - now + 999) / 1000).coerceAtLeast(0).toInt()
+}
+
+@Serializable
+data class GameState(
+    val habits: List<Habit> = emptyList(),
+    val tasks: List<Task> = emptyList(),
+    val activeDays: Set<LocalDate> = emptySet(),
+    val focus: FocusSession? = null,
+    val store: Stock = Stock(),
+    val buildings: List<Building> = emptyList(),
+    /** Trained troops in the camps. Troops sent into an attack are spent and leave this count. */
+    val army: Map<Troop, Int> = emptyMap(),
+    val troopLevels: Map<Troop, Int> = emptyMap(),
+    /** Campaign targets that are yours. */
+    val taken: Set<String> = emptySet(),
+    /** Best stars per target. */
+    val stars: Map<String, Int> = emptyMap(),
+    /** The last day a defence was held; it pays once a day. */
+    val defendedOn: LocalDate? = null,
+    val banners: Int = 0,
+    val nextId: Int = 1,
+    /** Buildings and upgrades under way. */
+    val sites: List<Construction> = emptyList(),
+    /** When [sites] last moved on, in epoch milliseconds. */
+    val clock: Long = 0,
+)
+
+/**
+ * The habit and focus rules. Every function is pure so the numbers can be tuned and tested
+ * without a device. Principle from PRODUCT.md: nothing earned is ever taken away.
+ */
+object Rules {
+    const val HABIT_BASE = 10
+    const val MOMENTUM_CAP = 10
+    const val COMEBACK_BONUS = 5
+    /** Work for pressing "just 2 minutes". */
+    const val START_BONUS = 2
+    /** Work for a finished task step. */
+    const val STEP_REWARD = 5
+    const val FOCUS_FINISH_BONUS_PERCENT = 20
+
+    /** Days kept in the 14 days before [day]. A miss dents it by one; it never drops to zero at once. */
+    fun momentum(habit: Habit, day: LocalDate): Int =
+        (1..14).count { habit.doneOn.contains(day.minusDays(it.toLong())) }.coerceAtMost(MOMENTUM_CAP)
+
+    fun isDue(habit: Habit, day: LocalDate): Boolean = when (val s = habit.schedule) {
+        Schedule.Daily -> true
+        is Schedule.TimesPerWeek -> {
+            val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            habit.doneOn.count { !it.isBefore(monday) && !it.isAfter(day) } < s.times
+        }
+    }
+
+    /** A reminder only speaks for a habit still due that day, so a kept habit stays quiet. */
+    fun shouldRemind(habit: Habit, day: LocalDate): Boolean =
+        habit.remindAt != null && day !in habit.doneOn && isDue(habit, day)
+
+    /** The first moment after [now] that shows [at] on the clock; on a day that skips it, the system's shifted time. */
+    fun nextReminder(at: LocalTime, now: ZonedDateTime): ZonedDateTime {
+        val today = ZonedDateTime.of(now.toLocalDate(), at, now.zone)
+        return if (today.isAfter(now)) today else ZonedDateTime.of(now.toLocalDate().plusDays(1), at, now.zone)
+    }
+
+    /** How much of its resource a habit brings. The day after a miss pays extra: coming back is what counts. */
+    fun habitReward(habit: Habit, day: LocalDate): Int {
+        val missedYesterday = habit.schedule == Schedule.Daily &&
+            habit.doneOn.isNotEmpty() && !habit.doneOn.contains(day.minusDays(1))
+        return HABIT_BASE + momentum(habit, day) + if (missedYesterday) COMEBACK_BONUS else 0
+    }
+
+    /** Work from a session. Leaving early keeps half the minutes done; nothing is confiscated. */
+    fun focusReward(r: FocusResult): Int {
+        val minutes = r.minutesDone.coerceAtMost(r.minutesPlanned)
+        return if (r.finished) minutes + minutes * FOCUS_FINISH_BONUS_PERCENT / 100 else minutes / 2
+    }
+
+    /**
+     * What [f] has earned at [now]: null while it still runs. A session past its end counts as
+     * held even if the owner left after the end; [left] before the end pays the minutes done.
+     */
+    fun settleFocus(f: FocusSession, now: Long, left: Boolean): FocusResult? {
+        if (now >= f.endsAt) return FocusResult(f.minutes, f.minutes)
+        if (!left) return null
+        val done = ((now - f.startedAt) / 60_000L).toInt().coerceIn(0, f.minutes)
+        return FocusResult(done, f.minutes)
+    }
+}
+
+/** State transitions, one per player action. A function that cannot act returns the state unchanged or null. */
+object Actions {
+    /**
+     * The first action of a day makes it active: the village yields and tribute comes in.
+     */
+    fun markActive(s: GameState, day: LocalDate): GameState {
+        if (day in s.activeDays) return s
+        return s.copy(activeDays = s.activeDays + day, store = s.store + Village.dailyYield(s))
+    }
+
+    fun checkHabit(s: GameState, habitId: String, day: LocalDate): GameState {
+        val habit = s.habits.firstOrNull { it.id == habitId } ?: return s
+        if (day in habit.doneOn) return s
+        val reward = Stock.of(habit.yields, Rules.habitReward(habit, day))
+        val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
+        return markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
+    }
+
+    /** Pressing "just 2 minutes" pays before any work is done: starting is the hard part. */
+    fun startTask(s: GameState, day: LocalDate): GameState =
+        markActive(s, day).let { it.copy(store = it.store + Stock(work = Rules.START_BONUS)) }
+
+    fun completeStep(s: GameState, taskId: String, day: LocalDate): GameState {
+        val task = s.tasks.firstOrNull { it.id == taskId } ?: return s
+        val idx = task.steps.indexOfFirst { !it.done }
+        if (idx < 0) return s
+        val steps = task.steps.mapIndexed { i, st -> if (i == idx) st.copy(done = true) else st }
+        val tasks = s.tasks.map { if (it.id == taskId) it.copy(steps = steps) else it }
+        return markActive(s, day).let { it.copy(store = it.store + Stock(work = Rules.STEP_REWARD), tasks = tasks) }
+    }
+
+    /** A second start while one runs is ignored, so a double tap cannot reset the clock. */
+    fun startFocus(s: GameState, minutes: Int, now: Long): GameState =
+        if (s.focus != null || minutes <= 0) s else s.copy(focus = FocusSession(minutes, now))
+
+    /** Focus minutes become work. */
+    fun finishFocus(s: GameState, result: FocusResult, day: LocalDate): GameState {
+        val next = s.copy(focus = null, store = s.store + Stock(work = Rules.focusReward(result)))
+        return if (result.minutesDone > 0) markActive(next, day) else next
+    }
+
+    // The village.
+
+    /** Pays for a new building and puts the builders on it. [now] is epoch milliseconds. */
+    fun build(s: GameState, kind: Kind, x: Int, z: Int, now: Long): GameState? {
+        val cost = kind.levels[0].cost
+        if (Village.blockedBuild(s, kind) != null || !s.store.covers(cost) || !Village.fits(s, kind.size, x, z)) return null
+        val site = Construction(s.nextId, kind, 1, x, z, kind.levels[0].minutes * 60_000L)
+        return begin(s.copy(store = s.store - cost, nextId = s.nextId + 1), site, now)
+    }
+
+    fun upgrade(s: GameState, id: Int, now: Long): GameState? {
+        val b = s.buildings.firstOrNull { it.id == id } ?: return null
+        if (Village.blockedUpgrade(s, b) != null) return null
+        val cost = b.kind.levels[b.level].cost
+        if (!s.store.covers(cost)) return null
+        val site = Construction(b.id, b.kind, b.level + 1, b.x, b.z, b.kind.levels[b.level].minutes * 60_000L, upgrade = true)
+        return begin(s.copy(store = s.store - cost), site, now)
+    }
+
+    private fun begin(s: GameState, site: Construction, now: Long): GameState {
+        // Bring the others up to now first, so the new site does not count time that passed before it.
+        val moved = advance(s, now)
+        return if (site.left <= 0) complete(moved, site) else moved.copy(sites = moved.sites + site, clock = now)
+    }
+
+    /**
+     * Moves every site on to [now]. Builders work in real time, and [Village.FOCUS_BUILD_SPEED]
+     * times faster for the part of the time a focus session ran. Finished sites become buildings.
+     */
+    fun advance(s: GameState, now: Long): GameState {
+        if (s.sites.isEmpty() || now <= s.clock) return s
+        val f = s.focus
+        val focused = if (f == null) 0L else (minOf(now, f.endsAt) - maxOf(s.clock, f.startedAt)).coerceAtLeast(0L)
+        val work = (now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1)
+        val (done, going) = s.sites.map { it.copy(left = it.left - work) }.partition { it.left <= 0 }
+        var next = s.copy(sites = going, clock = now)
+        for (c in done) next = complete(next, c)
+        return next
+    }
+
+    private fun complete(s: GameState, c: Construction): GameState =
+        if (c.upgrade) s.copy(buildings = s.buildings.map { if (it.id == c.id) it.copy(level = c.level) else it })
+        else s.copy(buildings = s.buildings + Building(c.id, c.kind, c.level, c.x, c.z))
+
+    /** Finishes every site at once. Debug builds use it to jump ahead. */
+    fun finishAll(s: GameState, now: Long): GameState {
+        var next = s.copy(sites = emptyList(), clock = now)
+        for (c in s.sites) next = complete(next, c)
+        return next
+    }
+
+    /** Milliseconds until [c] is done if nobody focuses, or if a session runs the whole time. */
+    fun timeLeft(c: Construction, focusing: Boolean): Long = if (focusing) (c.left + Village.FOCUS_BUILD_SPEED - 1) / Village.FOCUS_BUILD_SPEED else c.left
+
+    /** Moves a building, or the site of a new one. An upgrade under way moves with its building. */
+    fun move(s: GameState, id: Int, x: Int, z: Int): GameState? {
+        val size = s.buildings.firstOrNull { it.id == id }?.kind?.size ?: s.sites.firstOrNull { it.id == id }?.kind?.size ?: return null
+        if (!Village.fits(s, size, x, z, except = id)) return null
+        return s.copy(
+            buildings = s.buildings.map { if (it.id == id) it.copy(x = x, z = z) else it },
+            sites = s.sites.map { if (it.id == id) it.copy(x = x, z = z) else it },
+        )
+    }
+
+    /** Why [t] cannot be trained now, or null. */
+    fun blockedTrain(s: GameState, t: Troop): String? = when {
+        Village.level(s, Kind.Barracks) < t.barracks ->
+            if (t.barracks == 1) "Build a barracks first" else "Needs barracks level ${t.barracks}"
+        Village.used(s) + t.space > Village.space(s) -> "No room. Build or upgrade a house"
+        !s.store.covers(t.cost) -> "Not enough ${t.cost.parts.first { (r, n) -> s.store[r] < n }.first.label}"
+        else -> null
+    }
+
+    fun train(s: GameState, t: Troop): GameState? {
+        if (blockedTrain(s, t) != null) return null
+        return s.copy(store = s.store - t.cost, army = s.army + (t to (s.army[t] ?: 0) + 1))
+    }
+
+    fun blockedResearch(s: GameState, t: Troop): String? {
+        val now = Village.troopLevel(s, t)
+        return when {
+            now >= Village.LEVEL_MULT.size -> "Highest level"
+            Village.level(s, Kind.Forge) < now -> if (now == 1) "Build a forge first" else "Needs forge level $now"
+            !s.store.covers(Village.RESEARCH[now - 1]) -> "Needs ${Village.RESEARCH[now - 1].describe()}"
+            else -> null
+        }
+    }
+
+    fun research(s: GameState, t: Troop): GameState? {
+        if (blockedResearch(s, t) != null) return null
+        val now = Village.troopLevel(s, t)
+        return s.copy(store = s.store - Village.RESEARCH[now - 1], troopLevels = s.troopLevels + (t to now + 1))
+    }
+
+    /** After an attack: spoils, stars, the target taken, and every troop sent in gone from the camps. */
+    fun settleRaid(s: GameState, targetId: String, r: BattleResult): GameState {
+        val t = Campaign.target(targetId) ?: return s
+        val spoils = Campaign.spoils(s, t, r)
+        val best = maxOf(s.stars[targetId] ?: 0, r.stars)
+        val army = Troop.entries.associateWith { ((s.army[it] ?: 0) - (r.spent[it] ?: 0)).coerceAtLeast(0) }.filterValues { it > 0 }
+        return s.copy(
+            store = s.store + spoils,
+            stars = s.stars + (targetId to best),
+            taken = if (r.stars > 0 && !t.repeatable) s.taken + targetId else s.taken,
+            army = army,
+        )
+    }
+
+    /** A held defence pays once a day. Nothing breaks and no troop is spent, win or lose. */
+    fun settleDefence(s: GameState, day: LocalDate, held: Boolean): GameState {
+        if (!held || s.defendedOn == day) return s
+        return s.copy(store = s.store + Campaign.defenceReward(Village.age(s)), defendedOn = day, banners = s.banners + 1)
+    }
+
+    // Editing. None of these touch the village: a deleted habit keeps everything it already earned.
+
+    fun saveHabit(s: GameState, habit: Habit): GameState {
+        val old = s.habits.firstOrNull { it.id == habit.id }
+            ?: return s.copy(habits = s.habits + habit.copy(name = habit.name.trim()))
+        // The editor never carries history: the days already done stay with the habit.
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn)
+        return s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it })
+    }
+
+    fun deleteHabit(s: GameState, id: String): GameState = s.copy(habits = s.habits.filterNot { it.id == id })
+
+    /** Blank steps are dropped; a task needs a name and at least one step. */
+    fun saveTask(s: GameState, task: Task): GameState {
+        val clean = task.copy(name = task.name.trim(), steps = task.steps.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() })
+        if (clean.name.isEmpty() || clean.steps.isEmpty()) return s
+        return if (s.tasks.any { it.id == task.id }) s.copy(tasks = s.tasks.map { if (it.id == task.id) clean else it })
+        else s.copy(tasks = s.tasks + clean)
+    }
+
+    fun deleteTask(s: GameState, id: String): GameState = s.copy(tasks = s.tasks.filterNot { it.id == id })
+
+    /** The now-task is the first unfinished one; pinning moves a task to the front. */
+    fun pinTask(s: GameState, id: String): GameState {
+        val task = s.tasks.firstOrNull { it.id == id } ?: return s
+        return s.copy(tasks = listOf(task) + s.tasks.filterNot { it.id == id })
+    }
+}
+
+/** Where a new village starts. */
+object Start {
+    /** A fresh install: the hall, a little stock and four wardens, so the first build and the first attack are open. */
+    fun village(): GameState {
+        val hallX = (Village.SIZE - 3) / 2
+        return GameState(
+            buildings = listOf(Building(1, Kind.Hall, 1, hallX, hallX)),
+            store = Stock(food = 80, timber = 120, stone = 40, work = 40),
+            army = mapOf(Troop.Warden to 4),
+            nextId = 2,
+        )
+    }
+}

@@ -8,12 +8,12 @@ plugins {
 }
 
 android {
-    namespace = "app.wardian"
+    namespace = "app.keepwell"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "app.wardian"
+        applicationId = "app.keepwell"
         // 29 keeps older phones in; shader effects switch on from 33 (RuntimeShader).
         // SceneView ships Java 21 bytecode, hence the JVM 21 target below.
         minSdk = 33

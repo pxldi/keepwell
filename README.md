@@ -1,49 +1,48 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="Wardian icon: a Victorian glass plant case with a fern inside"></p>
+<p align="center"><img src="docs/icon.png" width="128" alt="Keepwell icon: a pixel-art stone keep with blue towers"></p>
 
-<h1 align="center">Wardian</h1>
+<h1 align="center">Keepwell</h1>
 
-<p align="center">A habit game for Android where your days keep a glass world alive.</p>
+<p align="center">A habit game for Android where your days build a village and your village goes to war.</p>
 
 <p align="center">
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/pxldi/wardian"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/pxldi/keepwell"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54"></a>
 </p>
 
-In 1829 the London doctor Nathaniel Bagshaw Ward sealed a moth chrysalis in a glass jar of damp soil. A fern sprouted in it and kept growing for years with no one tending it. The sealed glass cases that grew out of his find, Wardian cases, carried living plants across oceans.
-
-Wardian gives you one of those cases. Keeping habits, starting the task you have been avoiding and holding a focus session all earn **dew**. You spend dew on ferns, stones, mushrooms and small creatures and place them inside the glass. Over weeks one jar becomes a glasshouse: a vessel for each area of your life, joined by glass tubes.
+Keepwell turns habits, task steps and focus sessions into the resources of a small village. You build farms, houses, a library and towers, train troops and lead them against the bandits, forts and towns on the campaign map. The hall's level is your age: a hamlet becomes a town and the town becomes a keep.
 
 <p align="center">
-<img src="docs/screenshots/vessel.png" width="200" alt="The jar, fogged over, with habit stakes below">
-<img src="docs/screenshots/clear.png" width="200" alt="The jar after wiping the fog, timer running">
-<img src="docs/screenshots/rub.png" width="200" alt="A new item caked in mud, half rubbed clean">
-<img src="docs/screenshots/glasshouse.png" width="200" alt="Three vessels joined by tubes">
+<img src="docs/screenshots/village.png" width="200" alt="A village in the Keep age, with the hall, houses, farms and a forge">
+<img src="docs/screenshots/battle.png" width="200" alt="Troops attacking the hill fort">
+<img src="docs/screenshots/army.png" width="200" alt="The army on parade with training and forge research">
+<img src="docs/screenshots/campaign.png" width="200" alt="The campaign map with roads, a river and fog over places not yet reached">
 </p>
 
 ## How it plays
 
-- **Wipe the fog to start.** Each morning the glass is fogged. One stroke of your finger wipes it and starts a 2-minute timer on your next step. Starting pays before any work is done.
-- **Habits are plant stakes.** Tick one and it sinks into the soil. Every habit can carry a smallest version ("1 page") that still counts on a bad day.
-- **Tasks come in steps.** The big button shows only the next step ("Open the envelope", not "Do taxes").
-- **Focus with the lid on.** Close the lid and condensation builds while you work. A notification counts down, and locking the phone is fine. Switching to another app ends the session early: it pays half and your companions curl up until you come back.
-- **Rub it clean.** Anything you buy arrives caked in peat. Rub the mud off with your thumb, then plant it.
-- **Things grow by days you show up.** Dew can't buy growth.
-- **A cocoon every seven days.** Each seven days you show up leave a cocoon in the jar. Hold it and rub it warm until it splits: an isopod, a snail, a newt or, rarely, a firefly swarm. A second one of a kind comes in a new colour.
+- **Habits bring in resources.** Each habit brings in food, timber, stone or lore when you tick it. Every habit can carry a smallest version ("1 page") that still counts on a bad day.
+- **Focus pays your builders.** Each minute of a focus session is one work, and finishing adds 20%. Every building needs work. Building takes real time, from 5 minutes for a farm to 12 hours for the Wonder, and builders work 5 times faster while a session runs. Locking the phone is fine; switching to another app ends the session early at half the work.
+- **Starting pays.** The big button shows only the next step of your current task ("Open the envelope", not "Do taxes"). Pressing "just 2 minutes" pays work before you have done anything.
+- **Buildings yield on days you show up.** Farms, lumber camps, quarries and the library pay out on every active day.
+- **War is yours to start.** The campaign map has seven places, from a wolf den to the old capital. You pick a target, drop your troops on the field and watch them fight. Iron and relics only come from war, and a place you take sends tribute every active day.
+- **Defend when you like.** Raiders come in three waves for your hall. Your troops and towers hold it. Whatever they break is repaired the moment the fight ends, win or lose.
 
-Nothing ever takes away what you built. A missed day lowers your momentum by one point, and the first habit after a miss pays a comeback bonus.
+Your village is never lost: a defence repairs everything. Troops you send into an attack are spent, win or lose, and the ones you keep back stay in camp. A missed day lowers your momentum by one point, and the first habit after a miss pays a comeback bonus.
 
 ## What it is not
 
-No account, no ads, no tracking, no subscription and no paywall. Everything runs on your phone. Wardian doesn't block other apps, because that needs Accessibility access.
+No account, no ads, no tracking, no subscription and no paywall. Everything runs on your phone. There are no other players and no raids you did not start.
 
 ## Status
 
-Wardian is an early prototype. It has one 3D jar you can turn, the fog wipe, habit stakes, the shop with the rub-clean reveal, focus sessions, cocoons that hatch into companions, and a glasshouse view with three vessels. Progress is saved on the phone. The New stake adds a habit or a task with steps, and a long press on a stake edits or deletes it. A habit can remind you at a time of day, only on days it is still open. [PLAN.md](PLAN.md) has the game design, the visual identity and the roadmap.
+Keepwell is a first playable version. It has the village with three ages and eleven kinds of buildings, three kinds of troops with forge research, seven campaign targets, village defence, habits, tasks with steps, reminders and focus sessions. Progress is saved on the phone. The models are simple shapes made by a script, and a proper art pass is planned. [PLAN.md](PLAN.md) has the game design and the roadmap.
+
+Keepwell grew out of an earlier prototype called Wardian. Its saves do not carry over.
 
 ## Install
 
-The Obtainium badge above adds this repository to [Obtainium](https://obtainium.imranr.dev), which installs each GitHub release and keeps it updated. You can also download the `.apk` from [Releases](https://github.com/pxldi/wardian/releases). The first release is [v0.1.0](https://github.com/pxldi/wardian/releases/tag/v0.1.0).
+The Obtainium badge above adds this repository to [Obtainium](https://obtainium.imranr.dev), which installs each GitHub release and keeps it updated. You can also download the `.apk` from [Releases](https://github.com/pxldi/keepwell/releases).
 
-Wardian needs Android 13 or newer and OpenGL ES 3.0. Release builds contain only the arm64 native libraries.
+Keepwell needs Android 13 or newer and OpenGL ES 3.0. Release builds contain only the arm64 native libraries.
 
 ## Build
 
@@ -63,9 +62,17 @@ The 3D models in `app/src/main/assets/models/` are generated by `tools/make_mode
 python3 tools/make_models.py app/src/main/assets/models
 ```
 
+The launcher icon is rendered from the Keep-age hall with Blender:
+
+```bash
+blender -b -P tools/icon/keepwell_icon.py -- icon.png 432
+```
+
+Debug builds have shortcuts behind a long press on the age title: more resources, an extra active day, and a jump to the Town or Keep age.
+
 ## Stack
 
-Kotlin, Jetpack Compose and Material 3. 3D runs on [SceneView](https://github.com/SceneView/sceneview-android) over Google's [Filament](https://github.com/google/filament), with glTF models. The game rules are plain Kotlin in `app/src/main/java/app/wardian/core/` with unit tests.
+Kotlin, Jetpack Compose and Material 3. 3D runs on [SceneView](https://github.com/SceneView/sceneview-android) over Google's [Filament](https://github.com/google/filament), with an orthographic camera at a fixed isometric angle and a pixel shader over the scene. The game rules, the battle simulation and the campaign are plain Kotlin in `app/src/main/java/app/keepwell/core/` with unit tests. A scripted playthrough in the tests checks that a plain player reaches every age and takes every target.
 
 ## Contributing
 

@@ -1,0 +1,356 @@
+package app.keepwell.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.keepwell.core.Actions
+import app.keepwell.core.Building
+import app.keepwell.core.Construction
+import app.keepwell.core.Campaign
+import app.keepwell.core.GameState
+import app.keepwell.core.IsoView
+import app.keepwell.core.Kind
+import app.keepwell.core.Res
+import app.keepwell.core.Village
+import app.keepwell.core.describe
+import com.google.android.filament.Engine
+import io.github.sceneview.loaders.ModelLoader
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** Which sheet is open. The sheets are drawn at the app's top level, over the nav bar. */
+class Overlays {
+    var editing by mutableStateOf<Draft?>(null)
+    var building by mutableStateOf(false)
+}
+
+@Composable
+fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, overlays: Overlays) {
+    val s = vm.state
+    // The village sits in the open band between the header and the stakes, so the camera looks a
+    // little past the middle of the plot, towards the near corner.
+    val cam = rememberIsoCam(centre = 10.5f, half = 10f)
+    Box(Modifier.fillMaxSize()) {
+        World {
+            VillageScene(
+                engine, modelLoader, s, Modifier.fillMaxSize(), cam,
+                placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
+                onTap = { x, z, g ->
+                    if (vm.placing != null) vm.aim(x, z)
+                    else vm.selected = pickAt(s, g)
+                },
+            )
+        }
+        Scrims()
+        Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
+            Header(vm)
+            Spacer(Modifier.weight(1f))
+            if (vm.placing != null) PlacementBar(vm)
+            else {
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Build", GlyphKind.Hammer, Modifier.weight(1f), solid = false) { overlays.building = true }
+                    val paid = s.defendedOn == vm.today
+                    Pill(if (paid) "Defend again" else "Defend", GlyphKind.Shield, Modifier.weight(1f), solid = false, onClick = vm::defend)
+                }
+                Spacer(Modifier.height(10.dp))
+                Stakes(vm, onEdit = { overlays.editing = it })
+                Spacer(Modifier.height(10.dp))
+                StartPill(vm, onAddTask = { overlays.editing = newTaskDraft(vm) })
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+/** Shade over the top and bottom of a full-bleed scene, so text and glass stay readable on grass. */
+@Composable
+fun Scrims(top: androidx.compose.ui.unit.Dp = 200.dp, bottom: androidx.compose.ui.unit.Dp = 300.dp) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height(top).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Glass.Deep.copy(alpha = 0.85f), Color.Transparent))))
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottom)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Glass.Deep.copy(alpha = 0.8f)))),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Header(vm: GameViewModel) {
+    val s = vm.state
+    val age = Village.age(s)
+    var tools by androidx.compose.runtime.remember { mutableStateOf(false) }
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.Bottom) {
+            Text(
+                "${Village.ageName(age)} age",
+                style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
+                // Debug builds hide shortcuts behind a long press on the title.
+                modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { if (vm.debug) tools = !tools }),
+            )
+            Spacer(Modifier.weight(1f))
+            Text(dateLine(vm.today), style = MaterialTheme.typography.bodyMedium, color = Glass.Muted, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        ResourceBar(s.store)
+        if (tools) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((label, act) in listOf("+ all" to vm::debugGrant, "+ day" to vm::debugAddDay, "Age II" to { vm.debugJump(2) }, "Age III" to { vm.debugJump(3) })) {
+                    Box(
+                        Modifier.weight(1f).height(36.dp).pane(RoundedCornerShape(18.dp)).clickable(onClick = act),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, style = MaterialTheme.typography.labelMedium, color = Glass.Ink) }
+                }
+            }
+        }
+    }
+}
+
+fun dateLine(d: LocalDate) =
+    "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}"
+
+/** A rounded action. [solid] is the screen's one primary action, in moss. */
+@Composable
+fun Pill(text: String, glyph: GlyphKind?, modifier: Modifier = Modifier, solid: Boolean = true, enabled: Boolean = true, sub: String? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    Row(
+        // Faded as a whole, fill included, so a disabled action does not look ready.
+        modifier.heightIn(min = 52.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .then(if (solid) Modifier.clip(shape).background(Glass.Moss) else Modifier.pane(shape))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        val fg = if (solid) Glass.OnMoss else Glass.Ink
+        if (glyph != null) {
+            Glyph(glyph, if (solid) fg else Glass.Moss, size = 20.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Column {
+            Text(text, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.75f), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun PlacementBar(vm: GameViewModel) {
+    val p = vm.placing ?: return
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
+        Text(if (p.moving != null) "Move the ${p.kind.label.lowercase()}" else "Place the ${p.kind.label.lowercase()}", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+        Text(
+            if (vm.placeFits) "Tap the ground to move it. Drag to look around." else "Something is in the way. Tap a free spot.",
+            style = MaterialTheme.typography.bodyMedium, color = if (vm.placeFits) Glass.Muted else Glass.Cap,
+        )
+        if (p.moving == null) {
+            Spacer(Modifier.height(8.dp))
+            CostLine(p.kind.levels[0].cost, vm.state.store)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Cancel", null, Modifier.weight(1f), solid = false) { vm.placing = null }
+            Pill(if (p.moving != null) "Move here" else "Build here", GlyphKind.Check, Modifier.weight(1f), enabled = vm.placeFits, onClick = vm::confirmPlace)
+        }
+    }
+}
+
+/** The list of everything that can be built, with what each costs and why it may not be possible yet. */
+@Composable
+fun BuildSheet(vm: GameViewModel, onClose: () -> Unit) {
+    val s = vm.state
+    Text("Build", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text("Work comes from focus sessions and finished steps. Everything else comes from habits, your buildings and war.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "${Village.buildersFree(s)} of ${Village.builders(s)} builders free. They work ${Village.FOCUS_BUILD_SPEED}× faster while you focus.",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
+    )
+    Spacer(Modifier.height(12.dp))
+    Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+        val kinds = Kind.entries.filter { it != Kind.Hall }.sortedBy { if (Village.blockedBuild(s, it) == null) 0 else 1 }
+        for (k in kinds) {
+            val blocked = Village.blockedBuild(s, k)
+            val cost = k.levels[0].cost
+            val affordable = s.store.covers(cost)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Build ${k.label}") { onClose(); vm.beginBuild(k) }
+                    .padding(vertical = 12.dp, horizontal = 6.dp)
+                    .alpha(if (blocked == null) 1f else 0.55f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(k.label, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+                        Spacer(Modifier.width(8.dp))
+                        Text("${Village.count(s, k)} of ${Village.maxCount(s, k)}", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
+                    }
+                    Text(blocked ?: k.blurb, style = MaterialTheme.typography.bodySmall, color = if (blocked != null) Glass.Label else Glass.Muted)
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CostLine(cost, s.store)
+                        Spacer(Modifier.width(10.dp))
+                        Text(buildTime(k.levels[0].minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
+                    }
+                }
+                if (blocked == null && affordable) {
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Glass.Moss), contentAlignment = Alignment.Center) {
+                        Glyph(GlyphKind.Plus, Glass.OnMoss, size = 18.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The card for one building: what it does now, what the next level costs, and moving it. */
+@Composable
+fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit) {
+    val s = vm.state
+    Text(b.kind.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text(
+        if (b.kind == Kind.Hall) "${Village.ageName(b.level)} age" else "Level ${b.level}",
+        style = MaterialTheme.typography.titleSmall, color = Glass.Moss,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(b.kind.blurb, style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
+    effect(s, b)?.let {
+        Spacer(Modifier.height(10.dp))
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
+    }
+    Spacer(Modifier.height(16.dp))
+    val site = s.sites.firstOrNull { it.upgrade && it.id == b.id }
+    val blocked = Village.blockedUpgrade(s, b)
+    if (site != null) {
+        Text(
+            if (b.kind == Kind.Hall) "Building the ${Village.ageName(site.level)} age" else "Building level ${site.level}",
+            style = MaterialTheme.typography.titleSmall, color = Glass.Ink,
+        )
+        Spacer(Modifier.height(8.dp))
+        Progress(vm, site)
+        Spacer(Modifier.height(14.dp))
+    } else if (b.level < b.kind.levels.size) {
+        val next = b.kind.levels[b.level]
+        Text(
+            if (b.kind == Kind.Hall) "Next: the ${Village.ageName(b.level + 1)} age" else "Level ${b.level + 1}",
+            style = MaterialTheme.typography.titleSmall, color = Glass.Ink,
+        )
+        nextEffect(b)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Muted) }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CostLine(next.cost, s.store)
+            Spacer(Modifier.width(10.dp))
+            Text(buildTime(next.minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
+        }
+        if (blocked != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(blocked, style = MaterialTheme.typography.bodySmall, color = Glass.Label)
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(b.id) }
+        if (b.level < b.kind.levels.size && site == null) {
+            val ok = blocked == null && s.store.covers(b.kind.levels[b.level].cost)
+            Pill("Upgrade", GlyphKind.Up, Modifier.weight(1f), enabled = ok) { vm.upgrade(b.id); onClose() }
+        }
+    }
+}
+
+/** The card for a building that is not finished yet. */
+@Composable
+fun ColumnScope.SiteCard(vm: GameViewModel, c: Construction, onFocus: () -> Unit) {
+    Text(c.kind.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text("Being built", style = MaterialTheme.typography.titleSmall, color = Glass.Moss)
+    Spacer(Modifier.height(6.dp))
+    Text(c.kind.blurb, style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
+    Spacer(Modifier.height(14.dp))
+    Progress(vm, c)
+    Spacer(Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(c.id) }
+        if (vm.state.focus == null) Pill("Focus", GlyphKind.Focus, Modifier.weight(1f), onClick = onFocus)
+    }
+}
+
+/** A wide bar and the time left, now and if the owner focuses. */
+@Composable
+private fun Progress(vm: GameViewModel, c: Construction) {
+    val focusing = vm.state.focus != null
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.4f))) {
+        Box(Modifier.fillMaxWidth(c.progress).height(8.dp).background(Glass.Moss))
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        if (focusing) "${shortTime(Actions.timeLeft(c, true))} left while your session runs"
+        else "${shortTime(c.left)} left, or ${shortTime(Actions.timeLeft(c, true))} if you focus the whole time",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
+    )
+    Text(
+        "Builders work ${Village.FOCUS_BUILD_SPEED}× faster during a focus session.",
+        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    )
+}
+
+/** "Builds in 45 min". */
+private fun buildTime(minutes: Int) = if (minutes <= 0) "Ready at once" else "Builds in ${shortTime(minutes * 60_000L)}"
+
+private fun effect(s: GameState, b: Building): String? {
+    val l = b.spec
+    return when {
+        !l.yields.isEmpty -> "Brings ${l.yields.describe()} on every day you show up."
+        l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
+        l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
+        b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
+        b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
+        b.kind == Kind.Barracks -> if (b.level >= 2) "Trains wardens, archers and riders." else "Trains wardens and archers."
+        else -> null
+    }
+}
+
+private fun nextEffect(b: Building): String? {
+    val n = b.kind.levels[b.level]
+    return when {
+        !n.yields.isEmpty -> "Brings ${n.yields.describe()} a day"
+        n.space > 0 -> "Room for ${n.space} troops"
+        n.damage > 0 -> "${n.damage} damage a shot"
+        b.kind == Kind.Hall -> "Needs ${n.activeDays} active days"
+        else -> null
+    }
+}
