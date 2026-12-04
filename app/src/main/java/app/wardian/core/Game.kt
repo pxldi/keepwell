@@ -1,4 +1,4 @@
-@file:UseSerializers(DaySerializer::class)
+@file:UseSerializers(DaySerializer::class, TimeSerializer::class)
 
 package app.wardian.core
 
@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 
 /** How often a habit is due. The serial names are part of the save format: never rename them. */
@@ -29,6 +31,8 @@ data class Habit(
     /** The version that still counts on a bad day, e.g. "1 page". */
     val smallestVersion: String? = null,
     val doneOn: Set<LocalDate> = emptySet(),
+    /** The time of day to be reminded, or null for no reminder. */
+    val remindAt: LocalTime? = null,
 )
 
 @Serializable
@@ -103,6 +107,16 @@ object Rules {
             val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             habit.doneOn.count { !it.isBefore(monday) && !it.isAfter(day) } < s.times
         }
+    }
+
+    /** A reminder only speaks for a habit still due that day, so a kept habit stays quiet. */
+    fun shouldRemind(habit: Habit, day: LocalDate): Boolean =
+        habit.remindAt != null && day !in habit.doneOn && isDue(habit, day)
+
+    /** The first moment after [now] that shows [at] on the clock; on a day that skips it, the system's shifted time. */
+    fun nextReminder(at: LocalTime, now: ZonedDateTime): ZonedDateTime {
+        val today = ZonedDateTime.of(now.toLocalDate(), at, now.zone)
+        return if (today.isAfter(now)) today else ZonedDateTime.of(now.toLocalDate().plusDays(1), at, now.zone)
     }
 
     /** The day after a miss pays extra: showing up again is the behaviour worth rewarding most. */

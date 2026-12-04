@@ -22,6 +22,7 @@ import app.wardian.core.Step
 import app.wardian.core.Task
 import app.wardian.data.StateStore
 import app.wardian.focus.Focus
+import app.wardian.remind.Reminders
 import java.time.Instant
 import java.time.ZoneId
 import java.time.LocalDate
@@ -71,6 +72,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             state = withContext(Dispatchers.IO) { store.load() } ?: firstRun(today)
             loaded = true
+            // Sets every alarm on each launch, which also covers a fresh install or an update.
+            withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
             for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
         }
@@ -78,6 +81,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Every change goes through here so none is left unsaved. */
     private fun update(next: GameState) {
+        if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
         state = next
         saves.trySend(next)
     }
@@ -111,6 +115,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (today in habit.doneOn) return
         val reward = Rules.habitReward(habit, today)
         update(Actions.checkHabit(state, id, today))
+        Reminders.dismiss(app, id)
         message = "${habit.name}: +$reward dew"
     }
 

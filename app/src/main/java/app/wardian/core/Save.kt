@@ -8,12 +8,20 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Days are stored as ISO dates ("2026-12-04"), readable in the file and stable across zones. */
 object DaySerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("Day", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
     override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
+}
+
+/** Times of day are stored as "08:30". */
+object TimeSerializer : KSerializer<LocalTime> {
+    override val descriptor = PrimitiveSerialDescriptor("Time", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalTime) = encoder.encodeString("%02d:%02d".format(value.hour, value.minute))
+    override fun deserialize(decoder: Decoder): LocalTime = LocalTime.parse(decoder.decodeString())
 }
 
 /**
