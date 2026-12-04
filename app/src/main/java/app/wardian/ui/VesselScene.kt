@@ -9,9 +9,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import app.wardian.core.Critter
 import app.wardian.core.Growth
 import app.wardian.core.Mood
 import app.wardian.core.Placed
+import app.wardian.core.Rules
 import com.google.android.filament.Engine
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
@@ -55,6 +57,8 @@ fun VesselScene(
     world: List<Placed>,
     mood: Mood,
     modifier: Modifier = Modifier,
+    critters: List<Critter> = emptyList(),
+    cocoon: Boolean = false,
 ) {
     SceneView(
         modifier = modifier,
@@ -93,43 +97,125 @@ fun VesselScene(
                 }
             }
         }
-        Isopod(modelLoader, world, mood)
+        // The jar has room for eight; the latest ones show.
+        critters.takeLast(8).forEachIndexed { i, c ->
+            key(i, c) { CritterNode(modelLoader, c, i, world, mood, cocoon) }
+        }
+        if (cocoon) CocoonNode(modelLoader)
     }
 }
 
-/** The companion wanders between gaps in the moss, then rests; a curled isopod stays put. */
+/** The model file for a companion; variant 0 is the plain name, so the first isopod kept its file. */
+fun critterModel(c: Critter): String {
+    val colours = Rules.species(c.species)?.colours?.size ?: 1
+    val v = c.variant % colours
+    return if (v == 0) "models/${c.species}.glb" else "models/${c.species}_$v.glb"
+}
+
+/** How a species moves: rest between walks, walk time, stride, and the size it is drawn at. */
+private class Gait(val rest: LongRange, val walkMs: Int, val stride: Float, val scale: Float, val hover: Float = 0f)
+
+private val Gaits = mapOf(
+    "isopod" to Gait(3500L..7000L, 2600, 0.33f, 1.15f),
+    "snail" to Gait(7000L..13000L, 9000, 0.14f, 1.0f),
+    "newt" to Gait(4000L..9000L, 1400, 0.3f, 1.0f),
+    // The swarm drifts above the moss and hardly rests.
+    "firefly" to Gait(400L..1500L, 4200, 0.3f, 1.3f, hover = 0.3f),
+)
+
+/** Where the cocoon rests: the top of the mound, which no slot uses. */
+private const val COCOON_X = 0f
+private const val COCOON_Z = 0f
+
+/**
+ * One companion. It wanders between gaps in the moss, then rests. When the owner left focus early
+ * it curls up and stays put: the isopod rolls into a ball, the snail pulls into its shell, the
+ * newt flattens and the swarm settles low.
+ */
 @Composable
-private fun io.github.sceneview.SceneScope.Isopod(modelLoader: ModelLoader, world: List<Placed>, mood: Mood) {
-    val x = remember { Animatable(0.02f) }
-    val z = remember { Animatable(0.02f) }
-    val heading = remember { Animatable(0f) }
+private fun io.github.sceneview.SceneScope.CritterNode(
+    modelLoader: ModelLoader,
+    critter: Critter,
+    index: Int,
+    world: List<Placed>,
+    mood: Mood,
+    cocoon: Boolean,
+) {
+    val gait = Gaits[critter.species] ?: return
+    // Companions start spread round the mound, so a new one does not land inside another.
+    val start = index * 2.4f
+    val x = remember { Animatable(0.14f * kotlin.math.cos(start)) }
+    val z = remember { Animatable(0.14f * kotlin.math.sin(start)) }
+    val heading = remember { Animatable(Math.toDegrees(start.toDouble()).toFloat()) }
     val curl = remember { Animatable(if (mood == Mood.Curled) 1f else 0f) }
-    LaunchedEffect(mood) {
+    LaunchedEffect(mood, cocoon) {
         curl.animateTo(if (mood == Mood.Curled) 1f else 0f, tween(700))
         if (mood == Mood.Curled) return@LaunchedEffect
         while (true) {
-            delay(Random.nextLong(3500, 7000))
+            delay(Random.nextLong(gait.rest.first, gait.rest.last))
             val a = Random.nextFloat() * 6.283f
-            val r = 0.08f + Random.nextFloat() * 0.25f
-            val tx = r * kotlin.math.cos(a)
-            val tz = r * kotlin.math.sin(a)
-            if (world.any { hypot(it.x - tx, it.y - tz) < 0.12f }) continue
+            // A short stride is a step from where it stands; a long one is anywhere on the mound.
+            val near = gait.stride < 0.2f
+            val r = if (near) Random.nextFloat() * gait.stride else 0.08f + Random.nextFloat() * (gait.stride - 0.08f)
+            val tx = (if (near) x.value else 0f) + r * kotlin.math.cos(a)
+            val tz = (if (near) z.value else 0f) + r * kotlin.math.sin(a)
+            if (hypot(tx, tz) > 0.38f) continue
+            if (gait.hover == 0f && world.any { hypot(it.x - tx, it.y - tz) < 0.12f }) continue
+            if (gait.hover == 0f && cocoon && hypot(tx - COCOON_X, tz - COCOON_Z) < 0.1f) continue
             val target = Math.toDegrees(atan2(-(tz - z.value), tx - x.value).toDouble()).toFloat()
             heading.animateTo(target, tween(500))
             kotlinx.coroutines.coroutineScope {
-                launch { x.animateTo(tx, tween(2600)) }
-                launch { z.animateTo(tz, tween(2600)) }
+                launch { x.animateTo(tx, tween(gait.walkMs)) }
+                launch { z.animateTo(tz, tween(gait.walkMs)) }
             }
         }
     }
-    rememberModelInstance(modelLoader, "models/isopod.glb")?.let {
+    rememberModelInstance(modelLoader, critterModel(critter))?.let {
         val c = curl.value
+        val ground = mossHeight(hypot(x.value, z.value)) - 0.004f
+        val s = gait.scale
+        val scale = when (critter.species) {
+            "isopod" -> Scale(x = s - c * 0.45f, y = s + c * 0.35f, z = s - c * 0.25f)
+            "snail" -> Scale(x = s - c * 0.3f, y = s - c * 0.1f, z = s)
+            "newt" -> Scale(x = s, y = s - c * 0.3f, z = s + c * 0.1f)
+            else -> Scale(s)
+        }
         ModelNode(
             modelInstance = it,
             autoAnimate = false,
-            position = Position(x = x.value, y = mossHeight(hypot(x.value, z.value)) - 0.004f, z = z.value),
-            rotation = Rotation(y = heading.value, z = c * 25f),
-            scale = Scale(x = 1.15f - c * 0.45f, y = 1.15f + c * 0.35f, z = 1.15f - c * 0.25f),
+            position = Position(x = x.value, y = ground + gait.hover * (1f - c * 0.7f), z = z.value),
+            rotation = Rotation(y = heading.value, z = if (critter.species == "isopod") c * 25f else 0f),
+            scale = scale,
         )
+    }
+}
+
+/** A waiting cocoon on the top of the mound. Now and then it twitches, the only motion it makes. */
+@Composable
+private fun io.github.sceneview.SceneScope.CocoonNode(modelLoader: ModelLoader) {
+    val twitch = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(Random.nextLong(5000, 11000))
+            repeat(3) {
+                twitch.animateTo(1f, tween(70))
+                twitch.animateTo(-1f, tween(140))
+            }
+            twitch.animateTo(0f, tween(70))
+        }
+    }
+    val y = mossHeight(0f) - 0.01f
+    listOf("models/cocoon_a.glb", "models/cocoon_b.glb").forEach { file ->
+        key(file) {
+            rememberModelInstance(modelLoader, file)?.let {
+                ModelNode(
+                    modelInstance = it,
+                    autoAnimate = false,
+                    position = Position(x = COCOON_X, y = y, z = COCOON_Z),
+                    rotation = Rotation(z = twitch.value * 6f),
+                    scale = Scale(1.1f),
+                )
+            }
+        }
     }
 }

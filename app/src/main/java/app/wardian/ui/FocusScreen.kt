@@ -32,7 +32,7 @@ import io.github.sceneview.loaders.ModelLoader
 
 /**
  * The timer is the condensation: the glass fogs up as the session runs. Switching to another app
- * ends the session early (half the minutes, the isopod curls up); locking the phone does not.
+ * ends the session early (half the minutes, the companions curl up); locking the phone does not.
  * Nothing earned is taken away.
  */
 @Composable
@@ -53,7 +53,7 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
     Box(modifier.fillMaxSize()) {
     World {
         JarStage(insets) { _ ->
-            VesselScene(engine, modelLoader, vm.state.world, vm.state.mood, Modifier.fillMaxSize().pixelated())
+            VesselScene(engine, modelLoader, vm.state.world, vm.state.mood, Modifier.fillMaxSize().pixelated(), critters = vm.state.critters)
             Fog(density = progress * 0.95f, interactive = false, onWiped = {}, modifier = Modifier.fillMaxSize().pixelated(rim = false))
         }
     }

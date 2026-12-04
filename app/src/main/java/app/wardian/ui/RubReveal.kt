@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.wardian.core.ShopItem
 import com.google.android.filament.Engine
+import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.loaders.ModelLoader
@@ -115,9 +116,7 @@ fun RubReveal(item: ShopItem, engine: Engine, modelLoader: ModelLoader, onPlant:
 
     Box(
         // The whole window frosts over: the jar stays behind the glass while the item is cleaned.
-        Modifier.fillMaxSize().pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.62f))
-            // Modal: swallow every touch the mud and the button leave, so nothing behind reacts.
-            .pointerInput(Unit) { awaitEachGesture { do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } },
+        Modifier.modalFrost(),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -129,18 +128,7 @@ fun RubReveal(item: ShopItem, engine: Engine, modelLoader: ModelLoader, onPlant:
             Spacer(Modifier.height(20.dp))
             // Only the drawing is clipped to the circle: a rub that starts just outside it still counts.
             Box(Modifier.size(300.dp)) {
-                SceneView(
-                    modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF12382D)),
-                    engine = engine,
-                    modelLoader = modelLoader,
-                    surfaceType = SurfaceType.TextureSurface,
-                    isOpaque = false,
-                    autoCenterContent = false,
-                    cameraManipulator = rememberCameraManipulator(
-                        orbitHomePosition = Position(x = 0f, y = 0.32f, z = 0.62f),
-                        targetPosition = Position(x = 0f, y = 0.08f, z = 0f),
-                    ),
-                ) {
+                RevealViewer(engine, modelLoader, Color(0xFF12382D)) {
                     rememberModelInstance(modelLoader, "models/${item.id}.glb")?.let {
                         ModelNode(modelInstance = it, autoAnimate = false, rotation = Rotation(y = spin.value))
                     }
@@ -205,14 +193,45 @@ fun RubReveal(item: ShopItem, engine: Engine, modelLoader: ModelLoader, onPlant:
                 }
             }
             Spacer(Modifier.height(28.dp))
-            AnimatedVisibility(done, enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.85f)) {
-                Box(
-                    Modifier.padding(horizontal = 40.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(32.dp)).background(Glass.Moss)
-                        .clickable(role = Role.Button, onClick = onPlant),
-                    contentAlignment = Alignment.Center,
-                ) { Text("Plant it", style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss) }
-            }
-            if (!done) Spacer(Modifier.height(64.dp))
+            RevealButton(done, "Plant it", onPlant)
+        }
+    }
+}
+
+/** The reveal's frosted window. It takes every touch its content leaves, so nothing behind reacts. */
+@Composable
+internal fun Modifier.modalFrost(): Modifier =
+    fillMaxSize().pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.62f))
+        .pointerInput(Unit) { awaitEachGesture { do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
+
+/** A round close-up of one model, in the same pixel look as the jar. */
+@Composable
+internal fun RevealViewer(engine: Engine, modelLoader: ModelLoader, background: Color, content: @Composable SceneScope.() -> Unit) {
+    SceneView(
+        modifier = Modifier.fillMaxSize().clip(CircleShape).background(background).pixelated(),
+        engine = engine,
+        modelLoader = modelLoader,
+        surfaceType = SurfaceType.TextureSurface,
+        isOpaque = false,
+        autoCenterContent = false,
+        cameraManipulator = rememberCameraManipulator(
+            orbitHomePosition = Position(x = 0f, y = 0.32f, z = 0.62f),
+            targetPosition = Position(x = 0f, y = 0.08f, z = 0f),
+        ),
+        content = content,
+    )
+}
+
+/** The moss button that ends a reveal. Its space is held while hidden, so nothing jumps when it shows. */
+@Composable
+internal fun RevealButton(visible: Boolean, text: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(64.dp)) {
+        AnimatedVisibility(visible, enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.85f)) {
+            Box(
+                Modifier.padding(horizontal = 40.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(32.dp)).background(Glass.Moss)
+                    .clickable(role = Role.Button, onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) { Text(text, style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss) }
         }
     }
 }

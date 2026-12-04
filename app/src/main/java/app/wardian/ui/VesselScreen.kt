@@ -92,7 +92,10 @@ fun VesselScreen(
     Box(modifier.fillMaxSize()) {
         World {
             JarStage(insets) { stageH ->
-                VesselScene(engine, modelLoader, s.world, s.mood, Modifier.fillMaxSize().pixelated())
+                VesselScene(
+                    engine, modelLoader, s.world, s.mood, Modifier.fillMaxSize().pixelated(),
+                    critters = s.critters, cocoon = Rules.cocoonsWaiting(s) > 0,
+                )
                 Fog(
                     density = if (vm.fogged) 1f else 0f,
                     interactive = vm.fogged,
@@ -122,6 +125,12 @@ fun VesselScreen(
                 onShop = { overlays.shopOpen = true },
             )
             Spacer(Modifier.weight(1f))
+            val cocoons = Rules.cocoonsWaiting(s)
+            // The fog comes first: the cocoon waits until the owner has started the day.
+            if (cocoons > 0 && !vm.fogged) {
+                CocoonPill(cocoons, onOpen = vm::openCocoon)
+                Spacer(Modifier.height(12.dp))
+            }
             Stakes(vm, onEdit = { overlays.editing = it })
             Spacer(Modifier.height(20.dp))
             StartPill(vm, onAddTask = { overlays.editing = Draft.TaskDraft(Task(vm.newId(), "", listOf(Step(""))), isNew = true) })
@@ -159,6 +168,24 @@ private fun Header(date: LocalDate, title: String, balance: Int, onShop: () -> U
             Box(Modifier.size(36.dp).clip(CircleShape).background(Glass.Moss), contentAlignment = Alignment.Center) {
                 Glyph(GlyphKind.Plus, Glass.OnMoss, size = 18.dp)
             }
+        }
+    }
+}
+
+/** A cocoon waits in the jar. The pill opens it; the cocoon itself sits on the moss behind. */
+@Composable
+private fun CocoonPill(count: Int, onOpen: () -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 16.dp).pane(RoundedCornerShape(26.dp))
+            .clickable(role = Role.Button, onClickLabel = "Open the cocoon", onClick = onOpen)
+            .heightIn(min = 52.dp).padding(start = 14.dp, end = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(GlyphKind.Cocoon, Glass.Label, size = 22.dp)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(if (count == 1) "A cocoon is waiting" else "$count cocoons are waiting", style = MaterialTheme.typography.titleSmall, color = Glass.Ink)
+            Text("From seven days of showing up", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
         }
     }
 }

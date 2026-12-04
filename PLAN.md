@@ -87,7 +87,7 @@ The motion should feel slow, wet and weighty.
 - Every animation has a reduced-motion fallback (crossfade or instant).
 
 ### Tactile moments
-Small physical rituals that make the app satisfying, each with a haptic signature. The prototype has the first two, plus the haptic on ticking a habit.
+Small physical rituals that make the app satisfying, each with a haptic signature. The prototype has the first two and the cocoon hatch, plus the haptic on ticking a habit.
 1. **Wipe the fog** to start the day's first step.
 2. **Rub it clean:** a new item arrives caked in peat. Rubbing removes the mud with grit-like haptic ticks and falling crumbs. Past 62% the rest slides off with a confirm buzz, and the item turns once before you plant it.
 3. **Push the stake in:** you hold a habit stake and it sinks into the soil with a soft thud.
