@@ -4,8 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.wardian.BuildConfig
 import app.wardian.core.Actions
 import app.wardian.core.FocusResult
 import app.wardian.core.GameState
@@ -17,10 +19,14 @@ import app.wardian.core.Schedule
 import app.wardian.core.ShopItem
 import app.wardian.core.Step
 import app.wardian.core.Task
+import app.wardian.data.StateStore
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 val Catalog = listOf(
     ShopItem("stone", "River stone", 20),
@@ -38,16 +44,37 @@ val Slots = listOf(
     0.3f to 0.22f, -0.32f to 0.0f, 0.28f to -0.12f, -0.2f to -0.16f,
 )
 
-/** In-memory demo state. Room replaces this in the alpha (PLAN.md, roadmap step 2). */
-class GameViewModel : ViewModel() {
-    val today: LocalDate = LocalDate.now()
+/** The game for the UI. State loads from [StateStore] once and is saved after every change. */
+class GameViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = StateStore(app.filesDir)
+    private val saves = Channel<GameState>(Channel.CONFLATED)
 
-    var state by mutableStateOf(seed(today))
+    /** Read per use, so a session that runs past midnight counts the new day. */
+    val today: LocalDate get() = LocalDate.now()
+
+    /** False until the save is read. The UI shows nothing and takes no actions before then. */
+    var loaded by mutableStateOf(false)
         private set
 
-    /** The glass is fogged until the owner starts something today. */
-    var fogged by mutableStateOf(true)
+    var state by mutableStateOf(GameState())
         private set
+
+    /** The glass is fogged until the owner does something today; a restart does not re-fog it. */
+    val fogged: Boolean get() = loaded && today !in state.activeDays
+
+    init {
+        viewModelScope.launch {
+            state = withContext(Dispatchers.IO) { store.load() } ?: firstRun(today)
+            loaded = true
+            for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
+        }
+    }
+
+    /** Every change goes through here so none is left unsaved. */
+    private fun update(next: GameState) {
+        state = next
+        saves.trySend(next)
+    }
 
     /** Seconds left on the 2-minute start, or null when no start is running. */
     var startSecondsLeft by mutableStateOf<Int?>(null)
@@ -67,16 +94,14 @@ class GameViewModel : ViewModel() {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         if (today in habit.doneOn) return
         val reward = Rules.habitReward(habit, today)
-        state = Actions.checkHabit(state, id, today)
-        clearFog()
+        update(Actions.checkHabit(state, id, today))
         message = "${habit.name}: +$reward dew"
     }
 
     /** Wiping the glass and pressing the start pill both land here. */
     fun startNow() {
         if (startSecondsLeft != null) return
-        state = Actions.startTask(state, today)
-        clearFog()
+        update(Actions.startTask(state, today))
         startSecondsLeft = 120
         startJob = viewModelScope.launch {
             while ((startSecondsLeft ?: 0) > 0) {
@@ -90,14 +115,10 @@ class GameViewModel : ViewModel() {
     fun finishStep() {
         val task = nowTask ?: return
         val step = task.nextStep?.text ?: return
-        state = Actions.completeStep(state, task.id, today)
+        update(Actions.completeStep(state, task.id, today))
         startJob?.cancel()
         startSecondsLeft = null
         message = "“$step” done: +${Rules.STEP_REWARD} dew"
-    }
-
-    private fun clearFog() {
-        fogged = false
     }
 
     /** A bought item waiting to be rubbed clean before it goes into the jar. */
@@ -122,7 +143,7 @@ class GameViewModel : ViewModel() {
 
     fun plant() {
         val item = pending ?: return
-        pendingState?.let { state = it }
+        pendingState?.let { update(it) }
         pendingState = null
         pending = null
         message = "${item.name} planted. It grows on the days you show up."
@@ -147,15 +168,22 @@ class GameViewModel : ViewModel() {
         val done = (focusPlanned * 60 - left) / 60
         val result = FocusResult(minutesDone = if (early) done else focusPlanned, minutesPlanned = focusPlanned)
         val reward = Rules.focusReward(result)
-        state = Actions.finishFocus(state, result, today)
+        update(Actions.finishFocus(state, result, today))
         focusSecondsLeft = null
-        clearFog()
         message = if (result.finished) "Session held. +$reward dew"
         else "You left after $done min. +$reward dew, and the isopod curled up."
     }
 
     private companion object {
-        fun seed(today: LocalDate): GameState {
+        /**
+         * A real install starts with an empty jar and one fern sprout. Debug builds get a demo
+         * world with a week of history, for screenshots and for trying the flows.
+         */
+        fun firstRun(today: LocalDate): GameState =
+            if (BuildConfig.DEBUG) demo(today)
+            else GameState(world = listOf(Placed("fern", Slots[0].first, Slots[0].second, Growth.Sprout, 0)))
+
+        fun demo(today: LocalDate): GameState {
             fun past(vararg back: Long) = back.map { today.minusDays(it) }.toSet()
             return GameState(
                 balance = 128,

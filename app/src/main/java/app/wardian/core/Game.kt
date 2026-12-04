@@ -1,15 +1,27 @@
+@file:UseSerializers(DaySerializer::class)
+
 package app.wardian.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
-/** How often a habit is due. */
+/** How often a habit is due. The serial names are part of the save format: never rename them. */
+@Serializable
 sealed interface Schedule {
+    @Serializable
+    @SerialName("daily")
     data object Daily : Schedule
+
+    @Serializable
+    @SerialName("per-week")
     data class TimesPerWeek(val times: Int) : Schedule
 }
 
+@Serializable
 data class Habit(
     val id: String,
     val name: String,
@@ -19,9 +31,11 @@ data class Habit(
     val doneOn: Set<LocalDate> = emptySet(),
 )
 
+@Serializable
 data class Step(val text: String, val done: Boolean = false)
 
 /** A dreaded one-off task, split into steps so the first one is small enough to start. */
+@Serializable
 data class Task(val id: String, val name: String, val steps: List<Step>) {
     val nextStep: Step? get() = steps.firstOrNull { !it.done }
     val isDone: Boolean get() = steps.all { it.done }
@@ -30,16 +44,20 @@ data class Task(val id: String, val name: String, val steps: List<Step>) {
 data class ShopItem(val id: String, val name: String, val price: Int, val unlockLevel: Int = 1)
 
 /** Growth is the item's process state; it advances with days the owner showed up, never by paying. */
+@Serializable
 enum class Growth { Seed, Sprout, Grown, Flowering }
 
+@Serializable
 data class Placed(val itemId: String, val x: Float, val y: Float, val growth: Growth = Growth.Seed, val activeDays: Int = 0)
 
+@Serializable
 enum class Mood { Content, Curious, Curled }
 
 data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
     val finished: Boolean get() = minutesDone >= minutesPlanned
 }
 
+@Serializable
 data class GameState(
     val balance: Int = 0,
     val xp: Int = 0,
