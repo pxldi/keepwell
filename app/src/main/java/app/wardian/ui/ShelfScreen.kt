@@ -78,17 +78,17 @@ fun ShelfScreen(engine: Engine, modelLoader: ModelLoader, onOpenJar: () -> Unit,
             vessels.forEach { v ->
                 val open = v.unlock == null
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
-                        .background(if (open) Glass.Label else Glass.Ground)
+                    Modifier.weight(1f)
+                        .pane(RoundedCornerShape(18.dp), tint = if (open) Glass.MossDark.copy(alpha = 0.3f) else null)
                         .clickable(enabled = open, role = Role.Button, onClickLabel = "Open the ${v.kind}", onClick = onOpenJar)
                         .padding(12.dp),
                 ) {
-                    Text(v.area, style = MaterialTheme.typography.titleMedium, color = if (open) Glass.OnLabel else Glass.Ink)
+                    Text(v.area, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
                     Spacer(Modifier.height(2.dp))
                     Text(
                         if (open) "${v.kind} · open" else "${v.kind} · ${v.unlock} dew",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (open) Glass.OnLabel.copy(alpha = 0.8f) else Glass.Muted,
+                        color = Glass.Muted,
                     )
                 }
             }

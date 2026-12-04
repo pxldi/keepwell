@@ -73,8 +73,8 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, mod
                 listOf(1, 25, 50).forEach { m ->
                     val on = vm.focusPlanned == m
                     Box(
-                        Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp))
-                            .background(if (on) Glass.Slate else Glass.Ground)
+                        Modifier.weight(1f).height(52.dp)
+                            .pane(RoundedCornerShape(26.dp), tint = if (on) Glass.Slate.copy(alpha = 0.7f) else null)
                             .clickable(role = Role.RadioButton, onClickLabel = "$m minutes") { vm.focusPlanned = m },
                         contentAlignment = Alignment.Center,
                     ) { Text(if (m == 1) "1 min (demo)" else "$m min", style = MaterialTheme.typography.titleSmall, color = Glass.Ink) }

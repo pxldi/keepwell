@@ -26,6 +26,8 @@ object Glass {
     val Label = Color(0xFFE8D9B0)
     val OnLabel = Color(0xFF3B2A18)
     val Slate = Color(0xFF5A7D74)
+    /** Vessel glass. In 3D it is the jar at 18%; in 2D it lights pane rims and tints frosted panes. */
+    val Pane = Color(0xFFD8F3EE)
 }
 
 private val scheme = darkColorScheme(

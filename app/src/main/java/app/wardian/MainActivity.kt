@@ -12,6 +12,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,7 +21,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -38,6 +39,16 @@ import app.wardian.ui.Glass
 import app.wardian.ui.WardianTheme
 import app.wardian.ui.Glyph
 import app.wardian.ui.GlyphKind
+import app.wardian.ui.GroundGradient
+import app.wardian.ui.LocalHaze
+import app.wardian.ui.pane
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.rememberHazeState
 import app.wardian.ui.RubReveal
 import app.wardian.ui.ShelfScreen
 import app.wardian.ui.VesselScreen
@@ -68,6 +79,7 @@ private fun App(vm: GameViewModel) {
     val modelLoader = rememberModelLoader(engine)
     var tab by rememberSaveable { mutableStateOf(Tab.Jar) }
     val snackbar = remember { SnackbarHostState() }
+    val haze = rememberHazeState()
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
@@ -75,14 +87,27 @@ private fun App(vm: GameViewModel) {
     BackHandler(enabled = tab != Tab.Jar) { tab = Tab.Jar }
 
     // The reveal covers the navigation bar too: it is modal until the item is planted.
-    Box(Modifier.fillMaxSize()) {
+    // Wardian is dark only; the glass takes its light or dark response from uiMode, so it is
+    // told night here whatever the phone is set to.
+    val base = LocalConfiguration.current
+    val night = remember(base) {
+        Configuration(base).apply { uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES }
+    }
+    CompositionLocalProvider(LocalHaze provides haze, LocalConfiguration provides night) { Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Glass.Deep,
             snackbarHost = {
-                SnackbarHost(snackbar) { Snackbar(it, containerColor = Glass.Air, contentColor = Glass.Ink) }
+                // Material's Snackbar draws its own surface inside the pane, so the message is set directly.
+                // On the Jar tab it sits above the Start pill, so a message never hides the step button.
+                SnackbarHost(snackbar, Modifier.padding(bottom = if (tab == Tab.Jar) 84.dp else 0.dp)) {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                        Text(it.visuals.message, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
+                    }
+                }
             },
             bottomBar = {
-                NavigationBar(containerColor = Glass.Deep, tonalElevation = androidx.compose.ui.unit.Dp(0f)) {
+                // Glass over the world: on the Jar screen the scene runs on behind it.
+                NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t,
@@ -101,18 +126,17 @@ private fun App(vm: GameViewModel) {
         ) { pad ->
             Box(
                 Modifier.fillMaxSize()
-                    .background(Brush.radialGradient(listOf(Glass.Air, Glass.Ground, Glass.Deep), radius = 1500f))
-                    .padding(pad),
+                    .background(GroundGradient),
             ) {
                 AnimatedContent(tab, transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(250)) }, label = "tab") { t ->
                     when (t) {
-                        Tab.Jar -> VesselScreen(vm, engine, modelLoader)
-                        Tab.Focus -> FocusScreen(vm, engine, modelLoader)
-                        Tab.Glasshouse -> ShelfScreen(engine, modelLoader, onOpenJar = { tab = Tab.Jar })
+                        Tab.Jar -> VesselScreen(vm, engine, modelLoader, insets = pad)
+                        Tab.Focus -> FocusScreen(vm, engine, modelLoader, Modifier.padding(pad))
+                        Tab.Glasshouse -> ShelfScreen(engine, modelLoader, onOpenJar = { tab = Tab.Jar }, modifier = Modifier.padding(pad))
                     }
                 }
             }
         }
         vm.pending?.let { RubReveal(it, engine, modelLoader, onPlant = vm::plant) }
-    }
+    } }
 }

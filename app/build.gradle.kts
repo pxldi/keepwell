@@ -72,5 +72,7 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.sceneview)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.haze)
+    implementation(libs.haze.glass)
     testImplementation(libs.junit)
 }

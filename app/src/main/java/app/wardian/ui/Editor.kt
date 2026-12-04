@@ -111,8 +111,8 @@ fun EditorSheet(
                     is Draft.TaskDraft -> d.task.name.isNotBlank() && d.task.steps.any { it.text.isNotBlank() }
                 }
                 Box(
-                    Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(32.dp)).background(Glass.Moss)
-                        .alpha(if (valid) 1f else 0.45f)
+                    // Faded as a whole, fill included, so an unfinished draft does not look ready to save.
+                    Modifier.fillMaxWidth().height(64.dp).alpha(if (valid) 1f else 0.4f).clip(RoundedCornerShape(32.dp)).background(Glass.Moss)
                         .clickable(enabled = valid, role = Role.Button) {
                             when (d) {
                                 is Draft.HabitDraft -> onSaveHabit(d.habit)

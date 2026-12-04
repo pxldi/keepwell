@@ -23,6 +23,7 @@ colors:
   cork: "#b98a55"
   fern: "#4f8f2f"
   glass-tint: "#d8f3ee"
+  pane-tint: "rgba(8, 26, 21, 0.32)"
   fog: "#e8f6f2"
 typography:
   display:
@@ -60,8 +61,9 @@ typography:
     fontWeight: 500
     lineHeight: "16sp"
 rounded:
-  stake-top: "6dp"
-  stake-foot: "2dp"
+  tag: "20dp"
+  vessel-tag: "18dp"
+  toast: "18dp"
   row: "10dp"
   chip: "24dp"
   pill-md: "26dp"
@@ -88,77 +90,69 @@ components:
     rounded: "{rounded.pill-lg}"
     height: "68dp"
     padding: "0 10dp 0 24dp"
-  stake-daily:
-    backgroundColor: "{colors.stake-label}"
-    textColor: "{colors.on-label}"
-    typography: "{typography.title}"
-    rounded: "{rounded.stake-top}"
-    width: "104dp"
-    height: "88dp"
-    padding: "10dp"
-  stake-weekly:
-    backgroundColor: "{colors.moss}"
-    textColor: "{colors.on-moss}"
-    typography: "{typography.title}"
-    rounded: "{rounded.stake-top}"
-    width: "104dp"
-    height: "88dp"
-    padding: "10dp"
-  stake-task:
-    backgroundColor: "{colors.peat}"
-    textColor: "{colors.stake-label}"
-    typography: "{typography.title}"
-    rounded: "{rounded.stake-top}"
-    width: "104dp"
-    height: "88dp"
-    padding: "10dp"
-  stake-done:
-    backgroundColor: "{colors.slate}"
+  stake:
+    backgroundColor: "{colors.pane-tint}"
     textColor: "{colors.ink}"
     typography: "{typography.title}"
-    rounded: "{rounded.stake-top}"
-    width: "104dp"
-    height: "88dp"
-    padding: "10dp"
+    rounded: "{rounded.tag}"
+    width: "116dp"
+    height: "92dp"
+    padding: "12dp 10dp 12dp 14dp"
+  stake-done:
+    backgroundColor: "rgba(111, 154, 29, 0.30)"
+    textColor: "{colors.muted}"
+    typography: "{typography.title}"
+    rounded: "{rounded.tag}"
+    width: "116dp"
+    height: "92dp"
+    padding: "12dp 10dp 12dp 14dp"
+  stake-new:
+    backgroundColor: "{colors.pane-tint}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-small}"
+    rounded: "{rounded.tag}"
+    width: "64dp"
+    height: "92dp"
   dew-chip:
-    backgroundColor: "rgba(207, 238, 249, 0.13)"
+    backgroundColor: "{colors.pane-tint}"
     textColor: "{colors.dew}"
     typography: "{typography.label}"
     rounded: "{rounded.chip}"
     padding: "8dp 8dp 8dp 12dp"
   duration-chip:
-    backgroundColor: "{colors.ground}"
+    backgroundColor: "{colors.pane-tint}"
     textColor: "{colors.ink}"
     typography: "{typography.title-small}"
     rounded: "{rounded.pill-md}"
     height: "52dp"
   duration-chip-selected:
-    backgroundColor: "{colors.slate}"
+    backgroundColor: "rgba(90, 125, 116, 0.70)"
     textColor: "{colors.ink}"
     typography: "{typography.title-small}"
     rounded: "{rounded.pill-md}"
     height: "52dp"
   vessel-tag-open:
-    backgroundColor: "{colors.stake-label}"
-    textColor: "{colors.on-label}"
-    typography: "{typography.title}"
-    rounded: "{rounded.stake-top}"
-    padding: "12dp"
-  vessel-tag-locked:
-    backgroundColor: "{colors.ground}"
+    backgroundColor: "rgba(111, 154, 29, 0.30)"
     textColor: "{colors.ink}"
     typography: "{typography.title}"
-    rounded: "{rounded.stake-top}"
+    rounded: "{rounded.vessel-tag}"
+    padding: "12dp"
+  vessel-tag-locked:
+    backgroundColor: "{colors.pane-tint}"
+    textColor: "{colors.ink}"
+    typography: "{typography.title}"
+    rounded: "{rounded.vessel-tag}"
     padding: "12dp"
   nav-bar:
-    backgroundColor: "{colors.deep}"
+    backgroundColor: "rgba(8, 26, 21, 0.60)"
     textColor: "{colors.muted}"
     typography: "{typography.label-nav}"
   nav-item-selected:
     textColor: "{colors.moss}"
   snackbar:
-    backgroundColor: "{colors.air}"
+    backgroundColor: "{colors.pane-tint}"
     textColor: "{colors.ink}"
+    rounded: "{rounded.toast}"
   sheet:
     backgroundColor: "{colors.ground}"
     textColor: "{colors.ink}"
@@ -170,17 +164,18 @@ components:
 
 **Creative North Star: "The Weather Inside the Glass"**
 
-Wardian is a dark Android app built from the materials of a sealed terrarium. The ground is bottle-glass green. The action colour is the moss growing inside. Habits sit on plant-stake labels, the currency is dew, and an unstarted day is fog on the glass. Every UI colour in `Glass` (Theme.kt) names a material from inside the vessel.
+Wardian is a dark Android app built from the materials of a sealed terrarium. The ground is bottle-glass green. The action colour is the moss growing inside. Habits sit on glass tags standing in the soil, the currency is dew, and an unstarted day is fog on the glass. Every UI colour in `Glass` (Theme.kt) names a material from inside the vessel.
 
-The screen has one subject: a 3D vessel rendered with SceneView and Filament. The flat Compose layer frames it with a header above and a row of stakes and one wide pill below. Density is low. A screen carries one headline, one 3D scene, one row of objects and at most one filled primary control.
+The screen has one subject: a 3D vessel rendered with SceneView and Filament. On the Jar screen it fills the whole window, and the controls float over it as panes of the vessel's own glass: a header above, a row of tags and one wide pill below. Density is low. A screen carries one headline, one 3D scene, one row of objects and at most one filled primary control.
 
 Interaction is physical. The owner wipes fog off the jar to start the timer, rubs peat off a new item to reveal it, and watches stakes sink into the soil when a habit is done. Motion uses springs with low damping and slow fades.
 
 **Key Characteristics:**
 - Dark only. The ground is a radial gradient from Air through Ground to Deep.
-- A 3D vessel fills the space between header and controls on the Jar and Focus screens.
+- On the Jar screen the 3D vessel runs full bleed behind the controls. On Focus and Glasshouse it fills the space between header and controls.
+- Controls are Pane glass: frosted, refracting glass with a light rim.
 - Flat-shaded low-poly models with one smooth, almost clear glass shell.
-- Each component is drawn as a terrarium object: a stake, a dew counter, fog, mud.
+- Each component is drawn as a terrarium object: a glass tag, a dew counter, fog, mud.
 - Custom drawn line icons in one 2-unit stroke on a 24-unit grid.
 
 ## Colors
@@ -188,7 +183,7 @@ Interaction is physical. The owner wipes fog off the jar to start the timer, rub
 The palette is a closed set of terrarium materials on a near-black green ground.
 
 ### Primary
-- **Moss Chartreuse** (moss): the filled primary control on every screen (Start pill, Close the lid, Plant it, the shop plus), the selected nav item and indicator (16% alpha), the weekly-habit stake, and the living moss mound in the 3D jar.
+- **Moss Chartreuse** (moss): the filled primary control on every screen (Start pill, Close the lid, Plant it, the shop plus), the selected nav item and indicator (16% alpha), the mark on a done tag, the now-task mark, and the living moss mound in the 3D jar.
 - **Deep Moss** (moss-dark): the shaded moss layer in the 3D models and Material's primary container.
 - **Moss Ink** (on-moss): text and icons on Moss. The Start pill's play button inverts it, an on-moss disc carrying a Moss triangle.
 
@@ -204,23 +199,23 @@ The palette is a closed set of terrarium materials on a near-black green ground.
 - **Air** (air): the lit centre of the background gradient and the snackbar.
 - **Ink** (ink): headlines and primary text on the dark ground.
 - **Muted Sage** (muted): dates, subtitles, unselected nav items, locked and unaffordable shop rows.
-- **Slate** (slate): the done state of a stake and the selected duration chip.
-- **Stake Label** (stake-label): the parchment face of a daily-habit stake and an open vessel tag. Also the text colour on a task stake.
-- **Label Ink** (on-label): text on Stake Label.
+- **Slate** (slate): the selected duration chip, at 70% over Pane glass.
+- **Stake Label** (stake-label) and **Label Ink** (on-label): kept in `Glass` for the planned cork header band. No 2D component uses them since the glass pass.
+- **Pane** (glass-tint in 2D): the vessel glass as a control material. Pane glass is tinted with Deep at 32% (pane-tint) so Muted text stays readable over the moss behind it. Done tags and the open vessel tag add Deep Moss at 30%.
 
 ### Soil and vessel materials
-- **Peat** (peat), **Clay** (clay), **Loam** (stratum-loam), **Umber** (stratum-umber), **Dark Stratum** (stratum-dark): the five soil strata in the jar model, the mud on the rub-to-clean overlay, and the soil on the launcher icon. Peat is also the task stake.
+- **Peat** (peat), **Clay** (clay), **Loam** (stratum-loam), **Umber** (stratum-umber), **Dark Stratum** (stratum-dark): the five soil strata in the jar model, the mud on the rub-to-clean overlay, and the soil on the launcher icon.
 - **Cork** (cork): the jar lid in 3D. No 2D component uses it yet.
 - **Fern** (fern): the fern model and its shop swatch.
 - **Glass Tint** (glass-tint): the 3D glass material at 18% alpha on the jar, 14% on the carboy and tank, 22% on the tubes.
 - **Fog** (fog): condensation on the jar, drawn at 50% to 78% alpha.
 
 ### Named Rules
-**The Material Palette Rule.** `Glass` in Theme.kt holds 15 named materials, and the 3D models take their colours from `make_models.py`. A new UI colour gets a material name in `Glass` before a screen uses it.
+**The Material Palette Rule.** `Glass` in Theme.kt holds 16 named materials, and the 3D models take their colours from `make_models.py`. A new UI colour gets a material name in `Glass` before a screen uses it.
 
 **The Dew Means Currency Rule.** In Compose text and glyphs, Dew Blue marks a dew balance or price. Prices the owner cannot afford drop to Muted Sage.
 
-**The Coral Rarity Rule.** Coral appears on mushrooms and on error states only.
+**The Coral Rarity Rule.** Coral appears on mushrooms, error states and the armed Delete in the editor only.
 
 ## Typography
 
@@ -248,10 +243,10 @@ The palette is a closed set of terrarium materials on a near-black green ground.
 
 The app is a single portrait column inside a Material Scaffold with edge-to-edge drawing.
 
-- **Header:** start inset 24dp (inset), end inset 16dp, top 12dp. Headline and subtitle left-aligned. The dew chip sits at the right on the Jar screen, aligned to the header's bottom.
-- **Scene:** the 3D scene takes all remaining height (`weight(1f)`). Overlays (fog, hint text, timer) are drawn in the same box.
-- **Object row:** stakes and vessel tags run edge to edge with 16dp side padding (edge). Stakes are 104dp wide with 10dp gaps and scroll sideways. Vessel tags and duration chips split the width equally with 8dp gaps.
-- **Primary control:** a full-width pill at the bottom with 16dp side padding, 16dp above it (section) and 12dp below it (stack).
+- **Header:** start inset 24dp (inset), end inset 16dp, top 14dp. The headline comes first; the date or subtitle sits under it in Body, Muted. The dew chip sits at the right on the Jar screen, aligned to the header's top.
+- **Scene:** on the Jar screen the scene is a stage 1.3 times the window width, at the aspect Fog's outline was drawn for (411:488). Its base (68% of its height) sits 250dp above the nav bar, so the moss shows above the tags and the soil strata run behind them. Fog and the hint share the stage. On Focus and Glasshouse the scene takes the remaining height (`weight(1f)`).
+- **Object row:** stakes and vessel tags run edge to edge with 16dp side padding (edge). Tags are 116dp wide with 8dp gaps and scroll sideways; the New tag at the end is 64dp. Vessel tags and duration chips split the width equally with 8dp gaps.
+- **Primary control:** a full-width pill at the bottom with 16dp side padding and 14dp above and below it.
 - **Modal overlays:** the shop is a Material bottom sheet with 20dp side padding. The rub-to-clean overlay is centred on a 300dp circle and covers the navigation bar until the item is planted.
 
 ### Named Rules
@@ -259,26 +254,28 @@ The app is a single portrait column inside a Material Scaffold with edge-to-edge
 
 ## Elevation & Depth
 
-Depth comes from the 3D scene and from tonal layering. Compose surfaces are flat.
+Depth comes from the 3D scene and from Pane glass layered over it.
 
 - The background is a radial gradient (Air, Ground, Deep; radius 1500px) that lights the centre behind the jar. The 3D view renders to a transparent texture surface so the gradient shows through the glass.
-- The nav bar has tonal elevation 0 and sits on Deep.
-- Stakes carry the only shadow the code sets: Material elevation 6dp under the stake shape, so they read as objects standing in front of the ground.
+- **Pane glass** (`Modifier.pane`, Pane.kt) uses Haze's Glass effect (`haze-glass`, style Regular, forced to its dark response). On Android 13+ it refracts and blurs the scene behind it and draws a specular rim and a thin outline; on 12 it blurs; on 10 and 11 it draws Ground at 94%. Only the Jar screen's world layer is a blur source. Panes elsewhere sample nothing and read as tinted glass over the gradient.
+- Tags pass their press to the glass, so the pane answers a touch.
+- The nav bar is Pane glass tinted Deep at 60%. On the Jar screen the scene runs on under it.
+- Nothing casts a drop shadow. Glass separates by its rim and outline.
 - In 3D, the vessel shell is smooth-shaded glass with roughness 0.05 and alpha blending. Everything inside is flat-shaded and matte (roughness 0.8 to 1.0).
 - Placed items scale with growth: seed 0.45, sprout 0.7, grown 1.0, flowering 1.15.
 
 ### Named Rules
-**The Flat Panel Rule.** Sheets, chips, pills and tags carry no shadow. Only objects that stand in the soil (stakes) cast one.
+**The Pane Glass Rule.** Every control that is not the primary action is Pane glass: the dew chip, tags, chips, the running Start pill, the snackbar and the nav bar. The primary action stays solid Moss so it is never mistaken for glass. Bottom sheets open in their own window, where no glass can sample the scene, so they stay solid Ground.
 
 **The Clear Glass Rule.** Vessel glass stays between 14% and 22% alpha. The soil, moss and companion inside must read through it.
 
 ## Shapes
 
-- **Stakes** have a 6dp top radius and a 2dp foot radius, with a 16dp by 22dp triangular point below, drawn in the stake colour. Vessel tags use the same 6/2 corners without the point.
+- **Tags** have a 20dp radius. Vessel tags use 18dp and the snackbar 18dp.
 - **Pills and chips** are fully round: the radius is always half the height (68dp pill at 34dp, 64dp Plant it at 32dp, 52dp duration chip at 26dp, dew chip at 24dp).
-- **Circles** hold single glyphs: the 48dp play disc in the Start pill, the 32dp plus in the dew chip, the 300dp rub-to-clean window, the 12dp shop swatches.
+- **Circles** hold single glyphs: the 48dp play disc in the Start pill, the 36dp plus in the dew chip, the 22dp state mark on a tag, the 300dp rub-to-clean window, the 12dp shop swatches.
 - **Rows** in the shop sheet clip to a 10dp radius for the touch ripple.
-- **Glyphs** are drawn on a Canvas in a 2-unit round-cap stroke on a 24-unit grid: Jar, Focus, Glasshouse, Drop, Plus (2.4 units), Play (filled).
+- **Glyphs** are drawn on a Canvas in a 2-unit round-cap stroke on a 24-unit grid: Jar, Focus, Glasshouse, Drop, Plus (2.4 units), Play (filled), Close (2.2 units), Check (2.4 units).
 - **3D models** are low-poly. The jar shell and strata are lathed at 40 segments, the lid at 18, the mushroom at 10 to 14, the log at 9. Stones and moss tufts are jittered blobs. Fern fronds are drooping leaf strips.
 
 ## Components
@@ -287,19 +284,21 @@ Depth comes from the 3D scene and from tonal layering. Compose surfaces are flat
 The one primary action on the Jar screen: start the smallest next step for two minutes.
 - **Shape:** 68dp tall, full width less 16dp each side, fully round.
 - **Idle:** Moss fill. Line one "Start: <step>" in Label; line two "just 2 minutes · <task>" in Body at 80%. A 48dp on-moss disc on the right holds a Moss play glyph.
-- **Running:** Ground fill, Ink text. Line two counts down ("1:42 left · tap when the step is done"). The disc turns Moss with an on-moss plus glyph; tapping marks the step done.
-- **Empty:** "Nothing waiting" and "Add a task to start small"; the pill is disabled.
+- **Running:** Pane glass, Ink text, Muted second line counting down ("1:42 left · tap when the step is done"). The disc turns Moss with an on-moss check; tapping marks the step done.
+- **Empty:** Pane glass, "Nothing waiting" and "Add a task and start small", a Moss disc with a plus. Tapping opens the editor on a new task.
 - The Focus screen's "Close the lid · 25 min" and the overlay's "Plant it" (64dp) use the same Moss pill with a centred Label.
 
-### Plant Stakes (signature)
-Habits and the now-task as labels pushed into the moss.
-- **Shape:** 104dp by 88dp face, 10dp padding, plus the triangular point. Title (max 2 lines) at the top, meta line (Body Small, 78% alpha) at the bottom.
-- **Variants:** daily habit on Stake Label; times-per-week habit on Moss; the now-task on Peat with Stake Label text and "task · 0 of 3 steps".
-- **Done:** the stake turns Slate, its meta reads "done today", and it sinks 16dp on a spring (damping 0.5, medium-low stiffness). Ticking fires a Confirm haptic.
+### Glass Tags (signature)
+Habits and open tasks as glass tags standing in the jar's soil, plus a New tag at the end.
+- **Shape:** 116dp by 92dp Pane glass, 20dp radius. Title (Title, Ink, max 2 lines) top left, a 22dp state mark top right, the meta line (Body Small, Muted) at the bottom.
+- **Marks:** an open habit has an empty ring (Muted at 55%). A done habit has a Moss disc with an on-moss check. The now-task has a Moss ring with a Moss play glyph. Other open tasks have no mark, sit at 70% opacity and read "tap to do first".
+- **Done:** Deep Moss at 30% tints the glass, the title turns Muted, the meta reads "done today", and the tag sinks 12dp on a spring (damping 0.5, medium-low stiffness). Ticking fires a Confirm haptic.
+- **Tap:** checks a habit, starts the now-task, or moves another task to the front. **Long press:** opens the editor sheet on that habit or task, with a LongPress haptic.
+- **New:** a 64dp tag with a Plus glyph and "New". It opens the editor sheet on a new habit; a switch at the top turns it into a task.
 
 ### Dew Chip
 The currency counter and the shop entry point, top right of the Jar header.
-- Dew at 13% alpha fill, 24dp radius. A 20dp drop glyph, the count in Label, then a 32dp Moss circle with an on-moss plus.
+- A fully round Pane. A 20dp drop glyph, the count in Label, then a 36dp Moss circle with an on-moss plus.
 - When the balance changes the count tweens over 900ms and the drop bumps to 118% on a spring (damping 0.4).
 
 ### Fog
@@ -316,16 +315,19 @@ A new item arrives caked in mud and the owner rubs it clean.
 - The Moss "Plant it" pill fades and scales in from 85%. The overlay swallows every touch behind it.
 
 ### Duration Chips
-Three equal chips on the Focus screen, one per session length in minutes. 52dp tall, fully round. Ground when idle, Slate when selected, Ink text in Title Small. They act as radio buttons.
+Three equal chips on the Focus screen, one per session length in minutes. 52dp tall, fully round Pane glass. Selected adds Slate at 70%, Ink text in Title Small. They act as radio buttons.
 
 ### Vessel Tags
-One tag per vessel under the Glasshouse scene. Open vessels use Stake Label with Label Ink text ("Jar · open"). Locked vessels use Ground with Ink title and Muted meta ("Carboy · 600 dew") and are disabled.
+One tag per vessel under the Glasshouse scene. Pane glass, 18dp radius, Ink title and Muted meta. The open vessel adds Deep Moss at 30% ("Jar · open"). Locked vessels show their price ("Carboy · 600 dew") and are disabled.
 
 ### Navigation
-Material 3 NavigationBar on Deep with three items: Jar, Focus, Glasshouse. Icons are the drawn glyphs at 24dp. Selected: Moss icon and label, Moss indicator at 16% alpha. Unselected: Muted Sage. Tabs crossfade (350ms in, 250ms out). Back returns to Jar.
+Material 3 NavigationBar on Pane glass (Deep at 60%) with three items: Jar, Focus, Glasshouse. Icons are the drawn glyphs at 24dp. Selected: Moss icon and label, Moss indicator at 16% alpha. Unselected: Muted Sage. Tabs crossfade (350ms in, 250ms out). Back returns to Jar.
 
 ### Snackbar and Sheet
-The snackbar uses Air with Ink text. The shop is a Material modal bottom sheet on Ground, fully expanded, with a Headline, a Muted subtitle and rows of swatch, name and dew price.
+The snackbar is a Pane with an 18dp radius and Ink text in Body. On the Jar tab it sits 84dp higher, above the Start pill. The shop is a Material modal bottom sheet on Ground, fully expanded, with a Headline, a Muted subtitle and rows of swatch, name and dew price.
+
+### Editor Sheet
+A Material bottom sheet on Ground for adding and editing habits and tasks. A new item starts with a Habit or Task switch (radio chips, Slate when selected, Deep when not). Habits: name, "How often" (Daily or 1 to 6 times a week), and an optional smallest version. Tasks: name and steps; each step has a Close button, done steps show a check and are struck through, and "Add a step" appends one. Fields are outlined text fields with a Moss focus border and cursor. The Moss save pill fades to 40% while the draft is incomplete. Delete is a text button that needs a second tap and turns Coral to confirm.
 
 ### 3D Vessel
 - The jar has a cork lid, five soil strata, a moss mound rising 0.09 units towards the centre, and the isopod companion. Placed items stand on the moss surface.
@@ -349,8 +351,9 @@ An adaptive icon. The foreground is a Blender render of a Victorian Wardian case
 ### Don't:
 - **Don't** set Compose text or glyphs in Dew Blue unless they show dew.
 - **Don't** use Coral outside mushrooms and error states.
-- **Don't** put shadows on sheets, chips or pills.
-- **Don't** stack generic rounded cards for habits. Draw each habit as a stake.
+- **Don't** put drop shadows on anything; glass separates by its rim.
+- **Don't** make the primary Moss pill glass.
+- **Don't** give habits coloured cards by type. Every habit and task is the same glass tag; state shows in its mark.
 - **Don't** put a label or date line above a headline on new screens.
 - **Don't** use emoji or Unicode symbols as icons.
 
