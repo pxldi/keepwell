@@ -42,6 +42,7 @@ import app.keepwell.ui.CampaignScreen
 import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.BuildingCard
+import app.keepwell.ui.SiteCard
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.GameViewModel
 import app.keepwell.ui.Glass
@@ -187,7 +188,12 @@ private fun App(vm: GameViewModel) {
             BuildSheet(vm, onClose = { overlays.building = false })
         }
         GlassSheet(visible = vm.selected != null, onDismiss = { vm.selected = null }) {
-            vm.state.buildings.firstOrNull { it.id == lastBuilding }?.let { BuildingCard(vm, it, onClose = { vm.selected = null }) }
+            val b = vm.state.buildings.firstOrNull { it.id == lastBuilding }
+            val c = vm.state.sites.firstOrNull { it.id == lastBuilding && !it.upgrade }
+            when {
+                b != null -> BuildingCard(vm, b, onClose = { vm.selected = null })
+                c != null -> SiteCard(vm, c, onFocus = { vm.selected = null; tab = Tab.Focus })
+            }
         }
         vm.fight?.let { BattleScreen(vm, it, engine, modelLoader) }
         // Messages sit under the header. Material's Snackbar would draw its own surface inside

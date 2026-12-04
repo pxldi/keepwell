@@ -83,6 +83,10 @@ data class GameState(
     val defendedOn: LocalDate? = null,
     val banners: Int = 0,
     val nextId: Int = 1,
+    /** Buildings and upgrades under way. */
+    val sites: List<Construction> = emptyList(),
+    /** When [sites] last moved on, in epoch milliseconds. */
+    val clock: Long = 0,
 )
 
 /**
@@ -195,24 +199,66 @@ object Actions {
 
     // The village.
 
-    fun build(s: GameState, kind: Kind, x: Int, z: Int): GameState? {
+    /** Pays for a new building and puts the builders on it. [now] is epoch milliseconds. */
+    fun build(s: GameState, kind: Kind, x: Int, z: Int, now: Long): GameState? {
         val cost = kind.levels[0].cost
         if (Village.blockedBuild(s, kind) != null || !s.store.covers(cost) || !Village.fits(s, kind.size, x, z)) return null
-        return s.copy(store = s.store - cost, buildings = s.buildings + Building(s.nextId, kind, 1, x, z), nextId = s.nextId + 1)
+        val site = Construction(s.nextId, kind, 1, x, z, kind.levels[0].minutes * 60_000L)
+        return begin(s.copy(store = s.store - cost, nextId = s.nextId + 1), site, now)
     }
 
-    fun upgrade(s: GameState, id: Int): GameState? {
+    fun upgrade(s: GameState, id: Int, now: Long): GameState? {
         val b = s.buildings.firstOrNull { it.id == id } ?: return null
         if (Village.blockedUpgrade(s, b) != null) return null
         val cost = b.kind.levels[b.level].cost
         if (!s.store.covers(cost)) return null
-        return s.copy(store = s.store - cost, buildings = s.buildings.map { if (it.id == id) it.copy(level = it.level + 1) else it })
+        val site = Construction(b.id, b.kind, b.level + 1, b.x, b.z, b.kind.levels[b.level].minutes * 60_000L, upgrade = true)
+        return begin(s.copy(store = s.store - cost), site, now)
     }
 
+    private fun begin(s: GameState, site: Construction, now: Long): GameState {
+        // Bring the others up to now first, so the new site does not count time that passed before it.
+        val moved = advance(s, now)
+        return if (site.left <= 0) complete(moved, site) else moved.copy(sites = moved.sites + site, clock = now)
+    }
+
+    /**
+     * Moves every site on to [now]. Builders work in real time, and [Village.FOCUS_BUILD_SPEED]
+     * times faster for the part of the time a focus session ran. Finished sites become buildings.
+     */
+    fun advance(s: GameState, now: Long): GameState {
+        if (s.sites.isEmpty() || now <= s.clock) return s
+        val f = s.focus
+        val focused = if (f == null) 0L else (minOf(now, f.endsAt) - maxOf(s.clock, f.startedAt)).coerceAtLeast(0L)
+        val work = (now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1)
+        val (done, going) = s.sites.map { it.copy(left = it.left - work) }.partition { it.left <= 0 }
+        var next = s.copy(sites = going, clock = now)
+        for (c in done) next = complete(next, c)
+        return next
+    }
+
+    private fun complete(s: GameState, c: Construction): GameState =
+        if (c.upgrade) s.copy(buildings = s.buildings.map { if (it.id == c.id) it.copy(level = c.level) else it })
+        else s.copy(buildings = s.buildings + Building(c.id, c.kind, c.level, c.x, c.z))
+
+    /** Finishes every site at once. Debug builds use it to jump ahead. */
+    fun finishAll(s: GameState, now: Long): GameState {
+        var next = s.copy(sites = emptyList(), clock = now)
+        for (c in s.sites) next = complete(next, c)
+        return next
+    }
+
+    /** Milliseconds until [c] is done if nobody focuses, or if a session runs the whole time. */
+    fun timeLeft(c: Construction, focusing: Boolean): Long = if (focusing) (c.left + Village.FOCUS_BUILD_SPEED - 1) / Village.FOCUS_BUILD_SPEED else c.left
+
+    /** Moves a building, or the site of a new one. An upgrade under way moves with its building. */
     fun move(s: GameState, id: Int, x: Int, z: Int): GameState? {
-        val b = s.buildings.firstOrNull { it.id == id } ?: return null
-        if (!Village.fits(s, b.kind.size, x, z, except = id)) return null
-        return s.copy(buildings = s.buildings.map { if (it.id == id) it.copy(x = x, z = z) else it })
+        val size = s.buildings.firstOrNull { it.id == id }?.kind?.size ?: s.sites.firstOrNull { it.id == id }?.kind?.size ?: return null
+        if (!Village.fits(s, size, x, z, except = id)) return null
+        return s.copy(
+            buildings = s.buildings.map { if (it.id == id) it.copy(x = x, z = z) else it },
+            sites = s.sites.map { if (it.id == id) it.copy(x = x, z = z) else it },
+        )
     }
 
     /** Why [t] cannot be trained now, or null. */

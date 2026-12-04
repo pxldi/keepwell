@@ -35,7 +35,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.Actions
 import app.keepwell.core.Building
+import app.keepwell.core.Construction
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
 import app.keepwell.core.IsoView
@@ -66,9 +68,9 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
             VillageScene(
                 engine, modelLoader, s, Modifier.fillMaxSize(), cam,
                 placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
-                onTap = { x, z, _ ->
+                onTap = { x, z, g ->
                     if (vm.placing != null) vm.aim(x, z)
-                    else vm.selected = s.buildings.firstOrNull { b -> x in b.x until b.x + b.kind.size && z in b.z until b.z + b.kind.size }?.id
+                    else vm.selected = pickAt(s, g)
                 },
             )
         }
@@ -194,6 +196,11 @@ fun BuildSheet(vm: GameViewModel, onClose: () -> Unit) {
     val s = vm.state
     Text("Build", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
     Text("Work comes from focus sessions and finished steps. Everything else comes from habits, your buildings and war.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "${Village.buildersFree(s)} of ${Village.builders(s)} builders free. They work ${Village.FOCUS_BUILD_SPEED}× faster while you focus.",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
+    )
     Spacer(Modifier.height(12.dp))
     Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
         val kinds = Kind.entries.filter { it != Kind.Hall }.sortedBy { if (Village.blockedBuild(s, it) == null) 0 else 1 }
@@ -216,7 +223,11 @@ fun BuildSheet(vm: GameViewModel, onClose: () -> Unit) {
                     }
                     Text(blocked ?: k.blurb, style = MaterialTheme.typography.bodySmall, color = if (blocked != null) Glass.Label else Glass.Muted)
                     Spacer(Modifier.height(6.dp))
-                    CostLine(cost, s.store)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CostLine(cost, s.store)
+                        Spacer(Modifier.width(10.dp))
+                        Text(buildTime(k.levels[0].minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
+                    }
                 }
                 if (blocked == null && affordable) {
                     Box(Modifier.size(36.dp).clip(CircleShape).background(Glass.Moss), contentAlignment = Alignment.Center) {
@@ -244,8 +255,17 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
         Text(it, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
     }
     Spacer(Modifier.height(16.dp))
+    val site = s.sites.firstOrNull { it.upgrade && it.id == b.id }
     val blocked = Village.blockedUpgrade(s, b)
-    if (b.level < b.kind.levels.size) {
+    if (site != null) {
+        Text(
+            if (b.kind == Kind.Hall) "Building the ${Village.ageName(site.level)} age" else "Building level ${site.level}",
+            style = MaterialTheme.typography.titleSmall, color = Glass.Ink,
+        )
+        Spacer(Modifier.height(8.dp))
+        Progress(vm, site)
+        Spacer(Modifier.height(14.dp))
+    } else if (b.level < b.kind.levels.size) {
         val next = b.kind.levels[b.level]
         Text(
             if (b.kind == Kind.Hall) "Next: the ${Village.ageName(b.level + 1)} age" else "Level ${b.level + 1}",
@@ -253,7 +273,11 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
         )
         nextEffect(b)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Muted) }
         Spacer(Modifier.height(6.dp))
-        CostLine(next.cost, s.store)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CostLine(next.cost, s.store)
+            Spacer(Modifier.width(10.dp))
+            Text(buildTime(next.minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
+        }
         if (blocked != null) {
             Spacer(Modifier.height(6.dp))
             Text(blocked, style = MaterialTheme.typography.bodySmall, color = Glass.Label)
@@ -262,12 +286,50 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(b.id) }
-        if (b.level < b.kind.levels.size) {
+        if (b.level < b.kind.levels.size && site == null) {
             val ok = blocked == null && s.store.covers(b.kind.levels[b.level].cost)
             Pill("Upgrade", GlyphKind.Up, Modifier.weight(1f), enabled = ok) { vm.upgrade(b.id); onClose() }
         }
     }
 }
+
+/** The card for a building that is not finished yet. */
+@Composable
+fun ColumnScope.SiteCard(vm: GameViewModel, c: Construction, onFocus: () -> Unit) {
+    Text(c.kind.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text("Being built", style = MaterialTheme.typography.titleSmall, color = Glass.Moss)
+    Spacer(Modifier.height(6.dp))
+    Text(c.kind.blurb, style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
+    Spacer(Modifier.height(14.dp))
+    Progress(vm, c)
+    Spacer(Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(c.id) }
+        if (vm.state.focus == null) Pill("Focus", GlyphKind.Focus, Modifier.weight(1f), onClick = onFocus)
+    }
+}
+
+/** A wide bar and the time left, now and if the owner focuses. */
+@Composable
+private fun Progress(vm: GameViewModel, c: Construction) {
+    val focusing = vm.state.focus != null
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.4f))) {
+        Box(Modifier.fillMaxWidth(c.progress).height(8.dp).background(Glass.Moss))
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        if (focusing) "${shortTime(Actions.timeLeft(c, true))} left while your session runs"
+        else "${shortTime(c.left)} left, or ${shortTime(Actions.timeLeft(c, true))} if you focus the whole time",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
+    )
+    Text(
+        "Builders work ${Village.FOCUS_BUILD_SPEED}× faster during a focus session.",
+        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    )
+}
+
+/** "Builds in 45 min". */
+private fun buildTime(minutes: Int) = if (minutes <= 0) "Ready at once" else "Builds in ${shortTime(minutes * 60_000L)}"
 
 private fun effect(s: GameState, b: Building): String? {
     val l = b.spec

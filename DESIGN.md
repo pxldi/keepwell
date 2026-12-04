@@ -148,6 +148,9 @@ A glass strip under the header with every resource's glyph and amount.
 ### Placement
 Tapping a building in the Build sheet puts a ghost of it on the first free spot with a footprint frame: moss where it fits, coral where something is in the way. A tap on the ground moves it; the bar at the bottom confirms or cancels.
 
+### Building Sites
+A building under way stands in a timber scaffold (#c8925a) with a timber footprint frame. A new building rises from a fifth of its height to full height as the work goes on; an upgrade keeps its old model. A small dark chip over the site shows the time left and a moss progress bar. While a focus session runs the time is moss and carries "×5". The site's card shows the same bar, the time left now and with focus, and a Focus button.
+
 ### Battle
 Full-screen scene with a top bar (target, share destroyed, time left, stars) and a bottom bar (troop chips with how many are left, Call them back or Leave, Speed). Hit bars, arrows and blows are drawn on a pixelated overlay. Before the first drop, the zones where you may not deploy show as soft circles around enemy buildings. The result card shows stars, what was brought home and who is wounded.
 
@@ -172,7 +175,7 @@ The Keep-age hall, rendered in Blender from the game's own model at the game's c
 - Keep one solid moss action per screen.
 
 ### Don't:
-- Don't put timers, gems or anything that pressures the owner to come back at a set hour.
+- Don't put gems, speed-ups for sale or anything that pressures the owner to come back at a set hour. Build times are shown, but no notification calls the owner back when a building is ready.
 - Don't show loss: no dead troops, no destroyed village. Fallen troops are "wounded".
 - Don't use flags or emblems tied to real armies or movements on banners and markers.
 - Don't add opaque cards over the world when a glass pane will do.

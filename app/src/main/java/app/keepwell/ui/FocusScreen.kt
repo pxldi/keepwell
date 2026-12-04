@@ -64,6 +64,10 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
                 else "Each minute is 1 work for your builders, +20% if you finish. ${Village.HEAL_MINUTES} minutes or more also heals the wounded.",
                 style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
             )
+            builderLine(vm.state, running)?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = Glass.Moss)
+            }
         }
         Spacer(Modifier.weight(1f))
         if (running) {
@@ -112,4 +116,15 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
         Spacer(Modifier.height(14.dp))
     }
     }
+}
+
+/** What the builders are on and when the first site is done at focus speed, or null when idle. */
+private fun builderLine(s: app.keepwell.core.GameState, running: Boolean): String? {
+    val first = s.sites.minByOrNull { it.left } ?: return null
+    val speed = app.keepwell.core.Village.FOCUS_BUILD_SPEED
+    val ready = shortTime(app.keepwell.core.Actions.timeLeft(first, true))
+    val what = if (first.upgrade) "level ${first.level} of the ${first.kind.label.lowercase()}" else "the ${first.kind.label.lowercase()}"
+    val others = if (s.sites.size > 1) " ${s.sites.size - 1} more under way." else ""
+    return if (running) "Builders work ${speed}× faster now: $what is ready in $ready.$others"
+    else "Builders work ${speed}× faster while you focus: $what would be ready in $ready.$others"
 }

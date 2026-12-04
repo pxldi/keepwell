@@ -77,6 +77,8 @@ data class Level(
     val damage: Int = 0,
     /** Active days needed before the hall can reach this level. */
     val activeDays: Int = 0,
+    /** How long the builders take, in minutes of real time. Focus makes them faster. */
+    val minutes: Int = 0,
 )
 
 /**
@@ -96,91 +98,102 @@ enum class Kind(
         "Town hall", 3, listOf(1, 1, 1), listOf(1, 2, 3),
         listOf(
             Level(Stock(), 500),
-            Level(Stock(food = 100, timber = 150, stone = 120, lore = 40, work = 30), 700, activeDays = 3),
-            Level(Stock(food = 300, timber = 300, stone = 260, lore = 150, iron = 40, work = 60), 900, activeDays = 10),
+            Level(Stock(food = 100, timber = 150, stone = 120, lore = 40, work = 30), 700, activeDays = 3, minutes = 240),
+            Level(Stock(food = 300, timber = 300, stone = 260, lore = 150, iron = 40, work = 60), 900, activeDays = 10, minutes = 480),
         ),
         "Its level is your age. Each age opens more buildings and higher levels.",
     ),
     House(
         "House", 2, listOf(2, 4, 6), listOf(1, 2, 3),
         listOf(
-            Level(Stock(timber = 40, work = 10), 120, space = 3),
-            Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, space = 4),
-            Level(Stock(food = 80, timber = 140, stone = 100, lore = 20, iron = 5, work = 25), 200, space = 5),
+            Level(Stock(timber = 40, work = 10), 120, space = 3, minutes = 10),
+            Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, space = 4, minutes = 60),
+            Level(Stock(food = 80, timber = 140, stone = 100, lore = 20, iron = 5, work = 25), 200, space = 5, minutes = 180),
         ),
         "Room for troops.",
     ),
     Farm(
         "Farm", 2, listOf(1, 2, 3), listOf(1, 2, 3),
         listOf(
-            Level(Stock(timber = 30, work = 10), 100, yields = Stock(food = 12)),
-            Level(Stock(timber = 70, stone = 30, work = 15), 130, yields = Stock(food = 20)),
-            Level(Stock(timber = 120, stone = 80, lore = 20, work = 25), 160, yields = Stock(food = 30)),
+            Level(Stock(timber = 30, work = 10), 100, yields = Stock(food = 12), minutes = 5),
+            Level(Stock(timber = 70, stone = 30, work = 15), 130, yields = Stock(food = 20), minutes = 45),
+            Level(Stock(timber = 120, stone = 80, lore = 20, work = 25), 160, yields = Stock(food = 30), minutes = 150),
         ),
         "Yields food on every day you show up.",
     ),
     Lumber(
         "Lumber camp", 2, listOf(1, 2, 3), listOf(1, 2, 3),
         listOf(
-            Level(Stock(food = 20, timber = 20, work = 10), 100, yields = Stock(timber = 18)),
-            Level(Stock(food = 40, timber = 60, stone = 20, work = 15), 130, yields = Stock(timber = 30)),
-            Level(Stock(food = 80, timber = 100, stone = 60, lore = 20, work = 25), 160, yields = Stock(timber = 45)),
+            Level(Stock(food = 20, timber = 20, work = 10), 100, yields = Stock(timber = 18), minutes = 5),
+            Level(Stock(food = 40, timber = 60, stone = 20, work = 15), 130, yields = Stock(timber = 30), minutes = 45),
+            Level(Stock(food = 80, timber = 100, stone = 60, lore = 20, work = 25), 160, yields = Stock(timber = 45), minutes = 150),
         ),
         "Yields timber on every day you show up.",
     ),
     Quarry(
         "Quarry", 2, listOf(1, 1, 2), listOf(1, 2, 3),
         listOf(
-            Level(Stock(timber = 50, work = 10), 120, yields = Stock(stone = 12)),
-            Level(Stock(timber = 90, food = 40, work = 15), 150, yields = Stock(stone = 20)),
-            Level(Stock(timber = 150, food = 80, lore = 20, iron = 5, work = 25), 180, yields = Stock(stone = 32)),
+            Level(Stock(timber = 50, work = 10), 120, yields = Stock(stone = 12), minutes = 10),
+            Level(Stock(timber = 90, food = 40, work = 15), 150, yields = Stock(stone = 20), minutes = 60),
+            Level(Stock(timber = 150, food = 80, lore = 20, iron = 5, work = 25), 180, yields = Stock(stone = 32), minutes = 180),
         ),
         "Yields stone on every day you show up.",
     ),
     Library(
         "Library", 2, listOf(1, 1, 1), listOf(1, 2, 3),
         listOf(
-            Level(Stock(timber = 60, stone = 20, work = 15), 110, yields = Stock(lore = 5)),
-            Level(Stock(timber = 100, stone = 60, work = 20), 140, yields = Stock(lore = 8)),
-            Level(Stock(timber = 160, stone = 120, iron = 5, work = 30), 170, yields = Stock(lore = 12)),
+            Level(Stock(timber = 60, stone = 20, work = 15), 110, yields = Stock(lore = 5), minutes = 15),
+            Level(Stock(timber = 100, stone = 60, work = 20), 140, yields = Stock(lore = 8), minutes = 60),
+            Level(Stock(timber = 160, stone = 120, iron = 5, work = 30), 170, yields = Stock(lore = 12), minutes = 180),
         ),
         "Yields lore on every day you show up. Lore pays for ages and the forge.",
     ),
     Barracks(
         "Barracks", 2, listOf(1, 1, 1), listOf(1, 2, 2),
         listOf(
-            Level(Stock(timber = 60, work = 10), 150),
-            Level(Stock(timber = 120, stone = 80, iron = 10, work = 20), 200),
+            Level(Stock(timber = 60, work = 10), 150, minutes = 10),
+            Level(Stock(timber = 120, stone = 80, iron = 10, work = 20), 200, minutes = 90),
         ),
         "Trains wardens and archers. Level 2 trains riders.",
     ),
     Tower(
         "Tower", 1, listOf(1, 2, 4), listOf(1, 2, 3),
         listOf(
-            Level(Stock(timber = 50, stone = 30, work = 10), 150, damage = 10),
-            Level(Stock(timber = 40, stone = 90, iron = 5, work = 15), 200, damage = 14),
-            Level(Stock(stone = 160, iron = 20, work = 25), 260, damage = 18),
+            Level(Stock(timber = 50, stone = 30, work = 10), 150, damage = 10, minutes = 15),
+            Level(Stock(timber = 40, stone = 90, iron = 5, work = 15), 200, damage = 14, minutes = 60),
+            Level(Stock(stone = 160, iron = 20, work = 25), 260, damage = 18, minutes = 180),
         ),
         "Shoots raiders when you defend.",
     ),
     Forge(
         "Forge", 2, listOf(0, 1, 1), listOf(0, 1, 2),
         listOf(
-            Level(Stock(timber = 100, stone = 100, iron = 10, work = 20), 180),
-            Level(Stock(stone = 200, iron = 30, work = 30), 220),
+            Level(Stock(timber = 100, stone = 100, iron = 10, work = 20), 180, minutes = 90),
+            Level(Stock(stone = 200, iron = 30, work = 30), 220, minutes = 180),
         ),
         "Turns iron into better troops.",
     ),
     Watermill(
         "Watermill", 2, listOf(0, 1, 1), listOf(0, 1, 1),
-        listOf(Level(Stock(timber = 120, stone = 60, relics = 1, work = 20), 160)),
+        listOf(Level(Stock(timber = 120, stone = 60, relics = 1, work = 20), 160, minutes = 120)),
         "Farms yield half again as much food. Needs a relic.",
     ),
     Wonder(
         "Wonder", 3, listOf(0, 0, 1), listOf(0, 0, 1),
-        listOf(Level(Stock(food = 400, timber = 400, stone = 500, lore = 400, iron = 100, relics = 2, work = 120), 1200)),
+        listOf(Level(Stock(food = 400, timber = 400, stone = 500, lore = 400, iron = 100, relics = 2, work = 120), 1200, minutes = 720)),
         "The work of a lifetime. Needs two relics.",
     ),
+}
+
+/**
+ * Building work in progress. A new building stands as a site at [x], [z] and does nothing until it
+ * is done; an upgrade ([upgrade] true, [id] the building's) leaves the building working at its old
+ * level. [left] is build time still to go, in milliseconds.
+ */
+@Serializable
+data class Construction(val id: Int, val kind: Kind, val level: Int, val x: Int, val z: Int, val left: Long, val upgrade: Boolean = false) {
+    val total: Long get() = kind.levels[level - 1].minutes * 60_000L
+    val progress: Float get() = if (total <= 0L) 1f else (1f - left.toFloat() / total).coerceIn(0f, 1f)
 }
 
 /** A placed building. [x] and [z] are its corner tile; it covers [Kind.size] tiles each way. */
@@ -249,7 +262,18 @@ object Village {
 
     fun ageName(age: Int) = AGES[(age - 1).coerceIn(0, AGES.lastIndex)]
 
-    fun count(s: GameState, k: Kind) = s.buildings.count { it.kind == k }
+    /** Buildings of [k], sites of new ones included. */
+    fun count(s: GameState, k: Kind) = s.buildings.count { it.kind == k } + s.sites.count { it.kind == k && !it.upgrade }
+
+    /** Builders work this many times faster while a focus session runs. */
+    const val FOCUS_BUILD_SPEED = 5
+
+    /** How many buildings can be under way at once: two in the first age, one more each age. */
+    fun builders(s: GameState): Int = age(s) + 1
+
+    fun buildersFree(s: GameState): Int = builders(s) - s.sites.size
+
+    private fun busy(s: GameState) = if (buildersFree(s) <= 0) "All ${builders(s)} builders are busy" else null
 
     fun maxCount(s: GameState, k: Kind) = k.counts[age(s) - 1]
 
@@ -273,26 +297,27 @@ object Village {
             val next = k.counts.indexOfFirst { it > count(s, k) }
             if (next < 0) "You have all of them" else "More in the ${ageName(next + 1)} age"
         }
-        else -> null
+        else -> busy(s)
     }
 
     fun blockedUpgrade(s: GameState, b: Building): String? {
         if (b.level >= b.kind.levels.size) return "Highest level"
+        if (s.sites.any { it.upgrade && it.id == b.id }) return "Already being upgraded"
         if (b.kind == Kind.Hall) {
             val need = b.kind.levels[b.level].activeDays
             if (s.activeDays.size < need) return "Needs $need active days (you have ${s.activeDays.size})"
-            return null
+            return busy(s)
         }
         if (b.level >= maxLevel(s, b.kind)) return "Upgrade the town hall first"
-        return null
+        return busy(s)
     }
 
     /** True when every tile of a [size] square at ([x], [z]) is inside the village and free, ignoring [except]. */
     fun fits(s: GameState, size: Int, x: Int, z: Int, except: Int? = null): Boolean {
         if (x < 0 || z < 0 || x + size > SIZE || z + size > SIZE) return false
-        return s.buildings.none { b ->
-            b.id != except && x < b.x + b.kind.size && b.x < x + size && z < b.z + b.kind.size && b.z < z + size
-        }
+        fun clear(id: Int, bx: Int, bz: Int, bs: Int) = id == except || !(x < bx + bs && bx < x + size && z < bz + bs && bz < z + size)
+        return s.buildings.all { clear(it.id, it.x, it.z, it.kind.size) } &&
+            s.sites.filter { !it.upgrade }.all { clear(it.id, it.x, it.z, it.kind.size) }
     }
 
     /** The free spot for a new [k] closest to the hall, or null when the village is full. */

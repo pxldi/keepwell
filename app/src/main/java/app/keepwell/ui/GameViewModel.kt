@@ -75,9 +75,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             state = withContext(Dispatchers.IO) { store.load() } ?: firstRun()
             loaded = true
+            tick()
             // Sets every alarm on each launch, which also covers a fresh install or an update.
             withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
+            keepBuilding()
             for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
         }
     }
@@ -200,9 +202,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun beginMove(id: Int) {
-        val b = state.buildings.firstOrNull { it.id == id } ?: return
+        val b = state.buildings.firstOrNull { it.id == id }
+        val c = state.sites.firstOrNull { it.id == id && !it.upgrade }
         selected = null
-        placing = Placement(b.kind, b.x, b.z, moving = id)
+        placing = when {
+            b != null -> Placement(b.kind, b.x, b.z, moving = id)
+            c != null -> Placement(c.kind, c.x, c.z, moving = id)
+            else -> return
+        }
     }
 
     /** Moves the ghost so its footprint is centred on the tapped tile. */
@@ -222,10 +229,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             Actions.move(state, p.moving, p.x, p.z)?.let { update(it); placing = null } ?: run { message = "Something is in the way" }
             return
         }
-        val next = Actions.build(state, p.kind, p.x, p.z) ?: run { message = "Something is in the way"; return }
+        tick()
+        val next = Actions.build(state, p.kind, p.x, p.z, System.currentTimeMillis()) ?: run { message = "Something is in the way"; return }
         update(next)
         placing = null
-        message = "${p.kind.label} built"
+        if (next.sites.any { it.id == next.nextId - 1 }) {
+            message = "Builders started on the ${p.kind.label.lowercase()}"
+            keepBuilding()
+        } else message = "${p.kind.label} built"
     }
 
     fun upgrade(id: Int) {
@@ -233,8 +244,45 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         Village.blockedUpgrade(state, b)?.let { message = it; return }
         val cost = b.kind.levels[b.level].cost
         if (!state.store.covers(cost)) { message = short(cost); return }
-        update(Actions.upgrade(state, id) ?: return)
-        message = if (b.kind == Kind.Hall) "Welcome to the ${Village.ageName(b.level + 1)} age" else "${b.kind.label} is now level ${b.level + 1}"
+        tick()
+        update(Actions.upgrade(state, id, System.currentTimeMillis()) ?: return)
+        message = if (b.kind == Kind.Hall) "Builders started on the ${Village.ageName(b.level + 1)} age"
+        else "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
+        keepBuilding()
+    }
+
+    // Construction.
+
+    private var buildJob: Job? = null
+
+    /** Moves the builders on to now and says what they finished. */
+    fun tick() {
+        if (!loaded || state.sites.isEmpty()) return
+        val before = state.sites
+        val next = Actions.advance(state, System.currentTimeMillis())
+        if (next === state) return
+        // Only a finished site is worth a save; progress alone is recomputed from the clock.
+        val done = before.filter { c -> next.sites.none { it.id == c.id && it.upgrade == c.upgrade } }
+        if (done.isEmpty()) { state = next; return }
+        update(next)
+        val hall = done.firstOrNull { it.kind == Kind.Hall }
+        message = when {
+            hall != null -> "Welcome to the ${Village.ageName(hall.level)} age"
+            done.size > 1 -> "${done.size} buildings are ready"
+            done[0].upgrade -> "${done[0].kind.label} is now level ${done[0].level}"
+            else -> "The ${done[0].kind.label.lowercase()} is ready"
+        }
+    }
+
+    /** Runs [tick] every second while anything is being built. */
+    private fun keepBuilding() {
+        if (buildJob?.isActive == true || state.sites.isEmpty()) return
+        buildJob = viewModelScope.launch {
+            while (state.sites.isNotEmpty()) {
+                delay(1000)
+                tick()
+            }
+        }
     }
 
     fun train(t: Troop) {
@@ -323,6 +371,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startFocus() {
         if (!loaded || state.focus != null) return
+        tick()
         update(Actions.startFocus(state, focusPlanned, System.currentTimeMillis()))
         resumeFocus()
     }
@@ -331,7 +380,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun leaveFocus() = settleFocus(left = true)
 
     fun onAppStart() {
-        if (loaded) resumeFocus()
+        if (!loaded) return
+        tick()
+        resumeFocus()
+        keepBuilding()
     }
 
     /**
@@ -360,6 +412,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val session = state.focus ?: return
         val at = System.currentTimeMillis()
         val result = Rules.settleFocus(session, at, left) ?: return
+        // The builders' focus speed counts up to the moment the session ends.
+        tick()
         // A session that ended while the phone slept counts for the day it ended on.
         val day = Instant.ofEpochMilli(minOf(at, session.endsAt)).atZone(ZoneId.systemDefault()).toLocalDate()
         val healed = result.minutesDone >= Village.HEAL_MINUTES && state.wounded.isNotEmpty()
@@ -375,8 +429,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     // Debug builds only: shortcuts for trying every screen without waiting days.
 
     fun debugGrant() {
-        update(state.copy(store = state.store + Stock(500, 500, 500, 300, 100, 1, 300)))
-        message = "Granted a pile of everything"
+        val finished = state.sites.size
+        update(Actions.finishAll(state.copy(store = state.store + Stock(500, 500, 500, 300, 100, 1, 300)), System.currentTimeMillis()))
+        message = "Granted a pile of everything" + if (finished > 0) " and finished $finished buildings" else ""
     }
 
     fun debugAddDay() {
@@ -386,7 +441,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun debugJump(age: Int) {
-        val s = Playthrough.villageAt(age)
+        val s = Actions.finishAll(Playthrough.villageAt(age), System.currentTimeMillis())
         update(s.copy(habits = state.habits, tasks = state.tasks, focus = state.focus, activeDays = s.activeDays + state.activeDays, wounded = emptyMap()))
         message = "Jumped to the ${Village.ageName(age)} age"
     }

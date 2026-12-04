@@ -3,14 +3,34 @@ package app.keepwell.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import app.keepwell.core.Actions
 import app.keepwell.core.Building
+import app.keepwell.core.Construction
+import app.keepwell.core.Kind
 import app.keepwell.core.GameState
 import app.keepwell.core.Ground
 import app.keepwell.core.Models
@@ -56,19 +76,29 @@ fun VillageScene(
             walkers.forEachIndexed { i, n -> n?.let { stroll(it, i, t, hx, hz) } }
         },
         onTap = onTap,
-        overlay = overlay,
+        overlay = { size ->
+            for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, c, s.focus != null, placing?.moving == c.id) }
+            overlay(size)
+        },
     ) {
         Model(modelLoader, "ground", Float3(0f))
         for (b in s.buildings) {
             if (placing?.moving == b.id) continue
             key(b.id) { BuildingNode(modelLoader, b) }
         }
+        for (c in s.sites) {
+            if (placing?.moving == c.id) continue
+            key(c.id, c.upgrade) { SiteNode(modelLoader, c) }
+        }
         placing?.let { p ->
             val ghost = Building(-1, p.kind, 1, p.x, p.z)
             Model(modelLoader, Models.building(ghost), Float3(ghost.cx, 0.02f, ghost.cz))
             Footprint(p.x, p.z, p.kind.size, if (placeFits) GhostOk else GhostBad)
         }
-        selected?.let { id -> s.buildings.firstOrNull { it.id == id }?.let { Footprint(it.x, it.z, it.kind.size, SelectFrame) } }
+        selected?.let { id ->
+            s.buildings.firstOrNull { it.id == id }?.let { Footprint(it.x, it.z, it.kind.size, SelectFrame) }
+                ?: s.sites.firstOrNull { it.id == id }?.let { Footprint(it.x, it.z, it.kind.size, SelectFrame) }
+        }
         troops.forEachIndexed { i, t ->
             key(i, t) {
                 rememberModelInstance(modelLoader, "models/${Models.unit(t.unit)}.glb")?.let {
@@ -80,6 +110,119 @@ fun VillageScene(
 }
 
 private const val MAX_WALKERS = 14
+
+/** Roughly how tall each building's model stands, in tiles. Taps and labels use it. */
+fun heightOf(kind: Kind, level: Int): Float = when (kind) {
+    Kind.Hall -> listOf(2.15f, 2.85f, 4f)[(level - 1).coerceIn(0, 2)]
+    Kind.House -> if (level >= 2) 2f else 1.4f
+    Kind.Farm -> 0.95f
+    Kind.Lumber -> 1.1f
+    Kind.Quarry -> 1.2f
+    Kind.Library -> 2.25f
+    Kind.Barracks -> 1.6f
+    Kind.Tower -> 2.85f
+    Kind.Forge -> 1.9f
+    Kind.Watermill -> 1.5f
+    Kind.Wonder -> 2.95f
+}
+
+/**
+ * The building or site the owner tapped, by id. A tap on a roof lands on the ground behind the
+ * building, so this walks back along the view ray: [g] moved t tiles towards the camera on both
+ * axes is where the ray stands about t tiles high. The building nearest the camera wins.
+ */
+fun pickAt(s: GameState, g: Ground): Int? {
+    var t = 4.25f
+    while (t >= 0f) {
+        val x = kotlin.math.floor(g.x + t).toInt()
+        val z = kotlin.math.floor(g.z + t).toInt()
+        fun inside(bx: Int, bz: Int, size: Int) = x in bx until bx + size && z in bz until bz + size
+        s.buildings.firstOrNull { inside(it.x, it.z, it.kind.size) && heightOf(it.kind, it.level) >= t }?.let { return it.id }
+        s.sites.firstOrNull { !it.upgrade && inside(it.x, it.z, it.kind.size) && siteHeight(it) >= t }?.let { return it.id }
+        t -= 0.25f
+    }
+    return null
+}
+
+private fun siteHeight(c: Construction) = maxOf(heightOf(c.kind, c.level) * rise(c), 0.9f)
+
+/** How far a new building has risen: a fifth at the start, all of it when done. */
+private fun rise(c: Construction) = 0.2f + 0.8f * c.progress
+
+private val Timber = 0xFFC8925A.toInt()
+
+/**
+ * A building under way. A new one rises out of its footprint inside a timber scaffold; an upgrade
+ * keeps the building as it is and only gets the scaffold.
+ */
+@Composable
+private fun SceneScope.SiteNode(modelLoader: ModelLoader, c: Construction) {
+    val b = Building(c.id, c.kind, if (c.upgrade) c.level - 1 else c.level, c.x, c.z)
+    if (!c.upgrade) {
+        rememberModelInstance(modelLoader, "models/${Models.building(b)}.glb")?.let {
+            ModelNode(modelInstance = it, autoAnimate = false, position = Float3(b.cx, 0f, b.cz), scale = Float3(1f, rise(c), 1f))
+        }
+        Footprint(c.x, c.z, c.kind.size, Timber)
+    }
+    val wood = remember { materialLoader.createUnlitColorInstance(Timber) }
+    val size = c.kind.size.toFloat()
+    val h = minOf(heightOf(c.kind, b.level), 2.4f) * if (c.upgrade) 1f else 0.85f
+    val w = 0.09f
+    val inset = 0.12f
+    for ((px, pz) in listOf(inset to inset, size - inset to inset, inset to size - inset, size - inset to size - inset)) {
+        CubeNode(size = Float3(w, h, w), materialInstance = wood, position = Float3(c.x + px, h / 2, c.z + pz))
+    }
+    // Two rails round the top and the middle.
+    for (y in listOf(h * 0.5f, h - w / 2)) {
+        val span = size - 2 * inset
+        CubeNode(size = Float3(span, w * 0.7f, w * 0.7f), materialInstance = wood, position = Float3(c.x + size / 2, y, c.z + inset))
+        CubeNode(size = Float3(span, w * 0.7f, w * 0.7f), materialInstance = wood, position = Float3(c.x + size / 2, y, c.z + size - inset))
+        CubeNode(size = Float3(w * 0.7f, w * 0.7f, span), materialInstance = wood, position = Float3(c.x + inset, y, c.z + size / 2))
+        CubeNode(size = Float3(w * 0.7f, w * 0.7f, span), materialInstance = wood, position = Float3(c.x + size - inset, y, c.z + size / 2))
+    }
+}
+
+/** "45 s", "12 min", "3 h 20 min". */
+fun shortTime(ms: Long): String {
+    val sec = (ms + 999) / 1000
+    if (sec < 60) return "$sec s"
+    val min = (sec + 59) / 60
+    if (min < 60) return "$min min"
+    val h = min / 60
+    val m = min % 60
+    return if (m == 0L) "$h h" else "$h h $m min"
+}
+
+/** The time left and a progress bar, floating over a building site. */
+@Composable
+private fun SiteChip(cam: IsoCam, size: IntSize, c: Construction, focusing: Boolean, hidden: Boolean) {
+    if (hidden || size.width == 0) return
+    val top = minOf(heightOf(c.kind, c.level), 2.6f) + 0.35f
+    Column(
+        Modifier
+            .layout { m, k ->
+                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
+                layout(p.width, p.height) {
+                    val at = cam.screen(c.x + c.kind.size / 2f, top, c.z + c.kind.size / 2f, size)
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height).toInt())
+                }
+            }
+            .clip(RoundedCornerShape(8.dp))
+            .background(Glass.Deep.copy(alpha = 0.78f))
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            shortTime(Actions.timeLeft(c, focusing)) + if (focusing) " ×${Village.FOCUS_BUILD_SPEED}" else "",
+            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+            color = if (focusing) Glass.Moss else Glass.Ink,
+        )
+        Spacer(Modifier.height(3.dp))
+        Box(Modifier.width(46.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.Black.copy(alpha = 0.5f))) {
+            Box(Modifier.fillMaxWidth(c.progress).height(4.dp).background(Glass.Moss))
+        }
+    }
+}
 
 private val GhostOk = 0xFFB8D534.toInt()
 private val GhostBad = 0xFFFF7A59.toInt()
