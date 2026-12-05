@@ -17,7 +17,7 @@ object Playthrough {
     )
 
     private val Order = listOf(
-        Kind.Barracks, Kind.House, Kind.Farm, Kind.Lumber, Kind.Quarry, Kind.Library, Kind.Tower,
+        Kind.Barracks, Kind.Camp, Kind.House, Kind.Farm, Kind.Lumber, Kind.Quarry, Kind.Library, Kind.Tower,
         Kind.Forge, Kind.Watermill,
     )
 
@@ -49,7 +49,7 @@ object Playthrough {
         if (target != null && Village.used(s) >= Village.space(s)) {
             val ready = Troop.entries.associateWith { Village.ready(s, it) }.filterValues { it > 0 }
             val r = attackWest(target, ready, s.troopLevels, seed = day.toEpochDay())
-            log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}%")
+            log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}% with $ready at ${s.troopLevels}")
             s = Actions.settleRaid(s, target.id, r)
         }
         val b = Campaign.defence(s, seed = day.toEpochDay())
@@ -95,7 +95,7 @@ object Playthrough {
     }
 
     /**
-     * Trains until the houses are full, keeping [keepFood] in store: a third of the room for moss
+     * Trains until the camps are full, keeping [keepFood] in store: a third of the room for moss
      * colossi when it can, then wicker archers, then clay brutes.
      */
     fun fill(start: GameState, keepFood: Int = 0): GameState {

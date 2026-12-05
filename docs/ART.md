@@ -82,6 +82,7 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 |---|---|
 | Hearth | moss banners, the gold crest on the ridge, and two fire bowls whose flame shows the level: amber, gold, white |
 | House | warm thatch (level 1), red tile (levels 2 and 3) |
+| Army camp | the cream pavilion with moss stripes, and the fire pit in a yard of trodden dirt |
 | Farm | the gold wheat field |
 | Lumber camp | stacked logs, cut ends pale |
 | Quarry | grey cut blocks and the rock face |

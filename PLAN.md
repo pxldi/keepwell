@@ -53,7 +53,8 @@ A 32 by 32 tile plot under the blight fog, which leaves 20 tiles across open at 
 | Building | Does |
 |---|---|
 | Hearth (was the town hall) | Its level sets what you may build; each level has a name: 1 Spark, 2 Kindling, 3 Ember |
-| House | Army space |
+| House | One builder each, up to 1, 2, 3 houses at Hearth 1 to 3; each level up makes every builder 5% faster |
+| Army camp | Holds the army: 6, 8 or 10 places by level, up to 1, 2, 3 camps; troops wander its yard |
 | Farm, lumber camp, quarry, library | Yield food, timber, stone, lore on each active day |
 | Workshop | Wakes clay brutes and wicker archers; level 2 wakes moss colossi |
 | Tower | Shoots raiders in a defence |
@@ -64,7 +65,7 @@ Buildings are placed by hand and can be moved for free, also while they are bein
 
 Walls (`Walls` in `core/Village.kt`) work as in Clash of Clans: you lay them a tile at a time in straight lines (tap where a line starts, then where it ends; the next line starts where the last ended), they go up at once without builders, and you upgrade one tile or its whole straight row: timber palisade, stone, dressed stone. Each age allows more tiles (16, 36, 60) and a higher level. Taking a wall down pays nothing back.
 
-Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the level 3 hearth. You have two builders at Hearth 1 and one more each level, and each works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
+Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the level 3 hearth. The Hearth gives one builder and each house one more. A new village starts with one house, so it has two builders, and each Hearth level allows one more house. Each builder works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
 
 ### Troops and battles (`core/Battle.kt`)
 Your troops are hearth constructs the workshop wakes: clay brutes fight up close, wicker archers shoot from range, moss colossi are fast and go for towers. The raiders come out of the blight: fog wolves, rot imps, bog slingers, mire trolls and Blight kings. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Walls block attackers: a troop walks round when the way round is at most 7 tiles longer than straight through and breaks the first wall in its way otherwise. Archers shoot over walls. Walls do not count towards stars. The Hill fort and the City of Varn have raider walls. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Every troop you send onto the field is spent, win or lose; the ones you keep back stay in camp. A defence spends nobody.
@@ -82,7 +83,7 @@ The owner can start a defence at any time. Raiders come in three waves sized by 
 - **2-minute start:** pressing start pays before any work is done.
 
 ### Pacing
-`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 32. Every target falls to an army of its level and none falls to three wardens.
+`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 38. Every target falls to an army of its level and none falls to three wardens.
 
 ### Long-term direction (decided 2026-12-05, not built yet)
 The game has no end, so it keeps paying for routines for as long as the owner keeps them.
@@ -126,7 +127,7 @@ The models are built by Blender scripts in `tools/art/` from bevelled primitives
 ### Motion
 - A new building rises out of its footprint inside a timber scaffold, with the time left and a progress bar over it; an upgrade gets the scaffold.
 - A finished building drops in with a spring.
-- Ready troops stroll around the hall.
+- Ready troops wander the yards of their army camps and stand round the fire (`core/Camps.kt`).
 - In battle, fighters bob as they walk, lean into each blow and fall over when beaten; a razed building turns to rubble; arrows and hit bars are drawn over the scene.
 
 ## 4. Tech stack

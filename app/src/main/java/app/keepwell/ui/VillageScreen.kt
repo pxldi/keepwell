@@ -433,8 +433,8 @@ private fun Progress(vm: GameViewModel, c: Construction) {
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        if (focusing) "${shortTime(Actions.timeLeft(c, true))} left while your session runs"
-        else "${shortTime(c.left)} left, or ${shortTime(Actions.timeLeft(c, true))} if you focus the whole time",
+        if (focusing) "${shortTime(Actions.timeLeft(vm.state, c, true))} left while your session runs"
+        else "${shortTime(Actions.timeLeft(vm.state, c, false))} left, or ${shortTime(Actions.timeLeft(vm.state, c, true))} if you focus the whole time",
         style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
     )
     Text(
@@ -451,6 +451,7 @@ private fun effect(s: GameState, b: Building): String? {
     return when {
         !l.yields.isEmpty -> "Brings ${l.yields.describe()} on every day you show up."
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
+        b.kind == Kind.House -> "Gives one builder. Your ${Village.builders(s)} builders work at ${Village.buildPercent(s)}% speed."
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
         b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
@@ -464,6 +465,7 @@ private fun nextEffect(b: Building): String? {
     return when {
         !n.yields.isEmpty -> "Brings ${n.yields.describe()} a day"
         n.space > 0 -> "Room for ${n.space} troops"
+        b.kind == Kind.House -> "Builders ${Village.HOUSE_SPEED}% faster"
         n.damage > 0 -> "${n.damage} damage a shot"
         b.kind == Kind.Hall -> "Needs ${n.activeDays} active days"
         else -> null
