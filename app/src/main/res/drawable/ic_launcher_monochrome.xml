@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The themed-icon lantern, drawn by hand in the iso view of the render: ring, hex roof, side
+     posts, two front bars, the flame between them and the hex base. The cage stays open so the
+     flame reads as the middle of the mark. Everything sits inside the 66 dp safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ring and knob -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,22.5a6.2,5.4 0,1 1,-0.01 0z M54,26.4a2.6,1.9 0,1 0,0.01 0z M52,32.5h4v2.5h-4z" />
+    <!-- Roof: the hex lid seen from above -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,34 L70.5,40 L70.5,46.5 L54,53.5 L37.5,46.5 L37.5,40 Z" />
+    <!-- Side posts -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37.5,47.5 h4 v24 h-4 z M66.5,47.5 h4 v24 h-4 z" />
+    <!-- Front bars, which come lower than the side posts because the front corner of the base does -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M44.4,52 h3.3 v26.5 h-3.3 z M60.3,52 h3.3 v26.5 h-3.3 z" />
+    <!-- Flame: a tall middle tongue and two short side ones -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,54 C55.6,57.8 56.9,60 56.5,62.6 C57.4,61.9 57.9,61 58,59.8 C58.8,61.9 59,64 59,66.4 C59,70 56.8,72.5 54,72.5 C51.2,72.5 49,70 49,66.4 C49,64 49.2,61.9 50,59.8 C50.1,61 50.6,61.9 51.5,62.6 C51.1,60 52.4,57.8 54,54 Z" />
+    <!-- Base: the hex foot, its front corner nearest the viewer -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37.5,70 L54,77.5 L70.5,70 L70.5,75.5 L54,84 L37.5,75.5 Z" />
+</vector>
