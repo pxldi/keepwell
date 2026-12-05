@@ -3,9 +3,10 @@ grows with its level up to one cap shared by every building whatever its footpri
 part is thick enough to survive its ink outline. The village flies moss and gold; its glow is the amber of the hearth.
 """
 import math
+import sys
 import random
 
-from kit import Model
+from kit import Model, islands
 from parts import (PAD, _rolls, arch_window, banner, barrel, chimney, crate, door, fence, flag, log_pile, pad, plank_walls,
                    roof, round_tower, sack, stone_walls, thatch_roof, tile_roof, timber_walls, torch, window)
 
@@ -453,6 +454,113 @@ def watermill():
         sack(m, -0.12, 0.74)
         sack(m, 0.1, 0.76)
         sack(m, -0.02, 0.64, y=0.13)
+    m.join()
+    return m
+
+
+# The heraldic flame of the Hearth and the flame icon, as an outline in units of its half-width
+# (u) and height (v): a tall middle tongue and a shorter one on each side.
+_TONGUES_RIGHT = [(0.0, 0.0), (0.4, 0.02), (0.72, 0.12), (0.92, 0.3), (0.97, 0.48), (0.9, 0.64),
+                  (0.72, 0.86), (0.6, 0.66), (0.42, 0.54), (0.3, 0.66), (0.16, 0.82), (0.0, 1.0)]
+TONGUES = _TONGUES_RIGHT[:-1] + [(-u, v) for u, v in reversed(_TONGUES_RIGHT[1:])]
+
+
+def _slab(m, mat, pts, at, depth, rot):
+    """A flat plate cut to the outline pts (x, y pairs), depth thick, placed like any part."""
+    import bmesh
+    from kit import _place, g2b
+    bm = bmesh.new()
+    face = bm.faces.new([bm.verts.new(g2b(x, y, 0)) for x, y in pts])
+    top = bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]
+    bmesh.ops.translate(bm, vec=g2b(0, 0, depth), verts=[v for v in top if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _place(bm, m._o(at), rot)
+    return m._add("flame", bm, mat, smooth_angle=1)
+
+
+def lantern_flame(m, y, w, h, facing=45, tilt=30):
+    """The heraldic three-tongue flame standing at height y, w wide and h tall: an ink rim, amber,
+    gold and a white core, layered towards the viewer. It is flat and turned to face the game
+    camera (game angle facing, looking down by tilt), so it reads like the flame icon."""
+    def shape(sx, sy, lift=0.0):
+        return [(u * w / 2 * sx, lift + v * h * sy) for u, v in TONGUES]
+    rot = (-tilt, 90 - facing, 0)
+    layers = [("ink", shape(1.1, 1.06, -0.012), -0.012), ("hearth_amber", shape(1, 1), 0.0),
+              ("hearth_gold", shape(0.68, 0.74, 0.012), 0.012), ("hearth_white", shape(0.36, 0.44, 0.02), 0.024)]
+    for mat, pts, dz in layers:
+        _slab(m, mat, pts, (0, y, 0), 0.01, rot)
+        m.parts[-1].location += _toward(facing, tilt) * dz  # each layer a little nearer the camera
+
+
+def _toward(facing, tilt):
+    """A unit vector in Blender axes from the lantern towards the camera."""
+    from kit import g2b
+    f, t = math.radians(facing), math.radians(tilt)
+    return g2b(math.cos(t) * math.cos(f), math.sin(t), math.cos(t) * math.sin(f))
+
+
+def lantern():
+    """A square bronze lantern with the hearth's flame inside: the app icon, and a prop for the
+    Hearth. From the bottom: base plate, bottom collar, the glass box, top collar, a lipped pyramid
+    roof, a knob and the hanging ring. Four corner posts and one thin bar per face run from collar to
+    collar and sink into both, and every metal part is fused into one solid, which the build checks.
+    A corner post faces the camera, so two faces show equally and the roof reads from its corner."""
+    m = Model("lantern")
+    F = 0  # game angle of a face normal; the camera looks from 45, at the corner post
+    half, post, bar = 0.2, 0.065, 0.026  # glass half-width, post and bar thickness
+    yb, y0, y1 = 0.05, 0.13, 0.72  # top of the base plate, bottom and top of the glass
+    collar = 0.085
+
+    def polar(deg, r):
+        a = math.radians(deg)
+        return r * math.cos(a), r * math.sin(a)
+
+    sq = (0, -F, 0)  # turns a box so its faces point at F + 90k
+    metal = [
+        m.box("bronze_dark", (0, yb / 2, 0), (2 * half + 0.13, yb, 2 * half + 0.13), rot=sq, bevel=0.015),
+        m.box("brass", (0, y0 - collar / 2 + 0.005, 0), (2 * half + 0.1, collar, 2 * half + 0.1), rot=sq, bevel=0.02),
+        m.box("brass", (0, y1 + collar / 2 - 0.005, 0), (2 * half + 0.1, collar, 2 * half + 0.1), rot=sq, bevel=0.02),
+    ]
+    sink = post  # how far each post and bar runs into each collar
+    h = y1 - y0 + 2 * sink
+    for k in range(4):
+        x, z = polar(F + 45 + 90 * k, half * math.sqrt(2))
+        metal.append(m.box("smoke_dark", (x, (y0 + y1) / 2, z), (post, h, post), rot=sq, bevel=0.012))
+        x, z = polar(F + 90 * k, half)
+        metal.append(m.box("smoke_dark", (x, (y0 + y1) / 2, z), (bar, h, bar), rot=sq, bevel=0.008))
+    ytop = y1 + collar - 0.005
+    metal.append(m.box("bronze_dark", (0, ytop + 0.015, 0), (2 * half + 0.1, 0.035, 2 * half + 0.1), rot=sq, bevel=0.012))
+    roof_h = 0.3
+    metal.append(m.cone("bronze_dark", (0, ytop + 0.025, 0), (half + 0.0) * math.sqrt(2), roof_h, n=4, rot=(0, -(F + 45), 0)))
+    # Brass ribs down the four hips, so the pyramid reads as one from the front.
+    rc = half * math.sqrt(2)
+    for k in range(4):
+        x, z = polar(F + 45 + 90 * k, rc)
+        # The ends stop short of the corner and the apex: four struts meeting in one point
+        # leave the exact boolean with a degenerate case it drops geometry on.
+        lo, hi = 0.04, 0.86
+        metal.append(m.strut("brass", (x * (1 - lo), ytop + 0.025 + roof_h * lo, z * (1 - lo)),
+                             (x * (1 - hi), ytop + 0.025 + roof_h * hi, z * (1 - hi)), 0.032))
+    yk = ytop + 0.025 + roof_h - 0.01
+    metal.append(m.ball("brass", (0, yk, 0), 0.05, detail=2))
+    ring_r, tube = 0.068, 0.028
+    metal.append(m.ring("brass", (0, yk + 0.05 + ring_r + tube - 0.035, 0), ring_r, tube, rot=(0, 45, 0)))
+    frame = m.fuse(metal, "frame")
+    n = islands(frame)
+    print(f"lantern frame islands: {n}")
+    if n > 1:
+        sys.exit(f"lantern frame falls into {n} pieces; every metal part must overlap the next")
+
+    # Dark panes on the two back faces, so the flame is the brightest thing inside.
+    for k in (2, 3):
+        a = F + 90 * k
+        x, z = polar(a, half - 0.01)
+        m.box("leather_dark", (x, (y0 + y1) / 2, z), (2 * half - 0.02, y1 - y0, 0.015), rot=(0, -(a + 90), 0), bevel=0.0)
+    # A dark floor inside the glass, so the bottom collar shows only as a ledge round the posts.
+    m.box("leather_dark", (0, y0 + 0.01, 0), (2 * half - 0.01, 0.012, 2 * half - 0.01), rot=sq, bevel=0.0)
+    # The flame stands in the middle of the box, where it can be widest. Looking down, the top
+    # collar's front corner hides its very tip, which leaves the three tongues showing.
+    lantern_flame(m, y0 + 0.01, 0.54, y1 - y0 - 0.12)
     m.join()
     return m
 

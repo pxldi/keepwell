@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="glass_deep">#FF081A15</color>
+    <!-- The launcher icon's teal night, flattened to one colour for the splash. -->
+    <color name="splash_night">#FF10242F</color>
 </resources>
