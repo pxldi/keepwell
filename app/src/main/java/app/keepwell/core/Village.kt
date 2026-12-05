@@ -71,7 +71,7 @@ data class Level(
     val hp: Int,
     /** What a production building yields on each active day. */
     val yields: Stock = Stock(),
-    /** Army space a house adds. */
+    /** Army space an army camp adds. */
     val space: Int = 0,
     /** A tower's shot. */
     val damage: Int = 0,
@@ -104,13 +104,22 @@ enum class Kind(
         "The heart of the village. Each level of the hearth opens more buildings and higher levels.",
     ),
     House(
-        "House", 2, listOf(2, 4, 6), listOf(1, 2, 3),
+        "House", 2, listOf(1, 2, 3), listOf(1, 2, 3),
         listOf(
-            Level(Stock(timber = 40, work = 10), 120, space = 3, minutes = 10),
-            Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, space = 4, minutes = 60),
-            Level(Stock(food = 80, timber = 140, stone = 100, lore = 20, iron = 5, work = 25), 200, space = 5, minutes = 180),
+            Level(Stock(timber = 40, work = 10), 120, minutes = 10),
+            Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, minutes = 60),
+            Level(Stock(food = 80, timber = 140, stone = 100, lore = 20, iron = 5, work = 25), 200, minutes = 180),
         ),
-        "Room for troops.",
+        "Home to a builder: each house gives the village one more. Each level up makes every builder a little faster.",
+    ),
+    Camp(
+        "Army camp", 3, listOf(1, 2, 3), listOf(1, 2, 3),
+        listOf(
+            Level(Stock(timber = 60, work = 10), 160, space = 6, minutes = 10),
+            Level(Stock(food = 60, timber = 120, stone = 60, work = 20), 220, space = 8, minutes = 60),
+            Level(Stock(food = 120, timber = 200, stone = 150, lore = 30, iron = 5, work = 35), 280, space = 10, minutes = 180),
+        ),
+        "Holds the army. Troops you train wait here until you send them out.",
     ),
     Farm(
         "Farm", 2, listOf(1, 2, 3), listOf(1, 2, 3),
@@ -223,9 +232,9 @@ object Walls {
     /** The best wall level each Hearth level allows. */
     val MAX_LEVEL = listOf(1, 2, 3)
 
-    fun max(s: GameState) = COUNTS[Village.hearth(s) - 1]
+    fun max(s: GameState) = COUNTS[(Village.hearth(s) - 1).coerceIn(0, COUNTS.lastIndex)]
 
-    fun maxLevel(s: GameState) = MAX_LEVEL[Village.hearth(s) - 1]
+    fun maxLevel(s: GameState) = MAX_LEVEL[(Village.hearth(s) - 1).coerceIn(0, MAX_LEVEL.lastIndex)]
 
     fun at(s: GameState, x: Int, z: Int): Wall? = s.walls.firstOrNull { it.x == x && it.z == z }
 
@@ -321,15 +330,31 @@ enum class UnitKind(
     val speed: Float,
     val ranged: Boolean = false,
     val prefersDefence: Boolean = false,
+    /** How far the body reaches from its centre; a blow lands from that far out. */
+    val girth: Float = 0.25f,
+    /** Foes within this many tiles stand in its fog, which slows them ([Battle.FOG_SLOW]). */
+    val aura: Float = 0f,
+    /** One of a kind, at the end of a campaign. */
+    val boss: Boolean = false,
+    /** How many foes one blow hits: the target and others standing close to it. */
+    val cleave: Int = 1,
+    /** Flies: walls do not stop it, and only ranged fighters and towers can hit it. */
+    val flies: Boolean = false,
+    /** Seconds a hit of its web slows the foe it lands on ([Battle.FOG_SLOW]). */
+    val web: Float = 0f,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
-    Rider("Moss colossus", "moss colossi", 220, 16, 0.7f, 1.2f, 2.6f, prefersDefence = true),
+    Rider("Moss colossus", "moss colossi", 300, 20, 0.7f, 1.2f, 2.6f, prefersDefence = true),
     Wolf("Fog wolf", "fog wolves", 60, 9, 0.5f, 0.8f, 2.2f),
     Bandit("Rot imp", "rot imps", 100, 12, 0.6f, 1.0f, 1.3f),
     Bowman("Bog slinger", "bog slingers", 56, 10, 3.6f, 1.2f, 1.2f, ranged = true),
     Guard("Mire troll", "mire trolls", 180, 14, 0.6f, 1.0f, 1.1f),
-    Knight("Blight king", "Blight kings", 320, 22, 0.7f, 1.2f, 1.5f),
+    // Knight's label was "Blight king" until the Blight King became the boss; enum names are kept.
+    Knight("Blight champion", "blight champions", 320, 22, 0.7f, 1.2f, 1.5f, cleave = 3),
+    BlightKing("the Blight King", "Blight Kings", 800, 36, 0.9f, 1.6f, 0.9f, girth = 0.55f, aura = 2.6f, boss = true, cleave = 4),
+    Spider("Bog spider", "bog spiders", 90, 6, 2.2f, 1.4f, 1.8f, ranged = true, web = 3f),
+    Bats("Bat swarm", "bat swarms", 70, 7, 0.4f, 0.7f, 2.4f, flies = true),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */
@@ -361,8 +386,11 @@ object Village {
     /** Tiles of grass [freeSpot] tries to leave between a new building and its neighbours. */
     const val GAP = 1
 
-    /** Army space before any house. */
+    /** Army space before any camp: a few troops can stand round the Hearth. */
     const val BASE_SPACE = 4
+
+    /** How much faster every builder works for each house level above the first, in percent. */
+    const val HOUSE_SPEED = 5
 
     /** Hit points and damage for troop levels 1 to 3. */
     val LEVEL_MULT = listOf(1f, 1.3f, 1.6f)
@@ -387,20 +415,31 @@ object Village {
     /** Builders work this many times faster while a focus session runs. */
     const val FOCUS_BUILD_SPEED = 5
 
-    /** How many buildings can be under way at once: two at Hearth 1, one more each level. */
-    fun builders(s: GameState): Int = hearth(s) + 1
+    /**
+     * How many buildings can be under way at once: one for the Hearth and one per house. Houses past
+     * what the Hearth level allows (old saves had up to six) give no builder.
+     */
+    fun builders(s: GameState): Int = 1 + minOf(s.buildings.count { it.kind == Kind.House }, maxCount(s, Kind.House))
+
+    /**
+     * How fast the builders work, in percent of real time before focus: each house level above the
+     * first adds [HOUSE_SPEED], counting only the houses that give a builder.
+     */
+    fun buildPercent(s: GameState): Int = 100 + HOUSE_SPEED *
+        s.buildings.filter { it.kind == Kind.House }.map { it.level - 1 }.sortedDescending().take(maxCount(s, Kind.House)).sum()
 
     fun buildersFree(s: GameState): Int = builders(s) - s.sites.size
 
     private fun busy(s: GameState) = if (buildersFree(s) <= 0) "All ${builders(s)} builders are busy" else null
 
-    fun maxCount(s: GameState, k: Kind) = k.counts[hearth(s) - 1]
+    /** Tables per Hearth level end where a kind stops growing; later levels keep the last entry. */
+    fun maxCount(s: GameState, k: Kind) = k.counts[(hearth(s) - 1).coerceIn(0, k.counts.lastIndex)]
 
-    fun maxLevel(s: GameState, k: Kind) = k.maxLevel[hearth(s) - 1]
+    fun maxLevel(s: GameState, k: Kind) = k.maxLevel[(hearth(s) - 1).coerceIn(0, k.maxLevel.lastIndex)]
 
     fun level(s: GameState, k: Kind) = s.buildings.filter { it.kind == k }.maxOfOrNull { it.level } ?: 0
 
-    fun space(s: GameState): Int = BASE_SPACE + s.buildings.filter { it.kind == Kind.House }.sumOf { it.spec.space }
+    fun space(s: GameState): Int = BASE_SPACE + s.buildings.filter { it.kind == Kind.Camp }.sumOf { it.spec.space }
 
     fun used(s: GameState): Int = Troop.entries.sumOf { (s.army[it] ?: 0) * it.space }
 

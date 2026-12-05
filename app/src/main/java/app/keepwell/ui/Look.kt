@@ -109,6 +109,7 @@ val Kind.icon: KwIcon
     get() = when (this) {
         Kind.Hall -> KwIcon.Flame
         Kind.House -> KwIcon.Builder
+        Kind.Camp -> KwIcon.Army
         Kind.Farm -> KwIcon.Food
         Kind.Lumber -> KwIcon.Timber
         Kind.Quarry -> KwIcon.Stone

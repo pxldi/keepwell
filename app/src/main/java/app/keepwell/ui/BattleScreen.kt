@@ -248,6 +248,22 @@ private fun Overlay(
             }
         }
         val unit = size.height / (cam.view.halfHeight * 2f)
+        // The fog round a raider with an aura, such as the Blight King: troops inside it are slowed.
+        for (f in b.fighters) if (f.alive && f.kind.aura > 0f) {
+            val tr = tracks[f.id]
+            val cx = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
+            val cz = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
+            val fog = Path()
+            for (i in 0..32) {
+                val ang = i / 32f * 2 * Math.PI.toFloat()
+                // A slow wobble on the rim, so it reads as cloud rather than a ring.
+                val r = f.kind.aura * (1f + 0.05f * sin(ang * 5f + b.time * 0.8f))
+                val p = at(cx + cos(ang) * r, 0.05f, cz + sin(ang) * r)
+                if (i == 0) fog.moveTo(p.x, p.y) else fog.lineTo(p.x, p.y)
+            }
+            drawPath(fog, FogTint.copy(alpha = 0.26f))
+            drawPath(fog, FogTint.copy(alpha = 0.5f), style = Stroke(unit * 0.05f))
+        }
         for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
             bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, KwColors.CloseHi)
         }
@@ -281,6 +297,9 @@ private fun Overlay(
         }
     }
 }
+
+/** The grey-lavender of the blight fog (docs/CONTENT.md, the fog edge). */
+private val FogTint = Color(0xFFB3A6C4)
 
 private fun DrawScope.bar(centre: Offset, width: Float, share: Float, colour: Color) {
     val h = width * 0.16f

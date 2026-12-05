@@ -140,7 +140,7 @@ fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit) {
 private fun builderLine(s: GameState, running: Boolean): String? {
     val first = s.sites.minByOrNull { it.left } ?: return null
     val speed = Village.FOCUS_BUILD_SPEED
-    val ready = shortTime(Actions.timeLeft(first, true))
+    val ready = shortTime(Actions.timeLeft(s, first, true))
     val what = if (first.upgrade) "level ${first.level} of the ${first.kind.label.lowercase()}" else "the ${first.kind.label.lowercase()}"
     val others = if (s.sites.size > 1) " ${s.sites.size - 1} more under way." else ""
     return if (running) "Builders work ${speed}× faster now: $what is ready in $ready.$others"

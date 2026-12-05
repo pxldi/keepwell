@@ -300,8 +300,8 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
         for (c in s.sites) {
             BuildRow(
                 c.kind, c.kind.label,
-                if (c.upgrade) "Level ${c.level - 1} → ${c.level} · done in ${shortTime(c.left)}" else "New · done in ${shortTime(c.left)}",
-                trailingTop = if (s.focus != null) "Focus ×${Village.FOCUS_BUILD_SPEED}" else shortTime(c.left),
+                if (c.upgrade) "Level ${c.level - 1} → ${c.level} · done in ${shortTime(Actions.timeLeft(s, c, false))}" else "New · done in ${shortTime(Actions.timeLeft(s, c, false))}",
+                trailingTop = if (s.focus != null) "Focus ×${Village.FOCUS_BUILD_SPEED}" else shortTime(Actions.timeLeft(s, c, false)),
                 cost = null, progress = c.progress,
                 clickLabel = "Open the ${c.kind.label.lowercase()}",
             ) { onClose(); vm.selected = c.id }
@@ -496,10 +496,10 @@ private fun Hero(kind: Kind, level: Int?, title: String, detail: String) {
 @Composable
 private fun Progress(vm: GameUi, c: Construction) {
     val focusing = vm.state.focus != null
-    LabeledProgressBar(c.progress, "${shortTime(c.left)} left", fill = KwFill.Work)
+    LabeledProgressBar(c.progress, "${shortTime(Actions.timeLeft(vm.state, c, false))} left", fill = KwFill.Work)
     Note(
-        if (focusing) "${shortTime(Actions.timeLeft(c, true))} left while your session runs."
-        else "${shortTime(c.left)} left, or ${shortTime(Actions.timeLeft(c, true))} if you focus the whole time. Builders work ${Village.FOCUS_BUILD_SPEED}× faster during a focus session.",
+        if (focusing) "${shortTime(Actions.timeLeft(vm.state, c, true))} left while your session runs."
+        else "${shortTime(Actions.timeLeft(vm.state, c, false))} left, or ${shortTime(Actions.timeLeft(vm.state, c, true))} if you focus the whole time. Builders work ${Village.FOCUS_BUILD_SPEED}× faster during a focus session.",
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
@@ -561,6 +561,7 @@ private fun effect(s: GameState, b: Building): String? {
     return when {
         !l.yields.isEmpty -> "Brings ${l.yields.describe()} on every day you show up."
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
+        b.kind == Kind.House -> "Gives one builder. Your ${Village.builders(s)} builders work at ${Village.buildPercent(s)}% speed."
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
         b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
@@ -574,6 +575,7 @@ private fun nextEffect(b: Building): String? {
     return when {
         !n.yields.isEmpty -> "Brings ${n.yields.describe()} a day"
         n.space > 0 -> "Room for ${n.space} troops"
+        b.kind == Kind.House -> "Builders ${Village.HOUSE_SPEED}% faster"
         n.damage > 0 -> "${n.damage} damage a shot"
         b.kind == Kind.Hall -> "Needs ${n.activeDays} active days"
         else -> null

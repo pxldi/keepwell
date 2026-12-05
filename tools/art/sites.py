@@ -375,7 +375,7 @@ def chapel():
 
 
 def castle():
-    """The Blight king's seat: a dark curtain wall, a central keep, four towers and crystals everywhere."""
+    """The Blight King's seat: a dark curtain wall, a central keep, four towers and crystals everywhere."""
     m = Model("castle")
     pad(m, 3, mat="rot_dark", edge="black")
     w = 2.25

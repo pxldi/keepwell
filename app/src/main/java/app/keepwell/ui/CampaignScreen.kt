@@ -185,6 +185,7 @@ private fun PlaceCard(vm: GameUi, t: Target, onArmy: () -> Unit, modifier: Modif
                 BasicText("${t.age}", style = Kw.type.title.copy(color = KwColors.Ink))
             }
         }
+        if (t.advice.isNotEmpty() && !taken) Note("Scouts: ${t.advice}", Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
         if (!taken) {
             Spacer(Modifier.height(12.dp))
@@ -245,7 +246,10 @@ fun ArmyLine(vm: GameUi, onArmy: () -> Unit, modifier: Modifier = Modifier) {
 
 fun defenders(t: Target): String {
     val counts = t.posts.groupingBy { it.kind }.eachCount()
-    val units = counts.entries.joinToString(", ") { (k, n) -> "$n " + if (n == 1) k.label.lowercase() else k.plural }
+    // A boss is named, not counted.
+    val units = counts.entries.sortedByDescending { it.key.boss }.joinToString(", ") { (k, n) ->
+        if (k.boss) k.label else "$n " + if (n == 1) k.label.lowercase() else k.plural
+    }
     val towers = t.sites.count { it.damage > 0 }
     return if (towers == 0) units else "$units and ${if (towers == 1) "a tower" else "$towers towers"}"
 }

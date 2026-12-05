@@ -18,7 +18,7 @@ import units  # noqa: E402
 import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
-LEVELS = {"hall": 3, "house": 3, "farm": 3, "lumber": 3, "quarry": 3, "library": 3, "barracks": 2, "tower": 3,
+LEVELS = {"hall": 3, "house": 3, "camp": 3, "farm": 3, "lumber": 3, "quarry": 3, "library": 3, "barracks": 2, "tower": 3,
           "forge": 2}
 MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
@@ -32,7 +32,8 @@ MODELS.update({
     "ground": terrain.village_ground, "field": terrain.field, "path": terrain.path_tile, "path_link": terrain.path_link,
     "clay_brute": units.clay_brute, "wicker_archer": units.wicker_archer, "moss_colossus": units.moss_colossus,
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
-    "mire_troll": units.mire_troll, "blight_king": units.blight_king,
+    "mire_troll": units.mire_troll, "blight_champion": units.blight_champion, "blight_king": units.blight_king,
+    "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm,
 })
 MODELS.update(walls.models())
 # Models a village or a camp shows more than once get other looks, so a row of them does not
@@ -54,12 +55,12 @@ VARIANTS = {
     "rocks": [("b", True, {})],
 }
 ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp", "bog_slinger", "mire_troll",
-            "blight_king"}
+            "blight_champion", "blight_king", "bog_spider", "bat_swarm"}
 
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
 TILES = {
-    "hall": 3, "house": 2, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1,
+    "hall": 3, "house": 2, "camp": 3, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1,
     "forge": 2, "watermill": 2,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
     "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,
