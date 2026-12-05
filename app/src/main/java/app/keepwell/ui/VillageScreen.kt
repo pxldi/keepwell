@@ -42,6 +42,7 @@ import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
+import app.keepwell.core.Growth
 import app.keepwell.core.IsoView
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
@@ -60,6 +61,7 @@ class Overlays {
     var editing by mutableStateOf<Draft?>(null)
     var building by mutableStateOf(false)
     var trading by mutableStateOf(false)
+    var growth by mutableStateOf(false)
 }
 
 @Composable
@@ -96,6 +98,14 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
             if (vm.wallDraft != null) WallBar(vm)
             else if (vm.placing != null) PlacementBar(vm)
             else {
+                vm.suggestion?.let { g ->
+                    val h = s.habits.first { it.id == g.habitId }
+                    Pill(
+                        "Ready for more: ${h.name}", GlyphKind.Up, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
+                        sub = "Three good weeks. Try a harder version?",
+                    ) { overlays.growth = true }
+                    Spacer(Modifier.height(8.dp))
+                }
                 if (Trader.here(s, vm.timeOfDay)) {
                     val left = Trader.embersLeft(s, vm.today)
                     Pill(
@@ -548,5 +558,34 @@ fun TraderSheet(vm: GameViewModel) {
             CostLine(o.cost, s.store)
         }
         Pill("Buy", GlyphKind.Check, solid = false, enabled = blocked == null, onClick = vm::buyOffer)
+    }
+}
+
+/** The harder version the game suggests: yes pays embers and lets the goal building grow; no costs nothing. */
+@Composable
+fun GrowthSheet(vm: GameViewModel, onEdit: (Draft) -> Unit, onClose: () -> Unit) {
+    val g = vm.suggestion ?: return
+    val h = vm.state.habits.firstOrNull { it.id == g.habitId } ?: return
+    Text("Ready for more?", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text(
+        "You kept ${h.name} for three good weeks. A harder version keeps it worth doing.",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
+    )
+    Spacer(Modifier.height(16.dp))
+    Text(g.text, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+    val goal = h.goal
+    Text(
+        "+${Growth.EMBERS} embers" + if (goal != null) ", and the ${goal.kind.label.lowercase()} can grow a level higher." else ".",
+        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    )
+    Spacer(Modifier.height(16.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Not now", null, Modifier.weight(1f), solid = false) { vm.declineGrowth(); onClose() }
+        Pill(if (g.next != null) "Yes" else "Write it", GlyphKind.Up, Modifier.weight(1f)) {
+            onClose()
+            val next = g.next
+            if (next != null) vm.acceptGrowth(next)
+            else { vm.growing = h.id; onEdit(Draft.HabitDraft(h, isNew = false)) }
+        }
     }
 }

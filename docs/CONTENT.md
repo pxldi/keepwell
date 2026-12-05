@@ -114,6 +114,13 @@ The core comes before any drop. It is the base the drops build on.
 5. **Habit growth.** After about three good weeks on a habit, the game suggests a harder version: 1
    page becomes 5, wake 15 minutes earlier. Saying yes gives an ember bonus and raises the goal
    building's level cap. Saying no costs nothing.
+
+   Built (`core/Growth.kt`, `GrowthTest`), waiting for review. "Good weeks" means kept on 6 of every
+   7 days asked over the last 21 (18 days for a daily habit). The harder version is a timed sleep
+   habit 15 minutes earlier, else the first number in the name raised (1 to 5, then up by half in
+   fives), else one more day a week, else the owner writes it in the editor. Yes pays 10 embers
+   and raises the goal building's cap by one. Goal buildings now stop at level 2 until then. Yes
+   or no, the next suggestion waits 21 days.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
 7. **Harder battles and the first boss.** Defence waves scale with the Hearth level. Campaign places

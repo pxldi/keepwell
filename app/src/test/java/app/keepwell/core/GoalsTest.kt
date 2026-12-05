@@ -42,6 +42,8 @@ class GoalsTest {
         s = keep(s, "read", Goals.DAYS[1])
         assertEquals(2, Goals.level(s, Goal.Study))
         s = (1..Goals.DAYS[2]).fold(s) { acc, i -> Actions.checkHabit(acc, "read", today.plusDays(i.toLong())) }
+        assertEquals("level 3 waits for a harder version", 2, Goals.level(s, Goal.Study))
+        s = Growth.accept(s, "read", today.plusDays(30), s.habits.single().copy(name = "Read 5 pages"))
         assertEquals(3, Goals.level(s, Goal.Study))
     }
 
@@ -56,11 +58,12 @@ class GoalsTest {
         assertEquals("days alone do not level it", 1, Goals.level(s, Goal.Sleep))
         val tower = Goals.building(s, Goal.Sleep)!!
         assertNull(Actions.upgrade(s, tower.id, 0L))
-        s = s.copy(store = s.store + Stock(embers = 12))
+        s = s.copy(store = s.store + Stock(embers = 42))
         s = Actions.upgrade(s, tower.id, 0L)!!
         assertEquals("instant, no builder", 2, Goals.level(s, Goal.Sleep))
-        assertEquals(0, s.store.embers)
+        assertEquals(30, s.store.embers)
         assertTrue(s.sites.isEmpty())
+        assertNull("level 3 waits for a harder version", Actions.upgrade(s, s.buildings.first { it.kind == Kind.BellTower }.id, 0L))
     }
 
     @Test fun aDeletedTimedHabitKeepsTheLevelAndCountsDaysFromZero() {
@@ -70,6 +73,7 @@ class GoalsTest {
         s = Actions.deleteHabit(s, "wake")
         assertEquals(2, Goals.level(s, Goal.Sleep))
         assertEquals(0, Goals.days(s, Goal.Sleep))
+        s = s.copy(goals = s.goals + (Goal.Sleep to s.goals.getValue(Goal.Sleep).copy(raised = 1)))
         s = (1..Goals.DAYS[2]).fold(s) { acc, i -> Actions.checkHabit(acc, "early", today.plusDays(i.toLong())) }
         assertEquals(3, Goals.level(s, Goal.Sleep))
     }
