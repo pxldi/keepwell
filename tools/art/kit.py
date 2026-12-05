@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 # Every colour in the game. Names say what they are made of, not where they are used.
 PALETTE = {
     # Building materials.
-    "plaster": "#f1e2bd", "plaster_shade": "#d9c59a", "plaster_rose": "#efcdb9", "plaster_rose_shade": "#d6ad98", "wood": "#a8703e", "darkwood": "#6b4428", "beam": "#5a3820",
+    "plaster": "#f1e2bd", "plaster_shade": "#d9c59a", "plaster_rose": "#efcdb9", "plaster_rose_shade": "#d6ad98", "wood": "#a8703e", "cutwood": "#a8703e", "darkwood": "#6b4428", "beam": "#5a3820",
     "thatch": "#e2b356", "thatch_dark": "#b98a3a", "tile": "#d4573c", "tile_dark": "#a63f2c",
     "slate": "#4f6c9a", "slate_dark": "#3b5480", "shingle": "#8a6440", "shingle_dark": "#654528", "smoke": "#4c525c", "smoke_dark": "#363b44", "stone": "#c4bfae", "stone_dark": "#9a9583", "cobble": "#a9a596",
     "rock": "#8f8c80", "rock_dark": "#6e6b61", "window": "#2b3440", "glass": "#ffd977", "door": "#7a4a26",
@@ -44,10 +44,10 @@ PALETTE = {
     # The trader and the goal buildings: ember cloth, bell bronze, sand and runes.
     "embercloth": "#d9692e", "embercloth_dark": "#a84a1f", "bronze": "#e3a43c", "bronze_dark": "#a8742a",
     "sand": "#e3c98f", "sand_dark": "#c4a868", "verdigris": "#5fa89a", "verdigris_dark": "#43806f",
-    "runestone": "#8e97a0", "runestone_dark": "#6b737c", "rune": "#8ff0d6",
+    "runestone": "#8e97a0", "runestone_dark": "#6b737c", "rune": "#8ff0d6", "blaze": "#9b6bff", "blaze_white": "#eee4ff",
 }
 # Glowing materials: windows at dusk, fire, magic.
-EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8}
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0}
 
 
 def linear(hexstr):

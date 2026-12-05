@@ -88,7 +88,7 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 
 | Building | Signature |
 |---|---|
-| Hearth | a fire on a ring of hearth stones, as on the app icon: rough stones at level 1, a wider double ring at 2, dressed stone with a gold band at 3, and at Flame (4) a still wider ring of granite three courses high with eight gold-capped posts; the flame grows and turns amber, gold, white, then pale blue |
+| Hearth | a fire on a ring of hearth stones, as on the app icon: rough stones at level 1, a wider double ring at 2, dressed stone with a gold band at 3, and at Flame (4) a still wider ring of granite three courses high with eight gold-capped posts and a moss banner, and at Blaze (5) four thinner courses in the same height, the fire on a two-step marble dais, taller posts with violet braziers, a marble gateway on the front corner and two banners; the flame grows and turns amber, gold, white, pale blue, then violet |
 | House | warm thatch (level 1), red tile (levels 2 and 3) |
 | Army camp | the cream pavilion with moss stripes, and the fire pit in a yard of trodden dirt |
 | Farm | the gold wheat field |
@@ -99,6 +99,8 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 | Tower | the slate-blue cap on a narrow shaft |
 | Forge | the smoke-grey roof and the ember chimney |
 | Watermill | the wheel and its blue water |
+| Ember mortar | a round granite drum with a fat iron barrel aimed at the sky and embers glowing in its mouth |
+| Outpost | a granite watch house with a round lookout under the tower's slate-blue cap, and moss banners; it stands only on the campaign field |
 | Bell tower | the bronze bell in an open belfry under a shingle pyramid, beside a ringer's lodge |
 | Training yard | the sand ring with straw dummies, in front of an open weapon shed |
 | Scriptorium | the verdigris copper roof over tall lit windows, and a writing desk outside |
@@ -110,7 +112,9 @@ is timber and thatch, level 2 adds a stone footing and more detail, level 3 dres
 trim. Level 4 and up keep the level 3 shape and height and change material in bands of three
 (docs/CONTENT.md). `build.py` makes them from the level 3 model with a swap table: in the stone band
 (4 to 6) timber and plaster become stone and stone becomes blue-grey granite. Signature roofs and
-caps keep their colour.
+caps keep their colour. Inside a band, banners count the level: one at 4, two at 5, three at 6.
+Farms, lumber camps, quarries and the library draw their own level 4 before the swap: the farm's
+granary and the lumber shed get slate roofs, and a log's cut end (`cutwood`) stays pale.
 
 ## The village and the raiders
 

@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
+import app.keepwell.core.Outposts
+import app.keepwell.core.describe
 import app.keepwell.core.Target
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
@@ -53,6 +55,7 @@ import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.KwShadow
@@ -199,7 +202,7 @@ private fun PlaceCard(vm: GameUi, t: Target, onArmy: () -> Unit, modifier: Modif
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val pays = if (t.repeatable && stars > 0) t.again else t.spoils
             PayBox(if (taken) "Taken" else "Spoils", Modifier.weight(1f)) {
-                if (taken) Note("Yours.", color = KwColors.InkSoft) else CostRow(pays, null, iconSize = 20.dp)
+                if (taken) Note(if (t.id in s.outposts) "Yours, built up as an outpost. Double tribute." else "Yours.", color = KwColors.InkSoft) else CostRow(pays, null, iconSize = 20.dp)
             }
             if (!t.tribute.isEmpty) PayBox(if (taken) "Each day" else "Then each day", Modifier.weight(1f)) { CostRow(t.tribute, null, iconSize = 20.dp) }
         }
@@ -212,6 +215,19 @@ private fun PlaceCard(vm: GameUi, t: Target, onArmy: () -> Unit, modifier: Modif
         }
         if (t.advice.isNotEmpty() && !taken) Note("Scouts: ${t.advice}", Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
+        if (taken && !t.tribute.isEmpty && Village.hearth(s) >= Outposts.HEARTH) {
+            if (vm.outpostRaid == t) {
+                ActButton("Drive off the raiders", { vm.defendOutpost() }, Modifier.padding(top = 12.dp).fillMaxWidth(), icon = KwIcon.Battle)
+                Note("Optional. Drive them off for iron, or let them leave at midnight.", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
+            } else if (t.id !in s.outposts) {
+                val why = Outposts.blocked(s, t)
+                ActButton(
+                    "Build up an outpost", { vm.buildOutpost(t.id) }, Modifier.padding(top = 12.dp).fillMaxWidth(),
+                    tone = ButtonTone.Blue, enabled = why == null, icon = KwIcon.Build,
+                )
+                Note(why ?: "Doubles its tribute. Costs ${Outposts.cost(t).describe()}", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
+            }
+        }
         if (!taken) {
             Spacer(Modifier.height(12.dp))
             val ready = Troop.entries.sumOf { Village.ready(s, it) }

@@ -1,6 +1,6 @@
 extends Node3D
 ## The Hearth's fire. It grows with the level and turns from amber to gold to white, then pale
-## blue at Flame (docs/CONTENT.md): the icon's inked flame (flame.gdshader), sparks, a soft glow and a warm
+## blue at Flame and violet at Blaze (docs/CONTENT.md): the icon's inked flame (flame.gdshader), sparks, a soft glow and a warm
 ## light on the ground round it. The sparks are CPU particles, because the Compatibility renderer
 ## on phones and the emulator's host GPU draw those the same way.
 
@@ -10,6 +10,7 @@ const COLOURS := [
 	["ff8a1a", "ffc22e", "fff1c9"],
 	["ffb81f", "ffe58a", "ffffff"],
 	["5b8cff", "8fcbff", "eef8ff"],
+	["7a4dff", "b39bff", "f6f0ff"],
 ]
 
 static var glow_texture: Texture2D

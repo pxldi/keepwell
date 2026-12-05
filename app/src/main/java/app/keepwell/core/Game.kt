@@ -105,6 +105,10 @@ data class GameState(
     val troopLevels: Map<Troop, Int> = emptyMap(),
     /** Campaign targets that are yours. */
     val taken: Set<String> = emptySet(),
+    /** Places of [taken] built up into outposts, which pay their tribute twice. */
+    val outposts: Set<String> = emptySet(),
+    /** The last time raiders came for an outpost, and whether they were driven off. */
+    val retake: Retake = Retake(),
     /** Best stars per target. */
     val stars: Map<String, Int> = emptyMap(),
     /** What the trader sold on the last day anyone traded. */

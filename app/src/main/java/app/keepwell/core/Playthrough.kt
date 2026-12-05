@@ -30,7 +30,7 @@ object Playthrough {
 
     private val Order = listOf(
         Kind.Barracks, Kind.Camp, Kind.House, Kind.Farm, Kind.Lumber, Kind.Quarry, Kind.Library, Kind.Tower,
-        Kind.Forge, Kind.Watermill,
+        Kind.Mortar, Kind.Forge, Kind.Watermill,
     )
 
     /** One day of play. Returns the new state and a line for each battle. */
@@ -66,6 +66,11 @@ object Playthrough {
         val b = Campaign.defence(s, seed = day.toEpochDay())
         b.run()
         s = Actions.settleDefence(s, day, b.holding)
+        // Raiders at an outpost are met with whatever stayed in camp; a lost fight costs nothing.
+        Outposts.underAttack(s, day)?.let { t ->
+            val r = Outposts.battle(s, t, seed = day.toEpochDay()).run()
+            s = Outposts.settle(s, day, r.destroyed < 1f && !r.mainDown, standing = 1f - r.destroyed)
+        }
         return s
     }
 
@@ -111,14 +116,21 @@ object Playthrough {
         // The raid camp of the campaign the next place is on: the imp camp, then the bog camp.
         val camp = Campaign.of(next?.campaign ?: 1).firstOrNull { it.repeatable }
             ?.takeIf { Campaign.open(s, it) && s.store.iron < maxOf(hallIron, researchIron, campIron) }
+        // With every place taken, the latest raid camp is where iron comes from until the next drop.
+        if (Campaign.TARGETS.all { it.repeatable || it.id in s.taken }) return Campaign.TARGETS.lastOrNull { it.repeatable && Campaign.open(s, it) }
         return camp ?: next
     }
 
     /**
-     * The plain player finishes the first campaign before raising the Hearth past Ember. Flame costs
-     * as much as an army, and spending it before Varn pushes Varn back by weeks.
+     * The plain player finishes each campaign before raising the Hearth again: Varn before Flame,
+     * the Mire Mother's nest before Blaze. A Hearth level costs as much as an army, and spending it
+     * before the campaign's end pushes that end back by weeks.
      */
-    private fun holdsHall(s: GameState): Boolean = Village.hearth(s) >= 3 && "varn" !in s.taken
+    private fun holdsHall(s: GameState): Boolean = when (Village.hearth(s)) {
+        3 -> "varn" !in s.taken
+        4 -> "nest" !in s.taken
+        else -> false
+    }
 
     /** The camp space at Hearth [level] once every camp it allows stands at its best level. */
     fun fullRoom(level: Int): Int {
@@ -145,6 +157,12 @@ object Playthrough {
                 val built = Actions.build(s, k, spot.first, spot.second, now)
                     ?.let { if (k == Kind.Barracks && Village.count(s, k) == 0) it else spare(it) }
                 if (built != null) { s = built; changed = true; break }
+            }
+            if (changed) continue
+            // Outposts, the richest tribute first.
+            for (t in Campaign.TARGETS.filter { Outposts.blocked(s, it) == null }.sortedByDescending { it.tribute.parts.sumOf { p -> p.second } }) {
+                spare(Outposts.build(s, t.id))?.let { s = it; changed = true }
+                if (changed) break
             }
             if (changed) continue
             // Research the troops the next place needs most first.
@@ -219,6 +237,7 @@ object Playthrough {
             if (Village.troopLevel(after, t) > Village.troopLevel(before, t)) out += "${t.plural} to level ${Village.troopLevel(after, t)}"
         }
         for (id in after.taken - before.taken) out += "took $id"
+        for (id in after.outposts - before.outposts) out += "outpost at $id"
         return out
     }
 
