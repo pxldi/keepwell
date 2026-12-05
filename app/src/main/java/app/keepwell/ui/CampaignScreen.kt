@@ -1,6 +1,8 @@
 package app.keepwell.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,9 @@ fun CampaignScreen(vm: GameViewModel, insets: PaddingValues) {
     // Taking a place moves the selection on to the next goal.
     var picked by remember(s.taken) { mutableStateOf(nextGoal(s)?.id ?: Campaign.TARGETS.first().id) }
     val target = Campaign.target(picked) ?: Campaign.TARGETS.first()
+    // The map shown is the picked place's campaign; the header switches between opened campaigns.
+    val map = target.campaign
+    val places = Campaign.of(map)
     val density = LocalDensity.current
     val top = with(density) { (insets.calculateTopPadding() + 96.dp).toPx() }
     // A fixed reserve for the card, so the map does not shift when the card grows or shrinks.
@@ -62,22 +67,33 @@ fun CampaignScreen(vm: GameViewModel, insets: PaddingValues) {
                 Modifier.fillMaxSize().pointerInput(s) {
                     detectTapGestures { p ->
                         val area = mapArea(size.width.toFloat(), size.height.toFloat(), top, bottom)
-                        Campaign.TARGETS.minByOrNull { hypot(at(it, area).x - p.x, at(it, area).y - p.y) }
+                        places.minByOrNull { hypot(at(it, area).x - p.x, at(it, area).y - p.y) }
                             ?.takeIf { hypot(at(it, area).x - p.x, at(it, area).y - p.y) < 48.dp.toPx() }
                             ?.let { picked = it.id }
                     }
                 },
-            ) { drawMap(s, mapArea(size.width, size.height, top, bottom), picked) }
+            ) { drawMap(s, mapArea(size.width, size.height, top, bottom), picked, map) }
         }
         Scrims(top = 160.dp, bottom = 0.dp)
         Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
             Column(Modifier.padding(start = 24.dp, top = 10.dp, end = 24.dp)) {
-                Text("Campaign", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-                val takenCount = Campaign.TARGETS.count { Campaign.taken(s, it) }
+                Text(Campaign.CAMPAIGNS[map] ?: "Campaign", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+                val takenCount = places.count { Campaign.taken(s, it) }
                 Text(
-                    "$takenCount of ${Campaign.TARGETS.count { !it.repeatable }} places taken. Iron and relics only come from war.",
+                    "$takenCount of ${places.count { !it.repeatable }} places taken. Iron and relics only come from war.",
                     style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
                 )
+                // Once a second map opens, a line under the title crosses to the other one.
+                val other = Campaign.CAMPAIGNS.keys.firstOrNull { it != map && Campaign.opened(s, it) }
+                if (other != null) {
+                    Text(
+                        "To ${Campaign.CAMPAIGNS[other]} ›",
+                        style = MaterialTheme.typography.titleSmall, color = Glass.Moss,
+                        modifier = Modifier.padding(top = 6.dp).clickable(role = Role.Button) {
+                            picked = (nextGoal(s, other) ?: Campaign.of(other).first()).id
+                        },
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             TargetCard(vm, target)
@@ -86,10 +102,12 @@ fun CampaignScreen(vm: GameViewModel, insets: PaddingValues) {
     }
 }
 
-/** The target to suggest first: the first open one not yet taken. */
-private fun nextGoal(s: GameState): Target? =
-    Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
-        ?: Campaign.TARGETS.firstOrNull { it.repeatable && Campaign.open(s, it) }
+/** The target to suggest first: the first open one not yet taken, on campaign [map] or on any. */
+private fun nextGoal(s: GameState, map: Int? = null): Target? {
+    val ts = if (map == null) Campaign.TARGETS else Campaign.of(map)
+    return ts.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
+        ?: ts.firstOrNull { it.repeatable && Campaign.open(s, it) }
+}
 
 @Composable
 private fun TargetCard(vm: GameViewModel, t: Target) {
@@ -115,6 +133,10 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
         Text(t.blurb, style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
         Spacer(Modifier.height(10.dp))
         Text("Held by ${defenders(t)}", style = MaterialTheme.typography.bodySmall, color = Glass.Ink.copy(alpha = 0.85f))
+        if (t.advice.isNotEmpty() && !taken) {
+            Spacer(Modifier.height(4.dp))
+            Text("Scouts: ${t.advice}", style = MaterialTheme.typography.bodySmall, color = Glass.Label)
+        }
         Spacer(Modifier.height(10.dp))
         when {
             taken -> Text(
@@ -153,8 +175,9 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
 
 private fun defenders(t: Target): String {
     val counts = t.posts.groupingBy { it.kind }.eachCount()
-    val units = counts.entries.joinToString(", ") { (k, n) ->
-        "$n " + if (n == 1) k.label.lowercase() else k.plural
+    // A boss is named, not counted.
+    val units = counts.entries.sortedByDescending { it.key.boss }.joinToString(", ") { (k, n) ->
+        if (k.boss) k.label else "$n " + if (n == 1) k.label.lowercase() else k.plural
     }
     val towers = t.sites.count { it.damage > 0 }
     return if (towers == 0) units else "$units and ${if (towers == 1) "a tower" else "$towers towers"}"
@@ -176,14 +199,19 @@ private val Pine = Color(0xFF1F5A2A)
 private val Rock = Color(0xFF8A8F86)
 private val Fog = Color(0xFFD9E2DC)
 
-private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String) {
+private val Marsh = Color(0xFF4B6B3A)
+private val MarshDark = Color(0xFF3C5A30)
+
+private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String, map: Int) {
+    val places = Campaign.of(map)
     // Sizes below are in dp, so the map reads the same on every screen.
     val u = density
-    drawRect(Land)
-    val rnd = Random(7)
-    // Meadow patches give the land some texture.
+    val marsh = map == 2
+    drawRect(if (marsh) Marsh else Land)
+    val rnd = Random(7 + map)
+    // Meadow patches give the land some texture; in the marsh they are pools.
     repeat(60) {
-        drawCircle(LandDark, radius = size.minDimension * (0.02f + rnd.nextFloat() * 0.04f), center = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
+        drawCircle(if (marsh && it % 3 == 0) Water.copy(alpha = 0.7f) else if (marsh) MarshDark else LandDark, radius = size.minDimension * (0.02f + rnd.nextFloat() * 0.04f), center = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
     }
     // A river runs from the top left down to the bottom right, past the mill and the ford.
     val river = Path().apply {
@@ -193,7 +221,7 @@ private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String) {
     }
     drawPath(river, Water, style = Stroke(width = 9f * u, cap = StrokeCap.Round))
     // Hills behind the fort.
-    for ((hx, hy) in listOf(0.78f to 0.42f, 0.86f to 0.5f, 0.64f to 0.44f)) {
+    for ((hx, hy) in if (marsh) emptyList() else listOf(0.78f to 0.42f, 0.86f to 0.5f, 0.64f to 0.44f)) {
         val c = Offset(r.left + hx * r.width, r.top + hy * r.height)
         val p = Path().apply { moveTo(c.x - 16f * u, c.y + 10f * u); lineTo(c.x, c.y - 12f * u); lineTo(c.x + 16f * u, c.y + 10f * u); close() }
         drawPath(p, Rock)
@@ -201,7 +229,7 @@ private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String) {
     // Pines, kept off the river and the markers.
     repeat(90) {
         val c = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)
-        val clear = Campaign.TARGETS.all { t -> (at(t, r) - c).getDistance() > 30f * u } && (point(Home, r) - c).getDistance() > 30f * u
+        val clear = places.all { t -> (at(t, r) - c).getDistance() > 30f * u } && (point(Home, r) - c).getDistance() > 30f * u
         if (clear) {
             val h = (7f + rnd.nextFloat() * 5f) * u
             val p = Path().apply { moveTo(c.x - h * 0.45f, c.y); lineTo(c.x, c.y - h); lineTo(c.x + h * 0.45f, c.y); close() }
@@ -210,8 +238,9 @@ private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String) {
     }
     // Roads: home to the first target, then each target to the ones it opens.
     val dash = PathEffect.dashPathEffect(floatArrayOf(7f * u, 5f * u))
-    for (t in Campaign.TARGETS) {
-        val from = Campaign.target(t.after ?: "")?.let { at(it, r) } ?: point(Home, r)
+    for (t in places) {
+        // The first place of a later campaign is reached from home.
+        val from = Campaign.target(t.after ?: "")?.takeIf { it.campaign == map }?.let { at(it, r) } ?: point(Home, r)
         val lit = Campaign.open(s, t)
         drawLine(
             Road.copy(alpha = if (lit) 1f else 0.35f), from, at(t, r), strokeWidth = 3f * u,
@@ -226,7 +255,7 @@ private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String) {
     drawPath(roof, Glass.OnMoss)
     drawRect(Glass.OnMoss, Offset(home.x - 5.5f * u, home.y), androidx.compose.ui.geometry.Size(11f * u, 6.5f * u))
     // Markers.
-    for (t in Campaign.TARGETS) {
+    for (t in places) {
         val c = at(t, r)
         val open = Campaign.open(s, t)
         val taken = Campaign.taken(s, t)
@@ -253,7 +282,7 @@ private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String) {
         }
     }
     // Fog over every place not yet reachable: a few soft puffs around each.
-    for (t in Campaign.TARGETS) {
+    for (t in places) {
         if (Campaign.open(s, t)) continue
         val c = at(t, r)
         val fr = Random(t.id.hashCode())

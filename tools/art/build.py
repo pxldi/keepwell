@@ -19,24 +19,44 @@ import units  # noqa: E402
 import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
-LEVELS = {"hall": 3, "house": 3, "farm": 3, "lumber": 3, "quarry": 3, "library": 3, "barracks": 2, "tower": 3,
+LEVELS = {"hall": 4, "house": 4, "camp": 3, "farm": 3, "lumber": 3, "quarry": 3, "library": 3, "barracks": 2, "tower": 4,
           "forge": 2}
-MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n))
+# From level 4 on a building keeps its level 3 shape and height and changes material in bands
+# (docs/CONTENT.md): level 4 opens the stone band. Timber and plaster turn to stone, and stone to a
+# cool blue-grey granite, so the band reads at phone size; the signature roofs and caps stay.
+BAND = 3
+STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose": "marble", "plaster_rose_shade": "marble_dark",
+              "beam": "granite_dark", "darkwood": "granite_dark", "wood": "granite",
+              "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame"}
+MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(min(n, BAND)))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
 MODELS.update({
     "watermill": buildings.watermill,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
     "watchtower": sites.watchtower, "storehouse": sites.storehouse, "stonetower": sites.stonetower,
     "mill": sites.mill, "fordtower": sites.fordtower, "keep": sites.keep, "chapel": sites.chapel,
-    "castle": sites.castle,
+    "castle": sites.castle, "nest": sites.nest,
     "rubble_1": lambda: sites.rubble(1), "rubble_2": lambda: sites.rubble(2), "rubble_3": lambda: sites.rubble(3),
     "ground": terrain.village_ground, "field": terrain.field, "path": terrain.path_tile, "path_link": terrain.path_link,
     "clay_brute": units.clay_brute, "wicker_archer": units.wicker_archer, "moss_colossus": units.moss_colossus,
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
-    "mire_troll": units.mire_troll, "blight_king": units.blight_king,
+    "mire_troll": units.mire_troll, "blight_champion": units.blight_champion, "blight_king": units.blight_king,
+    "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm, "bog_spiderling": units.bog_spiderling,
+    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
 MODELS.update(walls.models())
+MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
+
+
+def banded(name):
+    """The material swaps a model's level puts on it, past the level 3 shape."""
+    kind, level = kind_of(name)
+    if level is None and name.startswith("wall_"):
+        level = int(name.split("_")[1])
+    return STONE_BAND if level and level > BAND else {}
+
+
 MODELS.update({f"fog_{n}": (lambda n=n: terrain.fog(n)) for n in terrain.FOG})
 # Models a village or a camp shows more than once get other looks, so a row of them does not
 # repeat: _b is mirrored across the x = z diagonal, which keeps the door and the dressing on the
@@ -57,15 +77,16 @@ VARIANTS = {
     "rocks": [("b", True, {})],
 }
 ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp", "bog_slinger", "mire_troll",
-            "blight_king"}
+            "blight_champion", "blight_king", "bog_spider", "bat_swarm",
+            "bog_spiderling", "mire_mother", "lantern_wisp"}
 
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
 TILES = {
-    "hall": 3, "house": 2, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1,
+    "hall": 3, "house": 2, "camp": 3, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1,
     "forge": 2, "watermill": 2,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
-    "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,
+    "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "nest": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,
 }
 CAP = 1.6  # the main mass of a building at its highest level ends here
 STEP = 0.2  # each level below the highest is this much lower
@@ -86,7 +107,7 @@ def kind_of(name):
 
 def cap_of(name):
     kind, level = kind_of(name)
-    return CAP - STEP * (LEVELS[kind] - level) if level else CAP
+    return CAP - STEP * max(0, min(LEVELS[kind], BAND) - level) if level else CAP
 
 
 def check(name):
@@ -149,6 +170,7 @@ def main(argv):
             kit.reset()
             MODELS[name]()
             restyle(mirror, swaps)
+            restyle(False, banded(name))
             if name in FIT:
                 fit(name)
             bad = check(name)
@@ -173,7 +195,7 @@ def main(argv):
 # Raider sites and rubble were drawn before the grass margin; they are narrowed to fit it in the
 # build. Village buildings are drawn to fit and fail the check instead.
 FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "stonetower", "mill", "fordtower",
-       "keep", "chapel", "castle", "rubble_1", "rubble_2", "rubble_3"}
+       "keep", "chapel", "castle", "nest", "rubble_1", "rubble_2", "rubble_3"}
 
 
 def fit(name):

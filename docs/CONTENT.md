@@ -15,9 +15,9 @@ rename has shipped.
 | Level | Name | Today | Target day |
 |---|---|---|---|
 | 1 | Spark | Hamlet | 0 |
-| 2 | Kindling | Town | 9 |
+| 2 | Kindling | Town | 7 |
 | 3 | Ember | Keep | 19 |
-| 4 | Flame | first drop | 32 |
+| 4 | Flame | first drop | 45 |
 | 5 | Blaze | second drop | 48 |
 | 6 | Bonfire | third drop | 66 |
 | 7 | Beacon | | |
@@ -67,8 +67,11 @@ The core comes before any drop. It is the base the drops build on.
    levels from 4 on and outposts need them. Code facts: `Kind.Wonder` is in saves. `counts`,
    `maxLevel`, `Walls.COUNTS` and `Campaign.waves(age)` are tables with three entries that become
    per-level tables. Troop enum names are save ids and keep their names.
-2. **Army camps.** Camps hold the army, and troops stand and wander in them. Houses get a new job:
-   each house gives one builder. The balance needs checking (task `keepwell-army-camps`).
+2. **Army camps** (done). Camps hold the army, and troops stand and wander in them. Houses get a
+   new job: each house gives one builder, and each house level makes every builder 5% faster. A
+   camp holds 6, 8 or 10 troops by level; the Hearth allows 1, 2 and 3 camps and 1, 2 and 3 houses,
+   so the army room (10, 20, 34) and the builders (2, 3, 4) per Hearth level stay as they were. A
+   new village starts with one house. An older save gets free camps for the room its houses gave.
 3. **Timed habits and the trader.** A habit gets a target time and a window, for example 7:00 with
    6:45 to 7:15. It can be ticked only inside the window. While the window is open, a trader's cart
    stands by the Hearth. The trader sells **embers**, a new resource found nowhere else, plus one
@@ -106,10 +109,14 @@ The core comes before any drop. It is the base the drops build on.
    building's level cap. Saying no costs nothing.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
-7. **Harder battles and the first boss.** Defence waves scale with the Hearth level. Campaign places
-   are tuned so a full camp is not enough and the army has to fit the place. The City of Varn ends
-   the first campaign with a boss: **the Blight King**, one large raider with a fog cloud that slows
-   troops near him. The ordinary raider now called "Blight king" is renamed "blight champion".
+7. **Harder battles and the first boss** (done). Defence waves come from a table per Hearth level.
+   Each place has a scouts' line and a fitting army. A camp is full only when every camp the
+   Hearth allows stands at its best level, and the bot waits for that. The Ford tower has three
+   heavy towers for the moss colossi; blight champions' blows hit three troops. The City of Varn
+   ends the first campaign with **the Blight King** (800 health, 1280 at level 3), whose fog slows
+   troops within 2.6 tiles to half speed. Archers outrange it. A full camp of clay brutes takes no
+   star from Varn, and the fitting army takes two only after forge research. The ordinary raider
+   once called "Blight king" is now "blight champion".
 8. **Nudges.** If nothing is done by noon, raiders gather at the fog edge. The owner chooses
    whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
    iron. This keeps the rule that the owner starts every fight.
@@ -126,13 +133,30 @@ models.
 
 ### Drop 1: Flame (Hearth 4)
 
-- Level 4, in the stone band, for the Hearth, houses, towers and walls.
-- New troop: **lantern wisp**, a flying light that heals troops near it.
+Shipped except the night watch. The plain player takes Varn on about day 44, raises the Hearth to
+Flame the next day and needs about three weeks for the marsh (see `PlaythroughTest`). Flame also
+opens troop level 4 at the forge, which the marsh's last places need.
+
+### Pacing: something every day or two
+
+`PlaythroughTest` counts what the plain player gets each day: a building or upgrade finished, a
+troop or research level, a troop unlocked, a place taken, a Hearth level. The longest stretch with
+none of these may be 1 day in the first two weeks, 2 days up to Flame and 3 days after it. The
+Hearth levels wait for active days (6, 18 and 45) more than for resources, so the stock in between
+goes into the many small upgrades.
+
+- Level 4, in the stone band, for the Hearth, houses, towers and walls. (Done. Granite and stone,
+  and the Hearth's flame turns pale blue. Flame also allows a fourth house, a fourth camp and a
+  fifth tower.)
+- New troop: **lantern wisp**, a flying light that heals troops near it. (Done. It opens at Flame,
+  needs a level 2 workshop and only ranged foes and towers can hit it.)
 - New raiders: **bog spider**, whose web slows troops, and **bat swarm**, which flies over walls.
+  (Shipped ahead of the drop: both raid from Hearth 2 and 3 and guard the Hill fort and the Abbey.)
 - Campaign 2, **the Drowned Marsh**: seven places that end in a boss, **the Mire Mother**, a giant
-  spider who calls up small spiders.
+  spider who calls up small spiders. (Done. It opens at Flame once Varn has fallen; she calls two
+  spiderlings every 8 seconds, at most 12 a battle.)
 - New timed event: **night watch**. A bedtime habit ("in bed by 23:00") brings wisps that guard the
-  village, and the next defence starts with a free wisp.
+  village, and the next defence starts with a free wisp. (Not done: it belongs to the habits work.)
 
 ### Drop 2: Blaze (Hearth 5)
 
