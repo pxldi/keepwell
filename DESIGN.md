@@ -97,7 +97,7 @@ components:
 
 ## Overview
 
-Keepwell is a small world first and an app second. Every main screen is a full-bleed 3D scene (the village, the parade ground, the battlefield) or a drawn map, and the controls float over it as frosted glass. The scene is rendered by Filament through an orthographic camera at a fixed isometric angle. The models are cel-shaded with dark ink outlines baked in, and every building stands about 1.5 tiles tall whatever its footprint, so nothing hides the village behind it. [docs/ART.md](docs/ART.md) has the modelling rules.
+Keepwell is a small world first and an app second. Every main screen is a full-bleed 3D scene (the village, the parade ground, the battlefield) or a drawn map, and the controls float over it as frosted glass. The scene is rendered by Filament through an orthographic camera at a fixed isometric angle. The models are cel-shaded with dark ink outlines baked in, and buildings share one height scale whatever their footprint: each level stands taller than the last and only the highest reaches the cap of 1.6 tiles, so nothing hides the village behind it. [docs/ART.md](docs/ART.md) has the modelling rules.
 
 The mood is a sunny strategy board seen from above: bright grass, warm roofs, small figures that move. The panes stay dark green and quiet so the world keeps the colour.
 

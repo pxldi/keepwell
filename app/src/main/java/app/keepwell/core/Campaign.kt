@@ -183,20 +183,27 @@ object Campaign {
 
 /** Model file names, shared by the scene and the battle. */
 object Models {
-    fun building(b: Building): String = look(
-        when (b.kind) {
-            Kind.Hall -> "hall_${b.level}"
-            Kind.House -> if (b.level >= 2) "house_2" else "house_1"
-            else -> b.kind.name.lowercase()
-        },
-        b.id,
-    )
+    fun building(b: Building): String = look(model(b.kind, b.level), b.id)
+
+    /** A building that upgrades has a model per level, <kind>_<level>; one with a single level has one. */
+    fun model(kind: Kind, level: Int): String {
+        val name = kind.name.lowercase()
+        return if (kind.levels.size > 1) "${name}_${level.coerceIn(1, kind.levels.size)}" else name
+    }
 
     /** How many looks a model has. A village or a camp shows these more than once. */
-    private val LOOKS = mapOf(
-        "house_1" to 3, "house_2" to 3, "farm" to 3, "lumber" to 2, "quarry" to 2, "tower" to 2,
-        "hut" to 3, "tent" to 3, "watchtower" to 2, "storehouse" to 3, "stonetower" to 2, "rocks" to 2,
-    )
+    private val LOOKS: Map<String, Int> = buildMap {
+        for (level in 1..3) {
+            put("house_$level", 3); put("farm_$level", 3); put("lumber_$level", 2); put("quarry_$level", 2)
+            put("tower_$level", 2)
+        }
+        putAll(mapOf("hut" to 3, "tent" to 3, "watchtower" to 2, "storehouse" to 3, "stonetower" to 2, "rocks" to 2))
+    }
+
+    /** Every model name [building] and [look] can return for a village building, for the asset test. */
+    fun buildingModels(): List<String> = Kind.entries.flatMap { k ->
+        (1..k.levels.size).map { model(k, it) }.distinct().flatMap { m -> (0 until (LOOKS[m] ?: 1)).map { look(m, it) } }
+    }
 
     /** One of [model]'s looks, the same for the same [key]: plain, mirrored (_b) or recoloured (_c). */
     fun look(model: String, key: Int): String {

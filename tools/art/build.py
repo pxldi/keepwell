@@ -16,11 +16,12 @@ import sites  # noqa: E402
 import terrain  # noqa: E402
 import units  # noqa: E402
 
-MODELS = {
-    "hall_1": lambda: buildings.hall(1), "hall_2": lambda: buildings.hall(2), "hall_3": lambda: buildings.hall(3),
-    "house_1": lambda: buildings.house(1), "house_2": lambda: buildings.house(2),
-    "farm": buildings.farm, "lumber": buildings.lumber, "quarry": buildings.quarry, "library": buildings.library,
-    "barracks": buildings.barracks, "tower": buildings.tower, "forge": buildings.forge,
+# Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
+LEVELS = {"hall": 3, "house": 3, "farm": 3, "lumber": 3, "quarry": 3, "library": 3, "barracks": 2, "tower": 3,
+          "forge": 2}
+MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n))
+          for kind, top in LEVELS.items() for n in range(1, top + 1)}
+MODELS.update({
     "watermill": buildings.watermill, "wonder": buildings.wonder,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
     "watchtower": sites.watchtower, "storehouse": sites.storehouse, "stonetower": sites.stonetower,
@@ -31,14 +32,14 @@ MODELS = {
     "clay_brute": units.clay_brute, "wicker_archer": units.wicker_archer, "moss_colossus": units.moss_colossus,
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_king": units.blight_king,
-}
+})
 # Models a village or a camp shows more than once get other looks, so a row of them does not
 # repeat: _b is mirrored across the x = z diagonal, which keeps the door and the dressing on the
 # faces the camera sees; _c swaps colours (and mirrors when asked). Swaps keep each kind's
-# signature colour from docs/ART.md. name -> [(suffix, mirror, swaps)].
+# signature colour from docs/ART.md. Keyed by kind, so every level gets them.
+# kind -> [(suffix, mirror, swaps)].
 VARIANTS = {
-    "house_1": [("b", True, {}), ("c", False, {"plaster": "plaster_rose", "plaster_shade": "plaster_rose_shade"})],
-    "house_2": [("b", True, {}), ("c", False, {"plaster": "white", "plaster_shade": "marble_dark"})],
+    "house": [("b", True, {}), ("c", False, {"plaster": "plaster_rose", "plaster_shade": "plaster_rose_shade"})],
     "farm": [("b", True, {}), ("c", False, {"thatch": "tile", "thatch_dark": "tile_dark"})],
     "lumber": [("b", True, {})],
     "quarry": [("b", True, {})],
@@ -54,45 +55,68 @@ ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp
             "blight_king"}
 
 
-# Footprint in tiles of every building and site; docs/ART.md has the rules check() holds them to.
+# Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
 TILES = {
-    "hall_1": 3, "hall_2": 3, "hall_3": 3, "house_1": 2, "house_2": 2, "farm": 2, "lumber": 2, "quarry": 2,
-    "library": 2, "barracks": 2, "tower": 1, "forge": 2, "watermill": 2, "wonder": 3,
+    "hall": 3, "house": 2, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1,
+    "forge": 2, "watermill": 2, "wonder": 3,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
     "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,
 }
-MASS_TOP = 1.6  # the main mass of every building ends here
-ACCENT_TOP = 1.9  # flags, finials and chimney tops may reach this
-ACCENT_AREA = 0.35  # how much surface may stand above MASS_TOP
+CAP = 1.6  # the main mass of a building at its highest level ends here
+STEP = 0.2  # each level below the highest is this much lower
+SPAN = 0.25  # a level's main mass ends no further than this below its cap, so levels visibly grow
+ACCENT = 0.3  # flags, finials and chimney tops may rise this far over the cap
+ACCENT_AREA = 0.35  # how much surface counts as accents rather than the main mass
 EAVES = 0.15  # how far anything may reach past the footprint edge
 INK_BUILDING, INK_UNIT = 0.03, 0.018
+
+
+def kind_of(name):
+    """The kind a model belongs to and its level: house_2 -> (house, 2), keep -> (keep, None)."""
+    base, _, n = name.rpartition("_")
+    if base in LEVELS and n.isdigit():
+        return base, int(n)
+    return name, None
+
+
+def cap_of(name):
+    kind, level = kind_of(name)
+    return CAP - STEP * (LEVELS[kind] - level) if level else CAP
 
 
 def check(name):
     """Returns what breaks the height and footprint rules, or an empty list."""
     import bpy
-    tiles = TILES.get(name)
+    kind, level = kind_of(name)
+    tiles = TILES.get(kind)
     if tiles is None:
         return []
     half = tiles / 2 + EAVES
-    top, wide, above = 0.0, 0.0, 0.0
+    cap = cap_of(name)
+    top, wide, faces = 0.0, 0.0, []
     for ob in bpy.context.scene.objects:
         if ob.type != "MESH":
             continue
-        me = ob.data
         mw = ob.matrix_world
-        for v in me.vertices:
+        for v in ob.data.vertices:
             p = mw @ v.co
             top = max(top, p.z)
             wide = max(wide, abs(p.x), abs(p.y))
-        for f in me.polygons:
-            if (mw @ f.center).z > MASS_TOP:
-                above += f.area
+        faces += [((mw @ f.center).z, f.area) for f in ob.data.polygons]
+    # The main mass ends where the surface above it grows past what accents may have.
+    mass, above = 0.0, 0.0
+    for z, area in sorted(faces, reverse=True):
+        above += area
+        if above > ACCENT_AREA:
+            mass = z
+            break
     bad = []
-    if top > ACCENT_TOP + 1e-3:
-        bad.append(f"top {top:.2f} over {ACCENT_TOP}")
-    if above > ACCENT_AREA:
-        bad.append(f"{above:.2f} of surface over {MASS_TOP}, allowed {ACCENT_AREA}")
+    if top > cap + ACCENT + 1e-3:
+        bad.append(f"top {top:.2f} over {cap + ACCENT:.2f}")
+    if mass > cap + 1e-3:
+        bad.append(f"main mass ends at {mass:.2f}, over {cap:.2f}")
+    if level and mass < cap - SPAN:
+        bad.append(f"main mass ends at {mass:.2f}, more than {SPAN} under the level's cap {cap:.2f}")
     if wide > half + 1e-3:
         bad.append(f"reaches {wide:.2f} from the centre, allowed {half:.2f} on {tiles} tiles")
     return bad
@@ -110,7 +134,8 @@ def main(argv):
     out.mkdir(parents=True, exist_ok=True)
     broken = []
     for name in names:
-        looks = [(name, False, {})] + [(f"{name}_{suffix}", mirror, swaps) for suffix, mirror, swaps in VARIANTS.get(name, [])]
+        variants = VARIANTS.get(kind_of(name)[0], [])
+        looks = [(name, False, {})] + [(f"{name}_{suffix}", mirror, swaps) for suffix, mirror, swaps in variants]
         for look, mirror, swaps in looks:
             kit.reset()
             MODELS[name]()
@@ -125,7 +150,7 @@ def main(argv):
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
             if preview:
                 import preview as pv
-                pv.render(look, preview, animated=name in ANIMATED, size=4.6 if name in TILES else None)
+                pv.render(look, preview, animated=name in ANIMATED, size=4.6 if kind_of(name)[0] in TILES else None)
             print("built", look)
     if broken:
         raise SystemExit("models break docs/ART.md:\n  " + "\n  ".join(broken))
