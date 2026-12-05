@@ -44,6 +44,8 @@ import app.keepwell.core.IsoView
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Village
+import app.keepwell.core.Walls
+import app.keepwell.core.describe
 import app.keepwell.core.describe
 import com.google.android.filament.Engine
 import io.github.sceneview.loaders.ModelLoader
@@ -68,9 +70,18 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
             VillageScene(
                 engine, modelLoader, s, Modifier.fillMaxSize(), cam,
                 placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
+                wallDraft = vm.wallDraft?.tiles.orEmpty(),
+                wallFits = vm.wallDraft?.tiles?.let { Walls.blockedLine(s, it) == null } ?: true,
+                selectedWall = vm.selectedWall,
                 onTap = { x, z, g ->
-                    if (vm.placing != null) vm.aim(x, z)
-                    else vm.selected = pickAt(s, g)
+                    when {
+                        vm.wallDraft != null -> vm.aimWall(x, z)
+                        vm.placing != null -> vm.aim(x, z)
+                        else -> {
+                            vm.selected = pickAt(s, g)
+                            vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null
+                        }
+                    }
                 },
             )
         }
@@ -78,7 +89,8 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
         Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
             Header(vm)
             Spacer(Modifier.weight(1f))
-            if (vm.placing != null) PlacementBar(vm)
+            if (vm.wallDraft != null) WallBar(vm)
+            else if (vm.placing != null) PlacementBar(vm)
             else {
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Build", GlyphKind.Hammer, Modifier.weight(1f), solid = false) { overlays.building = true }
@@ -190,6 +202,70 @@ private fun PlacementBar(vm: GameViewModel) {
     }
 }
 
+@Composable
+private fun WallBar(vm: GameViewModel) {
+    val d = vm.wallDraft ?: return
+    val s = vm.state
+    val tiles = d.tiles
+    val blocked = if (tiles.isEmpty()) null else Walls.blockedLine(s, tiles)
+    val new = tiles.count { (x, z) -> Walls.at(s, x, z) == null }
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
+        Text("Lay a wall", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+        Text(
+            when {
+                d.start == null -> "Tap where the wall starts."
+                blocked != null -> blocked
+                else -> "Tap where it ends. $new tiles, ${s.walls.size + new} of ${Walls.max(s)} this age."
+            },
+            style = MaterialTheme.typography.bodyMedium, color = if (blocked != null) Glass.Cap else Glass.Muted,
+        )
+        if (new > 0) {
+            Spacer(Modifier.height(8.dp))
+            CostLine(Walls.cost(s, tiles), s.store)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Done", null, Modifier.weight(1f), solid = false) { vm.wallDraft = null }
+            Pill("Build wall", GlyphKind.Check, Modifier.weight(1f), enabled = new > 0 && blocked == null, onClick = vm::confirmWalls)
+        }
+    }
+}
+
+/** The card for a tile of wall: its level, upgrading it or its whole row, and taking it down. */
+@Composable
+fun ColumnScope.WallCard(vm: GameViewModel, x: Int, z: Int, onClose: () -> Unit) {
+    val s = vm.state
+    val w = Walls.at(s, x, z) ?: return
+    val spec = Walls.LEVELS[w.level - 1]
+    Text(spec.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text("Level ${w.level} · ${spec.hp} hit points", style = MaterialTheme.typography.titleSmall, color = Glass.Moss)
+    Spacer(Modifier.height(6.dp))
+    Text("Raiders walk round a wall when the way round is short and break through when it is not.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
+    Spacer(Modifier.height(16.dp))
+    val row = Walls.row(s, x, z)
+    if (w.level < Walls.LEVELS.size) {
+        val next = Walls.LEVELS[w.level]
+        Text("Next: ${next.label.lowercase()}, ${next.hp} hit points", style = MaterialTheme.typography.titleSmall, color = Glass.Ink)
+        Spacer(Modifier.height(6.dp))
+        CostLine(next.cost, s.store)
+        Walls.blockedUpgrade(s, listOf(w))?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Label)
+        }
+        Spacer(Modifier.height(14.dp))
+        val ok = Walls.blockedUpgrade(s, listOf(w)) == null
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Upgrade", GlyphKind.Up, Modifier.weight(1f), enabled = ok && s.store.covers(next.cost)) { vm.upgradeWalls(listOf(w)) }
+            if (row.size > 1) {
+                val cost = Walls.upgradeCost(row)
+                Pill("Row of ${row.size}", GlyphKind.Up, Modifier.weight(1f), enabled = ok && s.store.covers(cost), sub = cost.describe()) { vm.upgradeWalls(row) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    Pill("Take down", null, Modifier.fillMaxWidth(), solid = false, sub = "Nothing is paid back") { vm.removeWall(x, z); onClose() }
+}
+
 /** The list of everything that can be built, with what each costs and why it may not be possible yet. */
 @Composable
 fun BuildSheet(vm: GameViewModel, onClose: () -> Unit) {
@@ -203,6 +279,7 @@ fun BuildSheet(vm: GameViewModel, onClose: () -> Unit) {
     )
     Spacer(Modifier.height(12.dp))
     Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+        WallRow(vm, onClose)
         val kinds = Kind.entries.filter { it != Kind.Hall }.sortedBy { if (Village.blockedBuild(s, it) == null) 0 else 1 }
         for (k in kinds) {
             val blocked = Village.blockedBuild(s, k)
@@ -234,6 +311,44 @@ fun BuildSheet(vm: GameViewModel, onClose: () -> Unit) {
                         Glyph(GlyphKind.Plus, Glass.OnMoss, size = 18.dp)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The wall entry of the build list: walls need no builders and go up at once. */
+@Composable
+private fun WallRow(vm: GameViewModel, onClose: () -> Unit) {
+    val s = vm.state
+    val full = s.walls.size >= Walls.max(s)
+    val cost = Walls.LEVELS[0].cost
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClickLabel = "Lay wall") { onClose(); vm.beginWalls() }
+            .padding(vertical = 12.dp, horizontal = 6.dp)
+            .alpha(if (full) 0.55f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Wall", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+                Spacer(Modifier.width(8.dp))
+                Text("${s.walls.size} of ${Walls.max(s)}", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
+            }
+            Text(
+                if (full) "More in the next age" else "Lay a line of wall, a tile at a time. No builders needed.",
+                style = MaterialTheme.typography.bodySmall, color = if (full) Glass.Label else Glass.Muted,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CostLine(cost, s.store)
+                Spacer(Modifier.width(6.dp))
+                Text("a tile", style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
+            }
+        }
+        if (!full && s.store.covers(cost)) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(Glass.Moss), contentAlignment = Alignment.Center) {
+                Glyph(GlyphKind.Plus, Glass.OnMoss, size = 18.dp)
             }
         }
     }

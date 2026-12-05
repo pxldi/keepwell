@@ -1,6 +1,8 @@
 package app.keepwell.core
 
+import java.util.PriorityQueue
 import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.random.Random
 
@@ -18,6 +20,11 @@ data class Site(
     val range: Float = 5.5f,
     val cooldown: Float = 1.3f,
     val label: String = "",
+    /**
+     * A wall tile. Walls block attackers, who walk round or break through, but no one aims for
+     * them and they do not count towards what was destroyed.
+     */
+    val wall: Boolean = false,
 )
 
 /** A defender standing at ([x], [z]) when the battle starts. */
@@ -57,6 +64,14 @@ class Fighter(
     var target: Any? = null
     var retarget = 0f
     val alive get() = hp > 0
+
+    /** A wall this fighter is breaking because walking round it would take too long. */
+    var breach: Structure? = null
+
+    /** Tile centres to walk through round the walls, planned for [routeFor] while the walls were [routeWalls]. */
+    var route: MutableList<Pair<Float, Float>>? = null
+    var routeFor: Any? = null
+    var routeWalls = -1
 }
 
 /** Something the scene shows for a moment: an arrow in flight, a blow, a fall. */
@@ -99,6 +114,11 @@ class Battle(
 ) {
     private val rng = Random(seed)
     val structures = sites.mapIndexed { i, s -> Structure(i, s) }
+    private val walls: Map<Pair<Int, Int>, Structure> =
+        structures.filter { it.site.wall }.associateBy { floor(it.x).toInt() to floor(it.z).toInt() }
+
+    /** Goes up by one each time a wall falls, so planned routes know to look again. */
+    private var wallsDown = 0
     val fighters = mutableListOf<Fighter>()
     private var nextId = 1000
     var time = 0f
@@ -118,12 +138,16 @@ class Battle(
         for (p in posts) fighters += Fighter(nextId++, Side.Defend, p.kind, p.troop, p.level, p.x, p.z).also { it.timer = rng.nextFloat() * 0.5f }
     }
 
-    /** True while the player may drop a troop at ([x], [z]): on the field and clear of every standing building. */
+    /** True while the player may drop a troop at ([x], [z]): on the field, off the walls and clear of every standing building. */
     fun canDeploy(x: Float, z: Float): Boolean {
         if (isDefence || ended) return false
         if (x < -1.5f || z < -1.5f || x > field + 1.5f || z > field + 1.5f) return false
-        return structures.none { it.alive && hypot(it.x - x, it.z - z) - it.radius < DEPLOY_CLEARANCE }
+        if (wallAt(x, z) != null) return false
+        return structures.none { it.alive && !it.site.wall && hypot(it.x - x, it.z - z) - it.radius < DEPLOY_CLEARANCE }
     }
+
+    /** The standing wall on the tile under ([x], [z]), if any. */
+    fun wallAt(x: Float, z: Float): Structure? = walls[floor(x).toInt() to floor(z).toInt()]?.takeIf { it.alive }
 
     fun deploy(t: Troop, x: Float, z: Float): Boolean {
         val left = reserve[t] ?: 0
@@ -161,7 +185,7 @@ class Battle(
     }
 
     fun result(): BattleResult {
-        val counted = structures.filter { it.site.hp > 0 }
+        val counted = structures.filter { it.site.hp > 0 && !it.site.wall }
         val down = counted.count { !it.alive }
         val spent = fighters.filter { it.side == Side.Attack && it.troop != null }
             .groupingBy { it.troop!! }.eachCount()
@@ -203,13 +227,16 @@ class Battle(
             f.retarget = 0.5f
         }
         f.timer -= DT
-        val t = f.target
+        var t = f.target
         if (t == null) {
             // A defender with nobody near walks back to its post.
             val d = hypot(f.postX - f.x, f.postZ - f.z)
             if (f.side == Side.Defend && d > 0.15f) walk(f, f.postX, f.postZ, d) else f.moving = false
             return
         }
+        // A wall in the way is broken before anything else.
+        val wall = f.breach
+        if (wall != null) { if (wall.alive) t = wall else f.breach = null }
         val (tx, tz, tr) = when (t) {
             is Fighter -> Triple(t.x, t.z, 0.25f)
             is Structure -> Triple(t.x, t.z, t.radius)
@@ -218,7 +245,11 @@ class Battle(
         val centre = hypot(tx - f.x, tz - f.z)
         val gap = centre - tr - 0.25f
         if (gap > f.kind.range) {
-            walk(f, tx, tz, centre)
+            if (f.side == Side.Attack && f.breach == null && walls.isNotEmpty() && !clear(f.x, f.z, tx, tz)) {
+                detour(f, t, tx, tz, tr + 0.25f + f.kind.range)
+            } else {
+                walk(f, tx, tz, centre)
+            }
             return
         }
         f.moving = false
@@ -231,17 +262,103 @@ class Battle(
             is Fighter -> hurt(t, f.damage)
             is Structure -> {
                 t.hp -= f.damage
-                if (!t.alive) events += BattleEvent.Razed(t.id)
+                if (!t.alive) {
+                    events += BattleEvent.Razed(t.id)
+                    if (t.site.wall) wallsDown++
+                }
             }
         }
+    }
+
+    /** True when nothing but open ground lies on the straight line between the two points. */
+    private fun clear(x0: Float, z0: Float, x1: Float, z1: Float): Boolean = firstWall(x0, z0, x1, z1) == null
+
+    /** The first standing wall on the straight line from the first point to the second. */
+    private fun firstWall(x0: Float, z0: Float, x1: Float, z1: Float): Structure? {
+        val n = (hypot(x1 - x0, z1 - z0) / 0.2f).toInt() + 1
+        for (i in 1..n) {
+            val k = i.toFloat() / n
+            wallAt(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * Walls stand between [f] and its target at ([tx], [tz]). It walks round when the way round is
+     * at most [DETOUR] tiles longer than straight through, and breaks the first wall otherwise.
+     */
+    private fun detour(f: Fighter, target: Any, tx: Float, tz: Float, reach: Float) {
+        if (f.routeFor !== target || f.routeWalls != wallsDown) {
+            f.route = plan(f.x, f.z, tx, tz, reach)
+            f.routeFor = target
+            f.routeWalls = wallsDown
+        }
+        val r = f.route
+        if (r == null) {
+            f.breach = firstWall(f.x, f.z, tx, tz)
+            return
+        }
+        // Head for the furthest point of the route in plain sight, so the walk does not zigzag tile by tile.
+        while (r.size > 1 && clear(f.x, f.z, r[1].first, r[1].second)) r.removeAt(0)
+        if (r.isEmpty()) return walk(f, tx, tz, hypot(tx - f.x, tz - f.z))
+        val (wx, wz) = r[0]
+        val d = hypot(wx - f.x, wz - f.z)
+        if (d < 0.15f) r.removeAt(0) else walk(f, wx, wz, d)
+    }
+
+    /**
+     * The tile centres from ([x], [z]) to a tile within [reach] of ([tx], [tz]), round the standing
+     * walls; null when the way round is too long or there is none.
+     */
+    private fun plan(x: Float, z: Float, tx: Float, tz: Float, reach: Float): MutableList<Pair<Float, Float>>? {
+        val lo = -3
+        val hi = field + 3
+        val start = floor(x).toInt() to floor(z).toInt()
+        fun goal(t: Pair<Int, Int>) = hypot(t.first + 0.5f - tx, t.second + 0.5f - tz) <= reach
+        fun h(t: Pair<Int, Int>) = maxOf(0f, hypot(t.first + 0.5f - tx, t.second + 0.5f - tz) - reach)
+        val cost = HashMap<Pair<Int, Int>, Float>()
+        val back = HashMap<Pair<Int, Int>, Pair<Int, Int>>()
+        val open = PriorityQueue<Pair<Float, Pair<Int, Int>>>(compareBy { it.first })
+        cost[start] = 0f
+        open += h(start) to start
+        val limit = hypot(tx - x, tz - z) + DETOUR
+        while (open.isNotEmpty()) {
+            val (_, t) = open.poll()
+            val c = cost[t] ?: continue
+            if (c > limit) return null
+            if (goal(t)) {
+                val path = mutableListOf<Pair<Float, Float>>()
+                var at: Pair<Int, Int>? = t
+                while (at != null && at != start) { path += at.first + 0.5f to at.second + 0.5f; at = back[at] }
+                path.reverse()
+                return path
+            }
+            for ((dx, dz) in STEPS) {
+                val n = t.first + dx to t.second + dz
+                if (n.first !in lo..hi || n.second !in lo..hi || walls[n]?.alive == true) continue
+                // A diagonal step may not cut the corner of a wall.
+                if (dx != 0 && dz != 0 && (walls[t.first + dx to t.second]?.alive == true || walls[t.first to t.second + dz]?.alive == true)) continue
+                val nc = c + if (dx != 0 && dz != 0) 1.414f else 1f
+                if (nc < (cost[n] ?: Float.MAX_VALUE)) {
+                    cost[n] = nc
+                    back[n] = t
+                    open += nc + h(n) to n
+                }
+            }
+        }
+        return null
     }
 
     private fun walk(f: Fighter, tx: Float, tz: Float, d: Float) {
         if (d < 1e-4f) return
         val stepLen = minOf(f.kind.speed * DT, d)
-        f.x += (tx - f.x) / d * stepLen
-        f.z += (tz - f.z) / d * stepLen
+        val nx = f.x + (tx - f.x) / d * stepLen
+        val nz = f.z + (tz - f.z) / d * stepLen
         f.facing = atan2(tx - f.x, tz - f.z)
+        // Attackers cannot step onto a standing wall.
+        if (f.side == Side.Attack && wallAt(nx, nz) != null) { f.moving = false; return }
+        f.x = nx
+        f.z = nz
         f.moving = true
     }
 
@@ -264,7 +381,7 @@ class Battle(
             return foes.filter { hypot(it.x - f.postX, it.z - f.postZ) < GUARD_REACH }.minByOrNull { dist(f, it.x, it.z) }
         }
         foes.filter { dist(f, it.x, it.z) < AGGRO }.minByOrNull { dist(f, it.x, it.z) }?.let { return it }
-        val standing = structures.filter { it.alive && it.site.hp > 0 }
+        val standing = structures.filter { it.alive && it.site.hp > 0 && !it.site.wall }
         if (f.kind.prefersDefence) {
             standing.filter { it.site.damage > 0 }.minByOrNull { dist(f, it.x, it.z) - it.radius }?.let { return it }
         }
@@ -295,8 +412,9 @@ class Battle(
             if (d >= SPACING) continue
             val push = (SPACING - d) / 2
             val (nx, nz) = if (d < 1e-4f) (if (a.id < b.id) 1f to 0f else -1f to 0f) else dx / d to dz / d
-            a.x -= nx * push; a.z -= nz * push
-            b.x += nx * push; b.z += nz * push
+            // Nobody is pushed onto a standing wall.
+            if (a.side == Side.Defend || wallAt(a.x - nx * push, a.z - nz * push) == null) { a.x -= nx * push; a.z -= nz * push }
+            if (b.side == Side.Defend || wallAt(b.x + nx * push, b.z + nz * push) == null) { b.x += nx * push; b.z += nz * push }
         }
     }
 
@@ -305,7 +423,7 @@ class Battle(
         ended = when {
             time >= limit -> true
             isDefence -> !holding || (wavesSent == waves.size && attackers == 0)
-            structures.none { it.alive && it.site.hp > 0 } -> true
+            structures.none { it.alive && it.site.hp > 0 && !it.site.wall } -> true
             // All troops sent and all of them down.
             deployed > 0 && attackers == 0 && reserve.values.sum() == 0 -> true
             else -> false
@@ -321,5 +439,10 @@ class Battle(
         const val GUARD_REACH = 4.5f
         const val SPACING = 0.42f
         const val DEPLOY_CLEARANCE = 1.3f
+
+        /** How many tiles longer than the straight line a walk round walls may be before troops break through. */
+        const val DETOUR = 7f
+
+        private val STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, 1 to -1, -1 to 1, -1 to -1)
     }
 }

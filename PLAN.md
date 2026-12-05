@@ -48,7 +48,7 @@ habit / task step / focus minute ──► resources and work ──► build, t
 Momentum loses one point per miss and never resets to zero. Nothing lowers your store except spending.
 
 ### The village (`core/Village.kt`)
-A 16 by 16 tile plot. The town hall's level is the age: Hamlet, Town, Keep. Each age raises how many of each building you may have and how high they go. Reaching the Town age needs 3 active days and the Keep age 10, so ages follow showing up, not only resources.
+A 24 by 24 tile plot, far bigger than the buildings need, so they stand apart on grass; when the game picks a spot it leaves a tile free all round. Dirt paths run from every door to the hall (`core/Paths.kt`). The town hall's level is the age: Hamlet, Town, Keep. Each age raises how many of each building you may have and how high they go. Reaching the Town age needs 3 active days and the Keep age 10, so ages follow showing up, not only resources.
 
 | Building | Does |
 |---|---|
@@ -63,10 +63,12 @@ A 16 by 16 tile plot. The town hall's level is the age: Hamlet, Town, Keep. Each
 
 Buildings are placed by hand and can be moved for free, also while they are being built.
 
+Walls (`Walls` in `core/Village.kt`) work as in Clash of Clans: you lay them a tile at a time in straight lines (tap where a line starts, then where it ends; the next line starts where the last ended), they go up at once without builders, and you upgrade one tile or its whole straight row: timber palisade, stone, dressed stone. Each age allows more tiles (16, 36, 60) and a higher level. Taking a wall down pays nothing back.
+
 Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the Keep-age hall and 12 for the Wonder. You have two builders in the Hamlet age and one more each age, and each works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
 
 ### Troops and battles (`core/Battle.kt`)
-Your troops are hearth constructs the workshop wakes: clay brutes fight up close, wicker archers shoot from range, moss colossi are fast and go for towers. The raiders come out of the blight: fog wolves, rot imps, bog slingers, mire trolls and Blight kings. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Every troop you send onto the field is spent, win or lose; the ones you keep back stay in camp. A defence spends nobody.
+Your troops are hearth constructs the workshop wakes: clay brutes fight up close, wicker archers shoot from range, moss colossi are fast and go for towers. The raiders come out of the blight: fog wolves, rot imps, bog slingers, mire trolls and Blight kings. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Walls block attackers: a troop walks round when the way round is at most 7 tiles longer than straight through and breaks the first wall in its way otherwise. Archers shoot over walls. Walls do not count towards stars. The Hill fort and the City of Varn have raider walls. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Every troop you send onto the field is spent, win or lose; the ones you keep back stay in camp. A defence spends nobody.
 
 ### Campaign (`core/Campaign.kt`)
 Seven places on one map, each opened by taking the one before: Wolf den, Old Mill outpost, Imp camp (repeatable, pays iron each time), Ford tower, Hill fort, Abbey ruins and the City of Varn. Defenders fight at the level of the place's age. Taken places pay tribute on every active day.

@@ -7,7 +7,7 @@ import org.junit.Test
 
 /** Deploys the whole army on the west side at once, the plainest attack a player can make. */
 fun attack(t: Target, army: Map<Troop, Int>, levels: Map<Troop, Int> = emptyMap(), seed: Long = 7): BattleResult {
-    val b = Battle(t.sites, t.posts, army, levels, seed = seed)
+    val b = Battle(t.sites, t.posts, army, levels, seed = seed, field = Campaign.FIELD)
     var i = 0
     for ((troop, n) in army) repeat(n) {
         val z = 8f + ((i % 7) - 3) * 0.8f

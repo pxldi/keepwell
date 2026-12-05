@@ -43,6 +43,7 @@ import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.BuildingCard
 import app.keepwell.ui.SiteCard
+import app.keepwell.ui.WallCard
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.GameViewModel
 import app.keepwell.ui.Glass
@@ -119,6 +120,8 @@ private fun App(vm: GameViewModel) {
     overlays.editing?.let { lastDraft = it }
     var lastBuilding by remember { mutableStateOf<Int?>(null) }
     vm.selected?.let { lastBuilding = it }
+    var lastWall by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    vm.selectedWall?.let { lastWall = it }
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
@@ -194,6 +197,9 @@ private fun App(vm: GameViewModel) {
                 b != null -> BuildingCard(vm, b, onClose = { vm.selected = null })
                 c != null -> SiteCard(vm, c, onFocus = { vm.selected = null; tab = Tab.Focus })
             }
+        }
+        GlassSheet(visible = vm.selectedWall != null, onDismiss = { vm.selectedWall = null }) {
+            lastWall?.let { (x, z) -> WallCard(vm, x, z, onClose = { vm.selectedWall = null }) }
         }
         vm.fight?.let { BattleScreen(vm, it, engine, modelLoader) }
         // Messages sit under the header. Material's Snackbar would draw its own surface inside

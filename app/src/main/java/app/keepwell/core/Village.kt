@@ -204,6 +204,107 @@ data class Building(val id: Int, val kind: Kind, val level: Int, val x: Int, val
     val spec: Level get() = kind.levels[level - 1]
 }
 
+/** One tile of wall. A wall joins its neighbours into a line; [level] is its material. */
+@Serializable
+data class Wall(val x: Int, val z: Int, val level: Int = 1)
+
+/** What one level of wall is called, costs per tile and how much it takes to break. */
+data class WallLevel(val label: String, val cost: Stock, val hp: Int)
+
+/**
+ * Walls as in Clash of Clans: laid a tile at a time in lines, built at once without builders, and
+ * upgraded tile by tile or a whole row at a time. Raiders walk round them or break through.
+ */
+object Walls {
+    val LEVELS = listOf(
+        WallLevel("Timber palisade", Stock(timber = 6), 260),
+        WallLevel("Stone wall", Stock(stone = 10, timber = 2), 520),
+        WallLevel("Dressed stone wall", Stock(stone = 20, iron = 1), 900),
+    )
+
+    /** How many tiles of wall each age allows. */
+    val COUNTS = listOf(16, 36, 60)
+
+    /** The best wall level each age allows. */
+    val MAX_LEVEL = listOf(1, 2, 3)
+
+    fun max(s: GameState) = COUNTS[Village.age(s) - 1]
+
+    fun maxLevel(s: GameState) = MAX_LEVEL[Village.age(s) - 1]
+
+    fun at(s: GameState, x: Int, z: Int): Wall? = s.walls.firstOrNull { it.x == x && it.z == z }
+
+    /** The tiles from [a] to [b] in a straight line along whichever axis they are further apart on. */
+    fun line(a: Pair<Int, Int>, b: Pair<Int, Int>): List<Pair<Int, Int>> {
+        val (ax, az) = a
+        val (bx, bz) = b
+        return if (kotlin.math.abs(bx - ax) >= kotlin.math.abs(bz - az)) {
+            (if (ax <= bx) ax..bx else ax downTo bx).map { it to az }
+        } else {
+            (if (az <= bz) az..bz else az downTo bz).map { ax to it }
+        }
+    }
+
+    /** True when a wall could stand on ([x], [z]): inside the village and clear of everything. */
+    fun free(s: GameState, x: Int, z: Int): Boolean =
+        x in 0 until Village.SIZE && z in 0 until Village.SIZE && Village.fits(s, 1, x, z)
+
+    /** What new wall on [tiles] costs: every tile not yet walled, at level 1. */
+    fun cost(s: GameState, tiles: List<Pair<Int, Int>>): Stock {
+        var total = Stock()
+        repeat(tiles.count { (x, z) -> at(s, x, z) == null }) { total += LEVELS[0].cost }
+        return total
+    }
+
+    /** Why wall cannot go on [tiles], or null when it can. Tiles that already have wall are skipped. */
+    fun blockedLine(s: GameState, tiles: List<Pair<Int, Int>>): String? {
+        val new = tiles.filter { (x, z) -> at(s, x, z) == null }
+        return when {
+            new.isEmpty() -> "There is wall there already"
+            new.any { (x, z) -> !free(s, x, z) } -> "Something is in the way"
+            s.walls.size + new.size > max(s) -> {
+                val left = max(s) - s.walls.size
+                if (left <= 0) "You have all ${max(s)} walls of this age" else "Only $left more tiles of wall this age"
+            }
+            !s.store.covers(cost(s, tiles)) -> "Not enough for ${new.size} tiles"
+            else -> null
+        }
+    }
+
+    /**
+     * The straight run of wall through ([x], [z]) at that tile's level, along x and along z. Upgrading
+     * a row upgrades these.
+     */
+    fun row(s: GameState, x: Int, z: Int): List<Wall> {
+        val w = at(s, x, z) ?: return emptyList()
+        val run = mutableListOf(w)
+        for ((dx, dz) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+            var i = 1
+            while (true) {
+                val n = at(s, x + dx * i, z + dz * i) ?: break
+                if (n.level != w.level) break
+                run += n
+                i++
+            }
+        }
+        return run
+    }
+
+    /** Why [walls] cannot go up a level now, or null. Costs are checked apart. */
+    fun blockedUpgrade(s: GameState, walls: List<Wall>): String? = when {
+        walls.isEmpty() -> "No wall there"
+        walls.any { it.level >= LEVELS.size } -> "Highest level"
+        walls.any { it.level >= maxLevel(s) } -> "Upgrade the town hall first"
+        else -> null
+    }
+
+    fun upgradeCost(walls: List<Wall>): Stock {
+        var total = Stock()
+        for (w in walls) if (w.level < LEVELS.size) total += LEVELS[w.level].cost
+        return total
+    }
+}
+
 /** A troop the workshop wakes. The serial names are part of the save format. */
 @Serializable
 enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int) {
@@ -318,7 +419,8 @@ object Village {
         if (x < 0 || z < 0 || x + size > SIZE || z + size > SIZE) return false
         fun clear(id: Int, bx: Int, bz: Int, bs: Int) = id == except || !(x < bx + bs && bx < x + size && z < bz + bs && bz < z + size)
         return s.buildings.all { clear(it.id, it.x, it.z, it.kind.size) } &&
-            s.sites.filter { !it.upgrade }.all { clear(it.id, it.x, it.z, it.kind.size) }
+            s.sites.filter { !it.upgrade }.all { clear(it.id, it.x, it.z, it.kind.size) } &&
+            s.walls.none { it.x in x until x + size && it.z in z until z + size }
     }
 
     /** True when a [size] square at ([x], [z]) has [GAP] free tiles round it, the village edge aside. */

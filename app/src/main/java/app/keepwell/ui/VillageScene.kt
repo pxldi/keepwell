@@ -61,6 +61,10 @@ fun VillageScene(
     placing: Placement? = null,
     placeFits: Boolean = true,
     selected: Int? = null,
+    /** Tiles of a wall line being laid, shown as ghost wall. */
+    wallDraft: List<Pair<Int, Int>> = emptyList(),
+    wallFits: Boolean = true,
+    selectedWall: Pair<Int, Int>? = null,
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
@@ -105,6 +109,14 @@ fun VillageScene(
             if (placing?.moving == c.id) continue
             key(c.id, c.upgrade) { SiteNode(modelLoader, c) }
         }
+        val posts = remember(s.walls) { s.walls.associate { (it.x to it.z) to Models.wall(it.level) } }
+        WallPieces(modelLoader, posts)
+        if (wallDraft.isNotEmpty()) {
+            val ghost = wallDraft.filter { it !in posts }.associateWith { Models.wall(1) }
+            WallPieces(modelLoader, ghost + posts.filterKeys { it in wallDraft }, only = ghost.keys)
+            for ((x, z) in wallDraft) key("draft", x, z) { Footprint(x, z, 1, if (wallFits) GhostOk else GhostBad) }
+        }
+        selectedWall?.let { (x, z) -> Footprint(x, z, 1, SelectFrame) }
         placing?.let { p ->
             // The id the building will get, so the ghost shows the look it will be built in.
             val ghost = Building(p.moving ?: s.nextId, p.kind, 1, p.x, p.z)
@@ -146,6 +158,18 @@ fun pickAt(s: GameState, g: Ground): Int? {
         fun inside(bx: Int, bz: Int, size: Int) = x in bx until bx + size && z in bz until bz + size
         s.buildings.firstOrNull { inside(it.x, it.z, it.kind.size) && heightOf(it.kind, it.level) >= t }?.let { return it.id }
         s.sites.firstOrNull { !it.upgrade && inside(it.x, it.z, it.kind.size) && siteHeight(it) >= t }?.let { return it.id }
+        t -= 0.25f
+    }
+    return null
+}
+
+/** The wall tile the owner tapped. Walls are low, so the view ray is walked back only a little. */
+fun pickWall(s: GameState, g: Ground): Pair<Int, Int>? {
+    var t = 0.5f
+    while (t >= 0f) {
+        val x = kotlin.math.floor(g.x + t).toInt()
+        val z = kotlin.math.floor(g.z + t).toInt()
+        if (s.walls.any { it.x == x && it.z == z }) return x to z
         t -= 0.25f
     }
     return null
@@ -249,6 +273,27 @@ private fun SceneScope.BuildingNode(modelLoader: ModelLoader, b: Building) {
 fun SceneScope.Model(modelLoader: ModelLoader, name: String, at: Float3, rotY: Float = 0f, scale: Float = 1f, rotX: Float = 0f) {
     rememberModelInstance(modelLoader, "models/$name.glb")?.let {
         ModelNode(modelInstance = it, autoAnimate = false, position = at, rotation = Float3(rotX, rotY, 0f), scale = Float3(scale))
+    }
+}
+
+/**
+ * Wall posts at the centres of [posts]' tiles and links to the next post in +x and +z. With [only],
+ * just those tiles' posts and links are drawn, the rest of [posts] only joins them.
+ */
+@Composable
+fun SceneScope.WallPieces(modelLoader: ModelLoader, posts: Map<Pair<Int, Int>, String>, only: Set<Pair<Int, Int>>? = null) {
+    for ((tile, model) in posts) {
+        val (x, z) = tile
+        val mine = only == null || tile in only
+        if (mine) key("wall", x, z, model) { Model(modelLoader, model, Float3(x + 0.5f, 0f, z + 0.5f)) }
+        val east = x + 1 to z
+        val south = x to z + 1
+        if (east in posts && (mine || east in only.orEmpty())) key("wallx", x, z, model) {
+            Model(modelLoader, Models.wallLink(model, alongX = true), Float3(x + 1f, 0f, z + 0.5f))
+        }
+        if (south in posts && (mine || south in only.orEmpty())) key("wallz", x, z, model) {
+            Model(modelLoader, Models.wallLink(model, alongX = false), Float3(x + 0.5f, 0f, z + 1f))
+        }
     }
 }
 

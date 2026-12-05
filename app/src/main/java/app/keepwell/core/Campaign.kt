@@ -28,6 +28,20 @@ object Campaign {
     private fun palisade(x: Float, z: Float, dmg: Int = 10) = Site("watchtower", x, z, 1, 150, damage = dmg, range = 5f, label = "Watchtower")
     private fun store(x: Float, z: Float) = Site("storehouse", x, z, 2, 200, label = "Storehouse")
     private fun tower(x: Float, z: Float) = Site("stonetower", x, z, 1, 260, damage = 15, range = 5.5f, label = "Stone tower")
+
+    /**
+     * A square ring of raider wall from tile [lo] to tile [hi] on both axes. Tiles that would touch
+     * one of [sites] are left out, so the ring opens where a building stands in it.
+     */
+    private fun ring(lo: Int, hi: Int, sites: List<Site>): List<Site> =
+        (lo..hi).flatMap { x -> (lo..hi).map { x to it } }
+            .filter { (x, z) -> x == lo || x == hi || z == lo || z == hi }
+            .filter { (x, z) ->
+                sites.none { s -> x + 1 > s.x - s.size / 2f && x < s.x + s.size / 2f && z + 1 > s.z - s.size / 2f && z < s.z + s.size / 2f }
+            }
+            .map { (x, z) -> Site(Models.wall(0), x + 0.5f, z + 0.5f, 1, 300, label = "Wall", wall = true) }
+
+    private fun walled(lo: Int, hi: Int, sites: List<Site>) = sites + ring(lo, hi, sites)
     private fun many(k: UnitKind, vararg at: Pair<Float, Float>) = at.map { Post(k, it.first, it.second) }
 
     /** Defenders fight at the level of the target's age, and its buildings stand longer. */
@@ -74,9 +88,12 @@ object Campaign {
         ),
         Target(
             "hill", "Hill fort", "The fort on the hill watches every road. It keeps a relic in its vault.", 2, "ford",
-            listOf(
-                Site("keep", 8f, 8f, 3, 600, main = true, label = "Keep"),
-                tower(5f, 5f), tower(11f, 11f), hut(11f, 5.5f), hut(5f, 10.5f), store(8f, 12f),
+            walled(
+                5, 10,
+                listOf(
+                    Site("keep", 8f, 8f, 3, 600, main = true, label = "Keep"),
+                    tower(5f, 5f), tower(11f, 11f), hut(11f, 5.5f), hut(5f, 10.5f), store(8f, 12f),
+                ),
             ),
             many(UnitKind.Guard, 6f to 8f, 10f to 8f, 8f to 6f, 8f to 10.2f, 12f to 8f, 4.5f to 8f) +
                 many(UnitKind.Bowman, 6.5f to 6.5f, 9.5f to 9.8f, 9.6f to 6.2f),
@@ -97,10 +114,13 @@ object Campaign {
         ),
         Target(
             "varn", "City of Varn", "The old capital. Take it and every road pays you.", 3, "abbey",
-            listOf(
-                Site("castle", 8f, 8f, 3, 900, main = true, label = "Castle"),
-                tower(4.5f, 4.5f), tower(11.5f, 4.5f), tower(4.5f, 11.5f), tower(11.5f, 11.5f),
-                hut(8f, 4.5f), hut(8f, 11.5f), store(4.5f, 8f), store(11.5f, 8f),
+            walled(
+                1, 14,
+                listOf(
+                    Site("castle", 8f, 8f, 3, 900, main = true, label = "Castle"),
+                    tower(4.5f, 4.5f), tower(11.5f, 4.5f), tower(4.5f, 11.5f), tower(11.5f, 11.5f),
+                    hut(8f, 4.5f), hut(8f, 11.5f), store(4.5f, 8f), store(11.5f, 8f),
+                ),
             ),
             many(UnitKind.Knight, 6f to 6.5f, 10f to 6.5f, 6f to 9.5f, 10f to 9.5f) +
                 many(UnitKind.Guard, 8f to 6f, 8f to 10f, 6f to 8f, 10f to 8f, 3f to 8f, 13f to 8f) +
@@ -168,7 +188,7 @@ object Campaign {
             model = Models.building(b), x = b.cx, z = b.cz, size = b.kind.size, hp = b.spec.hp,
             main = b.kind == Kind.Hall, damage = b.spec.damage, range = 5.5f, label = b.kind.label,
         )
-    }
+    } + s.walls.map { w -> Site(Models.wall(w.level), w.x + 0.5f, w.z + 0.5f, 1, Walls.LEVELS[w.level - 1].hp, label = "Wall", wall = true) }
 
     /** Every troop in the camps stands in a ring around the hall. */
     fun villagePosts(s: GameState): List<Post> {
@@ -217,6 +237,15 @@ object Models {
             else -> model + "_c"
         }
     }
+
+    /** A wall post of [level]; [wallLink] pieces join neighbouring posts. Raider walls are level 0. */
+    fun wall(level: Int): String = if (level <= 0) "rotwall" else "wall_${level.coerceIn(1, Walls.LEVELS.size)}"
+
+    /** The piece that joins a [post] to the next post in +x, or in +z. Each has its own light baked in. */
+    fun wallLink(post: String, alongX: Boolean): String = post + if (alongX) "_x" else "_z"
+
+    /** Every wall model, for the asset test. */
+    fun wallModels(): List<String> = (0..Walls.LEVELS.size).map { wall(it) }.flatMap { listOf(it, wallLink(it, true), wallLink(it, false)) }
 
     fun unit(k: UnitKind): String = when (k) {
         UnitKind.Warden -> "clay_brute"
