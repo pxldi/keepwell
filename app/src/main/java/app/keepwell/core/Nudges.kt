@@ -59,7 +59,7 @@ object Nudges {
     fun battle(s: GameState, seed: Long): Battle {
         val level = Village.hearth(s)
         return Battle(
-            Campaign.villageSites(s), Campaign.villagePosts(s), waves = wave(level), seed = seed,
+            Campaign.villageSites(s), Campaign.villagePosts(s) + NightWatch.posts(s), waves = wave(level), seed = seed,
             field = Village.SIZE, ring = Village.openStart(level), toughness = Goals.toughness(s),
         )
     }
@@ -68,8 +68,11 @@ object Nudges {
      * After the fight: held, they are gone and pay by [standing], the share of buildings still up;
      * lost, they stay till midnight and nothing is taken.
      */
-    fun settle(s: GameState, day: LocalDate, held: Boolean, standing: Float = 1f): GameState {
-        if (!held || !waiting(s, day)) return s
+    fun settle(before: GameState, day: LocalDate, held: Boolean, standing: Float = 1f): GameState {
+        if (!waiting(before, day)) return before
+        // The night watch's wisp fights once, whichever fight comes first.
+        val s = NightWatch.spend(before)
+        if (!held) return s
         return s.copy(nudge = s.nudge.copy(held = true), store = s.store + reward(Village.hearth(s), standing))
     }
 
