@@ -39,7 +39,9 @@ object Playthrough {
             s = Actions.advance(s, t)
         }
         s = fill(s, reserve(s))
-        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) }
+        val next = Campaign.TARGETS.firstOrNull {
+            Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) && Gates.blocked(s, it, day) == null
+        }
         // The camp is for iron: raid it first while the next Hearth level is short of iron.
         val hall = s.buildings.first { it.kind == Kind.Hall }
         val ironNeed = hall.kind.levels.getOrNull(hall.level)?.cost?.iron ?: 0
