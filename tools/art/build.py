@@ -28,7 +28,7 @@ MODELS.update({
     "mill": sites.mill, "fordtower": sites.fordtower, "keep": sites.keep, "chapel": sites.chapel,
     "castle": sites.castle,
     "rubble_1": lambda: sites.rubble(1), "rubble_2": lambda: sites.rubble(2), "rubble_3": lambda: sites.rubble(3),
-    "ground": terrain.village_ground, "field": terrain.field,
+    "ground": terrain.village_ground, "field": terrain.field, "path": terrain.path_tile, "path_link": terrain.path_link,
     "clay_brute": units.clay_brute, "wicker_archer": units.wicker_archer, "moss_colossus": units.moss_colossus,
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_king": units.blight_king,

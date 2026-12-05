@@ -97,6 +97,23 @@ def ground(village, seed):
     m.join(f"{m.name}.props", [p for p in m.parts if p.name != f"{m.name}.board"])
 
 
+PATH_W = 0.55  # a path is narrower than a tile, so grass shows on both sides
+
+
+def path_tile():
+    """The patch of trodden dirt at the middle of a path tile. Lit like the ground, so it takes shadows."""
+    m = Model("path")
+    m.box("path", (0, 0.005, 0), (PATH_W, 0.01, PATH_W), bevel=0.0)
+    m.join("path.board")
+
+
+def path_link():
+    """Dirt from the middle of one path tile to the middle of the next along x; the game turns it for z."""
+    m = Model("path_link")
+    m.box("path", (0, 0.005, 0), (1.0, 0.01, PATH_W), bevel=0.0)
+    m.join("path_link.board")
+
+
 def village_ground():
     ground(True, 7)
 
