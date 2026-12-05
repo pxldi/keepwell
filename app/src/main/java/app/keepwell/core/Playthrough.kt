@@ -38,15 +38,13 @@ object Playthrough {
             t += next
             s = Actions.advance(s, t)
         }
-        s = fill(s, reserve(s))
-        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) }
-        // The camp is for iron: raid it first while the next Hearth level is short of iron.
-        val hall = s.buildings.first { it.kind == Kind.Hall }
-        val ironNeed = hall.kind.levels.getOrNull(hall.level)?.cost?.iron ?: 0
-        val camp = Campaign.target("camp")!!.takeIf { Campaign.open(s, it) && s.store.iron < ironNeed }
-        val target = camp ?: next
-        // One attack a day, and only with full camps: a half army is spent for nothing.
-        if (target != null && Village.used(s) >= Village.space(s)) {
+        val target = goal(s)
+        // The army is trained to fit the place it goes to next, as the scouts advise.
+        s = fill(s, reserve(s), target)
+        // One attack a day, and only with full camps: a half army is spent for nothing. The places
+        // of the campaign also wait until every camp the Hearth allows stands at its best level.
+        val full = Village.used(s) >= Village.space(s) && (target == null || target.repeatable || Village.space(s) >= fullRoom(target.age))
+        if (target != null && full) {
             val ready = Troop.entries.associateWith { Village.ready(s, it) }.filterValues { it > 0 }
             val r = attackWest(target, ready, s.troopLevels, seed = day.toEpochDay())
             log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}% with $ready at ${s.troopLevels}")
@@ -56,6 +54,31 @@ object Playthrough {
         b.run()
         s = Actions.settleDefence(s, day, b.holding)
         return s
+    }
+
+    /**
+     * The place to attack next: the bandit camp while iron is short for the next Hearth level, for
+     * the forge research the next place needs or for a camp upgrade, otherwise the next place of
+     * the campaign.
+     */
+    private fun goal(s: GameState): Target? {
+        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) }
+        val hall = s.buildings.first { it.kind == Kind.Hall }
+        val hallIron = hall.kind.levels.getOrNull(hall.level)?.cost?.iron ?: 0
+        val key = next?.mix?.maxByOrNull { it.value }?.key
+        val researchIron = key?.let { t ->
+            val level = Village.troopLevel(s, t)
+            if (level < Village.LEVEL_MULT.size && Village.level(s, Kind.Forge) >= level) Village.RESEARCH[level - 1].iron else 0
+        } ?: 0
+        val campIron = if (next != null && Village.space(s) < fullRoom(next.age)) Kind.Camp.levels.maxOf { it.cost.iron } else 0
+        val camp = Campaign.target("camp")!!.takeIf { Campaign.open(s, it) && s.store.iron < maxOf(hallIron, researchIron, campIron) }
+        return camp ?: next
+    }
+
+    /** The camp space at Hearth [level] once every camp it allows stands at its best level. */
+    fun fullRoom(level: Int): Int {
+        val i = (level - 1).coerceIn(0, Kind.Camp.counts.lastIndex)
+        return Village.BASE_SPACE + Kind.Camp.counts[i] * Kind.Camp.levels[Kind.Camp.maxLevel[i] - 1].space
     }
 
     /** Builds and upgrades until nothing more is affordable, the hall first. */
@@ -77,11 +100,16 @@ object Playthrough {
                 if (built != null) { s = built; changed = true; break }
             }
             if (changed || saving) continue
-            for (t in Troop.entries) Actions.research(s, t)?.let { s = it; changed = true }
+            // Research the troops the next place needs most first.
+            val goal = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
+            for (t in Troop.entries.sortedByDescending { goal?.mix?.get(it) ?: 0 }) Actions.research(s, t)?.let { s = it; changed = true }
             if (changed) continue
-            for (b in s.buildings.sortedBy { it.level }) {
+            // Camps first: the later places need every place in them. A camp that could go up but
+            // is short of something is saved for.
+            for (b in s.buildings.sortedWith(compareBy({ it.kind != Kind.Camp }, { it.level }))) {
                 val next = Actions.upgrade(s, b.id, now)
                 if (next != null) { s = next; changed = true; break }
+                if (b.kind == Kind.Camp && Village.blockedUpgrade(s, b) == null) break
             }
         }
         return s
@@ -95,18 +123,14 @@ object Playthrough {
     }
 
     /**
-     * Trains until the camps are full, keeping [keepFood] in store: a third of the room for moss
-     * colossi when it can, then wicker archers, then clay brutes.
+     * Trains until the camps are full, keeping [keepFood] in store, towards the army that fits
+     * [target] ([Campaign.fitArmy]). A troop it cannot train yet is made up with clay brutes.
      */
-    fun fill(start: GameState, keepFood: Int = 0): GameState {
+    fun fill(start: GameState, keepFood: Int = 0, target: Target? = null): GameState {
         var s = start
         while (true) {
-            val room = Village.space(s)
-            val want = when {
-                Actions.blockedTrain(s, Troop.Rider) == null && (s.army[Troop.Rider] ?: 0) * 2 < room / 3 -> Troop.Rider
-                Actions.blockedTrain(s, Troop.Archer) == null && (s.army[Troop.Archer] ?: 0) < room * 2 / 5 -> Troop.Archer
-                else -> Troop.Warden
-            }
+            val goal = target?.let { Campaign.fitArmy(it, Village.space(s)) } ?: mapOf(Troop.Warden to Village.space(s))
+            val want = goal.entries.sortedByDescending { it.key.ordinal }.firstOrNull { (t, n) -> (s.army[t] ?: 0) < n && Actions.blockedTrain(s, t) == null }?.key ?: Troop.Warden
             val next = Actions.train(s, want) ?: Actions.train(s, Troop.Warden) ?: return s
             if (next.store.food < keepFood) return s
             s = next

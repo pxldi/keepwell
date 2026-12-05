@@ -115,6 +115,10 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
         Text(t.blurb, style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
         Spacer(Modifier.height(10.dp))
         Text("Held by ${defenders(t)}", style = MaterialTheme.typography.bodySmall, color = Glass.Ink.copy(alpha = 0.85f))
+        if (t.advice.isNotEmpty() && !taken) {
+            Spacer(Modifier.height(4.dp))
+            Text("Scouts: ${t.advice}", style = MaterialTheme.typography.bodySmall, color = Glass.Label)
+        }
         Spacer(Modifier.height(10.dp))
         when {
             taken -> Text(
@@ -153,8 +157,9 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
 
 private fun defenders(t: Target): String {
     val counts = t.posts.groupingBy { it.kind }.eachCount()
-    val units = counts.entries.joinToString(", ") { (k, n) ->
-        "$n " + if (n == 1) k.label.lowercase() else k.plural
+    // A boss is named, not counted.
+    val units = counts.entries.sortedByDescending { it.key.boss }.joinToString(", ") { (k, n) ->
+        if (k.boss) k.label else "$n " + if (n == 1) k.label.lowercase() else k.plural
     }
     val towers = t.sites.count { it.damage > 0 }
     return if (towers == 0) units else "$units and ${if (towers == 1) "a tower" else "$towers towers"}"

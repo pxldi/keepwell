@@ -99,10 +99,14 @@ The core comes before any drop. It is the base the drops build on.
    building's level cap. Saying no costs nothing.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
-7. **Harder battles and the first boss.** Defence waves scale with the Hearth level. Campaign places
-   are tuned so a full camp is not enough and the army has to fit the place. The City of Varn ends
-   the first campaign with a boss: **the Blight King**, one large raider with a fog cloud that slows
-   troops near him. The ordinary raider now called "Blight king" is renamed "blight champion".
+7. **Harder battles and the first boss** (done). Defence waves come from a table per Hearth level.
+   Each place has a scouts' line and a fitting army. A camp is full only when every camp the
+   Hearth allows stands at its best level, and the bot waits for that. The Ford tower has three
+   heavy towers for the moss colossi; blight champions' blows hit three troops. The City of Varn
+   ends the first campaign with **the Blight King** (800 health, 1280 at level 3), whose fog slows
+   troops within 2.6 tiles to half speed. Archers outrange it. A full camp of clay brutes takes no
+   star from Varn, and the fitting army takes two only after forge research. The ordinary raider
+   once called "Blight king" is now "blight champion".
 8. **Nudges.** If nothing is done by noon, raiders gather at the fog edge. The owner chooses
    whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
    iron. This keeps the rule that the owner starts every fight.

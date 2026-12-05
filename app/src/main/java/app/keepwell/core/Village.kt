@@ -117,7 +117,7 @@ enum class Kind(
         listOf(
             Level(Stock(timber = 60, work = 10), 160, space = 6, minutes = 10),
             Level(Stock(food = 60, timber = 120, stone = 60, work = 20), 220, space = 8, minutes = 60),
-            Level(Stock(food = 120, timber = 200, stone = 150, lore = 30, iron = 10, work = 35), 280, space = 10, minutes = 180),
+            Level(Stock(food = 120, timber = 200, stone = 150, lore = 30, iron = 5, work = 35), 280, space = 10, minutes = 180),
         ),
         "Holds the army. Troops you train wait here until you send them out.",
     ),
@@ -330,15 +330,25 @@ enum class UnitKind(
     val speed: Float,
     val ranged: Boolean = false,
     val prefersDefence: Boolean = false,
+    /** How far the body reaches from its centre; a blow lands from that far out. */
+    val girth: Float = 0.25f,
+    /** Foes within this many tiles stand in its fog, which slows them ([Battle.FOG_SLOW]). */
+    val aura: Float = 0f,
+    /** One of a kind, at the end of a campaign. */
+    val boss: Boolean = false,
+    /** How many foes one blow hits: the target and others standing close to it. */
+    val cleave: Int = 1,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
-    Rider("Moss colossus", "moss colossi", 220, 16, 0.7f, 1.2f, 2.6f, prefersDefence = true),
+    Rider("Moss colossus", "moss colossi", 300, 20, 0.7f, 1.2f, 2.6f, prefersDefence = true),
     Wolf("Fog wolf", "fog wolves", 60, 9, 0.5f, 0.8f, 2.2f),
     Bandit("Rot imp", "rot imps", 100, 12, 0.6f, 1.0f, 1.3f),
     Bowman("Bog slinger", "bog slingers", 56, 10, 3.6f, 1.2f, 1.2f, ranged = true),
     Guard("Mire troll", "mire trolls", 180, 14, 0.6f, 1.0f, 1.1f),
-    Knight("Blight king", "Blight kings", 320, 22, 0.7f, 1.2f, 1.5f),
+    // Knight's label was "Blight king" until the Blight King became the boss; enum names are kept.
+    Knight("Blight champion", "blight champions", 320, 22, 0.7f, 1.2f, 1.5f, cleave = 3),
+    BlightKing("the Blight King", "Blight Kings", 800, 36, 0.9f, 1.6f, 0.9f, girth = 0.55f, aura = 2.6f, boss = true, cleave = 4),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */

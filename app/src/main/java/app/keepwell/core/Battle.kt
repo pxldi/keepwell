@@ -30,8 +30,8 @@ data class Site(
 /** A defender standing at ([x], [z]) when the battle starts. */
 data class Post(val kind: UnitKind, val x: Float, val z: Float, val level: Int = 1, val troop: Troop? = null)
 
-/** Raiders that arrive at [at] seconds into a defence. */
-data class Wave(val at: Float, val units: List<UnitKind>)
+/** Raiders that arrive at [at] seconds into a defence, fighting at [level]. */
+data class Wave(val at: Float, val units: List<UnitKind>, val level: Int = 1)
 
 class Structure(val id: Int, val site: Site) {
     var hp = site.hp
@@ -51,8 +51,9 @@ class Fighter(
     var x: Float,
     var z: Float,
 ) {
-    val maxHp = (kind.hp * Village.LEVEL_MULT[level - 1]).toInt()
-    val damage = (kind.damage * Village.LEVEL_MULT[level - 1]).toInt()
+    private val mult = Village.LEVEL_MULT[(level - 1).coerceIn(0, Village.LEVEL_MULT.lastIndex)]
+    val maxHp = (kind.hp * mult).toInt()
+    val damage = (kind.damage * mult).toInt()
     var hp = maxHp
     var timer = 0f
     val postX = x
@@ -136,6 +137,9 @@ class Battle(
     val isDefence = waves.isNotEmpty()
     private var deployed = 0
 
+    /** Fighters whose fog slows their foes, gathered once a tick. */
+    private var auras: List<Fighter> = emptyList()
+
     init {
         for (p in posts) fighters += Fighter(nextId++, Side.Defend, p.kind, p.troop, p.level, p.x, p.z).also { it.timer = rng.nextFloat() * 0.5f }
     }
@@ -174,6 +178,7 @@ class Battle(
         events.clear()
         time += DT
         sendWaves()
+        auras = fighters.filter { it.alive && it.kind.aura > 0f }
         for (f in fighters) if (f.alive) act(f)
         for (s in structures) if (s.alive && s.site.damage > 0) shoot(s)
         separate()
@@ -217,7 +222,7 @@ class Battle(
                     2 -> along to ring - 1.5f
                     else -> along to field - ring + 1.5f
                 }
-                fighters += Fighter(nextId++, Side.Attack, k, null, 1, x, z).also { it.timer = rng.nextFloat() * 0.6f }
+                fighters += Fighter(nextId++, Side.Attack, k, null, w.level, x, z).also { it.timer = rng.nextFloat() * 0.6f }
             }
         }
     }
@@ -240,7 +245,7 @@ class Battle(
         val wall = f.breach
         if (wall != null) { if (wall.alive) t = wall else f.breach = null }
         val (tx, tz, tr) = when (t) {
-            is Fighter -> Triple(t.x, t.z, 0.25f)
+            is Fighter -> Triple(t.x, t.z, t.kind.girth)
             is Structure -> Triple(t.x, t.z, t.radius)
             else -> return
         }
@@ -257,11 +262,18 @@ class Battle(
         f.moving = false
         f.facing = atan2(tx - f.x, tz - f.z)
         if (f.timer > 0f) return
-        f.timer = f.kind.cooldown
+        f.timer = f.kind.cooldown * if (fogged(f)) FOG_SLOW else 1f
         if (f.kind.ranged) events += BattleEvent.Shot(f.x, f.z, 0.5f, tx, tz, tower = false)
         else events += BattleEvent.Blow((f.x + tx) / 2, (f.z + tz) / 2)
         when (t) {
-            is Fighter -> hurt(t, f.damage)
+            is Fighter -> {
+                hurt(t, f.damage)
+                // A sweeping blow also hits the closest others standing by the target.
+                if (f.kind.cleave > 1) {
+                    fighters.filter { it !== t && it.alive && it.side == t.side && hypot(it.x - t.x, it.z - t.z) < CLEAVE_REACH }
+                        .sortedBy { hypot(it.x - t.x, it.z - t.z) }.take(f.kind.cleave - 1).forEach { hurt(it, f.damage) }
+                }
+            }
             is Structure -> {
                 t.hp -= f.damage
                 if (!t.alive) {
@@ -351,9 +363,12 @@ class Battle(
         return null
     }
 
+    /** True while [f] stands in the fog of a foe with an aura. */
+    fun fogged(f: Fighter): Boolean = auras.any { it.side != f.side && it.alive && dist(f, it.x, it.z) <= it.kind.aura }
+
     private fun walk(f: Fighter, tx: Float, tz: Float, d: Float) {
         if (d < 1e-4f) return
-        val stepLen = minOf(f.kind.speed * DT, d)
+        val stepLen = minOf(f.kind.speed * DT / if (fogged(f)) FOG_SLOW else 1f, d)
         val nx = f.x + (tx - f.x) / d * stepLen
         val nz = f.z + (tz - f.z) / d * stepLen
         f.facing = atan2(tx - f.x, tz - f.z)
@@ -411,8 +426,10 @@ class Battle(
             val dx = b.x - a.x
             val dz = b.z - a.z
             val d = hypot(dx, dz)
-            if (d >= SPACING) continue
-            val push = (SPACING - d) / 2
+            // Big bodies keep others further off.
+            val room = SPACING + (a.kind.girth - 0.25f) + (b.kind.girth - 0.25f)
+            if (d >= room) continue
+            val push = (room - d) / 2
             val (nx, nz) = if (d < 1e-4f) (if (a.id < b.id) 1f to 0f else -1f to 0f) else dx / d to dz / d
             // Nobody is pushed onto a standing wall.
             if (a.side == Side.Defend || wallAt(a.x - nx * push, a.z - nz * push) == null) { a.x -= nx * push; a.z -= nz * push }
@@ -441,6 +458,12 @@ class Battle(
         const val GUARD_REACH = 4.5f
         const val SPACING = 0.42f
         const val DEPLOY_CLEARANCE = 1.3f
+
+        /** In a foe's fog, a fighter walks this many times slower and waits this many times longer between blows. */
+        const val FOG_SLOW = 2f
+
+        /** How close to a blow's target others stand to be hit by a cleaving blow. */
+        const val CLEAVE_REACH = 0.7f
 
         /** How many tiles longer than the straight line a walk round walls may be before troops break through. */
         const val DETOUR = 7f
