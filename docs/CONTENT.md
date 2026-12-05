@@ -73,18 +73,20 @@ The core comes before any drop. It is the base the drops build on.
    6:45 to 7:15. It can be ticked only inside the window. While the window is open, a trader's cart
    stands by the Hearth. The trader sells **embers**, a new resource found nowhere else, plus one
    rotating offer such as a cheap troop or a builder's hour. Embers level goal buildings (next
-   point). Defaults, to be confirmed by the owner:
+   point). The owner confirmed:
    - A missed window counts as a missed day for momentum.
-   - The smallest version also has to be ticked inside the window.
    - The comeback bonus applies as usual.
+   - A window that would run past midnight ends at 23:59.
+   - The smallest version also has to be ticked inside the window, for now (see "Waiting for the
+     owner").
 
    Built (`core/Trader.kt`, `TimedHabitTest`), waiting for review. A window is the target time
    with 10, 15 or 30 minutes either side and never crosses midnight. The cart stands from the
    window's start until 20 minutes after its end. The trader sells embers only to an owner who kept
-   a timed habit in its window that day, 3 per habit, at 5 food each, so opening the
+   a timed habit in its window that day, 3 per habit, at 5 food or 3 work each, so opening the
    app in the window is not enough. The rotating offer changes daily and does not need the habit
    kept: a clay brute (4 food), a builder's hour (20 food, 10 timber), 5 iron (40 stone) or 20 lore
-   (30 timber).
+   (30 timber). All these prices are provisional; the owner will balance them later.
 4. **Goal buildings.** Setting up a goal gives a building for it. The first ones:
 
    | Goal | Building | What it gives |
@@ -108,9 +110,10 @@ The core comes before any drop. It is the base the drops build on.
    building and gates nothing. Effects by level 1, 2, 3: the bell rings when a sleep habit is kept
    and builders work 1.5, 2 or 2.5 times as fast for the next hour (not on top of focus); the
    training yard gives troops 5, 10 or 15 % more health; the scriptorium copies 4, 7 or 10 lore a
-   day; the standing stone adds 5, 8 or 12 % to every daily yield. A second playthrough with a
-   timed wake-up habit and a study goal reaches Hearth 2 on day 9 and Hearth 3 on day 19, as the
-   plain one does.
+   day; the standing stone adds 5, 8 or 12 % to every daily yield. The ember costs, day thresholds
+   and effect sizes are provisional; the owner will balance them later. A second playthrough with a
+   timed wake-up habit and a study goal, paying for embers in spare work first, reaches Hearth 2 on day 9
+   and Hearth 3 on day 19, as the plain one does.
 5. **Habit growth.** After about three good weeks on a habit, the game suggests a harder version: 1
    page becomes 5, wake 15 minutes earlier. Saying yes gives an ember bonus and raises the goal
    building's level cap. Saying no costs nothing.
@@ -119,7 +122,7 @@ The core comes before any drop. It is the base the drops build on.
    7 days asked over the last 21 (18 days for a daily habit). The harder version is a timed sleep
    habit 15 minutes earlier, else the first number in the name raised (1 to 5, then up by half in
    fives), else one more day a week, else the owner writes it in the editor. Yes pays 10 embers
-   and raises the goal building's cap by one. Goal buildings now stop at level 2 until then. Yes
+   and raises the goal building's cap by one. The owner confirmed that goal buildings stop at level 2 until then. Yes
    or no, the next suggestion waits 21 days.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
@@ -184,4 +187,10 @@ models.
 
 - The Hearth names, and whether a name per level is right.
 - Whether houses should give builders.
-- The defaults for timed habits under point 3.
+
+## Waiting for the owner
+
+The current behaviour stays until the owner decides.
+
+- Whether the smallest version of a timed habit also has to be ticked inside the window (point 3).
+  Now it does.

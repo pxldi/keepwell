@@ -36,7 +36,13 @@ object Trader {
     /** Embers on sale for each timed habit kept in its window that day. */
     const val EMBERS_PER_HABIT = 3
 
+    /** An ember costs this much food, or [EMBER_WORK] instead: the owner picks. Both provisional. */
     val EMBER_PRICE = Stock(food = 5)
+
+    /** The price in work, the builders' pay, for an owner who focuses more than they farm. */
+    val EMBER_WORK = Stock(work = 3)
+
+    val EMBER_PRICES = listOf(EMBER_PRICE, EMBER_WORK)
 
     private fun minute(t: LocalTime) = t.hour * 60 + t.minute
 
@@ -56,25 +62,26 @@ object Trader {
 
     fun offer(day: LocalDate): Offer = Offer.entries[Math.floorMod(day.toEpochDay(), Offer.entries.size.toLong()).toInt()]
 
-    /** Why no ember can be bought now, or null. */
-    fun blockedEmbers(s: GameState, day: LocalDate, at: LocalTime): String? {
+    /** Why no ember can be bought now at [price], or null. */
+    fun blockedEmbers(s: GameState, day: LocalDate, at: LocalTime, price: Stock = EMBER_PRICE): String? {
         val open = s.habits.firstOrNull { it.window != null && day !in it.doneOn && it.window.contains(at) }
         return when {
             !here(s, at) -> "The trader has moved on. He comes with your timed habits."
             embersFor(s, day) == 0 -> if (open != null) "Keep ${open.name} and he sells you embers" else "He sells embers to those who keep a timed habit"
             embersLeft(s, day) == 0 -> if (open != null) "Keep ${open.name} for more embers" else "No more embers today"
-            !s.store.covers(EMBER_PRICE) -> "Not enough for an ember"
+            price !in EMBER_PRICES -> "He does not sell at that price"
+            !s.store.covers(price) -> "Not enough ${if (price.work > 0) "work" else "food"} for an ember"
             else -> null
         }
     }
 
-    /** Buys up to [n] embers, as many as are left and affordable. Null when none can be bought. */
-    fun buyEmbers(s: GameState, day: LocalDate, at: LocalTime, n: Int = 1): GameState? {
-        if (blockedEmbers(s, day, at) != null) return null
+    /** Buys up to [n] embers at [price], as many as are left and affordable. Null when none can be bought. */
+    fun buyEmbers(s: GameState, day: LocalDate, at: LocalTime, n: Int = 1, price: Stock = EMBER_PRICE): GameState? {
+        if (blockedEmbers(s, day, at, price) != null) return null
         var count = 0
-        while (count < minOf(n, embersLeft(s, day)) && s.store.covers(EMBER_PRICE * (count + 1))) count++
+        while (count < minOf(n, embersLeft(s, day)) && s.store.covers(price * (count + 1))) count++
         val t = sold(s, day)
-        return s.copy(store = s.store - EMBER_PRICE * count + Stock(embers = count), trade = t.copy(embers = t.embers + count))
+        return s.copy(store = s.store - price * count + Stock(embers = count), trade = t.copy(embers = t.embers + count))
     }
 
     /** Why today's offer cannot be bought now, or null. */
