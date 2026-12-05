@@ -178,6 +178,27 @@ class Model:
         _place(bm, self._o(at), rot, squash)
         return self._add("ball", bm, mat, smooth_angle=89 if smooth else 1)
 
+    def ring(self, mat, at, r, tube, n=16, m_tube=8, rot=(0, 0, 0)):
+        """A torus standing upright in the x-y plane, centred on at; rot turns it like any part."""
+        bm = bmesh.new()
+        rows = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            ca, sa = math.cos(a), math.sin(a)
+            row = []
+            for j in range(m_tube):
+                b = 2 * math.pi * j / m_tube
+                rr = r + tube * math.cos(b)
+                row.append(bm.verts.new(g2b(rr * ca, rr * sa, tube * math.sin(b))))
+            rows.append(row)
+        for i in range(n):
+            for j in range(m_tube):
+                a, b = rows[i], rows[(i + 1) % n]
+                bm.faces.new((a[j], b[j], b[(j + 1) % m_tube], a[(j + 1) % m_tube]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        _place(bm, self._o(at), rot)
+        return self._add("ring", bm, mat, smooth_angle=89)
+
     def rock(self, mat, at, r, squash=(1, 0.7, 1), seed=0, rot=(0, 0, 0)):
         """A faceted stone: a low icosphere pushed about, flat-shaded."""
         import random

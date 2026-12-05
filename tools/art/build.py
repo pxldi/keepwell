@@ -23,7 +23,7 @@ LEVELS = {"hall": 3, "house": 3, "farm": 3, "lumber": 3, "quarry": 3, "library":
 MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
 MODELS.update({
-    "watermill": buildings.watermill,
+    "watermill": buildings.watermill, "lantern": buildings.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
     "watchtower": sites.watchtower, "storehouse": sites.storehouse, "stonetower": sites.stonetower,
     "mill": sites.mill, "fordtower": sites.fordtower, "keep": sites.keep, "chapel": sites.chapel,
