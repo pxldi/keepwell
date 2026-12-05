@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Battle
 import app.keepwell.core.Campaign
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Cues
+import app.keepwell.audio.Sfx
 import app.keepwell.core.BattleEvent
 import app.keepwell.core.Fighter
 import app.keepwell.core.Models
@@ -129,6 +132,12 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                         for (fi in b.fighters) tracks.getOrPut(fi.id) { Track(fi.x, fi.z) }.let { it.px = fi.x; it.pz = fi.z }
                         b.step()
                         for (e in b.events) {
+                            // A broken wall tile drops stones; a building comes down with a crash.
+                            if (e is BattleEvent.Razed && b.structures[e.id].site.wall) Audio.play(Sfx.Stone, 0.6f)
+                            else Cues.battle(e)?.let {
+                                Audio.play(it)
+                                if (it == Sfx.ArrowShot) Audio.playLater(Sfx.ArrowHit, 320)
+                            }
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true
                                 is BattleEvent.Fell -> tracks[e.id]?.diedAt = b.time
@@ -152,6 +161,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     t == null -> hint = "Everyone is on the field"
                     !b.canDeploy(g.x, g.z) -> hint = "Too close to a building. Send them in from the open grass."
                     b.deploy(t, g.x, g.z) -> {
+                        Audio.play(Sfx.TroopDeployed)
                         started = true
                         hint = null
                         val fi = b.fighters.last()

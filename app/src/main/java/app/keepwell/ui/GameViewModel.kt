@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.keepwell.BuildConfig
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Cues
+import app.keepwell.audio.Sfx
 import app.keepwell.core.Actions
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleResult
@@ -119,7 +122,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val yielded = Village.dailyYield(state)
         state = next
         saves.trySend(next)
-        if (newDay && !yielded.isEmpty) dayMessage = "A new day in the village: ${yielded.describe()} came in."
+        if (newDay && !yielded.isEmpty) {
+            dayMessage = "A new day in the village: ${yielded.describe()} came in."
+            Audio.playLater(Sfx.Coins, 700)
+        }
+    }
+
+    /** An action the game turned down: the owner reads why and hears a soft knock. */
+    private fun fail(text: String?) {
+        message = text
+        Audio.play(Sfx.Error)
     }
 
     /** Shown once after the first action of a day. */
@@ -154,8 +166,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     private fun observeNudge() {
         if (!loaded) return
+        val waited = raiders
         val next = Nudges.observe(state, today, LocalTime.now())
         if (next != state) update(next)
+        if (!waited && raiders) Audio.play(Sfx.RaidersHorn)
     }
 
     /** True while raiders wait at the fog edge for the owner to choose. */
@@ -164,6 +178,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun fightRaiders() {
         if (fight != null || !raiders) return
         fight = Fight(Nudges.battle(state, seed = System.nanoTime()), null, nudge = true)
+        Audio.play(Sfx.RaidersHorn)
     }
 
     /** The outpost raiders try to take back today, or null. */
@@ -173,6 +188,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val t = outpostRaid ?: return
         if (fight != null) return
         fight = Fight(Outposts.battle(state, t, seed = System.nanoTime()), null, outpost = t)
+        Audio.play(Sfx.RaidersHorn)
     }
 
     override fun buildOutpost(id: String) {
@@ -191,7 +207,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         timeOfDay = at
         val w = habit.window
         if (w != null && !w.contains(at)) {
-            message = if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window."
+            fail(if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window.")
             return
         }
         val reward = Rules.habitReward(habit, today)
@@ -200,12 +216,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
         Reminders.dismiss(app, id)
         val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
+        habitSounds(habit, before)
+        if (grown != null) Audio.playLater(Sfx.BuildDone, 900)
         message = "${habit.name}: +$reward ${habit.yields.label}" + when {
             grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
             habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
             w != null -> ". The trader has embers for you."
             else -> ""
         }
+    }
+
+    /** The seal on a kept habit, then what it brings in, then anything it set off in the village. */
+    private fun habitSounds(habit: Habit, before: GameState) {
+        Audio.play(Sfx.HabitKept)
+        Audio.play(Sfx.HabitKeptBody)
+        Audio.playLater(Cues.income(habit.yields), 280)
+        if (habit.window != null) Audio.playLater(Sfx.HabitTimed, 520)
+        val kept = state.habits.firstOrNull { it.id == habit.id }?.doneOn.orEmpty()
+        val run = generateSequence(today) { it.minusDays(1) }.takeWhile { it in kept }.count()
+        if (run >= 7 && run % 7 == 0) Audio.playLater(Sfx.Streak, 700)
+        if (state.bellAt != before.bellAt) Audio.playLater(Sfx.BellTower, 900)
+        if (state.watch != before.watch) Audio.playLater(Sfx.Wisps, 900)
     }
 
     /** A harder version of a habit the game suggests today, if any. */
@@ -232,18 +263,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun buyEmbers(n: Int, price: Stock) {
         val at = LocalTime.now()
-        Trader.blockedEmbers(state, today, at, price)?.let { message = it; return }
+        Trader.blockedEmbers(state, today, at, price)?.let { fail(it); return }
         val before = state.store.embers
         update(Trader.buyEmbers(state, today, at, n, price) ?: return)
         message = "+${state.store.embers - before} embers"
+        Audio.play(Sfx.Coins)
     }
 
     override fun buyOffer() {
         val at = LocalTime.now()
-        Trader.blockedOffer(state, today, at)?.let { message = it; return }
+        Trader.blockedOffer(state, today, at)?.let { fail(it); return }
         tick()
         update(Trader.buyOffer(state, today, at, System.currentTimeMillis()) ?: return)
         message = "${Trader.offer(today).label} bought"
+        Audio.play(Sfx.Coins)
     }
 
     override fun startNow() {
@@ -257,6 +290,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             }
         }
         message = "Started. +${Rules.START_BONUS} work for starting"
+        Audio.play(Sfx.Coins)
     }
 
     override fun finishStep() {
@@ -265,6 +299,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Actions.completeStep(state, task.id, today))
         stopStart()
         message = "“$step” done: +${Rules.STEP_REWARD} work"
+        Audio.play(Sfx.HabitKept)
+        Audio.playLater(Sfx.Coins, 280)
     }
 
     override fun newId(): String = UUID.randomUUID().toString()
@@ -276,7 +312,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Actions.saveHabit(state, habit))
         val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
         message = when {
-            raised != null -> "${habit.name.trim()} saved. A ${raised.kind.label.lowercase()} stands in the village for it."
+            raised != null -> "${habit.name.trim()} saved. A ${raised.kind.label.lowercase()} stands in the village for it.".also { Audio.play(Sfx.BuildDone) }
             added -> "${habit.name.trim()} added. It brings ${habit.yields.label}."
             else -> "Saved"
         }
@@ -330,7 +366,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun beginWalls() {
         if (state.walls.size >= Walls.max(state)) { message = "You have all ${Walls.max(state)} tiles of wall this Hearth level allows"; return }
-        if (!state.store.covers(Walls.LEVELS[0].cost)) { message = short(Walls.LEVELS[0].cost); return }
+        if (!state.store.covers(Walls.LEVELS[0].cost)) { fail(short(Walls.LEVELS[0].cost)); return }
         selected = null
         wallDraft = WallDraft()
     }
@@ -343,18 +379,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     /** Lays the drafted line and starts the next one where it ended, so a wall can turn corners. */
     override fun confirmWalls() {
         val d = wallDraft ?: return
-        Walls.blockedLine(state, d.tiles)?.let { message = it; return }
+        Walls.blockedLine(state, d.tiles)?.let { fail(it); return }
         update(Actions.buildWalls(state, d.tiles) ?: return)
         message = "${d.tiles.size} tiles of wall laid"
+        Audio.play(Sfx.BuildPlace)
         wallDraft = WallDraft(d.end, d.end)
     }
 
     override fun upgradeWalls(walls: List<Wall>) {
-        Walls.blockedUpgrade(state, walls)?.let { message = it; return }
+        Walls.blockedUpgrade(state, walls)?.let { fail(it); return }
         val cost = Walls.upgradeCost(walls)
-        if (!state.store.covers(cost)) { message = short(cost); return }
+        if (!state.store.covers(cost)) { fail(short(cost)); return }
         update(Actions.upgradeWalls(state, walls) ?: return)
         message = if (walls.size == 1) "Wall upgraded" else "${walls.size} tiles of wall upgraded"
+        Audio.play(Sfx.BuildWork)
     }
 
     override fun removeWall(x: Int, z: Int) {
@@ -363,10 +401,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     }
 
     override fun beginBuild(kind: Kind) {
-        Village.blockedBuild(state, kind)?.let { message = it; return }
+        Village.blockedBuild(state, kind)?.let { fail(it); return }
         val cost = kind.levels[0].cost
-        if (!state.store.covers(cost)) { message = short(cost); return }
-        val spot = Village.freeSpot(state, kind) ?: run { message = "No free spot left"; return }
+        if (!state.store.covers(cost)) { fail(short(cost)); return }
+        val spot = Village.freeSpot(state, kind) ?: run { fail("No free spot left"); return }
         placing = Placement(kind, spot.first, spot.second)
     }
 
@@ -396,14 +434,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun confirmPlace() {
         val p = placing ?: return
         if (p.moving != null) {
-            Actions.move(state, p.moving, p.x, p.z)?.let { update(it); placing = null } ?: run { message = "Something is in the way" }
+            Actions.move(state, p.moving, p.x, p.z)?.let { update(it); placing = null; Audio.play(Sfx.BuildPlace) } ?: run { fail("Something is in the way") }
             return
         }
         tick()
-        val next = Actions.build(state, p.kind, p.x, p.z, System.currentTimeMillis())?.let(Onboarding::quick) ?: run { message = "Something is in the way"; return }
+        val next = Actions.build(state, p.kind, p.x, p.z, System.currentTimeMillis())?.let(Onboarding::quick) ?: run { fail("Something is in the way"); return }
         update(next)
         placing = null
+        Audio.play(Sfx.BuildPlace)
         if (next.sites.any { it.id == next.nextId - 1 }) {
+            Audio.playLater(Sfx.BuildWork, 250)
             message = "Builders started on the ${p.kind.label.lowercase()}"
             keepBuilding()
         } else message = "${p.kind.label} built"
@@ -411,11 +451,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun upgrade(id: Int) {
         val b = state.buildings.firstOrNull { it.id == id } ?: return
-        Village.blockedUpgrade(state, b)?.let { message = it; return }
+        Village.blockedUpgrade(state, b)?.let { fail(it); return }
         val cost = b.kind.levels[b.level].cost
-        if (!state.store.covers(cost)) { message = short(cost); return }
+        if (!state.store.covers(cost)) { fail(short(cost)); return }
         tick()
         update(Actions.upgrade(state, id, System.currentTimeMillis()) ?: return)
+        Audio.play(Sfx.BuildWork)
         message = when {
             b.kind == Kind.Hall -> "Builders started on ${Village.hearthTitle(b.level + 1)}"
             Goals.goalOf(b.kind) != null -> "The ${b.kind.label.lowercase()} reaches level ${b.level + 1}"
@@ -439,6 +480,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (done.isEmpty()) { state = next; return }
         update(next)
         val hall = done.firstOrNull { it.kind == Kind.Hall }
+        if (hall != null) {
+            Audio.play(Sfx.HearthRoar)
+            Audio.playLater(Sfx.LevelUpBell, 450)
+        } else Audio.play(Sfx.BuildDone)
         message = when {
             hall != null -> "The hearth burns brighter: ${Village.hearthTitle(hall.level)}"
             done.size > 1 -> "${done.size} buildings are ready"
@@ -459,13 +504,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     }
 
     override fun train(t: Troop) {
-        Actions.blockedTrain(state, t)?.let { message = it; return }
+        Actions.blockedTrain(state, t)?.let { fail(it); return }
         update(Actions.train(state, t) ?: return)
+        Audio.play(Sfx.TroopTrained)
     }
 
     override fun research(t: Troop) {
-        Actions.blockedResearch(state, t)?.let { message = it; return }
+        Actions.blockedResearch(state, t)?.let { fail(it); return }
         update(Actions.research(state, t) ?: return)
+        Audio.play(Sfx.BuildDone)
         message = "${t.plural.replaceFirstChar { it.uppercase() }} reach level ${Village.troopLevel(state, t)}"
     }
 
@@ -482,9 +529,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun attack(t: Target) {
         if (fight != null) return
-        Gates.blocked(state, t, today)?.let { message = it; return }
+        Gates.blocked(state, t, today)?.let { fail(it); return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
-        if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
+        if (ready.isEmpty()) { fail("Nobody is in camp. Train troops in the Army tab."); return }
         fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state)), t)
     }
 
@@ -492,6 +539,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (fight != null) return
         val b = Campaign.defence(state, seed = System.nanoTime())
         fight = Fight(b, null)
+        Audio.play(Sfx.RaidersHorn)
     }
 
     /** The battle on screen ended. Pays out once. */
@@ -518,6 +566,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             f.paid = state.store - before.store
         }
         f.result = r
+        val won = if (f.target != null) r.stars > 0 else f.held
+        if (!f.stopped) Audio.play(if (won) Sfx.Victory else Sfx.Defeat)
     }
 
     override fun closeFight() {
@@ -544,6 +594,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (!loaded || state.focus != null) return
         tick()
         update(Actions.startFocus(state, focusPlanned, System.currentTimeMillis()))
+        Audio.play(Sfx.FocusStart)
         resumeFocus()
     }
 
@@ -592,6 +643,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         focusJob?.cancel()
         Focus.stop(app)
         val reward = Rules.focusReward(result)
+        if (result.finished) Audio.play(Sfx.FocusEnd)
         message = if (result.finished) "Session held. +$reward work."
         else "You left after ${result.minutesDone} min. +$reward work, half the minutes."
     }

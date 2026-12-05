@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Sfx
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -60,7 +62,7 @@ fun KwButton(
         modifier
             .height(size.height)
             .kwFrame(Corners(size.radius), KwBrush.enamel(tone.hi, tone.lo), rings = KwShadow.ButtonRings, shadows = KwShadow.Button)
-            .clickable(onClick = onClick)
+            .clickable(onClick = { Audio.play(Sfx.Tap); onClick() })
             .padding(horizontal = size.padding),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

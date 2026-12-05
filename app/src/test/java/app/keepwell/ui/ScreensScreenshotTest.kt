@@ -324,6 +324,10 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         val vm = FakeGame(Kept)
         Village(vm, Overlays().apply { trading = true }) { TraderSheet(vm, true) {} }
     },
+    "sound" to {
+        val vm = FakeGame(Kept)
+        Village(vm, Overlays().apply { sound = true }) { SoundSheet(true) {} }
+    },
     "belltower" to {
         val vm = FakeGame(Timed)
         val bell = Timed.buildings.first { it.kind == Kind.BellTower }

@@ -101,6 +101,7 @@ class Overlays {
     var battle by mutableStateOf(false)
     var trading by mutableStateOf(false)
     var growth by mutableStateOf(false)
+    var sound by mutableStateOf(false)
 }
 
 @Composable
@@ -170,7 +171,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
     val s = vm.state
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 12.dp)) {
-            Profile(vm, Modifier)
+            Profile(vm, Modifier, onSound = { overlays.sound = true })
             // Events stack under the profile as trays, each a tap away from what it offers. The
             // storage bars sit beside them, so the copy stays short.
             if (vm.raiders) {
@@ -251,16 +252,16 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
     }
 }
 
-/** The Hearth's medallion and name. Debug builds hide shortcuts behind a long press on it. */
+/** The Hearth's medallion and name. A tap opens the sound settings; debug builds hide shortcuts behind a long press. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Profile(vm: GameUi, modifier: Modifier) {
+private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
     val age = Village.hearth(vm.state)
     var tools by remember { mutableStateOf(false) }
     Column(modifier) {
         ProfileBadge(
             Village.hearthName(age), "Hearth $age · ${dateLine(vm.today)}", age,
-            Modifier.combinedClickable(onClick = {}, onLongClick = { if (vm.debug) tools = !tools }),
+            Modifier.combinedClickable(onClickLabel = "Open the sound settings", onClick = onSound, onLongClick = { if (vm.debug) tools = !tools }),
         )
         if (tools) {
             Spacer(Modifier.height(12.dp))

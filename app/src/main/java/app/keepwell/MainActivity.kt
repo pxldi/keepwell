@@ -38,6 +38,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import app.keepwell.focus.Focus
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Cues
+import app.keepwell.audio.Mood
+import app.keepwell.audio.Sfx
+import app.keepwell.core.Kind
 import app.keepwell.stage.Stage
 import app.keepwell.ui.ArmyScreen
 import app.keepwell.ui.BattleScreen
@@ -53,6 +58,7 @@ import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.SelectionSheet
+import app.keepwell.ui.SoundSheet
 import app.keepwell.ui.TodaySheet
 import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.VillageScreen
@@ -85,12 +91,15 @@ class MainActivity : FragmentActivity() {
         setContentView(FrameLayout(this).apply { addView(stage); addView(ui) })
         if (savedInstanceState == null) supportFragmentManager.beginTransaction().replace(stage.id, Stage()).commitNow()
         holdSplash()
+        Audio.init(this)
         lifecycle.addObserver(
             LifecycleEventObserver { _, e ->
                 when (e) {
-                    Lifecycle.Event.ON_START -> { Focus.appVisible = true; vm.onAppStart() }
+                    Lifecycle.Event.ON_START -> { Focus.appVisible = true; Audio.resume(); vm.onAppStart() }
                     Lifecycle.Event.ON_STOP -> {
                         Focus.appVisible = false
+                        // Nothing plays while the app is out of sight, even for a turn of the screen.
+                        Audio.pause()
                         // A configuration change stops and restarts the activity without anyone leaving.
                         if (!isChangingConfigurations) vm.onAppStop(screenOn = getSystemService(PowerManager::class.java).isInteractive)
                     }
@@ -153,6 +162,19 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     LaunchedEffect(vm.dayMessage) {
         vm.dayMessage?.let { snackbar.showSnackbar(it); vm.dayMessage = null }
     }
+    // The music and the beds follow what is on screen.
+    val fight = vm.fight
+    val mood = when {
+        fight != null -> Cues.battleMood(fight.battle, defence = fight.target == null)
+        screen == Screen.Focus -> Mood.Focus
+        screen == Screen.Campaign -> Mood.Map
+        vm.state.habits.isEmpty() -> Mood.Welcome
+        else -> Mood.Village
+    }
+    val forge = vm.state.buildings.any { it.kind == Kind.Forge }
+    val beds = Cues.beds(mood, vm.timeOfDay.hour, forge)
+    SideEffect { Audio.mood(mood); Audio.ambience(beds) }
+    LaunchedEffect(overlays.trading) { if (overlays.trading) Audio.play(Sfx.TraderBell) }
     BackHandler(enabled = screen != Screen.Village && vm.fight == null) { screen = Screen.Village }
     BackHandler(enabled = vm.placing != null) { vm.placing = null }
     BackHandler(enabled = vm.wallDraft != null) { vm.wallDraft = null }
@@ -194,6 +216,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onTrader = { overlays.trading = true },
             )
             TraderSheet(vm, overlays.trading, onClose = { overlays.trading = false })
+            SoundSheet(overlays.sound, onClose = { overlays.sound = false })
             GrowthSheet(vm, overlays.growth, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
             EditorSheet(

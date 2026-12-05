@@ -39,6 +39,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Sfx
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -286,6 +290,12 @@ fun Sheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
+    // A sheet rustles open and shut; the first composition is silent, since every sheet starts closed.
+    val shown = remember { mutableStateOf(visible) }
+    LaunchedEffect(visible) {
+        if (visible != shown.value) Audio.play(if (visible) Sfx.SheetOpen else Sfx.SheetClose)
+        shown.value = visible
+    }
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
             Box(

@@ -1,0 +1,65 @@
+package app.keepwell.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.keepwell.audio.Audio
+import app.keepwell.audio.AudioSettings
+import app.keepwell.audio.Sfx
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.KwStepper
+import app.keepwell.ui.kit.KwToggle
+import app.keepwell.ui.kit.SectionLabel
+import app.keepwell.ui.kit.rowCard
+
+/** Music, effects and ambience levels, a mute, and the credits for the sound. Opened from the Hearth's medallion. */
+@Composable
+fun SoundSheet(visible: Boolean, onClose: () -> Unit) {
+    val s = Audio.settings
+    Sheet(visible, onClose, "Sound") {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).rowCard().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                BasicText("Mute", style = Kw.type.title.copy(color = KwColors.Ink))
+                BasicText("Effects also stay quiet while the phone is on silent.", style = Kw.type.body.copy(color = KwColors.InkSoft))
+            }
+            KwToggle(s.muted, { Audio.update(s.copy(muted = it)) })
+        }
+        SectionLabel("Levels")
+        Level("Music", s.music) { Audio.update(s.copy(music = it)) }
+        Level("Effects", s.effects) { Audio.update(s.copy(effects = it)); Audio.play(Sfx.Tap) }
+        Level("Ambience", s.ambience) { Audio.update(s.copy(ambience = it)) }
+        SectionLabel("Credits")
+        BasicText(
+            "Music by pegonthetrack & ELVGames. Victory fanfare by n2p5 (CC BY 4.0, modified). " +
+                "Other sounds from BigSoundBank and Freesound under CC0; the full list is in the app's sources.",
+            Modifier.padding(horizontal = 6.dp, vertical = 6.dp).padding(bottom = 24.dp),
+            style = Kw.type.body.copy(color = KwColors.InkSoft),
+        )
+    }
+}
+
+@Composable
+private fun Level(label: String, step: Int, onChange: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).rowCard().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText(label, style = Kw.type.title.copy(color = KwColors.Ink))
+        KwStepper(
+            "$step",
+            onDecrement = { onChange((step - 1).coerceAtLeast(0)) },
+            onIncrement = { onChange((step + 1).coerceAtMost(AudioSettings.STEPS)) },
+            canDecrement = step > 0,
+            canIncrement = step < AudioSettings.STEPS,
+        )
+    }
+}
