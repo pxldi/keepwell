@@ -36,7 +36,7 @@ object Trader {
     /** Embers on sale for each timed habit kept in its window that day. */
     const val EMBERS_PER_HABIT = 3
 
-    val EMBER_PRICE = Stock(food = 8, timber = 4)
+    val EMBER_PRICE = Stock(food = 5)
 
     private fun minute(t: LocalTime) = t.hour * 60 + t.minute
 

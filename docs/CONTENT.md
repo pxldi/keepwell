@@ -81,7 +81,7 @@ The core comes before any drop. It is the base the drops build on.
    Built (`core/Trader.kt`, `TimedHabitTest`), waiting for review. A window is the target time
    with 10, 15 or 30 minutes either side and never crosses midnight. The cart stands from the
    window's start until 20 minutes after its end. The trader sells embers only to an owner who kept
-   a timed habit in its window that day, 3 per habit, at 8 food and 4 timber each, so opening the
+   a timed habit in its window that day, 3 per habit, at 5 food each, so opening the
    app in the window is not enough. The rotating offer changes daily and does not need the habit
    kept: a clay brute (4 food), a builder's hour (20 food, 10 timber), 5 iron (40 stone) or 20 lore
    (30 timber).
