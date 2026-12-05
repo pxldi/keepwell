@@ -34,7 +34,7 @@ The music is not in this repository. It is licensed from ELV Games: Music by peg
 | tower_shot.ogg | Crossbow Shot.wav | spookymodem (Freesound) | https://freesound.org/people/spookymodem/sounds/249810/ | CC0 1.0 |
 | mortar.ogg | Explosion #2 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/explosion-2-s1808.html | CC0 1.0 |
 | ram_wall.ogg | S10-24 Battering ram hits castle door; big wooden hit.wav | craigsmith (Freesound) | https://freesound.org/people/craigsmith/sounds/675970/ | CC0 1.0 |
-| collapse.ogg | Explosion and Rubble/Debris | deleted_user_1887925 (Freesound) | https://freesound.org/people/deleted_user_1887925/sounds/132929/ | CC0 1.0 |
+| collapse.ogg | Fall of Stone | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/fall-of-stone-s1022.html | CC0 1.0 |
 | spell_heal.ogg | Chimes "Dream" #1 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/chimes-dream-1-s2079.html | CC0 1.0 |
 | spell_web.ogg | Spider web - stick - 3 | Sadiquecat (Freesound) | https://freesound.org/people/Sadiquecat/sounds/801807/ | CC0 1.0 |
 | raiders_horn.ogg | Horn #5 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/horn-5-s2524.html | CC0 1.0 |

@@ -59,7 +59,8 @@ SOUNDS = {
     "tower_shot": dict(src="tower_shot", title="Crossbow Shot.wav", **fs("spookymodem", 249810), cut=(0.5, 1.0), fade=(0.005, 0.3), level=("peak", -10)),
     "mortar": dict(src="mortar", title="Explosion #2", **bsb("1808", "explosion-2"), level=("peak", -6)),
     "ram_wall": dict(src="ram_wall", title="S10-24 Battering ram hits castle door; big wooden hit.wav", **fs("craigsmith", 675970), cut=(14.25, 1.2), fade=(0.01, 0.5), level=("peak", -6)),
-    "collapse": dict(src="collapse", title="Explosion and Rubble/Debris", **fs("deleted_user_1887925", 132929), cut=(0.0, 4.0), fade=(0, 1.5), level=("peak", -6)),
+    # A heavier stretch of the same pebble recording: several falls in a row read as a building coming down.
+    "collapse": dict(src="res_stone", title="Fall of Stone", **bsb("1022", "fall-of-stone"), cut=(11.6, 3.2), fade=(0.01, 1.2), level=("peak", -6)),
     "spell_heal": dict(src="spell_heal", title="Chimes \"Dream\" #1", **bsb("2079", "chimes-dream-1"), fade=(0, 0.6), level=("peak", -15)),
     "spell_web": dict(src="spell_web", title="Spider web - stick - 3", **fs("Sadiquecat", 801807), cut=(3.65, 0.9), fade=(0.01, 0.3), level=("peak", -13)),
     "raiders_horn": dict(src="raiders_horn", title="Horn #5", **bsb("2524", "horn-5"), fade=(0, 1.0), level=("peak", -6)),

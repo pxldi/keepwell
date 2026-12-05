@@ -80,7 +80,7 @@ object Audio {
         val sp = SoundPool.Builder().setMaxStreams(12)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .build()
-        sp.setOnLoadCompleteListener { _, id, status -> if (status == 0) ready += id }
+        sp.setOnLoadCompleteListener { _, id, status -> if (status == 0) ready += id else Log.w(TAG, "effect $id failed to load: $status") }
         for (s in Sfx.entries) runCatching { app.assets.openFd(s.path).use { loaded[s] = sp.load(it, 1) } }
             .onFailure { Log.w(TAG, "no effect ${s.path}") }
         pool = sp
@@ -137,7 +137,8 @@ object Audio {
         if (ctx == null || foreground) return
         foreground = true
         pool?.autoResume()
-        requestFocus()
+        // Effects mix with other apps' sound; only music asks them to stop, so a muted game never cuts off a podcast.
+        if (settings.music() > 0f) requestFocus()
         mood?.let { m -> if (music == null) startMusic(m) else music?.player?.takeIf { music?.prepared == true }?.start() }
         for (f in bedPlayers.values) if (f.prepared) f.player.start()
         syncBeds()

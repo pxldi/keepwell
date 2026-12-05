@@ -134,7 +134,10 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                         for (e in b.events) {
                             // A broken wall tile drops stones; a building comes down with a crash.
                             if (e is BattleEvent.Razed && b.structures[e.id].site.wall) Audio.play(Sfx.Stone, 0.6f)
-                            else Cues.battle(e)?.let { Audio.play(it) }
+                            else Cues.battle(e)?.let {
+                                Audio.play(it)
+                                if (it == Sfx.ArrowShot) Audio.playLater(Sfx.ArrowHit, 320)
+                            }
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true
                                 is BattleEvent.Fell -> tracks[e.id]?.diedAt = b.time
