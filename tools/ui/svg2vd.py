@@ -460,7 +460,9 @@ def main():
     svgs = sorted(ICONS.glob('*.svg'))
     # Names with a 3D render (tools/ui/icons3d.py) are bitmaps; a vector of the same name would
     # clash with them, so those SVGs are skipped but keep their place in the enum.
-    bitmaps = {p.stem[len('kw_icon_'):] for p in (DRAWABLE.parent / 'drawable-xxhdpi').glob('kw_icon_*.webp')}
+    # The _small WebPs are a second size of an icon already counted, not icons of their own.
+    bitmaps = {p.stem[len('kw_icon_'):] for p in (DRAWABLE.parent / 'drawable-xxhdpi').glob('kw_icon_*.webp')
+               if not p.stem.endswith('_small')}
     keep = set()
     for p in svgs:
         name = p.stem.replace('-', '_')
