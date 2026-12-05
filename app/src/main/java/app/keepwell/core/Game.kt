@@ -262,7 +262,8 @@ object Actions {
 
     /**
      * Moves every site on to [now]. Builders work in real time, and [Village.FOCUS_BUILD_SPEED]
-     * times faster for the part of the time a focus session ran. Finished sites become buildings.
+     * times faster for the part of the time a focus session ran. Upgraded houses add
+     * [Village.buildPercent] on top. Finished sites become buildings.
      */
     fun advance(s: GameState, now: Long): GameState {
         if (s.sites.isEmpty() || now <= s.clock) return s
@@ -273,7 +274,8 @@ object Actions {
         val rung = if (bell == null) 0L else (minOf(now, bell + Goals.BELL_HOUR) - maxOf(s.clock, bell)).coerceAtLeast(0L)
         val both = if (bell == null || f == null) 0L
         else (minOf(now, bell + Goals.BELL_HOUR, f.endsAt) - maxOf(s.clock, bell, f.startedAt)).coerceAtLeast(0L)
-        val work = (now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1) + ((rung - both) * (Goals.bellSpeed(s) - 1f)).toLong()
+        val work = ((now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1) + ((rung - both) * (Goals.bellSpeed(s) - 1f)).toLong()) *
+            Village.buildPercent(s) / 100
         val (done, going) = s.sites.map { it.copy(left = it.left - work) }.partition { it.left <= 0 }
         var next = s.copy(sites = going, clock = now)
         for (c in done) next = complete(next, c)
@@ -299,8 +301,11 @@ object Actions {
         return next
     }
 
-    /** Milliseconds until [c] is done if nobody focuses, or if a session runs the whole time. */
-    fun timeLeft(c: Construction, focusing: Boolean): Long = if (focusing) (c.left + Village.FOCUS_BUILD_SPEED - 1) / Village.FOCUS_BUILD_SPEED else c.left
+    /** Milliseconds until [c] is done in [s] if nobody focuses, or if a session runs the whole time. */
+    fun timeLeft(s: GameState, c: Construction, focusing: Boolean): Long {
+        val real = (c.left * 100 + Village.buildPercent(s) - 1) / Village.buildPercent(s)
+        return if (focusing) (real + Village.FOCUS_BUILD_SPEED - 1) / Village.FOCUS_BUILD_SPEED else real
+    }
 
     /** Lays wall on every free tile of [tiles] at once; walls need no builders. Null when any tile is blocked. */
     fun buildWalls(s: GameState, tiles: List<Pair<Int, Int>>): GameState? {
@@ -332,9 +337,10 @@ object Actions {
 
     /** Why [t] cannot be trained now, or null. */
     fun blockedTrain(s: GameState, t: Troop): String? = when {
+        Village.hearth(s) < t.hearth -> "Opens at ${Village.hearthTitle(t.hearth)}"
         Village.level(s, Kind.Barracks) < t.barracks ->
             if (t.barracks == 1) "Build a workshop first" else "Needs workshop level ${t.barracks}"
-        Village.used(s) + t.space > Village.space(s) -> "No room. Build or upgrade a house"
+        Village.used(s) + t.space > Village.space(s) -> "No room. Build or upgrade an army camp"
         !s.store.covers(t.cost) -> "Not enough ${t.cost.parts.first { (r, n) -> s.store[r] < n }.first.label}"
         else -> null
     }
@@ -347,8 +353,7 @@ object Actions {
     fun blockedResearch(s: GameState, t: Troop): String? {
         val now = Village.troopLevel(s, t)
         return when {
-            now >= Village.LEVEL_MULT.size -> "Highest level"
-            Village.level(s, Kind.Forge) < now -> if (now == 1) "Build a forge first" else "Needs forge level $now"
+            Village.researchGate(s, t, now) != null -> Village.researchGate(s, t, now)
             !s.store.covers(Village.RESEARCH[now - 1]) -> "Needs ${Village.RESEARCH[now - 1].describe()}"
             else -> null
         }
@@ -412,14 +417,17 @@ object Actions {
 
 /** Where a new village starts. */
 object Start {
-    /** A fresh install: the hall, a little stock and four clay brutes, so the first build and the first attack are open. */
+    /**
+     * A fresh install: the hall, one house for a second builder, a little stock and four clay
+     * brutes, so the first build and the first attack are open.
+     */
     fun village(): GameState {
         val hallX = (Village.SIZE - 3) / 2
         return GameState(
-            buildings = listOf(Building(1, Kind.Hall, 1, hallX, hallX)),
+            buildings = listOf(Building(1, Kind.Hall, 1, hallX, hallX), Building(2, Kind.House, 1, hallX - 5, hallX)),
             store = Stock(food = 80, timber = 120, stone = 40, work = 40),
             army = mapOf(Troop.Warden to 4),
-            nextId = 2,
+            nextId = 3,
         )
     }
 }
