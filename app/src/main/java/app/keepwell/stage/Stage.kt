@@ -13,4 +13,9 @@ class Stage : GodotFragment() {
         (super.getCommandLine() + listOf("--main-pack", "res://keepwell.pck")).toMutableList()
 
     override fun getHostPlugins(godot: Godot): Set<GodotPlugin> = super.getHostPlugins(godot) + Bridge(godot)
+
+    companion object {
+        /** Godot has drawn a scene since the process started. */
+        @Volatile var drawn = false
+    }
 }

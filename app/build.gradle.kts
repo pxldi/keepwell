@@ -52,7 +52,12 @@ android {
 
     // The models reach the app inside Godot's pack (godotPack below), so the GLBs are not shipped a
     // second time as plain assets.
-    androidResources { ignoreAssetsPatterns += "<dir>models" }
+    // The pack is stored uncompressed: Godot seeks around in it, and every seek into a compressed
+    // asset inflates it again from the start, which made loading the models 1.4 s slower.
+    androidResources {
+        ignoreAssetsPatterns += "<dir>models"
+        noCompress += "pck"
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

@@ -44,6 +44,13 @@ object Feed {
 
     @Synchronized fun version(): Int = version
 
+    /** The layers and the version, for a log line. */
+    @Synchronized fun describe(): String =
+        "version $version, ${layers.size} layers, top scene ${layers.lastOrNull()?.scene?.length ?: 0} chars"
+
+    /** No screen with a 3D view is open. */
+    @Synchronized fun isEmpty(): Boolean = layers.isEmpty()
+
     @Synchronized fun scene(): String = layers.lastOrNull()?.scene ?: EMPTY
 
     @Synchronized fun camera(): FloatArray = layers.lastOrNull()?.camera ?: FloatArray(0)
