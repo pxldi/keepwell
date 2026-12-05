@@ -600,9 +600,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         fun past(vararg back: Long) = back.map { t.minusDays(it) }.toSet()
         return start.copy(
             habits = listOf(
-                Habit("read", "Read", smallestVersion = "1 page", doneOn = past(1, 2, 3, 5), yields = Res.Lore),
+                Habit("read", "Read", doneOn = past(1, 2, 3, 5), yields = Res.Lore),
                 Habit("run", "Run", Schedule.TimesPerWeek(3), doneOn = past(2), yields = Res.Food),
-                Habit("stretch", "Stretch", smallestVersion = "1 minute", doneOn = past(1, 3), yields = Res.Timber),
+                Habit("stretch", "Stretch", doneOn = past(1, 3), yields = Res.Timber),
             ),
             tasks = listOf(
                 Task("tax", "Tax letter", listOf(Step("Open the envelope"), Step("Find last year's form"), Step("Fill in page 1"), Step("Post it"))),

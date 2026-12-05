@@ -80,7 +80,7 @@ The owner can start a defence at any time. Raiders come in three waves sized by 
 ### Start-helpers (anti-procrastination)
 - **Now task:** one task at a time is pinned to the big button. The rest wait.
 - **Split it:** a task is a list of steps, and the button always shows only the next one.
-- **Smallest version:** every habit can carry a version that still counts on a bad day ("1 page").
+- **No smallest version:** a day counts only when the habit itself is done. Habits used to carry a smaller version that also counted; the owner removed it on 2026-12-05. Days kept that way in old saves stay kept.
 - **2-minute start:** pressing start pays before any work is done.
 
 ### Pacing
