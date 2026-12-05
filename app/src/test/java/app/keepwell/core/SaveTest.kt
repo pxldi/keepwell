@@ -62,7 +62,7 @@ class SaveTest {
         val old = Save.encode(full).replace("\"version\":${Save.CURRENT}", "\"version\":1")
         val s = Save.decode(old)
         val shift = (Village.SIZE - 16) / 2
-        assertEquals(full.buildings.map { it.x + shift to it.z + shift }, s.buildings.map { it.x to it.z })
+        assertEquals(full.buildings.map { it.x + shift to it.z + shift }, s.buildings.filter { it.kind != Kind.Camp }.map { it.x to it.z })
         assertEquals(full.sites.map { it.x + shift to it.z + shift }, s.sites.map { it.x to it.z })
         assertEquals("the checker under a building stays the same colour", 0, shift % 2)
     }
@@ -71,7 +71,7 @@ class SaveTest {
         val walled = full.copy(walls = listOf(Wall(5, 5), Wall(6, 5, 2)))
         val s = Save.decode(Save.encode(walled).replace("\"version\":${Save.CURRENT}", "\"version\":3"))
         val shift = (Village.SIZE - 24) / 2
-        assertEquals(walled.buildings.map { it.x + shift to it.z + shift }, s.buildings.map { it.x to it.z })
+        assertEquals(walled.buildings.map { it.x + shift to it.z + shift }, s.buildings.filter { it.kind != Kind.Camp }.map { it.x to it.z })
         assertEquals(walled.walls.map { it.copy(x = it.x + shift, z = it.z + shift) }, s.walls)
         assertEquals("the checker under a building stays the same colour", 0, shift % 2)
     }
@@ -88,8 +88,11 @@ class SaveTest {
         val buildings = Json.parseToJsonElement(v2).jsonObject.getValue("state").jsonObject.getValue("buildings").jsonArray
         assertEquals(1, buildings.count { it.jsonObject["kind"]?.jsonPrimitive?.content == "Wonder" })
         val s = Save.decode(v2)
-        assertEquals("every other building stays", buildings.size - 1, s.buildings.size)
+        assertEquals("every other building stays", buildings.size - 1, s.buildings.count { it.kind != Kind.Camp })
         assertEquals(storeOf(v2) + Save.WONDER_REFUND, s.store)
+        // Six level 3 houses held 34 troops; three level 3 camps hold as many.
+        assertEquals(listOf(3, 3, 3), s.buildings.filter { it.kind == Kind.Camp }.map { it.level })
+        assertEquals(34, Village.space(s))
         assertTrue("the hearth stands", s.buildings.any { it.kind == Kind.Hall && it.level == 3 })
         assertEquals("it saves again as the current version", s, Save.decode(Save.encode(s)))
     }
@@ -107,5 +110,30 @@ class SaveTest {
         assertThrows(IllegalArgumentException::class.java) {
             Save.decode("""{"version":${Save.CURRENT + 1},"state":{}}""")
         }
+    }
+
+    private fun asVersion(s: GameState, v: Int) = Save.encode(s).replace("\"version\":${Save.CURRENT}", "\"version\":$v")
+
+    @Test fun anOldVillageGetsCampsForTheRoomItsHousesGave() {
+        val old = GameState(
+            buildings = listOf(Building(1, Kind.Hall, 2, 14, 14), Building(2, Kind.House, 2, 19, 14), Building(3, Kind.House, 2, 10, 14), Building(4, Kind.House, 1, 14, 19)),
+            army = mapOf(Troop.Warden to 8, Troop.Archer to 7),
+            nextId = 5,
+        )
+        val s = Save.decode(asVersion(old, Save.CAMPS - 1))
+        // The houses gave 4 + 4 + 4 + 3 = 15 places; two level 2 camps give 4 + 8 + 8 = 20.
+        val camps = s.buildings.filter { it.kind == Kind.Camp }
+        assertEquals(listOf(2, 2), camps.map { it.level })
+        assertTrue(Village.space(s) >= 15)
+        assertEquals("no troop is lost", old.army, s.army)
+        assertEquals("every house still stands", old.buildings, s.buildings.filter { it.kind != Kind.Camp })
+        assertTrue("camps stand on open free ground", camps.all { c -> Village.fits(s.copy(buildings = s.buildings - c), 3, c.x, c.z) })
+        assertEquals("the ids move on", 7, s.nextId)
+        assertEquals("loading it again changes nothing", s, Save.decode(Save.encode(s)))
+    }
+
+    @Test fun aCurrentVillageWithoutCampsIsLeftAlone() {
+        val s = Start.village()
+        assertEquals(s, Save.decode(Save.encode(s)))
     }
 }

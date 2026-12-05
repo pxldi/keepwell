@@ -67,8 +67,11 @@ The core comes before any drop. It is the base the drops build on.
    levels from 4 on and outposts need them. Code facts: `Kind.Wonder` is in saves. `counts`,
    `maxLevel`, `Walls.COUNTS` and `Campaign.waves(age)` are tables with three entries that become
    per-level tables. Troop enum names are save ids and keep their names.
-2. **Army camps.** Camps hold the army, and troops stand and wander in them. Houses get a new job:
-   each house gives one builder. The balance needs checking (task `keepwell-army-camps`).
+2. **Army camps** (done). Camps hold the army, and troops stand and wander in them. Houses get a
+   new job: each house gives one builder, and each house level makes every builder 5% faster. A
+   camp holds 6, 8 or 10 troops by level; the Hearth allows 1, 2 and 3 camps and 1, 2 and 3 houses,
+   so the army room (10, 20, 34) and the builders (2, 3, 4) per Hearth level stay as they were. A
+   new village starts with one house. An older save gets free camps for the room its houses gave.
 3. **Timed habits and the trader.** A habit gets a target time and a window, for example 7:00 with
    6:45 to 7:15. It can be ticked only inside the window. While the window is open, a trader's cart
    stands by the Hearth. The trader sells **embers**, a new resource found nowhere else, plus one
