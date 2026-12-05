@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
@@ -120,8 +121,12 @@ fun CampaignChrome(vm: GameUi, target: Target, onBack: () -> Unit, onArmy: () ->
         Mist(top = 170.dp, bottom = 0.dp)
         Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 16.dp)) {
             BackButton(onBack, Modifier.align(Alignment.TopStart).padding(top = 8.dp))
-            Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-                BasicText(mapName(map), style = Kw.type.display.copy(fontSize = Kw.type.display.fontSize * 0.8f, color = Color(0xFFFFF3D6), shadow = KwTextShadow.Embossed), maxLines = 1)
+            // Kept clear of the back button; the star count sits under the title line, so a long map name fits.
+            Column(Modifier.align(Alignment.TopCenter).padding(horizontal = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText(
+                    mapName(map), style = Kw.type.display.copy(fontSize = Kw.type.display.fontSize * 0.66f, color = Color(0xFFFFF3D6), shadow = KwTextShadow.Embossed),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 val takenCount = places.count { Campaign.taken(s, it) }
                 BasicText(
                     "Campaign $map · $takenCount ${if (takenCount == 1) "place" else "places"} taken",
@@ -141,7 +146,7 @@ fun CampaignChrome(vm: GameUi, target: Target, onBack: () -> Unit, onArmy: () ->
             }
             val stars = places.sumOf { s.stars[it.id] ?: 0 }
             Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 14.dp)
+                Modifier.align(Alignment.TopEnd).padding(top = 64.dp)
                     .kwFrame(Corners(14.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
                     .padding(horizontal = 10.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,

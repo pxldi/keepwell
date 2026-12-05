@@ -83,13 +83,13 @@ fun BattleSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onMap: () -> 
             KwIconImage(KwIcon.Defend, 40.dp)
             RowText(
                 "Hold the village",
-                // The scout report, so the owner can place towers and pick troops for who is coming.
-                Campaign.scoutLine(Campaign.waves(Village.hearth(s))) +
-                    if (paid) " Today's reward is paid." else " Holding it pays ${Campaign.defenceReward(Village.hearth(s)).describe()}.",
+                if (paid) "Today's reward is paid" else "Pays ${Campaign.defenceReward(Village.hearth(s)).describe()}",
                 Modifier.weight(1f),
             )
             KwButton(if (paid) "Defend again" else "Defend", { onClose(); vm.defend() }, tone = ButtonTone.Blue, size = ButtonSize.Small)
         }
+        // The scout report, so the owner can place towers and pick troops for who is coming.
+        Note(Campaign.scoutLine(Campaign.waves(Village.hearth(s))), Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         Note(
             "Whatever breaks in a defence is repaired at once, win or lose. Troops sent into an attack are spent.",
             Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,

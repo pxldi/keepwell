@@ -90,9 +90,10 @@ private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
 /**
  * A battle, full screen. In an attack the owner picks a troop and taps the grass to send it in;
  * the fight plays itself. In a defence the raiders come by themselves and the owner watches.
+ * [back] names where the result screen returns to: the village or the campaign map.
  */
 @Composable
-fun BattleScreen(vm: GameUi, f: Fight) {
+fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val b = f.battle
     val defence = f.target == null
     val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f - b.ring + 1f)
@@ -176,7 +177,7 @@ fun BattleScreen(vm: GameUi, f: Fight) {
             }
         }
         AnimatedVisibility(f.result != null, enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.92f), exit = fadeOut()) {
-            ResultCard(vm, f)
+            ResultCard(vm, f, back)
         }
     }
 }
@@ -400,7 +401,7 @@ internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit,
  * card with what came home and which troops were spent.
  */
 @Composable
-fun ResultCard(vm: GameUi, f: Fight) {
+fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val r = f.result ?: return
     val t = f.target
     val won = if (t != null) r.stars > 0 else f.held
@@ -478,7 +479,7 @@ fun ResultCard(vm: GameUi, f: Fight) {
                     Note("Train more in the army.", Modifier.padding(top = 8.dp).fillMaxWidth(), small = true)
                 }
             }
-            KwButton("Back to the village", vm::closeFight, Modifier.padding(top = 22.dp).fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Large, icon = KwIcon.Flame)
+            KwButton(back, vm::closeFight, Modifier.padding(top = 22.dp).fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Large, icon = KwIcon.Flame)
         }
     }
 }

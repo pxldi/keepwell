@@ -167,7 +167,7 @@ private fun App(vm: GameViewModel) {
                 onClose = { overlays.editing = null },
             )
         }
-        vm.fight?.let { BattleScreen(vm, it) }
+        vm.fight?.let { BattleScreen(vm, it, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village") }
         // Messages sit under the storage bars, clear of the HUD.
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 200.dp)) { Message(it.visuals.message) }
     }
