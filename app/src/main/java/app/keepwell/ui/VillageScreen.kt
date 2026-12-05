@@ -92,6 +92,12 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
             if (vm.wallDraft != null) WallBar(vm)
             else if (vm.placing != null) PlacementBar(vm)
             else {
+                // The scout report, so the owner can place towers and pick troops for who is coming.
+                Text(
+                    app.keepwell.core.Campaign.scoutLine(app.keepwell.core.Campaign.waves(app.keepwell.core.Village.hearth(s))),
+                    style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp),
+                )
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Build", GlyphKind.Hammer, Modifier.weight(1f), solid = false) { overlays.building = true }
                     val paid = s.defendedOn == vm.today

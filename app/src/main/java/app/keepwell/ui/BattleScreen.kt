@@ -391,7 +391,7 @@ private fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit, 
     val raiders = b.fighters.count { it.side == Side.Attack && it.alive }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
-            if (b.time < 3f) "Raiders are coming in three waves. Your troops and towers hold the hall. Nothing here stays broken."
+            if (b.time < 3f) app.keepwell.core.Campaign.scoutLine(b.waves) + " Your troops and towers hold the hall. Nothing here stays broken."
             else if (raiders == 1) "1 raider on the field" else "$raiders raiders on the field",
             style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
             modifier = Modifier.padding(bottom = 10.dp).fillMaxWidth().pane(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),

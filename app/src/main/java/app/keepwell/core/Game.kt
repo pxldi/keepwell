@@ -295,9 +295,7 @@ object Actions {
     fun blockedResearch(s: GameState, t: Troop): String? {
         val now = Village.troopLevel(s, t)
         return when {
-            now >= Village.LEVEL_MULT.size -> "Highest level"
-            Village.hearth(s) < t.hearth -> "Opens at ${Village.hearthTitle(t.hearth)}"
-            Village.level(s, Kind.Forge) < now -> if (now == 1) "Build a forge first" else "Needs forge level $now"
+            Village.researchGate(s, t, now) != null -> Village.researchGate(s, t, now)
             !s.store.covers(Village.RESEARCH[now - 1]) -> "Needs ${Village.RESEARCH[now - 1].describe()}"
             else -> null
         }
