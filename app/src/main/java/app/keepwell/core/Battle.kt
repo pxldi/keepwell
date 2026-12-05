@@ -2,6 +2,8 @@ package app.keepwell.core
 
 import java.util.PriorityQueue
 import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.random.Random
@@ -51,9 +53,11 @@ class Fighter(
     var x: Float,
     var z: Float,
 ) {
-    private val mult = Village.LEVEL_MULT[(level - 1).coerceIn(0, Village.LEVEL_MULT.lastIndex)]
+    // Raiders grow past the levels the forge can give troops; a troop's level stops at the forge's top.
+    private val mult = (if (troop == null) Village.FOE_MULT else Village.LEVEL_MULT).let { it[(level - 1).coerceIn(0, it.lastIndex)] }
     val maxHp = (kind.hp * mult).toInt()
     val damage = (kind.damage * mult).toInt()
+    val heal = (kind.heals * mult).toInt()
     var hp = maxHp
     var timer = 0f
     val postX = x
@@ -182,7 +186,8 @@ class Battle(
         time += DT
         sendWaves()
         auras = fighters.filter { it.alive && it.kind.aura > 0f }
-        for (f in fighters) if (f.alive) act(f)
+        for (f in fighters.toList()) if (f.alive) { if (f.kind.heals > 0) tend(f) else act(f) }
+        brood()
         for (s in structures) if (s.alive && s.site.damage > 0) shoot(s)
         separate()
         checkEnd()
@@ -226,6 +231,38 @@ class Battle(
                     else -> along to field - ring + 1.5f
                 }
                 fighters += Fighter(nextId++, Side.Attack, k, null, w.level, x, z).also { it.timer = rng.nextFloat() * 0.6f }
+            }
+        }
+    }
+
+    /** A healer stays by the hurt ally nearest it, or the nearest one, and mends every ally in reach. */
+    private fun tend(f: Fighter) {
+        f.timer -= DT
+        val allies = fighters.filter { it.alive && it.side == f.side && it.kind.heals == 0 }
+        val ward = allies.filter { it.hp < it.maxHp }.minByOrNull { dist(f, it.x, it.z) } ?: allies.minByOrNull { dist(f, it.x, it.z) }
+        if (ward == null) { f.moving = false; return }
+        val d = dist(f, ward.x, ward.z)
+        if (d > f.kind.range * 0.5f) walk(f, ward.x, ward.z, d) else { f.moving = false; f.facing = atan2(ward.x - f.x, ward.z - f.z) }
+        if (f.timer > 0f) return
+        f.timer = f.kind.cooldown * if (slowed(f)) FOG_SLOW else 1f
+        for (a in allies) if (dist(f, a.x, a.z) <= f.kind.range) a.hp = minOf(a.maxHp, a.hp + f.heal)
+    }
+
+    /** Broods spawned so far, against [BROOD_MAX]. */
+    private var hatched = 0
+
+    /** A brood mother calls up small spiders round her on a fixed beat, up to a hard cap per battle. */
+    private fun brood() {
+        val beat = (time / BROOD_EVERY).toInt() != ((time - DT) / BROOD_EVERY).toInt()
+        if (!beat) return
+        for (m in fighters.filter { it.alive && it.kind.brood > 0 }) {
+            repeat(m.kind.brood) { i ->
+                if (hatched >= BROOD_MAX) return
+                val a = (hatched * 2.4f) + i
+                val x = m.x + cos(a) * (m.kind.girth + 0.3f)
+                val z = m.z + sin(a) * (m.kind.girth + 0.3f)
+                fighters += Fighter(nextId++, m.side, UnitKind.Spiderling, null, 1, x, z)
+                hatched++
             }
         }
     }
@@ -448,7 +485,8 @@ class Battle(
     }
 
     private fun checkEnd() {
-        val attackers = fighters.count { it.alive && it.side == Side.Attack }
+        // Healers alone take nothing down, so a field of only healers counts as empty.
+        val attackers = fighters.count { it.alive && it.side == Side.Attack && it.kind.heals == 0 }
         ended = when {
             time >= limit -> true
             isDefence -> !holding || (wavesSent == waves.size && attackers == 0)
@@ -464,6 +502,10 @@ class Battle(
 
     companion object {
         const val DT = 0.1f
+
+        /** Seconds between a brood mother's calls, and the most small spiders one battle hatches. */
+        const val BROOD_EVERY = 8f
+        const val BROOD_MAX = 12
         const val AGGRO = 2.2f
         const val GUARD_REACH = 4.5f
         const val SPACING = 0.42f
