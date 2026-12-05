@@ -24,6 +24,7 @@ import app.keepwell.core.Window
 import app.keepwell.core.Playthrough
 import app.keepwell.core.Prop
 import app.keepwell.core.Stock
+import app.keepwell.core.Suggestion
 import app.keepwell.core.Step
 import app.keepwell.core.Target
 import app.keepwell.core.Task
@@ -106,10 +107,15 @@ private val Timed: GameState = Actions.saveHabit(Village3, Wake).let { s ->
 /** [Timed] after keeping [Wake] in its window, so the trader has embers for sale. */
 private val Kept: GameState = Actions.checkHabit(Timed, "wake", Today, LocalTime.of(6, 47))
 
+/** The harder version the game would suggest for stretching. */
+private val Stretch: Suggestion = Village3.habits.first { it.name == "Stretch" }.let { Suggestion(it.id, "Stretch for 10 minutes", it.copy(name = "Stretch for 10 minutes")) }
+
 private class FakeGame(
     override var state: GameState = Village3,
     override val focusSecondsLeft: Int? = null,
     override val fight: Fight? = null,
+    override val suggestion: Suggestion? = null,
+    override val raiders: Boolean = false,
 ) : GameUi {
     override val today: LocalDate = Today
     override val debug = false
@@ -117,6 +123,10 @@ private class FakeGame(
     override val props: List<Prop> = emptyList()
     override fun buyEmbers(n: Int, price: Stock) {}
     override fun buyOffer() {}
+    override var growing: String? = null
+    override fun acceptGrowth(next: Habit) {}
+    override fun declineGrowth() {}
+    override fun fightRaiders() {}
     override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
     override val startSecondsLeft: Int? = null
     override fun checkHabit(id: String) {}
@@ -242,6 +252,11 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         vm.selected = bell.id
         Village(vm) { SelectionSheet(vm, bell.id, true, {}, {}) }
     },
+    "village_events" to { Village(FakeGame(Kept, suggestion = Stretch, raiders = true)) },
+    "growth" to {
+        val vm = FakeGame(suggestion = Stretch)
+        Village(vm, Overlays().apply { growth = true }) { GrowthSheet(vm, true, {}, {}) }
+    },
     "build" to {
         val vm = FakeGame(WithSite)
         Village(vm, Overlays().apply { building = true }) { BuildSheet(vm, true) {} }
@@ -260,6 +275,10 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "battle" to {
         val vm = FakeGame()
+        Village(vm, Overlays().apply { battle = true }) { BattleSheet(vm, true, {}, {}, {}) }
+    },
+    "battle_raiders" to {
+        val vm = FakeGame(raiders = true)
         Village(vm, Overlays().apply { battle = true }) { BattleSheet(vm, true, {}, {}, {}) }
     },
     "campaign" to { CampaignScreen(FakeGame(), {}, {}) },

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.core.Nudges
 import app.keepwell.core.Gates
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
@@ -87,6 +88,15 @@ fun BattleSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onMap: () -> 
                 Modifier.weight(1f),
             )
             KwButton(if (paid) "Defend again" else "Defend", { onClose(); vm.defend() }, tone = ButtonTone.Blue, size = ButtonSize.Small)
+        }
+        if (vm.raiders) {
+            Spacer(Modifier.height(8.dp))
+            TapRow(null) {
+                KwIconImage(KwIcon.Battle, 40.dp)
+                RowText("Raiders", "At the fog edge. Optional: up to ${Nudges.most(Village.hearth(s))} iron, more the more stands", Modifier.weight(1f))
+                KwButton("Fight", { onClose(); vm.fightRaiders() }, tone = ButtonTone.Crimson, size = ButtonSize.Small)
+            }
+            Note("${Nudges.scoutLine(s)} Or let them leave at midnight.", Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         }
         // The scout report, so the owner can place towers and pick troops for who is coming.
         Note(Campaign.scoutLine(Campaign.waves(Village.hearth(s))), Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)

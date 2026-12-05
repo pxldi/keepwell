@@ -19,11 +19,12 @@ object Playthrough {
 
     /**
      * The same player with a routine: a timed wake-up habit for sleep and waking, kept at 8:00 every
-     * day, whose embers raise the bell tower, and reading set to the study goal.
+     * day, whose embers raise the bell tower, and reading set to the study goal. It takes every
+     * harder version the game suggests that it can name.
      */
     fun routineStart(): GameState {
         var s = start()
-        s = Actions.saveHabit(s, s.habits.first { it.id == "lore" }.copy(goal = Goal.Study))
+        s = Actions.saveHabit(s, s.habits.first { it.id == "lore" }.copy(name = "Read 1 page", goal = Goal.Study))
         return Actions.saveHabit(s, Habit("wake", "Get up", window = Window(LocalTime.of(8, 0)), goal = Goal.Sleep, yields = Res.Food))
     }
 
@@ -81,6 +82,7 @@ object Playthrough {
         var s = if (need > 0 && spare > 0) Trader.buyEmbers(start, day, at, n = minOf(need, spare), price = Trader.EMBER_WORK) ?: start else start
         val rest = need - (s.store.embers - start.store.embers)
         if (rest > 0) s = Trader.buyEmbers(s, day, at, n = rest) ?: s
+        Growth.first(s, day)?.let { g -> s = if (g.next != null) Growth.accept(s, g.habitId, day, g.next) else Growth.decline(s, g.habitId, day) }
         for (g in Goal.entries) {
             if (!Goals.timed(s, g)) continue
             val b = Goals.building(s, g) ?: continue

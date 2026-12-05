@@ -12,6 +12,7 @@ import android.net.Uri
 import app.keepwell.MainActivity
 import app.keepwell.R
 import app.keepwell.core.Habit
+import app.keepwell.core.Nudges
 import app.keepwell.core.Rules
 import app.keepwell.data.StateStore
 import java.time.LocalDate
@@ -27,6 +28,8 @@ import kotlinx.coroutines.launch
  */
 object Reminders {
     private const val CHANNEL = "reminders"
+    private const val NUDGE_CHANNEL = "nudges"
+    private const val NUDGE_NOTE = 0x6e756467
     private const val EXTRA_ID = "habit"
 
     /** Brings the alarms in line with [new]: alarms for habits gone or without a time are cancelled. */
@@ -35,7 +38,46 @@ object Reminders {
         val keep = timed.map { it.id }.toSet()
         old.filter { it.id !in keep }.forEach { cancel(context, it.id) }
         timed.forEach { schedule(context, it, ZonedDateTime.now()) }
+        // The noon nudge needs a habit to nudge about; it is set again with the first one.
+        if (new.isEmpty()) context.getSystemService(AlarmManager::class.java).cancel(noonIntent(context))
+        else scheduleNoon(context, ZonedDateTime.now())
     }
+
+    /** One alarm at noon. It reads the save when it fires and stays quiet once the day is kept. */
+    internal fun scheduleNoon(context: Context, after: ZonedDateTime) {
+        val at = Rules.nextReminder(Nudges.NOON, after).toInstant().toEpochMilli()
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, noonIntent(context))
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, noonIntent(context))
+    }
+
+    /** Raiders at the fog edge. A channel of its own, so the owner can silence nudges and keep reminders. */
+    internal fun notifyRaiders(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(NUDGE_CHANNEL, "Nudges", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "At noon, on days nothing is done yet"
+            },
+        )
+        val open = PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val note = Notification.Builder(context, NUDGE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle("Raiders gather at the fog edge")
+            .setContentText("Nothing is lost. Drive them off for a little iron, or let them leave at midnight.")
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        nm.notify(NUDGE_NOTE, note)
+    }
+
+    private fun noonIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context, 0,
+        Intent(context, NudgeReceiver::class.java).setData(Uri.parse("keepwell://nudge/noon")),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     /** After a reboot or a clock change every alarm is set again from the save. */
     fun resyncFromSave(context: Context) {
@@ -83,9 +125,8 @@ object Reminders {
 
     private fun text(habit: Habit): String {
         val w = habit.window
-        val small = habit.smallestVersion?.let { " Or just $it, it still counts." }.orEmpty()
-        if (w != null) return "Open until %02d:%02d. The trader's cart is by the Hearth.".format(w.closes.hour, w.closes.minute) + small
-        return habit.smallestVersion?.let { "Or just $it. It still counts." } ?: "Still open today."
+        if (w != null) return "Open until %02d:%02d. The trader's cart is by the Hearth.".format(w.closes.hour, w.closes.minute)
+        return "Still open today."
     }
 
     internal fun habitIdOf(intent: Intent): String? = intent.getStringExtra(EXTRA_ID)
@@ -124,6 +165,22 @@ class ReminderResyncReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try { Reminders.resyncFromSave(context) } finally { pending.finish() }
+        }
+    }
+}
+
+/** Noon came. Reads the save and speaks only if there are habits and nothing was done today. */
+class NudgeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val s = StateStore(context.filesDir).load() ?: return@launch
+                if (s.habits.isNotEmpty() && LocalDate.now() !in s.activeDays) Reminders.notifyRaiders(context)
+                if (s.habits.isNotEmpty()) Reminders.scheduleNoon(context, ZonedDateTime.now().plusMinutes(1))
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

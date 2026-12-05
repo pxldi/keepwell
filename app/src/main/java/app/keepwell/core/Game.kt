@@ -46,7 +46,11 @@ data class Habit(
     val id: String,
     val name: String,
     val schedule: Schedule = Schedule.Daily,
-    /** The version that still counts on a bad day, e.g. "1 page". */
+    /**
+     * No longer used: a day counts only when the habit itself is done. Kept so saves that have it
+     * still load; its value is ignored and dropped the next time the habit is saved. A day ticked
+     * with the old smallest version is in [doneOn] like any other and stays kept.
+     */
     val smallestVersion: String? = null,
     val doneOn: Set<LocalDate> = emptySet(),
     /** The time of day to be reminded, or null for no reminder. */
@@ -57,6 +61,10 @@ data class Habit(
     val window: Window? = null,
     /** What it works towards; a goal gives the village a building of its own. */
     val goal: Goal? = null,
+    /** How many times the owner took a harder version ([Growth]). */
+    val grown: Int = 0,
+    /** The last day the owner answered a harder-version suggestion, yes or no. */
+    val askedOn: LocalDate? = null,
 )
 
 @Serializable
@@ -105,6 +113,8 @@ data class GameState(
     val goals: Map<Goal, GoalDays> = emptyMap(),
     /** When the bell tower last rang, in epoch milliseconds. Builders work faster for an hour after. */
     val bellAt: Long? = null,
+    /** Raiders gathered at the fog edge because nothing was done by noon. */
+    val nudge: Nudge = Nudge(),
     /** The last day a defence was held; it pays once a day. */
     val defendedOn: LocalDate? = null,
     val banners: Int = 0,
@@ -153,8 +163,7 @@ object Rules {
 
     /**
      * True when [habit] can be ticked at [at]. A habit without a window can be ticked at any time; a
-     * timed one only inside its window, the smallest version included, so a call without a time
-     * cannot tick it.
+     * timed one only inside its window, so a call without a time cannot tick it.
      */
     fun canCheck(habit: Habit, at: LocalTime?): Boolean = habit.window == null || (at != null && habit.window.contains(at))
 
@@ -390,9 +399,9 @@ object Actions {
     /** Adds or edits a habit. A new goal puts its building in the village at once. */
     fun saveHabit(s: GameState, habit: Habit): GameState {
         val old = s.habits.firstOrNull { it.id == habit.id }
-            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted())))
+            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null)))
         // The editor never carries history: the days already done stay with the habit.
-        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted())
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn, smallestVersion = null)
         return Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it }))
     }
 

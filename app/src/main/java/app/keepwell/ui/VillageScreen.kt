@@ -43,6 +43,8 @@ import app.keepwell.core.Construction
 import app.keepwell.core.GameState
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
+import app.keepwell.core.Growth
+import app.keepwell.core.Nudges
 import app.keepwell.core.Kind
 import app.keepwell.core.Offer
 import app.keepwell.core.Res
@@ -51,6 +53,7 @@ import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.describe
+import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.CornerTile
@@ -96,6 +99,7 @@ class Overlays {
     var todayTab by mutableIntStateOf(0)
     var battle by mutableStateOf(false)
     var trading by mutableStateOf(false)
+    var growth by mutableStateOf(false)
 }
 
 @Composable
@@ -166,13 +170,32 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 12.dp)) {
             Profile(vm, Modifier)
+            // Events stack under the profile as trays, each a tap away from what it offers. The
+            // storage bars sit beside them, so the copy stays short.
+            if (vm.raiders) {
+                Spacer(Modifier.height(10.dp))
+                EventTray(
+                    KwIcon.Battle, "Raiders", "Up to ${Nudges.most(Village.hearth(s))} iron",
+                    expanded = true, onToggle = vm::fightRaiders,
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Fight the raiders at the fog edge" },
+                )
+            }
+            vm.suggestion?.let { g ->
+                val h = s.habits.firstOrNull { it.id == g.habitId } ?: return@let
+                Spacer(Modifier.height(10.dp))
+                EventTray(
+                    KwIcon.Reward, "Ready for more", h.name,
+                    expanded = true, onToggle = { overlays.growth = true },
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Open the harder version of ${h.name}" },
+                )
+            }
             traderUntil(s, vm.timeOfDay)?.let { until ->
                 val left = Trader.embersLeft(s, vm.today)
                 Spacer(Modifier.height(10.dp))
                 // Always open: a tap goes to the trader, so the tray never hides what it says.
                 EventTray(
-                    KwIcon.Trader, "Trader at the hearth",
-                    if (left > 0) "$left embers for sale" else "Here until ${clockText(until)}",
+                    KwIcon.Trader, "Trader",
+                    if (left > 0) "$left embers for sale" else "Until ${clockText(until)}",
                     expanded = true, onToggle = { overlays.trading = true },
                     modifier = Modifier.semantics { role = Role.Button; contentDescription = "Open the trader" },
                 )
@@ -806,3 +829,43 @@ private val Offer.icon: KwIcon
         Offer.Iron -> KwIcon.Iron
         Offer.Books -> KwIcon.Lore
     }
+
+/** The harder version the game suggests: yes pays embers and lets the goal building grow; no costs nothing. */
+@Composable
+fun GrowthSheet(vm: GameUi, visible: Boolean, onEdit: (Draft) -> Unit, onClose: () -> Unit) {
+    val g = vm.suggestion
+    val h = g?.let { vm.state.habits.firstOrNull { it.id == g.habitId } }
+    Sheet(
+        visible, onClose, "Ready for more?",
+        bottomBar = {
+            if (g != null && h != null) SheetFoot {
+                KwButton("Not now", { vm.declineGrowth(); onClose() }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                KwButton(
+                    if (g.next != null) "Yes" else "Write it",
+                    {
+                        onClose()
+                        val next = g.next
+                        if (next != null) vm.acceptGrowth(next)
+                        else { vm.growing = h.id; onEdit(Draft.HabitDraft(h, isNew = false)) }
+                    },
+                    Modifier.weight(1.3f),
+                )
+            }
+        },
+    ) {
+        if (g == null || h == null) return@Sheet
+        Note("You kept ${h.name} for three good weeks. A harder version keeps it worth doing.", Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
+        SectionLabel("The harder version")
+        TapRow(null) {
+            Medal(h.yields.icon)
+            RowText(g.text, h.name, Modifier.weight(1f))
+            Amount(KwIcon.Embers, "+${Growth.EMBERS}")
+        }
+        val goal = h.goal
+        if (goal != null) Note(
+            "The ${goal.kind.label.lowercase()} can grow a level higher.",
+            Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
+        )
+        Note("Saying no costs nothing. The next suggestion comes in three weeks either way.", Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true)
+    }
+}

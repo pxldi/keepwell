@@ -48,6 +48,7 @@ import app.keepwell.ui.Draft
 import app.keepwell.ui.EditorSheet
 import app.keepwell.ui.FocusScreen
 import app.keepwell.ui.GameViewModel
+import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
@@ -154,6 +155,7 @@ private fun App(vm: GameViewModel) {
                 onTrader = { overlays.trading = true },
             )
             TraderSheet(vm, overlays.trading, onClose = { overlays.trading = false })
+            GrowthSheet(vm, overlays.growth, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
             EditorSheet(
                 visible = overlays.editing != null,
@@ -168,7 +170,8 @@ private fun App(vm: GameViewModel) {
                     }
                     overlays.editing = null
                 },
-                onClose = { overlays.editing = null },
+                // Closing the editor drops a harder version the owner was writing.
+                onClose = { overlays.editing = null; vm.growing = null },
             )
         }
         vm.fight?.let { BattleScreen(vm, it, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village") }

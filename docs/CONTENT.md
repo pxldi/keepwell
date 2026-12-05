@@ -80,8 +80,8 @@ The core comes before any drop. It is the base the drops build on.
    - A missed window counts as a missed day for momentum.
    - The comeback bonus applies as usual.
    - A window that would run past midnight ends at 23:59.
-   - The smallest version also has to be ticked inside the window, for now (see "Waiting for the
-     owner").
+   - There is no smallest version any more: a day counts only when the habit itself is done.
+     Days kept with it in old saves stay kept.
 
    Built (`core/Trader.kt`, `TimedHabitTest`), waiting for review. A window is the target time
    with 10, 15 or 30 minutes either side and never crosses midnight. The cart stands from the
@@ -120,6 +120,13 @@ The core comes before any drop. It is the base the drops build on.
 5. **Habit growth.** After about three good weeks on a habit, the game suggests a harder version: 1
    page becomes 5, wake 15 minutes earlier. Saying yes gives an ember bonus and raises the goal
    building's level cap. Saying no costs nothing.
+
+   Built (`core/Growth.kt`, `GrowthTest`), waiting for review. "Good weeks" means kept on 6 of every
+   7 days asked over the last 21 (18 days for a daily habit). The harder version is a timed sleep
+   habit 15 minutes earlier, else the first number in the name raised (1 to 5, then up by half in
+   fives), else one more day a week, else the owner writes it in the editor. Yes pays 10 embers
+   and raises the goal building's cap by one. The owner confirmed that goal buildings stop at level 2 until then. Yes
+   or no, the next suggestion waits 21 days.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
 
@@ -140,6 +147,15 @@ The core comes before any drop. It is the base the drops build on.
 8. **Nudges.** If nothing is done by noon, raiders gather at the fog edge. The owner chooses
    whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
    iron. This keeps the rule that the owner starts every fight.
+
+   Built (`core/Nudges.kt`, `NudgesTest`), waiting for review. "Nothing done" means no habit kept
+   that day, and an owner with no habits is never nudged. The raiders are one wave, 5 to 7 units by
+   Hearth level, standing inside the fog edge as props. They take nothing. Keeping a habit after
+   noon does not send them away; only a fight does. The fight is optional and ignoring them costs
+   nothing. Holding them pays iron in proportion to the share of buildings left standing, up to
+   2 + 2 per Hearth level (4, 6, 8) and at least 1, once a day, so a well-built defence pays more.
+   The amounts are provisional. A noon notification on its own "Nudges" channel says they are there; it reads the
+   save when it fires and stays quiet once a habit is kept.
 
 Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
 trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
@@ -204,10 +220,3 @@ goes into the many small upgrades.
 
 - The Hearth names, and whether a name per level is right.
 - Whether houses should give builders.
-
-## Waiting for the owner
-
-The current behaviour stays until the owner decides.
-
-- Whether the smallest version of a timed habit also has to be ticked inside the window (point 3).
-  Now it does.

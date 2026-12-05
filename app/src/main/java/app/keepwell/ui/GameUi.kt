@@ -5,6 +5,7 @@ import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Prop
 import app.keepwell.core.Stock
+import app.keepwell.core.Suggestion
 import app.keepwell.core.Target
 import app.keepwell.core.Task
 import app.keepwell.core.Troop
@@ -37,6 +38,12 @@ interface GameUi {
     fun deleteTask(id: String)
     fun pinTask(id: String)
 
+    // A harder version of a habit, after three good weeks.
+    val suggestion: Suggestion?
+    var growing: String?
+    fun acceptGrowth(next: Habit)
+    fun declineGrowth()
+
     // The trader.
     fun buyEmbers(n: Int, price: Stock)
     fun buyOffer()
@@ -64,6 +71,9 @@ interface GameUi {
     fun research(t: Troop)
     fun attack(t: Target)
     fun defend()
+    /** True while raiders wait at the fog edge for the owner to choose. */
+    val raiders: Boolean
+    fun fightRaiders()
     fun settleFight()
     fun closeFight()
 

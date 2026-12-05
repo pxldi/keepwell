@@ -15,9 +15,12 @@ enum class Goal(val label: String, val kind: Kind) {
     Other("Another goal", Kind.StandingStone),
 }
 
-/** Days a goal was kept since its count last started, and the last of them, so each day counts once. */
+/**
+ * Days a goal was kept since its count last started, and the last of them, so each day counts once.
+ * [raised] is how often the owner took a harder version of one of its habits; each raises the cap.
+ */
 @Serializable
-data class GoalDays(val kept: Int = 0, val last: LocalDate? = null)
+data class GoalDays(val kept: Int = 0, val last: LocalDate? = null, val raised: Int = 0)
 
 /**
  * Goal buildings. A goal's building stands as soon as a habit has the goal. Without a timed habit it
@@ -57,8 +60,11 @@ object Goals {
 
     fun days(s: GameState, g: Goal): Int = s.goals[g]?.kept ?: 0
 
-    /** The highest level [g]'s building may reach. */
-    fun cap(s: GameState, g: Goal): Int = g.kind.levels.size
+    /** The level a goal building may reach before the owner takes a harder version of one of its habits. */
+    const val BASE_CAP = 2
+
+    /** The highest level [g]'s building may reach: one more for each harder version taken. */
+    fun cap(s: GameState, g: Goal): Int = minOf(BASE_CAP + (s.goals[g]?.raised ?: 0), g.kind.levels.size)
 
     private fun by(list: List<Float>, level: Int, none: Float) = if (level <= 0) none else list[(level - 1).coerceAtMost(list.lastIndex)]
 
@@ -79,7 +85,9 @@ object Goals {
             val (x, z) = Village.freeSpot(s, g.kind) ?: continue
             s = s.copy(buildings = s.buildings + Building(s.nextId, g.kind, 1, x, z), nextId = s.nextId + 1)
         }
-        for (g in Goal.entries) if (timed(before, g) && !timed(s, g)) s = s.copy(goals = s.goals + (g to GoalDays()))
+        for (g in Goal.entries) if (timed(before, g) && !timed(s, g)) {
+            s = s.copy(goals = s.goals + (g to GoalDays(raised = s.goals[g]?.raised ?: 0)))
+        }
         return levelUp(s)
     }
 
@@ -87,7 +95,7 @@ object Goals {
     fun kept(s: GameState, habit: Habit, day: LocalDate, now: Long?): GameState {
         val g = habit.goal ?: return s
         val d = s.goals[g] ?: GoalDays()
-        var next = if (d.last == day) s else s.copy(goals = s.goals + (g to GoalDays(d.kept + 1, day)))
+        var next = if (d.last == day) s else s.copy(goals = s.goals + (g to d.copy(kept = d.kept + 1, last = day)))
         if (g == Goal.Sleep && now != null && building(next, g) != null) next = next.copy(bellAt = now)
         return levelUp(next)
     }
@@ -107,7 +115,7 @@ object Goals {
 
     /** Why [b], the building of [g], cannot go up a level by hand now, or null. Ember costs are checked apart. */
     fun blockedUpgrade(s: GameState, b: Building, g: Goal): String? = when {
-        b.level >= cap(s, g) -> "Highest level for now"
+        b.level >= cap(s, g) -> "Take a harder version of its habit to raise it further"
         !timed(s, g) -> "Levels by itself at ${DAYS[b.level]} days kept (${days(s, g)} so far)"
         else -> null
     }

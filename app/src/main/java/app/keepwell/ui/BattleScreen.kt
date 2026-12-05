@@ -434,6 +434,8 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     }
                     "$what · ${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s"
                 } else when {
+                    f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
+                    f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
                     f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."
                     !f.held -> "Train more troops or build towers, then try again. Everything is already repaired."
                     f.firstToday -> "Everything is repaired. You earned today's reward and a banner."
