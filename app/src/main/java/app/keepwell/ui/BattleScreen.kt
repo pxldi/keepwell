@@ -148,7 +148,7 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
         ) {
             Model(modelLoader, if (defence) "ground" else "field", Float3(0f))
             for (s in b.structures) key(s.id, razed[s.id] == true) {
-                val name = if (razed[s.id] == true) "rubble_${s.site.size}" else s.site.model
+                val name = if (razed[s.id] == true) "rubble_${s.site.size}" else Models.look(s.site.model, s.id)
                 Model(modelLoader, name, Float3(s.x, 0f, s.z))
             }
             for (i in 0 until count) {
@@ -198,11 +198,24 @@ private fun place(n: ModelNode, f: Fighter, tr: Track?, a: Float, time: Float, w
         n.isVisible = since < 3f
         return
     }
+    val yaw = Math.toDegrees(f.facing.toDouble()).toFloat()
+    val c = n.clips
+    if (c.animated) {
+        // Fighting while the cooldown runs; walking while moving; otherwise standing.
+        when {
+            f.moving -> c.pose("Walk", wall * f.kind.speed / 1.3f + f.id * 0.37f)
+            f.target != null -> c.attack(f.kind.cooldown - f.timer, f.kind.cooldown)
+            else -> c.pose("Idle", wall + f.id * 0.61f)
+        }
+        n.position = Float3(x, 0f, z)
+        n.rotation = Float3(0f, yaw, 0f)
+        return
+    }
     val bob = if (f.moving) abs(sin(wall * 10f + f.id)) * 0.06f else 0f
     // A blow leans the fighter forward for a moment.
     val lunge = if (!f.moving && f.timer > f.kind.cooldown - 0.15f) 12f else 0f
     n.position = Float3(x, bob, z)
-    n.rotation = Float3(lunge, Math.toDegrees(f.facing.toDouble()).toFloat(), 0f)
+    n.rotation = Float3(lunge, yaw, 0f)
 }
 
 @Composable
@@ -241,7 +254,7 @@ private fun Overlay(
             val tr = tracks[f.id]
             val x = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
             val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
-            bar(at(x, if (f.kind.name == "Rider") 1.45f else 1.05f, z), unit * 0.5f, f.hp.toFloat() / f.maxHp, if (f.side == Side.Attack) Glass.Moss else Glass.Cap)
+            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, f.hp.toFloat() / f.maxHp, if (f.side == Side.Attack) Glass.Moss else Glass.Cap)
         }
         for (fl in flashes) {
             val age = b.time + a * Battle.DT - fl.at

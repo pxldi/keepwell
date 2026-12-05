@@ -6,3 +6,4 @@ local.properties
 .impeccable/mocks/
 .impeccable/review/
 *.apk
+__pycache__/

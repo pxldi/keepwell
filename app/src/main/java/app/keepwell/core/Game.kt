@@ -256,7 +256,7 @@ object Actions {
     /** Why [t] cannot be trained now, or null. */
     fun blockedTrain(s: GameState, t: Troop): String? = when {
         Village.level(s, Kind.Barracks) < t.barracks ->
-            if (t.barracks == 1) "Build a barracks first" else "Needs barracks level ${t.barracks}"
+            if (t.barracks == 1) "Build a workshop first" else "Needs workshop level ${t.barracks}"
         Village.used(s) + t.space > Village.space(s) -> "No room. Build or upgrade a house"
         !s.store.covers(t.cost) -> "Not enough ${t.cost.parts.first { (r, n) -> s.store[r] < n }.first.label}"
         else -> null
@@ -334,7 +334,7 @@ object Actions {
 
 /** Where a new village starts. */
 object Start {
-    /** A fresh install: the hall, a little stock and four wardens, so the first build and the first attack are open. */
+    /** A fresh install: the hall, a little stock and four clay brutes, so the first build and the first attack are open. */
     fun village(): GameState {
         val hallX = (Village.SIZE - 3) / 2
         return GameState(

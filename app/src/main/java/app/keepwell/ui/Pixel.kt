@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** One world pixel. Big enough to read as pixel art on a phone, small enough to keep the plants legible. */
-val WorldPixel: Dp = 3.dp
+val WorldPixel: Dp = 2.dp
 
 // Every block takes the colour at its centre, so the scene reads as if Filament had drawn it at
 // 1/k resolution with no anti-aliasing. A solid block next to an empty one darkens its own colour,

@@ -96,8 +96,8 @@ object Playthrough {
     }
 
     /**
-     * Trains until the houses are full, keeping [keepFood] in store: a third of the room for riders
-     * when it can, then archers, then wardens.
+     * Trains until the houses are full, keeping [keepFood] in store: a third of the room for moss
+     * colossi when it can, then wicker archers, then clay brutes.
      */
     fun fill(start: GameState, keepFood: Int = 0): GameState {
         var s = start

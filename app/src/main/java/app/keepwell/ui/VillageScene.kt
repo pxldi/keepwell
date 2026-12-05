@@ -91,7 +91,8 @@ fun VillageScene(
             key(c.id, c.upgrade) { SiteNode(modelLoader, c) }
         }
         placing?.let { p ->
-            val ghost = Building(-1, p.kind, 1, p.x, p.z)
+            // The id the building will get, so the ghost shows the look it will be built in.
+            val ghost = Building(p.moving ?: s.nextId, p.kind, 1, p.x, p.z)
             Model(modelLoader, Models.building(ghost), Float3(ghost.cx, 0.02f, ghost.cz))
             Footprint(p.x, p.z, p.kind.size, if (placeFits) GhostOk else GhostBad)
         }
@@ -113,17 +114,17 @@ private const val MAX_WALKERS = 14
 
 /** Roughly how tall each building's model stands, in tiles. Taps and labels use it. */
 fun heightOf(kind: Kind, level: Int): Float = when (kind) {
-    Kind.Hall -> listOf(2.15f, 2.85f, 4f)[(level - 1).coerceIn(0, 2)]
-    Kind.House -> if (level >= 2) 2f else 1.4f
-    Kind.Farm -> 0.95f
-    Kind.Lumber -> 1.1f
-    Kind.Quarry -> 1.2f
-    Kind.Library -> 2.25f
-    Kind.Barracks -> 1.6f
-    Kind.Tower -> 2.85f
+    Kind.Hall -> listOf(2.1f, 3.4f, 4.25f)[(level - 1).coerceIn(0, 2)]
+    Kind.House -> if (level >= 2) 1.9f else 1.5f
+    Kind.Farm -> 0.85f
+    Kind.Lumber -> 0.95f
+    Kind.Quarry -> 1f
+    Kind.Library -> 2.45f
+    Kind.Barracks -> 1.5f
+    Kind.Tower -> 3.1f
     Kind.Forge -> 1.9f
-    Kind.Watermill -> 1.5f
-    Kind.Wonder -> 2.95f
+    Kind.Watermill -> 1.45f
+    Kind.Wonder -> 2.9f
 }
 
 /**
@@ -277,7 +278,10 @@ private fun stroll(n: ModelNode, i: Int, t: Float, hx: Float, hz: Float) {
     val nx = hx + cos(a + 0.01f * (if (i % 2 == 0) 1 else -1)) * r
     val nz = hz + sin(a + 0.01f * (if (i % 2 == 0) 1 else -1)) * r * 0.8f
     val moving = c < 6f
-    val bob = if (moving) kotlin.math.abs(sin(t * 9f + i)) * 0.05f else 0f
+    val clips = n.clips
+    // Walk clips are made for 1.3 tiles a second; a stroll is slower, so its steps are too.
+    if (clips.animated) clips.pose(if (moving) "Walk" else "Idle", if (moving) walked * speed * r * 0.9f / 1.3f + i * 0.37f else t + i * 0.61f)
+    val bob = if (moving && !clips.animated) kotlin.math.abs(sin(t * 9f + i)) * 0.05f else 0f
     n.position = Float3(x.coerceIn(0.3f, Village.SIZE - 0.3f), bob, z.coerceIn(0.3f, Village.SIZE - 0.3f))
     n.rotation = Float3(0f, Math.toDegrees(atan2((nx - x).toDouble(), (nz - z).toDouble())).toFloat(), 0f)
 }

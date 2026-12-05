@@ -33,14 +33,14 @@ object Campaign {
     /** Defenders fight at the level of the target's age, and its buildings stand longer. */
     val TARGETS = listOf(
         Target(
-            "den", "Wolf den", "Wolves raid the fields at night. Drive them off.", 1, null,
+            "den", "Wolf den", "Fog wolves raid the fields at night. Drive them off.", 1, null,
             listOf(Site("den", 8f, 8f, 2, 220, main = true, label = "Den"), Site("rocks", 10.5f, 6.5f, 1, 60, label = "Rocks")),
             many(UnitKind.Wolf, 7f to 9.5f, 9.5f to 9f, 8.5f to 6.2f, 6.4f to 7.4f),
             Stock(food = 60, timber = 40),
             mapX = 0.2f, mapY = 0.72f,
         ),
         Target(
-            "mill", "Old Mill outpost", "Bandits hold the old mill on the river. Take it and it grinds for you.", 1, "den",
+            "mill", "Old Mill outpost", "Rot imps hold the old mill on the river. Take it and it grinds for you.", 1, "den",
             listOf(
                 Site("mill", 8f, 8f, 2, 300, main = true, label = "Mill"),
                 hut(5.5f, 9.5f), hut(10.5f, 6f), palisade(10f, 10f),
@@ -51,7 +51,7 @@ object Campaign {
             mapX = 0.42f, mapY = 0.62f,
         ),
         Target(
-            "camp", "Bandit camp", "The bandits regroup here. Raid it as often as you like for iron.", 1, "mill",
+            "camp", "Imp camp", "The imps regroup here. Raid it as often as you like for iron.", 1, "mill",
             listOf(
                 Site("bigtent", 8f, 8f, 2, 220, main = true, label = "Chief's tent"),
                 tent(5.5f, 7f), tent(10.5f, 9.5f), tent(8f, 11f), palisade(6f, 10f),
@@ -85,7 +85,7 @@ object Campaign {
             mapX = 0.7f, mapY = 0.5f,
         ),
         Target(
-            "abbey", "Abbey ruins", "Knights camp in the ruined abbey and guard its library.", 3, "hill",
+            "abbey", "Abbey ruins", "Blight kings camp in the ruined abbey and guard its library.", 3, "hill",
             listOf(
                 Site("chapel", 8f, 8f, 3, 550, main = true, label = "Chapel"),
                 store(5f, 6f), store(11f, 10.5f), tower(11f, 5f), tower(5f, 11f),
@@ -183,11 +183,51 @@ object Campaign {
 
 /** Model file names, shared by the scene and the battle. */
 object Models {
-    fun building(b: Building): String = when (b.kind) {
-        Kind.Hall -> "hall_${b.level}"
-        Kind.House -> if (b.level >= 2) "house_2" else "house_1"
-        else -> b.kind.name.lowercase()
+    fun building(b: Building): String = look(
+        when (b.kind) {
+            Kind.Hall -> "hall_${b.level}"
+            Kind.House -> if (b.level >= 2) "house_2" else "house_1"
+            else -> b.kind.name.lowercase()
+        },
+        b.id,
+    )
+
+    /** How many looks a model has. A village or a camp shows these more than once. */
+    private val LOOKS = mapOf(
+        "house_1" to 3, "house_2" to 3, "farm" to 3, "lumber" to 2, "quarry" to 2, "tower" to 2,
+        "hut" to 3, "tent" to 3, "watchtower" to 2, "storehouse" to 3, "stonetower" to 2, "rocks" to 2,
+    )
+
+    /** One of [model]'s looks, the same for the same [key]: plain, mirrored (_b) or recoloured (_c). */
+    fun look(model: String, key: Int): String {
+        val n = LOOKS[model] ?: return model
+        return when (Math.floorMod(key, n)) {
+            0 -> model
+            1 -> model + "_b"
+            else -> model + "_c"
+        }
     }
 
-    fun unit(k: UnitKind): String = k.name.lowercase()
+    fun unit(k: UnitKind): String = when (k) {
+        UnitKind.Warden -> "clay_brute"
+        UnitKind.Archer -> "wicker_archer"
+        UnitKind.Rider -> "moss_colossus"
+        UnitKind.Wolf -> "fog_wolf"
+        UnitKind.Bandit -> "rot_imp"
+        UnitKind.Bowman -> "bog_slinger"
+        UnitKind.Guard -> "mire_troll"
+        UnitKind.Knight -> "blight_king"
+    }
+
+    /** How tall a unit's model stands, in tiles; its health bar floats above. */
+    fun height(k: UnitKind): Float = when (k) {
+        UnitKind.Warden -> 0.68f
+        UnitKind.Archer -> 0.75f
+        UnitKind.Rider -> 0.56f
+        UnitKind.Wolf -> 0.3f
+        UnitKind.Bandit -> 0.5f
+        UnitKind.Bowman -> 0.53f
+        UnitKind.Guard -> 0.85f
+        UnitKind.Knight -> 0.95f
+    }
 }

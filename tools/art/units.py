@@ -1,0 +1,592 @@
+"""Troops and raiders. Troops are hearth constructs: clay, wicker and moss the village shapes and
+wakes with an amber glow. Raiders come out of the blight: fog, rot and bog.
+
+Each figure is built in the rest pose on a body from body.py and gets Idle, Walk and Attack.
+The Attack's blow lands at 55% of the clip, where Clips.kt expects it.
+"""
+import math
+
+from body import Biped, Figure, Quad, through
+
+STRIKE = 0.55
+
+
+def _clips(fig, build, idle, attack):
+    fig.finish()
+    fig.clip("Idle", 120, lambda u: build.solve(idle(u)))
+    fig.clip("Walk", build.frames(), lambda u: build.solve(build.walk(u)))
+    fig.clip("Attack", 54, lambda u: build.solve(through(attack, u)))
+
+
+# --- Troops ------------------------------------------------------------------------------------
+
+def clay_brute():
+    """A squat fired-clay golem with a hearth in its chest and a chimney on its back. It
+    swings both fists down together."""
+    B = Biped(ankle=0.04, shin=0.10, thigh=0.09, socket=0.03, belly=0.07, chest=0.2, neck=0.0,
+              hip_w=0.075, shoulder_w=0.17, shoulder_drop=0.05, upper=0.12, fore=0.13,
+              stride=0.15, lift=0.045, dip=0.015, bob=0.014, sway=0.014, hip_yaw=8.0, foot_x=0.08,
+              arm_swing=26.0, arm_out=14.0, elbow=18.0, counter=10.0, lean=8.0)
+    j = B.joints()
+    fig = Figure("clay_brute", j)
+    m = fig.m
+    with fig.on("hips"):
+        m.box("clay_dark", (0, 0.25, 0), (0.2, 0.1, 0.15), bevel=0.04)
+        m.box("granite", (0, 0.235, 0.075), (0.12, 0.08, 0.03), bevel=0.012)
+    with fig.on("chest"):
+        m.ball("clay", (0, 0.43, 0), 0.15, squash=(1.2, 0.85, 0.95))
+        m.cyl("clay_dark", (0, 0.43, 0.105), 0.07, 0.045, n=16, rot=(90, 0, 0), bevel=0.015)
+        m.ball("amber", (0, 0.43, 0.15), 0.05, squash=(1, 1, 0.55))
+        m.ball("moss", (-0.07, 0.545, -0.04), 0.045, squash=(1.3, 0.6, 1.1))
+        m.ball("moss_dark", (-0.11, 0.53, 0.01), 0.03, squash=(1.2, 0.6, 1))
+        # The chimney leans back so the camera sees it past the shoulders.
+        m.cyl("clay_dark", (0.03, 0.47, -0.09), 0.038, 0.15, rot=(-22, 0, 0), bevel=0.012)
+        m.cyl("clay", (0.03, 0.6, -0.145), 0.05, 0.03, rot=(-22, 0, 0), bevel=0.01)
+        m.ball("fire", (0.03, 0.64, -0.16), 0.032)
+    with fig.on("head"):
+        m.box("clay_light", (0, 0.585, 0.04), (0.13, 0.1, 0.12), bevel=0.035)
+        m.box("clay_dark", (0, 0.545, 0.065), (0.115, 0.03, 0.09), bevel=0.012)
+        m.box("clay_dark", (0, 0.622, 0.1), (0.14, 0.028, 0.035), bevel=0.012)
+        for sx in (1, -1):
+            m.box("amber", (sx * 0.032, 0.594, 0.1), (0.032, 0.022, 0.02), bevel=0.006)
+    for side, sx in (("l", 1), ("r", -1)):
+        x = sx * B.shoulder_w
+        sh = j["upper_" + side][1]
+        with fig.on("upper_" + side):
+            m.ball("clay_light", (x + sx * 0.01, sh + 0.01, 0), 0.07, squash=(1, 0.8, 1))
+            m.cyl("clay", (x, sh - B.upper, 0), 0.045, B.upper)
+        el = j["fore_" + side][1]
+        with fig.on("fore_" + side):
+            m.ball("clay_dark", (x, el, 0), 0.045)
+            m.cyl("clay", (x, el - B.fore + 0.02, 0), 0.05, B.fore - 0.02, r_top=0.045)
+            m.box("clay_dark", (x, el - B.fore - 0.01, 0.005), (0.1, 0.09, 0.1), bevel=0.03)
+            m.box("granite", (x, el - B.fore - 0.04, 0.005), (0.105, 0.035, 0.105), bevel=0.012)
+        hx = sx * B.hip_w
+        with fig.on("thigh_" + side):
+            m.cyl("clay", (hx, j["shin_" + side][1], 0), 0.05, B.thigh)
+        with fig.on("shin_" + side):
+            m.ball("clay_light", (hx, j["shin_" + side][1], 0.012), 0.045)
+            m.cyl("clay_dark", (hx, B.ankle, 0), 0.055, B.shin, r_top=0.048)
+        with fig.on("foot_" + side):
+            m.box("clay_dark", (hx, 0.022, 0.022), (0.09, 0.045, 0.13), bevel=0.018)
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return B.stand(hip=(0, 0, B.hip - 0.004 - 0.004 * s), lean=2 + 2 * s, nod=-2 * s,
+                       turn=12 * math.sin(4 * math.pi * u) * max(0.0, math.sin(2 * math.pi * u)),
+                       arm_l=("swing", 3 + 2 * s, 14, 18 + 3 * s), arm_r=("swing", 3 + 2 * s, 14, 18 + 3 * s))
+
+    feet = {"foot_l": ((0.09, -0.03, B.ankle), 0.0, 10.0), "foot_r": ((-0.09, 0.04, B.ankle), 0.0, -12.0)}
+
+    def key(lean, drop, nod, arm, twist=0.0):
+        x, y, z = arm
+        return B.stand(hip=(0, 0.005, B.hip - drop), lean=lean, nod=nod, twist=twist,
+                       arm_l=("at", x, y, z), arm_r=("at", x, y, z), **feet)
+
+    attack = [
+        (0.0, key(5, 0.012, 0, (0.03, -0.08, -0.22))),
+        (0.3, key(-6, 0.0, -6, (-0.05, 0.0, 0.2))),
+        (0.42, key(-10, -0.008, -10, (-0.07, 0.04, 0.21))),
+        (STRIKE, key(24, 0.035, 10, (-0.07, -0.2, -0.13))),
+        (0.68, key(20, 0.03, 8, (-0.06, -0.19, -0.15))),
+        (0.85, key(10, 0.018, 3, (0.0, -0.12, -0.2))),
+    ]
+    _clips(fig, B, idle, attack)
+
+
+# --- Raiders -----------------------------------------------------------------------------------
+
+def fog_wolf():
+    """A wolf of blight fog in a bone mask, eyes glowing; a ruff and tail of fog puffs. It
+    crouches, then lunges and snaps."""
+    Q = Quad(length=0.26, height=0.17, width=0.055, upper=0.08, lower=0.08, head_at=(0.07, 0.04),
+             tail_at=(0.03, 0.02), paw=0.015, stride=0.2, lift=0.05, stance=0.4)
+    j = Q.joints()
+    fig = Figure("fog_wolf", j)
+    m = fig.m
+    with fig.on("body"):
+        m.ball("fog_dark", (0, 0.2, 0.07), 0.1, squash=(0.9, 0.95, 1.1))
+        m.ball("fog_dark", (0, 0.185, 0.0), 0.085, squash=(0.85, 0.85, 1.3))
+        m.ball("fog_dark", (0, 0.19, -0.08), 0.085, squash=(0.85, 0.9, 1.1))
+        for x, y, z, r in ((0.055, 0.25, 0.115, 0.055), (-0.055, 0.25, 0.115, 0.055), (0, 0.275, 0.09, 0.06),
+                           (0, 0.26, 0.03, 0.05)):
+            m.ball("fog", (x, y, z), r)
+        for z, h in ((-0.02, 0.045), (-0.075, 0.04)):
+            m.cone("bone", (0, 0.255, z), 0.018, h, rot=(-35, 0, 0))
+    with fig.on("head"):
+        m.ball("fog_dark", (0, 0.26, 0.19), 0.062)
+        m.box("bone", (0, 0.25, 0.25), (0.07, 0.06, 0.09), bevel=0.02)
+        m.box("rot_dark", (0, 0.218, 0.24), (0.058, 0.024, 0.08), bevel=0.008)
+        m.box("black", (0, 0.252, 0.297), (0.03, 0.02, 0.012), bevel=0.004)
+        for sx in (1, -1):
+            m.ball("blight", (sx * 0.028, 0.272, 0.236), 0.016)
+            m.cone("fog_dark", (sx * 0.036, 0.29, 0.165), 0.022, 0.06, rot=(-12, 0, sx * 18))
+            m.cone("bone", (sx * 0.02, 0.206, 0.275), 0.006, 0.016, rot=(180, 0, 0))
+    with fig.on("tail"):
+        for i, (y, z, r) in enumerate(((0.205, -0.17, 0.04), (0.225, -0.215, 0.035), (0.25, -0.255, 0.028))):
+            m.ball("fog_dark" if i < 2 else "fog", (0, y, z), r)
+    for leg in Q.LEGS:
+        x, top, z = j["upper_" + leg]
+        hind = leg[0] == "h"
+        with fig.on("upper_" + leg):
+            m.cyl("fog_dark", (x, top - Q.upper, z), 0.032, Q.upper, r_top=0.05 if hind else 0.042)
+        with fig.on("lower_" + leg):
+            m.cyl("fog_dark", (x, Q.paw, z), 0.026, Q.upper - 0.005, r_top=0.032)
+            m.ball("rot_dark", (x, Q.paw + 0.004, z + 0.01), 0.026, squash=(1, 0.6, 1.3))
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return Q.stand(lift=-0.008 - 0.004 * s, nod=-4 + 3 * s, turn=18 * math.sin(2 * math.pi * u + 1.0),
+                       wag=10 * math.sin(4 * math.pi * u), tail_up=6.0)
+
+    attack = [
+        (0.0, Q.stand(lift=-0.008, tail_up=8.0)),
+        (0.35, Q.stand(fwd=0.02, lift=-0.035, pitch=6.0, nod=-18.0, tail_up=2.0)),
+        (STRIKE, Q.stand(fwd=-0.1, lift=0.015, pitch=-10.0, nod=28.0, tail_up=24.0, wag=10.0)),
+        (0.68, Q.stand(fwd=-0.08, lift=0.005, pitch=-4.0, nod=16.0, tail_up=18.0, wag=-10.0)),
+    ]
+    _clips(fig, Q, idle, attack)
+
+
+def _bow(m, x, y, z, length=0.3):
+    """A bow held at the fist, its arc running forward and back so it stands upright once the
+    arm points ahead; the belly bulges out to the side away from the body."""
+    n = 6
+    pts = []
+    for i in range(n + 1):
+        a = -0.5 + i / n
+        pts.append((x + 0.045 * math.cos(math.pi * a) * (1 if x > 0 else -1), y, z + length * a))
+    for (x1, y1, z1), (x2, y2, z2) in zip(pts, pts[1:]):
+        dx, dz = x2 - x1, z2 - z1
+        seg = math.hypot(dx, dz)
+        yaw = math.degrees(math.atan2(dx, dz))
+        m.cyl("darkwood", (x1, y1, z1), 0.014, seg + 0.006, rot=(90, yaw, 0), bevel=0.0, n=6)
+    m.cyl("cloth", (pts[0][0], y, pts[0][2]), 0.004, length, rot=(90, 0, 0), bevel=0.0, n=4)
+    m.box("leather", (x, y, z), (0.03, 0.05, 0.05), bevel=0.01)
+
+
+def wicker_archer():
+    """A woven wicker figure with an amber ember in its basket head, a moss cape and a quiver."""
+    B = Biped(ankle=0.03, shin=0.10, thigh=0.10, socket=0.03, belly=0.06, chest=0.16, neck=0.03,
+              hip_w=0.055, shoulder_w=0.105, shoulder_drop=0.035, upper=0.11, fore=0.1,
+              stride=0.17, lift=0.05, dip=0.012, bob=0.012, sway=0.01, hip_yaw=7.0, foot_x=0.06,
+              arm_swing=20.0, arm_out=10.0, elbow=16.0, counter=8.0, lean=5.0)
+    j = B.joints()
+    fig = Figure("wicker_archer", j)
+    m = fig.m
+    hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
+    with fig.on("hips"):
+        m.cyl("wicker_dark", (0, hip - 0.05, 0), 0.075, 0.08, r_top=0.07, bevel=0.015)
+        m.cyl("wicker", (0, hip - 0.02, 0), 0.08, 0.025, bevel=0.008)
+    with fig.on("chest"):
+        # Woven bands, wide at the shoulders.
+        for i, (y, r) in enumerate(((ch - 0.005, 0.07), (ch + 0.04, 0.08), (ch + 0.085, 0.09), (ch + 0.125, 0.085))):
+            m.cyl("wicker" if i % 2 == 0 else "wicker_dark", (0, y, 0), r, 0.045, r_top=r + 0.008, bevel=0.012)
+        m.ball("amber", (0, ch + 0.07, 0.083), 0.022, squash=(1, 1, 0.5))
+        # The moss cape over the shoulders and down the back.
+        m.box("moss", (0, ch + 0.12, -0.03), (0.2, 0.05, 0.13), bevel=0.02)
+        m.box("moss_dark", (0, ch + 0.04, -0.085), (0.16, 0.16, 0.03), rot=(-8, 0, 0), bevel=0.012)
+        m.cyl("leather", (-0.04, ch - 0.01, -0.11), 0.03, 0.2, rot=(-14, 0, 20), bevel=0.008)
+        for k, dx in enumerate((-0.03, -0.045, -0.06)):
+            m.cyl("wood", (dx - 0.02, ch + 0.17, -0.14 - 0.008 * k), 0.006, 0.05, rot=(-14, 0, 20), bevel=0.0, n=5)
+            m.cone("moss", (dx - 0.035, ch + 0.21, -0.15 - 0.008 * k), 0.016, 0.03, rot=(-14, 0, 20))
+    with fig.on("head"):
+        m.ball("amber", (0, hd + 0.075, 0.005), 0.05)
+        for y, r in ((hd + 0.02, 0.07), (hd + 0.06, 0.088), (hd + 0.1, 0.082)):
+            m.cyl("wicker", (0, y, 0), r, 0.022, r_top=r, bevel=0.008, n=14)
+        m.cyl("wicker_dark", (0, hd + 0.122, 0), 0.075, 0.02, r_top=0.05, bevel=0.008)
+        m.cone("moss_dark", (0, hd + 0.14, 0), 0.05, 0.05)
+        for sx in (1, -1):
+            m.box("ember", (sx * 0.028, hd + 0.077, 0.082), (0.022, 0.03, 0.012), bevel=0.004)
+    for side, sx in (("l", 1), ("r", -1)):
+        x = sx * B.shoulder_w
+        sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
+        with fig.on("upper_" + side):
+            m.ball("wicker_dark", (x, sh, 0), 0.045)
+            m.cyl("wicker", (x, el, 0), 0.034, B.upper)
+        with fig.on("fore_" + side):
+            m.cyl("wicker_dark", (x, hand, 0), 0.032, B.fore, r_top=0.034)
+            m.ball("clay", (x, hand - 0.012, 0), 0.034)
+        hx = sx * B.hip_w
+        with fig.on("thigh_" + side):
+            m.cyl("wicker", (hx, j["shin_" + side][1], 0), 0.04, B.thigh)
+        with fig.on("shin_" + side):
+            m.cyl("wicker_dark", (hx, B.ankle, 0), 0.036, B.shin, r_top=0.04)
+            m.cyl("wicker", (hx, B.ankle + 0.05, 0), 0.042, 0.02, bevel=0.006)
+        with fig.on("foot_" + side):
+            m.box("clay_dark", (hx, 0.017, 0.018), (0.06, 0.034, 0.1), bevel=0.014)
+    with fig.on("hand_l"):
+        _bow(m, B.shoulder_w, j["hand_l"][1] - 0.012, 0.0)
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return B.stand(hip=(0, 0, B.hip - 0.003 - 0.003 * s), lean=1 + 1.5 * s, nod=-1.5 * s,
+                       turn=16 * math.sin(2 * math.pi * u), arm_l=("swing", 12 + 2 * s, 10, 30),
+                       arm_r=("swing", 2 + 2 * s, 10, 14))
+
+    feet = {"foot_l": ((0.07, -0.05, B.ankle), 0.0, 20.0), "foot_r": ((-0.06, 0.05, B.ankle), 0.0, -30.0)}
+
+    def key(bow, draw, twist, lean=2.0):
+        return B.stand(twist=twist, lean=lean, turn=-twist * 0.6, arm_l=("at",) + bow, arm_r=("at",) + draw, **feet)
+
+    attack = [
+        (0.0, key((0.02, -0.14, -0.12), (-0.02, -0.06, -0.17), 0.0)),
+        (0.25, key((-0.02, -0.2, 0.0), (-0.1, -0.15, 0.0), 18.0)),
+        (0.45, key((-0.02, -0.2, 0.02), (-0.13, -0.02, 0.03), 26.0)),
+        (STRIKE, key((-0.02, -0.21, 0.02), (-0.1, 0.06, 0.06), 28.0, lean=-2.0)),
+        (0.75, key((0.0, -0.18, -0.03), (-0.05, -0.01, -0.08), 14.0)),
+    ]
+    _clips(fig, B, idle, attack)
+
+
+def moss_colossus():
+    """A boulder-backed beast of granite with a moss mantle, a sapling on its back, root horns
+    and amber eyes. It rears, then crashes its forefeet down."""
+    Q = Quad(length=0.34, height=0.22, width=0.085, upper=0.1, lower=0.105, head_at=(0.06, 0.05),
+             tail_at=(0.06, 0.02), paw=0.02, stride=0.24, lift=0.07, stance=0.42, bob=0.02, rock=6.0,
+             phases=(0.0, 0.1, 0.5, 0.6))
+    j = Q.joints()
+    fig = Figure("moss_colossus", j)
+    m = fig.m
+    with fig.on("body"):
+        m.ball("granite", (0, 0.27, 0.06), 0.15, squash=(0.95, 0.9, 1.05))
+        m.ball("granite_dark", (0, 0.25, -0.09), 0.13, squash=(0.92, 0.85, 1.0))
+        m.ball("moss", (0, 0.335, 0.03), 0.13, squash=(1.0, 0.55, 1.35))
+        m.ball("moss_dark", (0.07, 0.32, -0.06), 0.07, squash=(1, 0.6, 1.1))
+        m.ball("moss_dark", (-0.06, 0.33, 0.1), 0.06, squash=(1, 0.6, 1.1))
+        m.rock("granite_dark", (0.09, 0.26, 0.11), 0.05, seed=3)
+        m.rock("granite", (-0.09, 0.24, -0.05), 0.05, seed=5)
+        m.cyl("trunk", (0.0, 0.37, -0.02), 0.018, 0.12, rot=(0, 0, -8), bevel=0.0, n=7)
+        m.ball("leaf", (0.01, 0.5, -0.02), 0.06)
+        m.ball("leaf_dark", (-0.03, 0.47, 0.02), 0.045)
+        m.ball("flower", (0.04, 0.37, 0.12), 0.015)
+    with fig.on("head"):
+        hy, hz = j["head"][1], j["head"][2]
+        m.box("granite", (0, hy + 0.01, hz + 0.05), (0.13, 0.12, 0.13), bevel=0.04)
+        m.box("granite_dark", (0, hy - 0.03, hz + 0.11), (0.11, 0.07, 0.06), bevel=0.025)
+        m.box("moss", (0, hy + 0.075, hz + 0.04), (0.12, 0.03, 0.1), bevel=0.012)
+        for sx in (1, -1):
+            m.box("amber", (sx * 0.035, hy + 0.025, hz + 0.115), (0.03, 0.022, 0.012), bevel=0.005)
+            m.cyl("trunk", (sx * 0.06, hy + 0.05, hz + 0.03), 0.02, 0.08, rot=(-30, 0, -sx * 50), r_top=0.012, bevel=0.0)
+            m.cone("trunk", (sx * 0.12, hy + 0.09, hz + 0.0), 0.013, 0.06, rot=(-60, 0, -sx * 20))
+    with fig.on("tail"):
+        ty, tz = j["tail"][1], j["tail"][2]
+        m.ball("moss_dark", (0, ty, tz - 0.02), 0.04)
+    for leg in Q.LEGS:
+        x, top, z = j["upper_" + leg]
+        with fig.on("upper_" + leg):
+            m.cyl("granite_dark", (x, top - Q.upper, z), 0.05, Q.upper + 0.02, r_top=0.065)
+        with fig.on("lower_" + leg):
+            m.cyl("granite", (x, Q.paw, z), 0.045, Q.lower, r_top=0.05)
+            m.box("granite_dark", (x, Q.paw, z + 0.01), (0.1, 0.04, 0.11), bevel=0.016)
+            m.ball("moss", (x, Q.paw + Q.lower - 0.005, z), 0.05, squash=(1, 0.5, 1))
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return Q.stand(lift=-0.01 - 0.004 * s, nod=4 * s, turn=10 * math.sin(2 * math.pi * u + 0.5),
+                       wag=6 * math.sin(4 * math.pi * u))
+
+    def front(y, z):
+        return {"paw_fl": (y, Q.paw + z), "paw_fr": (y + 0.01, Q.paw + z)}
+
+    attack = [
+        (0.0, Q.stand(lift=-0.01)),
+        (0.3, Q.stand(fwd=0.03, lift=0.02, pitch=-16.0, nod=-12.0, **front(0.0, 0.09))),
+        (0.42, Q.stand(fwd=0.03, lift=0.03, pitch=-20.0, nod=-16.0, **front(-0.02, 0.11))),
+        (STRIKE, Q.stand(fwd=-0.06, lift=-0.03, pitch=10.0, nod=18.0, **front(-0.07, 0.0))),
+        (0.7, Q.stand(fwd=-0.05, lift=-0.025, pitch=8.0, nod=12.0, **front(-0.07, 0.0))),
+    ]
+    _clips(fig, Q, idle, attack)
+
+
+def rot_imp():
+    """A hunched imp of rot under a spotted toadstool cap, blight eyes, a bone knife."""
+    B = Biped(ankle=0.03, shin=0.065, thigh=0.065, socket=0.02, belly=0.05, chest=0.1, neck=0.02,
+              hip_w=0.045, shoulder_w=0.075, shoulder_drop=0.025, upper=0.075, fore=0.075,
+              stride=0.12, lift=0.045, dip=0.015, bob=0.012, sway=0.012, hip_yaw=10.0, foot_x=0.05,
+              arm_swing=30.0, arm_out=18.0, elbow=30.0, counter=12.0, lean=18.0, wrist=60.0)
+    j = B.joints()
+    fig = Figure("rot_imp", j)
+    m = fig.m
+    hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
+    with fig.on("hips"):
+        m.ball("rot_dark", (0, hip - 0.01, 0), 0.065, squash=(1.1, 0.8, 1))
+        m.box("bog_dark", (0, hip - 0.035, 0.03), (0.1, 0.06, 0.05), rot=(10, 0, 0), bevel=0.012)
+    with fig.on("chest"):
+        m.ball("rot", (0, ch + 0.05, 0), 0.08, squash=(1, 1.05, 0.9))
+        m.ball("rot_light", (0, ch + 0.03, 0.04), 0.05, squash=(1, 1, 0.6))
+        m.box("bog_dark", (0, ch + 0.09, 0), (0.15, 0.025, 0.1), rot=(0, 0, 8), bevel=0.01)
+    with fig.on("head"):
+        m.ball("rot", (0, hd + 0.055, 0.015), 0.07)
+        m.box("rot_light", (0, hd + 0.03, 0.07), (0.05, 0.03, 0.03), bevel=0.012)
+        for sx in (1, -1):
+            m.ball("blight", (sx * 0.028, hd + 0.065, 0.07), 0.017)
+            m.cone("rot", (sx * 0.065, hd + 0.06, 0.0), 0.022, 0.08, rot=(0, 0, -sx * 75))
+            m.cone("bone", (sx * 0.018, hd + 0.012, 0.075), 0.007, 0.018, rot=(180, 0, 0))
+        m.ball("fungus", (0, hd + 0.115, 0.0), 0.1, squash=(1, 0.5, 1))
+        m.cyl("fungus_spot", (0, hd + 0.085, 0), 0.06, 0.03, bevel=0.01)
+        for x, z in ((0.05, 0.04), (-0.045, 0.05), (0.0, -0.06), (0.065, -0.03), (-0.06, -0.035), (0.0, 0.075)):
+            m.ball("fungus_spot", (x, hd + 0.145, z), 0.016, squash=(1, 0.5, 1))
+    for side, sx in (("l", 1), ("r", -1)):
+        x = sx * B.shoulder_w
+        sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
+        with fig.on("upper_" + side):
+            m.cyl("rot", (x, el, 0), 0.028, B.upper)
+        with fig.on("fore_" + side):
+            m.cyl("rot", (x, hand, 0), 0.026, B.fore, r_top=0.028)
+            m.ball("rot_light", (x, hand - 0.01, 0), 0.03)
+        hx = sx * B.hip_w
+        with fig.on("thigh_" + side):
+            m.cyl("rot_dark", (hx, j["shin_" + side][1], 0), 0.032, B.thigh)
+        with fig.on("shin_" + side):
+            m.cyl("rot", (hx, B.ankle, 0), 0.028, B.shin, r_top=0.032)
+        with fig.on("foot_" + side):
+            m.box("rot_dark", (hx, 0.015, 0.02), (0.05, 0.03, 0.08), bevel=0.012)
+    with fig.on("hand_r"):
+        x, y = -B.shoulder_w, j["hand_r"][1]
+        m.cyl("leather_dark", (x, y - 0.035, 0), 0.014, 0.05, bevel=0.0, n=6)
+        m.cone("bone", (x, y - 0.03, 0), 0.022, 0.1, rot=(180, 0, 0))
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return B.stand(hip=(0, 0, B.hip - 0.01 - 0.004 * s), lean=14 + 2 * s, nod=-12 - 2 * s,
+                       turn=24 * math.sin(4 * math.pi * u), arm_l=("swing", 10, 18, 40 + 6 * s),
+                       arm_r=("swing", 14, 18, 50 + 6 * s))
+
+    feet = {"foot_l": ((0.055, -0.03, B.ankle), 0.0, 12.0), "foot_r": ((-0.05, 0.04, B.ankle), 0.0, -12.0)}
+
+    def key(lean, drop, knife, wrist, twist):
+        return B.stand(hip=(0, 0, B.hip - drop), lean=lean, nod=-lean * 0.7, twist=twist,
+                       arm_l=("swing", -10, 30, 40), arm_r=("at",) + knife, wrist_r=wrist, **feet)
+
+    attack = [
+        (0.0, key(14, 0.012, (0.0, -0.07, -0.1), 60.0, 0.0)),
+        (0.35, key(6, 0.02, (-0.02, 0.06, 0.02), 20.0, -24.0)),
+        (STRIKE, key(30, 0.03, (0.05, -0.15, -0.02), 90.0, 20.0)),
+        (0.7, key(26, 0.028, (0.04, -0.14, -0.04), 85.0, 16.0)),
+    ]
+    _clips(fig, B, idle, attack)
+
+
+def bog_slinger():
+    """A squat lump of bog with a reed crown and a wide mouth, who whirls a sling of mud."""
+    B = Biped(ankle=0.03, shin=0.07, thigh=0.07, socket=0.02, belly=0.04, chest=0.15, neck=0.0,
+              hip_w=0.06, shoulder_w=0.105, shoulder_drop=0.06, upper=0.085, fore=0.085,
+              stride=0.12, lift=0.04, dip=0.012, bob=0.015, sway=0.018, hip_yaw=8.0, foot_x=0.07,
+              arm_swing=20.0, arm_out=20.0, elbow=20.0, counter=6.0, lean=6.0)
+    j = B.joints()
+    fig = Figure("bog_slinger", j)
+    m = fig.m
+    hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
+    with fig.on("hips"):
+        m.ball("bog_dark", (0, hip, 0), 0.08, squash=(1.1, 0.8, 1))
+    with fig.on("chest"):
+        m.ball("bog", (0, ch + 0.07, 0), 0.12, squash=(1.05, 0.95, 0.95))
+        m.ball("mire", (0, ch + 0.04, 0.05), 0.08, squash=(1, 0.9, 0.7))
+        m.box("rot_dark", (0, ch + 0.06, 0.112), (0.1, 0.03, 0.02), bevel=0.008)
+        for sx in (1, -1):
+            m.ball("bog", (sx * 0.05, ch + 0.15, 0.06), 0.035)
+            m.ball("blight", (sx * 0.05, ch + 0.155, 0.088), 0.017)
+        for k, (x, z, lean) in enumerate(((0.0, -0.02, 0), (0.05, -0.04, 18), (-0.05, -0.03, -18), (0.02, 0.03, 8),
+                                          (-0.03, 0.02, -10))):
+            m.cyl("bog_dark", (x, ch + 0.15, z), 0.008, 0.11 - 0.012 * k, rot=(-10, 0, lean), bevel=0.0, n=5)
+        m.cyl("darkwood", (0.012, ch + 0.25, -0.04), 0.016, 0.045, rot=(-10, 0, 0), bevel=0.006, n=8)
+        m.cyl("darkwood", (-0.05, ch + 0.23, -0.05), 0.014, 0.04, rot=(-10, 0, -18), bevel=0.006, n=8)
+    for side, sx in (("l", 1), ("r", -1)):
+        x = sx * B.shoulder_w
+        sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
+        with fig.on("upper_" + side):
+            m.cyl("bog", (x, el, 0), 0.032, B.upper)
+        with fig.on("fore_" + side):
+            m.cyl("bog", (x, hand, 0), 0.03, B.fore, r_top=0.032)
+            m.ball("mire", (x, hand - 0.01, 0), 0.036)
+        hx = sx * B.hip_w
+        with fig.on("thigh_" + side):
+            m.cyl("bog_dark", (hx, j["shin_" + side][1], 0), 0.036, B.thigh)
+        with fig.on("shin_" + side):
+            m.cyl("bog", (hx, B.ankle, 0), 0.032, B.shin, r_top=0.036)
+        with fig.on("foot_" + side):
+            m.box("bog_dark", (hx, 0.015, 0.025), (0.07, 0.03, 0.1), bevel=0.012)
+    with fig.on("hand_r"):
+        x, y = -B.shoulder_w, j["hand_r"][1]
+        m.cyl("leather", (x, y - 0.1, 0), 0.006, 0.1, bevel=0.0, n=4)
+        m.ball("leather_dark", (x, y - 0.11, 0), 0.026, squash=(1, 0.7, 1))
+        m.ball("soil", (x, y - 0.1, 0), 0.022)
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return B.stand(hip=(0, 0, B.hip - 0.006 - 0.005 * s), lean=3 + 2 * s, turn=14 * math.sin(2 * math.pi * u),
+                       arm_l=("swing", 4, 22, 20), arm_r=("swing", 6 + 4 * s, 22, 20))
+
+    feet = {"foot_l": ((0.08, -0.04, B.ankle), 0.0, 14.0), "foot_r": ((-0.07, 0.04, B.ankle), 0.0, -20.0)}
+
+    def key(sling, wrist, twist, lean=4.0):
+        return B.stand(lean=lean, twist=twist, arm_l=("swing", 20, 30, 30), arm_r=("at",) + sling, wrist_r=wrist, **feet)
+
+    # The sling goes round above the head twice, then the arm throws forward.
+    attack = [
+        (0.0, key((0.02, -0.05, -0.15), 0.0, 0.0)),
+        (0.12, key((-0.02, -0.08, 0.1), 60.0, 6.0)),
+        (0.22, key((-0.1, 0.0, 0.14), 140.0, -6.0)),
+        (0.32, key((-0.02, 0.08, 0.12), 220.0, -12.0)),
+        (0.42, key((0.06, 0.02, 0.13), 290.0, -16.0, lean=-4.0)),
+        (STRIKE, key((0.0, -0.15, 0.02), 340.0, 22.0, lean=16.0)),
+        (0.7, key((-0.02, -0.12, -0.08), 360.0, 16.0, lean=10.0)),
+    ]
+    _clips(fig, B, idle, attack)
+
+
+def mire_troll():
+    """A hulking troll of the mire, mossy and toadstool-grown, with tusks, glowing eyes and a
+    log for a club."""
+    B = Biped(ankle=0.045, shin=0.12, thigh=0.11, socket=0.035, belly=0.08, chest=0.24, neck=0.0,
+              hip_w=0.09, shoulder_w=0.2, shoulder_drop=0.07, upper=0.15, fore=0.16,
+              stride=0.16, lift=0.045, dip=0.02, bob=0.016, sway=0.02, hip_yaw=8.0, foot_x=0.1,
+              arm_swing=18.0, arm_out=16.0, elbow=20.0, counter=10.0, lean=14.0, wrist=12.0,
+              elbow_pole=(0.8, 0.5, -0.3))
+    j = B.joints()
+    fig = Figure("mire_troll", j)
+    m = fig.m
+    hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
+    with fig.on("hips"):
+        m.ball("mire_dark", (0, hip, 0), 0.12, squash=(1.1, 0.75, 1))
+        m.box("leather_dark", (0, hip - 0.03, 0.06), (0.16, 0.1, 0.06), rot=(8, 0, 0), bevel=0.02)
+    with fig.on("chest"):
+        m.ball("mire", (0, ch + 0.13, -0.02), 0.19, squash=(1.1, 0.85, 0.85))
+        m.ball("mire_dark", (0, ch + 0.07, 0.06), 0.12, squash=(1.1, 0.85, 0.75))
+        m.ball("moss_dark", (0, ch + 0.21, -0.08), 0.15, squash=(1.2, 0.5, 0.9))
+        m.ball("bog", (0.08, ch + 0.22, -0.02), 0.06, squash=(1, 0.5, 1))
+        for x, z, r in ((0.12, -0.06, 0.05), (-0.1, -0.1, 0.04), (0.02, -0.15, 0.035)):
+            m.cyl("fungus_spot", (x, ch + 0.2, z), r * 0.3, 0.04, bevel=0.0, n=6)
+            m.ball("fungus", (x, ch + 0.24, z), r, squash=(1, 0.5, 1))
+    with fig.on("head"):
+        m.box("mire", (0, hd - 0.01, 0.1), (0.15, 0.12, 0.13), bevel=0.045)
+        m.box("mire_dark", (0, hd + 0.045, 0.14), (0.16, 0.03, 0.05), bevel=0.012)
+        m.box("mire_dark", (0, hd - 0.055, 0.12), (0.13, 0.04, 0.11), bevel=0.015)
+        m.ball("mire", (0, hd + 0.0, 0.18), 0.032)
+        for sx in (1, -1):
+            m.ball("blight", (sx * 0.038, hd + 0.02, 0.165), 0.017)
+            m.cone("bone", (sx * 0.045, hd - 0.05, 0.17), 0.014, 0.05, rot=(0, 0, -sx * 12))
+            m.cone("mire", (sx * 0.08, hd + 0.01, 0.08), 0.022, 0.06, rot=(0, 0, -sx * 80))
+    for side, sx in (("l", 1), ("r", -1)):
+        x = sx * B.shoulder_w
+        sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
+        with fig.on("upper_" + side):
+            m.ball("mire_dark", (x, sh, 0), 0.08, squash=(1, 0.85, 1))
+            m.ball("moss_dark", (x, sh + 0.04, -0.01), 0.06, squash=(1, 0.45, 1))
+            m.cyl("mire", (x, el, 0), 0.055, B.upper)
+        with fig.on("fore_" + side):
+            m.cyl("mire", (x, hand + 0.02, 0), 0.06, B.fore - 0.02, r_top=0.055)
+            m.ball("mire_dark", (x, hand - 0.005, 0.005), 0.065, squash=(1, 0.85, 1))
+        hx = sx * B.hip_w
+        with fig.on("thigh_" + side):
+            m.cyl("mire_dark", (hx, j["shin_" + side][1], 0), 0.06, B.thigh)
+        with fig.on("shin_" + side):
+            m.cyl("mire", (hx, B.ankle, 0), 0.06, B.shin, r_top=0.055)
+        with fig.on("foot_" + side):
+            m.box("mire_dark", (hx, 0.022, 0.03), (0.1, 0.045, 0.15), bevel=0.02)
+    with fig.on("hand_r"):
+        x, y = -B.shoulder_w, j["hand_r"][1]
+        m.cyl("trunk", (x, y - 0.26, 0), 0.055, 0.28, r_top=0.03, bevel=0.012)
+        m.rock("granite_dark", (x + 0.03, y - 0.21, 0.02), 0.028, seed=2)
+        m.ball("moss", (x - 0.02, y - 0.24, -0.02), 0.03, squash=(1, 0.6, 1))
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return B.stand(hip=(0, 0, B.hip - 0.012 - 0.006 * s), lean=12 + 3 * s, nod=-10 - 3 * s,
+                       turn=10 * math.sin(2 * math.pi * u), arm_l=("swing", 6 + 3 * s, 16, 20),
+                       arm_r=("swing", 8 + 3 * s, 16, 24))
+
+    feet = {"foot_l": ((0.11, -0.05, B.ankle), 0.0, 12.0), "foot_r": ((-0.1, 0.05, B.ankle), 0.0, -14.0)}
+
+    def key(lean, drop, club, wrist, twist):
+        return B.stand(hip=(0, 0, B.hip - drop), lean=lean, nod=-lean * 0.5, twist=twist,
+                       arm_l=("swing", 20, 24, 30), arm_r=("at",) + club, wrist_r=wrist, **feet)
+
+    attack = [
+        (0.0, key(12, 0.012, (0.0, -0.12, -0.25), 40.0, 0.0)),
+        (0.3, key(-4, 0.0, (-0.03, 0.04, 0.24), 70.0, -16.0)),
+        (0.42, key(-8, -0.01, (-0.02, 0.1, 0.22), 90.0, -20.0)),
+        (STRIKE, key(30, 0.05, (-0.05, -0.27, -0.06), 60.0, 14.0)),
+        (0.7, key(26, 0.045, (-0.05, -0.26, -0.1), 55.0, 12.0)),
+    ]
+    _clips(fig, B, idle, attack)
+
+
+def blight_king():
+    """An empty suit of rotten armour with a blight flame for a head and a bone crown floating
+    in it; a torn cape and a great blade."""
+    B = Biped(ankle=0.04, shin=0.12, thigh=0.12, socket=0.03, belly=0.08, chest=0.22, neck=0.03,
+              hip_w=0.075, shoulder_w=0.17, shoulder_drop=0.05, upper=0.14, fore=0.13,
+              stride=0.19, lift=0.05, dip=0.012, bob=0.012, sway=0.012, hip_yaw=6.0, foot_x=0.08,
+              arm_swing=14.0, arm_out=12.0, elbow=14.0, counter=6.0, lean=4.0, wrist=45.0)
+    j = B.joints()
+    fig = Figure("blight_king", j)
+    m = fig.m
+    hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
+    with fig.on("hips"):
+        m.cyl("rot_dark", (0, hip - 0.07, 0), 0.1, 0.1, r_top=0.085, bevel=0.015, n=10)
+        m.box("iron", (0, hip + 0.01, 0), (0.18, 0.035, 0.14), bevel=0.012)
+        m.box("purple_dark", (0, hip - 0.09, 0.075), (0.09, 0.14, 0.02), bevel=0.008)
+    with fig.on("chest"):
+        m.cyl("rot_dark", (0, ch, 0), 0.1, 0.18, r_top=0.14, bevel=0.03, n=10)
+        m.box("purple_dark", (0, ch + 0.1, 0.085), (0.15, 0.14, 0.04), bevel=0.02)
+        m.box("bone", (0, ch + 0.12, 0.105), (0.03, 0.1, 0.012), bevel=0.005)
+        m.ball("blight", (0, ch + 0.07, 0.11), 0.018)
+        m.cyl("iron", (0, ch + 0.17, 0), 0.12, 0.04, r_top=0.09, bevel=0.012, n=10)
+        # The cape hangs behind from the shoulders.
+        m.box("rot", (0, ch + 0.02, -0.13), (0.26, 0.3, 0.025), rot=(-6, 0, 0), bevel=0.01)
+        m.box("rot_light", (0, ch - 0.13, -0.15), (0.24, 0.04, 0.02), rot=(-6, 0, 0), bevel=0.008)
+    with fig.on("head"):
+        m.cone("blight", (0, hd, 0), 0.07, 0.17, n=8)
+        m.cone("purple", (0.03, hd, 0.01), 0.05, 0.11, n=7, rot=(0, 0, -10))
+        m.cone("blight", (-0.03, hd, -0.01), 0.04, 0.12, n=6, rot=(0, 0, 14))
+        m.cyl("bone", (0, hd + 0.08, 0), 0.075, 0.035, r_top=0.085, bevel=0.008, n=10)
+        for a in range(0, 360, 60):
+            r = math.radians(a)
+            m.cone("bone", (0.078 * math.sin(r), hd + 0.112, 0.078 * math.cos(r)), 0.016, 0.045, n=4)
+    for side, sx in (("l", 1), ("r", -1)):
+        x = sx * B.shoulder_w
+        sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
+        with fig.on("upper_" + side):
+            m.ball("purple_dark", (x + sx * 0.01, sh + 0.01, 0), 0.075, squash=(1.1, 0.75, 1.05))
+            m.cone("bone", (x + sx * 0.03, sh + 0.055, 0), 0.02, 0.06, rot=(0, 0, -sx * 20))
+            m.cyl("iron", (x, el, 0), 0.042, B.upper)
+        with fig.on("fore_" + side):
+            m.cyl("rot_dark", (x, hand + 0.01, 0), 0.05, B.fore - 0.01, r_top=0.044)
+            m.box("iron", (x, hand - 0.01, 0), (0.07, 0.06, 0.07), bevel=0.02)
+        hx = sx * B.hip_w
+        with fig.on("thigh_" + side):
+            m.cyl("iron", (hx, j["shin_" + side][1], 0), 0.048, B.thigh)
+        with fig.on("shin_" + side):
+            m.ball("purple_dark", (hx, j["shin_" + side][1], 0.02), 0.045)
+            m.cyl("rot_dark", (hx, B.ankle, 0), 0.05, B.shin, r_top=0.046)
+        with fig.on("foot_" + side):
+            m.box("iron", (hx, 0.022, 0.025), (0.08, 0.045, 0.13), bevel=0.016)
+    with fig.on("hand_r"):
+        x, y = -B.shoulder_w, j["hand_r"][1]
+        m.cyl("leather_dark", (x, y - 0.03, 0), 0.016, 0.07, bevel=0.0, n=6)
+        m.box("bone", (x, y - 0.04, 0), (0.13, 0.025, 0.035), bevel=0.008)
+        m.box("iron", (x, y - 0.23, 0), (0.06, 0.36, 0.018), bevel=0.008)
+        m.box("blight", (x, y - 0.23, 0), (0.014, 0.3, 0.022), bevel=0.003)
+        m.ball("blight", (x, y + 0.01, 0), 0.02)
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return B.stand(hip=(0, 0, B.hip - 0.004 - 0.003 * s), lean=1 + s, nod=-2 * s,
+                       turn=12 * math.sin(2 * math.pi * u), arm_r=("swing", 14, 12, 20), wrist_r=50.0)
+
+    feet = {"foot_l": ((0.09, -0.05, B.ankle), 0.0, 10.0), "foot_r": ((-0.08, 0.05, B.ankle), 0.0, -16.0)}
+
+    def key(lean, drop, blade, wrist, twist):
+        return B.stand(hip=(0, 0, B.hip - drop), lean=lean, nod=-lean * 0.4, twist=twist, turn=-twist * 0.5,
+                       arm_l=("swing", 8, 26, 30), arm_r=("at",) + blade, wrist_r=wrist, **feet)
+
+    attack = [
+        (0.0, key(3, 0.008, (0.0, -0.12, -0.2), 75.0, 0.0)),
+        (0.32, key(-6, 0.0, (0.06, 0.06, 0.2), 120.0, -28.0)),
+        (0.44, key(-8, -0.005, (0.07, 0.08, 0.2), 130.0, -32.0)),
+        (STRIKE, key(18, 0.035, (-0.12, -0.2, -0.08), 70.0, 26.0)),
+        (0.7, key(16, 0.03, (-0.14, -0.15, -0.12), 60.0, 30.0)),
+    ]
+    _clips(fig, B, idle, attack)
