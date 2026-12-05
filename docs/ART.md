@@ -80,7 +80,7 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 
 | Building | Signature |
 |---|---|
-| Hearth | moss banners and the gold crest on the ridge |
+| Hearth | moss banners, the gold crest on the ridge, and two fire bowls whose flame shows the level: amber, gold, white |
 | House | warm thatch (level 1), red tile (levels 2 and 3) |
 | Farm | the gold wheat field |
 | Lumber camp | stacked logs, cut ends pale |
