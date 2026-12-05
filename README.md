@@ -64,7 +64,7 @@ blender -b --factory-startup --python tools/art/build.py -- app/src/main/assets/
 
 Add `--preview <dir>` to also render each model, and each clip of a unit, from the game's camera.
 
-The launcher icon, the splash lantern and the store art come from the lantern model. `icon.py` renders it from the game's camera into a folder, and `store.py` builds `docs/store/` and `docs/icon.png` from that folder. Copy `fg_<px>.png` to `mipmap-*/ic_launcher_foreground.png` (108 to 432 px, mdpi to xxxhdpi) and `splash_<px>.png` to `drawable-*/splash_lantern.png`.
+The launcher icon, the splash lantern and the store art come from the lantern model. `icon.py` renders it from the game's camera into a folder, and `store.py` outlines those renders and writes the launcher foregrounds, the splash bitmaps, `docs/store/` and `docs/icon.png`.
 
 ```bash
 blender -b --factory-startup --python tools/art/icon.py -- <render-dir>
