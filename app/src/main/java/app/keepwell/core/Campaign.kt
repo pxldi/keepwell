@@ -106,11 +106,11 @@ object Campaign {
                 ),
             ),
             many(UnitKind.Guard, 6f to 8f, 10f to 8f, 8f to 6f, 8f to 10.2f, 12f to 8f, 4.5f to 8f) +
-                many(UnitKind.Bowman, 6.5f to 6.5f, 9.5f to 9.8f, 9.6f to 6.2f),
+                many(UnitKind.Bowman, 6.5f to 6.5f, 9.5f to 9.8f, 9.6f to 6.2f) + many(UnitKind.Bats, 7f to 9.5f, 9f to 7f),
             Stock(iron = 30, lore = 60, relics = 1),
             tribute = Stock(food = 20, stone = 10, lore = 5),
             mapX = 0.7f, mapY = 0.5f,
-            advice = "Walls ring the fort. Archers shoot over them while brutes break through.",
+            advice = "Walls ring the fort and bats roost in it. Archers shoot over the walls and bring the bats down while brutes break through.",
             mix = mapOf(Troop.Warden to 40, Troop.Archer to 50, Troop.Rider to 10),
         ),
         Target(
@@ -120,11 +120,12 @@ object Campaign {
                 store(5f, 6f), store(11f, 10.5f), tower(11f, 5f), tower(5f, 11f), tower(4f, 8.5f),
             ),
             many(UnitKind.Knight, 6.5f to 9.5f, 9.8f to 6.4f, 10f to 9.5f, 5.5f to 7.5f, 6.5f to 11f) +
-                many(UnitKind.Bowman, 7f to 6f, 9.5f to 11f, 6f to 8.2f, 7.5f to 10.5f),
+                many(UnitKind.Bowman, 7f to 6f, 9.5f to 11f, 6f to 8.2f, 7.5f to 10.5f) +
+                many(UnitKind.Spider, 4.5f to 6.5f, 4.5f to 10f, 9f to 4.5f),
             Stock(lore = 120, iron = 20, relics = 1),
             tribute = Stock(food = 20, lore = 10),
             mapX = 0.56f, mapY = 0.22f,
-            advice = "Champions hit hard up close. Keep archers behind a line of brutes.",
+            advice = "Champions hit hard up close and spiders web whoever comes near. Keep archers behind a line of brutes.",
             mix = mapOf(Troop.Warden to 40, Troop.Archer to 40, Troop.Rider to 20),
         ),
         Target(
@@ -197,13 +198,13 @@ object Campaign {
         ),
         listOf(
             Wave(1f, n(4, UnitKind.Wolf) + n(2, UnitKind.Bandit)),
-            Wave(16f, n(4, UnitKind.Bandit) + n(3, UnitKind.Bowman)),
+            Wave(16f, n(3, UnitKind.Bandit) + n(2, UnitKind.Bowman) + n(2, UnitKind.Bats)),
             Wave(32f, n(4, UnitKind.Guard) + n(3, UnitKind.Bowman) + n(2, UnitKind.Wolf), level = 2),
         ),
         listOf(
-            Wave(1f, n(6, UnitKind.Wolf) + n(2, UnitKind.Bandit), level = 2),
-            Wave(16f, n(4, UnitKind.Guard) + n(4, UnitKind.Bowman), level = 2),
-            Wave(32f, n(2, UnitKind.Knight) + n(4, UnitKind.Guard) + n(3, UnitKind.Bowman), level = 2),
+            Wave(1f, n(5, UnitKind.Wolf) + n(3, UnitKind.Spider), level = 2),
+            Wave(16f, n(4, UnitKind.Guard) + n(3, UnitKind.Bowman) + n(3, UnitKind.Bats), level = 2),
+            Wave(32f, n(2, UnitKind.Knight) + n(4, UnitKind.Guard) + n(2, UnitKind.Spider) + n(3, UnitKind.Bowman), level = 2),
         ),
     )
 
@@ -302,6 +303,8 @@ object Models {
         UnitKind.Guard -> "mire_troll"
         UnitKind.Knight -> "blight_champion"
         UnitKind.BlightKing -> "blight_king"
+        UnitKind.Spider -> "bog_spider"
+        UnitKind.Bats -> "bat_swarm"
     }
 
     /** How tall a unit's model stands, in tiles; its health bar floats above. */
@@ -315,5 +318,7 @@ object Models {
         UnitKind.Guard -> 0.85f
         UnitKind.Knight -> 0.95f
         UnitKind.BlightKing -> 1.5f
+        UnitKind.Spider -> 0.32f
+        UnitKind.Bats -> 1.0f
     }
 }

@@ -125,6 +125,37 @@ class BattleTest {
         assertEquals("one blow, ${UnitKind.Knight.cleave} brutes hurt", UnitKind.Knight.cleave, hurt)
     }
 
+    @Test fun aSpidersWebSlowsTheTroopItLandsOn() {
+        val hut = listOf(Site("hut", 15f, 15f, 2, 9999))
+        val b = Battle(hut, listOf(Post(UnitKind.Spider, 8f, 8f)), mapOf(Troop.Warden to 1), field = Campaign.FIELD)
+        b.deploy(Troop.Warden, 6.2f, 8f)
+        val w = b.fighters.last()
+        while (w.webbedUntil == 0f && b.time < 10f) b.step()
+        assertTrue("the web landed", w.webbedUntil > b.time)
+        assertTrue(b.slowed(w))
+        assertEquals(b.time + 0f, w.webbedUntil - UnitKind.Spider.web, 1e-3f)
+    }
+
+    @Test fun batsFlyOverWallsAndOnlyRangedTroopsReachThem() {
+        // A ring of wall round a hut; bats in the raid fly straight over it.
+        val hut = Site("hut", 8f, 8f, 2, 400, main = true)
+        val ring = (5..10).flatMap { x -> (5..10).map { x to it } }.filter { (x, z) -> x == 5 || x == 10 || z == 5 || z == 10 }
+            .map { (x, z) -> Site("rotwall", x + 0.5f, z + 0.5f, 1, 9999, wall = true) }
+        val b = Battle(listOf(hut) + ring, emptyList(), waves = listOf(Wave(0f, listOf(UnitKind.Bats, UnitKind.Bats))), seed = 3, field = Campaign.FIELD)
+        b.run()
+        assertTrue("the hut fell", !b.holding)
+        assertTrue("no wall was broken", b.structures.filter { it.site.wall }.all { it.alive })
+        // A clay brute guarding cannot strike a bat; a wicker archer can.
+        for ((troop, reached) in listOf(Troop.Warden to false, Troop.Archer to true)) {
+            // The hut stands by the post, so the bat always comes within the guard's reach.
+            val g = Battle(listOf(Site("hut", 8f, 9f, 2, 9999, main = true)), listOf(Post(troop.unit, 8f, 8f, troop = troop)),
+                waves = listOf(Wave(0f, listOf(UnitKind.Bats))), seed = 1, field = Campaign.FIELD)
+            repeat(300) { g.step() }
+            val bat = g.fighters.first { it.kind == UnitKind.Bats }
+            assertEquals("$troop hits the bat", reached, bat.hp < bat.maxHp)
+        }
+    }
+
     @Test fun raidsGrowWithTheHearth() {
         fun strength(level: Int) = Campaign.waves(level).sumOf { w -> w.units.sumOf { it.hp * w.level } }
         for (level in 2..Campaign.WAVES.size) assertTrue("level $level", strength(level) > strength(level - 1))

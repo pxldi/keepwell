@@ -338,6 +338,10 @@ enum class UnitKind(
     val boss: Boolean = false,
     /** How many foes one blow hits: the target and others standing close to it. */
     val cleave: Int = 1,
+    /** Flies: walls do not stop it, and only ranged fighters and towers can hit it. */
+    val flies: Boolean = false,
+    /** Seconds a hit of its web slows the foe it lands on ([Battle.FOG_SLOW]). */
+    val web: Float = 0f,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
@@ -349,6 +353,8 @@ enum class UnitKind(
     // Knight's label was "Blight king" until the Blight King became the boss; enum names are kept.
     Knight("Blight champion", "blight champions", 320, 22, 0.7f, 1.2f, 1.5f, cleave = 3),
     BlightKing("the Blight King", "Blight Kings", 800, 36, 0.9f, 1.6f, 0.9f, girth = 0.55f, aura = 2.6f, boss = true, cleave = 4),
+    Spider("Bog spider", "bog spiders", 90, 6, 2.2f, 1.4f, 1.8f, ranged = true, web = 3f),
+    Bats("Bat swarm", "bat swarms", 70, 7, 0.4f, 0.7f, 2.4f, flies = true),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */

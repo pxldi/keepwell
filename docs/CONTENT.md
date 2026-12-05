@@ -126,6 +126,7 @@ models.
 - Level 4, in the stone band, for the Hearth, houses, towers and walls.
 - New troop: **lantern wisp**, a flying light that heals troops near it.
 - New raiders: **bog spider**, whose web slows troops, and **bat swarm**, which flies over walls.
+  (Shipped ahead of the drop: both raid from Hearth 2 and 3 and guard the Hill fort and the Abbey.)
 - Campaign 2, **the Drowned Marsh**: seven places that end in a boss, **the Mire Mother**, a giant
   spider who calls up small spiders.
 - New timed event: **night watch**. A bedtime habit ("in bed by 23:00") brings wisps that guard the

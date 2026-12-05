@@ -33,6 +33,7 @@ MODELS.update({
     "clay_brute": units.clay_brute, "wicker_archer": units.wicker_archer, "moss_colossus": units.moss_colossus,
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_champion": units.blight_champion, "blight_king": units.blight_king,
+    "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm,
 })
 MODELS.update(walls.models())
 MODELS.update({f"fog_{n}": (lambda n=n: terrain.fog(n)) for n in terrain.FOG})
@@ -55,7 +56,7 @@ VARIANTS = {
     "rocks": [("b", True, {})],
 }
 ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp", "bog_slinger", "mire_troll",
-            "blight_champion", "blight_king"}
+            "blight_champion", "blight_king", "bog_spider", "bat_swarm"}
 
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
