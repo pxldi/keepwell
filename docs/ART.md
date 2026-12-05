@@ -28,20 +28,21 @@ One tile is one unit. A building covers a whole square of tiles: 1×1, 2×2, 3×
 
 ## Height
 
-Every building has the same height, whatever its footprint. A bigger building is wider, never
-taller. The camera looks down at 35°, so a building of height h hides about 1.4 h of ground behind
-it along the view, about 1.5 tiles on each axis for a house. The town hall hides no more than a
-house does.
+Buildings share one height scale, whatever their footprint. A bigger building is wider, never
+taller. A building grows with its level, and only its highest level reaches the cap. The camera
+looks down at 35°, so a building of height h hides about 1.4 h of ground behind it along the view,
+about 1.5 tiles on each axis for a house at the cap. The town hall hides no more than a house does.
 
 | Line | Height |
 |---|---|
-| Wall top (eave) | 0.75 to 0.85 |
-| Roof ridge, top of the main mass | 1.35 to 1.6 |
-| Cap for the main mass | 1.6 |
-| Cap for thin accents (flag, finial, chimney top) | 1.9 |
+| Cap for the main mass at the highest level | 1.6 |
+| Each level below the highest | 0.2 lower: 1.4, then 1.2 |
+| Thin accents (flag, finial, chimney top) | up to 0.3 over the level's cap |
+| Wall top (eave) | about 0.6, 0.72, 0.82 for levels 1, 2, 3 |
 
-The town hall, the wonder, the keep and the castle follow the same caps. A tower is as tall as a
-house; it reads as a tower by its narrow shape and its lookout, not by height.
+A building with two levels caps at 1.4 and 1.6; one with a single level caps at 1.6. Raider sites
+have no levels and use the full cap. A tower is as tall as a house of its level; it reads as a tower
+by its narrow shape and its lookout, not by height.
 
 ## Shapes
 
@@ -79,8 +80,9 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 | Watermill | the wheel and its blue water |
 | Wonder | the gold dome on marble |
 
-**Levels** change material and trim, never height or footprint: level 1 is timber and thatch,
-level 2 adds a stone footing and tile, level 3 dressed stone, slate and gold trim.
+**Levels** add height, material and trim, never footprint, and keep the signature colour. Level 1
+is timber and thatch, level 2 adds a stone footing and more detail, level 3 dressed stone and gold
+trim.
 
 ## The village and the raiders
 

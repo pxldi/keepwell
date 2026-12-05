@@ -112,20 +112,11 @@ fun VillageScene(
 
 private const val MAX_WALKERS = 14
 
-/** How tall each building stands, in tiles; docs/ART.md keeps them all near 1.5. Taps and labels use it. */
-fun heightOf(kind: Kind, @Suppress("UNUSED_PARAMETER") level: Int): Float = when (kind) {
-    Kind.Hall -> 1.55f
-    Kind.House -> 1.5f
-    Kind.Farm -> 1.4f
-    Kind.Lumber -> 1.45f
-    Kind.Quarry -> 1.3f
-    Kind.Library -> 1.5f
-    Kind.Barracks -> 1.5f
-    Kind.Tower -> 1.6f
-    Kind.Forge -> 1.4f
-    Kind.Watermill -> 1.45f
-    Kind.Wonder -> 1.5f
-}
+/**
+ * How tall each building stands, in tiles. docs/ART.md caps every building's highest level at 1.6
+ * and each level below it 0.2 lower, so this is that cap less a little. Taps and labels use it.
+ */
+fun heightOf(kind: Kind, level: Int): Float = 1.5f - 0.2f * (kind.levels.size - level.coerceIn(1, kind.levels.size))
 
 /**
  * The building or site the owner tapped, by id. A tap on a roof lands on the ground behind the
