@@ -63,6 +63,14 @@ import app.keepwell.ui.TodaySheet
 import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.VillageScreen
 import app.keepwell.ui.WallSheet
+import app.keepwell.ui.HabitTip
+import app.keepwell.ui.TourLayer
+import app.keepwell.ui.TourScreen
+import app.keepwell.ui.WelcomeScreen
+import app.keepwell.ui.starterHabit
+import app.keepwell.ui.kit.CoachTargets
+import app.keepwell.ui.kit.ProvideCoachTargets
+import app.keepwell.core.Tour
 import kotlinx.coroutines.launch
 import android.os.SystemClock
 import android.view.View
@@ -171,10 +179,11 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     BackHandler(enabled = vm.placing != null) { vm.placing = null }
     BackHandler(enabled = vm.wallDraft != null) { vm.wallDraft = null }
 
+    val targets = remember { CoachTargets() }
     val home = { screen = Screen.Village }
     val focus = { overlays.today = false; screen = Screen.Focus }
     val army = { screen = Screen.Army }
-    Box(Modifier.fillMaxSize()) {
+    ProvideCoachTargets(targets) { Box(Modifier.fillMaxSize()) {
         // A battle draws its own scene over everything; the app under it is hidden but stays composed.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f else 0f }) {
             // Godot draws every screen's scene under this window, so the window lets it through.
@@ -225,10 +234,31 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 },
                 // Closing the editor drops a harder version the owner was writing.
                 onClose = { overlays.editing = null; vm.growing = null },
+                tip = if (vm.state.tour == Tour.Habit) { { HabitTip() } } else null,
             )
+            if (vm.state.tour == Tour.Welcome) {
+                WelcomeScreen(
+                    onPick = { pick ->
+                        vm.tourNext()
+                        overlays.editing = Draft.HabitDraft(starterHabit(vm.newId(), pick), isNew = true)
+                    },
+                    onSkip = vm::tourEnd,
+                )
+            } else {
+                TourLayer(
+                    vm, overlays,
+                    when (screen) {
+                        Screen.Village -> TourScreen.Village
+                        Screen.Army -> TourScreen.Army
+                        Screen.Campaign -> TourScreen.Campaign
+                        Screen.Focus -> TourScreen.Other
+                    },
+                    onNewHabit = { overlays.editing = Draft.HabitDraft(starterHabit(vm.newId(), null), isNew = true) },
+                )
+            }
         }
         vm.fight?.let { BattleScreen(vm, it, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village") }
         // Messages sit under the storage bars, clear of the HUD.
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 200.dp)) { Message(it.visuals.message) }
-    }
+    } }
 }

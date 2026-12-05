@@ -44,6 +44,7 @@ import app.keepwell.stage.Actor
 import app.keepwell.stage.Item
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
+import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.CssRadial
@@ -159,7 +160,7 @@ private fun TroopRow(vm: GameUi, t: Troop) {
         if (needsBarracks) LockBadge(null, size = 30.dp)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
-            StepButton(true, { vm.train(t) }, Modifier.semantics { role = Role.Button; contentDescription = "Train a ${t.label}" })
+            StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train a ${t.label}" })
         }
     }
 }

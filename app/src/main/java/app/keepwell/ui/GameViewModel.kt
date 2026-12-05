@@ -23,6 +23,7 @@ import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Growth
 import app.keepwell.core.Nudges
+import app.keepwell.core.Onboarding
 import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Habit
@@ -33,7 +34,6 @@ import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
-import app.keepwell.core.Start
 import app.keepwell.core.Step
 import app.keepwell.core.Stock
 import app.keepwell.core.Target
@@ -116,7 +116,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     private fun update(after: GameState) {
         // Raiders gather if this is the first thing done after noon, so the state before the action is the one looked at.
         val seen = Nudges.observe(state, today, LocalTime.now()).nudge
-        val next = if (seen != state.nudge) after.copy(nudge = seen) else after
+        val next = Onboarding.advance(if (seen != state.nudge) after.copy(nudge = seen) else after)
         if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
         val newDay = next.activeDays.size > state.activeDays.size
         val yielded = Village.dailyYield(state)
@@ -438,7 +438,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             return
         }
         tick()
-        val next = Actions.build(state, p.kind, p.x, p.z, System.currentTimeMillis()) ?: run { fail("Something is in the way"); return }
+        val next = Actions.build(state, p.kind, p.x, p.z, System.currentTimeMillis())?.let(Onboarding::quick) ?: run { fail("Something is in the way"); return }
         update(next)
         placing = null
         Audio.play(Sfx.BuildPlace)
@@ -670,23 +670,49 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         message = "Jumped to ${Village.hearthTitle(age)}"
     }
 
-    override val debug: Boolean get() = BuildConfig.DEBUG
-
-    private fun firstRun(): GameState {
-        val start = Start.village()
-        if (!BuildConfig.DEBUG) return start
+    /** Adds three sample habits with some history and a task, so the screens have something to show. */
+    override fun debugSamples() {
         val t = today
         fun past(vararg back: Long) = back.map { t.minusDays(it) }.toSet()
-        return start.copy(
-            habits = listOf(
-                Habit("read", "Read", doneOn = past(1, 2, 3, 5), yields = Res.Lore),
-                Habit("run", "Run", Schedule.TimesPerWeek(3), doneOn = past(2), yields = Res.Food),
-                Habit("stretch", "Stretch", doneOn = past(1, 3), yields = Res.Timber),
+        update(
+            state.copy(
+                habits = state.habits + listOf(
+                    Habit("read", "Read", doneOn = past(1, 2, 3, 5), yields = Res.Lore),
+                    Habit("run", "Run", Schedule.TimesPerWeek(3), doneOn = past(2), yields = Res.Food),
+                    Habit("stretch", "Stretch", doneOn = past(1, 3), yields = Res.Timber),
+                ).filter { h -> state.habits.none { it.id == h.id } },
+                tasks = state.tasks + listOf(
+                    Task("tax", "Tax letter", listOf(Step("Open the envelope"), Step("Find last year's form"), Step("Fill in page 1"), Step("Post it"))),
+                ).filter { k -> state.tasks.none { it.id == k.id } },
+                activeDays = state.activeDays + past(1, 2, 3, 5),
             ),
-            tasks = listOf(
-                Task("tax", "Tax letter", listOf(Step("Open the envelope"), Step("Find last year's form"), Step("Fill in page 1"), Step("Post it"))),
-            ),
-            activeDays = past(1, 2, 3, 5),
         )
+        message = "Added sample habits and a task"
     }
+
+    /** Throws the village away and starts a new one at the tour's first step, as a fresh install does. */
+    override fun debugReplayTour() {
+        stopStart()
+        focusJob?.cancel()
+        Focus.stop(app)
+        fight = null
+        placing = null
+        selected = null
+        wallDraft = null
+        selectedWall = null
+        Reminders.sync(app, state.habits, emptyList())
+        state = Onboarding.start()
+        saves.trySend(state)
+    }
+
+    override val debug: Boolean get() = BuildConfig.DEBUG
+
+    // The first-run tour.
+
+    override fun tourNext() = update(Onboarding.next(state))
+
+    override fun tourEnd() = update(Onboarding.end(state))
+
+    /** Debug builds start the same as a release: the sample habits are a debug-menu entry. */
+    private fun firstRun(): GameState = Onboarding.start()
 }

@@ -34,6 +34,10 @@ import app.keepwell.core.Village
 import app.keepwell.core.Wall
 import app.keepwell.core.Battle
 import app.keepwell.ui.kit.KwTheme
+import app.keepwell.ui.kit.CoachTargets
+import app.keepwell.ui.kit.ProvideCoachTargets
+import app.keepwell.core.Onboarding
+import androidx.compose.runtime.remember
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -169,6 +173,10 @@ private class FakeGame(
     override val focusMinutes: Int get() = state.focus?.minutes ?: focusPlanned
     override fun startFocus() {}
     override fun leaveFocus() {}
+    override fun tourNext() {}
+    override fun tourEnd() {}
+    override fun debugSamples() {}
+    override fun debugReplayTour() {}
     override fun debugGrant() {}
     override fun debugAddDay() {}
     override fun debugJump(age: Int) {}
@@ -222,7 +230,71 @@ private fun held(): Fight {
     }
 }
 
+// The first-run tour, one state per step, made with the real rules from a new game.
+
+private val TourWalk = starterHabit("walk", Onboarding.STARTERS[1])
+private val TourHabit: GameState = Onboarding.next(Onboarding.start())
+private val TourKeep: GameState = Onboarding.advance(Actions.saveHabit(TourHabit, TourWalk))
+private val TourKept: GameState = Actions.checkHabit(TourKeep, "walk", Today, Morning)
+private val TourBuild: GameState = Onboarding.next(TourKept)
+private val TourSpot = Village.freeSpot(TourBuild, Onboarding.BUILD)!!
+private val TourSite: GameState = Onboarding.quick(Actions.build(TourBuild, Onboarding.BUILD, TourSpot.first, TourSpot.second, 0L)!!)
+    .let { it.copy(sites = it.sites.map { c -> c.copy(left = c.left / 3) }) }
+private val TourFight: GameState = Onboarding.advance(Actions.advance(TourSite, Onboarding.QUICK_MS))
+private val TourReady: GameState = Actions.train(Actions.train(TourFight, Troop.Warden)!!, Troop.Warden)!!
+private val TourWon: GameState = Onboarding.advance(Actions.settleRaid(TourReady, "den", Playthrough.attackWest(Den, TourReady.army, emptyMap(), seed = 7)))
+
+/** The village HUD with [sheet] and the tour's coach mark over it, pointers and all. */
+@Composable
+private fun Toured(vm: GameUi, overlays: Overlays = Overlays(), sheet: @Composable () -> Unit = {}) {
+    val targets = remember { CoachTargets() }
+    ProvideCoachTargets(targets) {
+        Village(vm, overlays) {
+            sheet()
+            TourLayer(vm, overlays, TourScreen.Village) {}
+        }
+    }
+}
+
 private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
+    "tour_welcome" to { OverScene { Mist(); VillageHud(FakeGame(Onboarding.start()), Overlays(), {}, {}); WelcomeScreen({}, {}) } },
+    "tour_habit" to {
+        val draft = Draft.HabitDraft(TourWalk, isNew = true)
+        Village(FakeGame(TourHabit), Overlays().apply { editing = draft }) {
+            EditorSheet(true, draft, { "new" }, {}, {}, {}, {}, tip = { HabitTip() })
+        }
+    },
+    "tour_keep" to { Toured(FakeGame(TourKeep)) },
+    "tour_keep_today" to {
+        val vm = FakeGame(TourKeep)
+        val o = Overlays().apply { today = true }
+        Toured(vm, o) { TodaySheet(vm, true, 0, {}, {}, {}, {}) }
+    },
+    "tour_kept" to { Toured(FakeGame(TourKept)) },
+    "tour_build" to {
+        val vm = FakeGame(TourBuild)
+        val o = Overlays().apply { building = true }
+        Toured(vm, o) { BuildSheet(vm, true) {} }
+    },
+    "tour_build_place" to { Toured(FakeGame(TourBuild).apply { placing = Placement(Onboarding.BUILD, TourSpot.first, TourSpot.second) }) },
+    "tour_build_wait" to { Toured(FakeGame(TourSite)) },
+    "tour_fight_village" to { Toured(FakeGame(TourFight)) },
+    "tour_fight_army" to {
+        val vm = FakeGame(TourFight)
+        val targets = remember { CoachTargets() }
+        ProvideCoachTargets(targets) {
+            Box(Modifier.fillMaxSize().background(Backdrop)) {
+                ArmyHud(vm) {}
+                TourLayer(vm, Overlays(), TourScreen.Army) {}
+            }
+        }
+    },
+    "tour_fight_battle" to {
+        val vm = FakeGame(TourReady)
+        val o = Overlays().apply { battle = true }
+        Toured(vm, o) { BattleSheet(vm, true, {}, {}, {}) }
+    },
+    "tour_farewell" to { Toured(FakeGame(TourWon)) },
     "village" to { Village() },
     "village_placing" to {
         val vm = FakeGame().apply { placing = Placement(Kind.Farm, 2, 12) }
