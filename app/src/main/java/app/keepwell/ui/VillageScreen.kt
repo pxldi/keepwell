@@ -1,73 +1,112 @@
 package app.keepwell.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
 import app.keepwell.core.Construction
-import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Growth
 import app.keepwell.core.Nudges
-import app.keepwell.core.IsoView
 import app.keepwell.core.Kind
+import app.keepwell.core.Offer
 import app.keepwell.core.Res
+import app.keepwell.core.Trader
+import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
-import app.keepwell.core.Trader
 import app.keepwell.core.describe
+import app.keepwell.ui.kit.Amount
+import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.ButtonTone
+import app.keepwell.ui.kit.CornerTile
+import app.keepwell.ui.kit.Corners
+import app.keepwell.ui.kit.FlameMedallion
+import app.keepwell.ui.kit.FramedPanel
+import app.keepwell.ui.kit.GhostButton
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwBrush
+import app.keepwell.ui.kit.KwButton
+import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.EventTray
+import app.keepwell.ui.kit.KwFill
+import app.keepwell.ui.kit.SealState
+import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.rowCard
+import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.KwIconImage
+import app.keepwell.ui.kit.LabeledProgressBar
+import app.keepwell.ui.kit.LevelCoin
+import app.keepwell.ui.kit.LockBadge
+import app.keepwell.ui.kit.ProfileBadge
+import app.keepwell.ui.kit.ResourceChip
+import app.keepwell.ui.kit.Ring
+import app.keepwell.ui.kit.RowText
+import app.keepwell.ui.kit.SectionLabel
+import app.keepwell.ui.kit.SheetFoot
+import app.keepwell.ui.kit.SheetTab
+import app.keepwell.ui.kit.SheetTabs
+import app.keepwell.ui.kit.TileTone
+import app.keepwell.ui.kit.kwFrame
+import app.keepwell.ui.kit.painter
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Which sheet is open. The sheets are drawn at the app's top level, over the nav bar. */
+/** Which sheet is open over the village. The sheets are drawn at the app's top level. */
 class Overlays {
     var editing by mutableStateOf<Draft?>(null)
     var building by mutableStateOf(false)
+    var today by mutableStateOf(false)
+    var todayTab by mutableIntStateOf(0)
+    var battle by mutableStateOf(false)
     var trading by mutableStateOf(false)
     var growth by mutableStateOf(false)
 }
 
 @Composable
-fun VillageScreen(vm: GameViewModel, insets: PaddingValues, overlays: Overlays) {
+fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -> Unit) {
     val s = vm.state
-    // The village sits in the open band between the header and the stakes, so the camera looks a
-    // little past the middle of the plot, towards the near corner. It pans as far as the fog.
+    // The village sits in the open band between the header and the bottom row, so the camera looks
+    // a little past the middle of the plot, towards the near corner. It pans as far as the fog.
     val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
@@ -90,97 +129,135 @@ fun VillageScreen(vm: GameViewModel, insets: PaddingValues, overlays: Overlays) 
                 },
             )
         }
-        Scrims()
-        Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
-            Header(vm)
-            Spacer(Modifier.weight(1f))
-            if (vm.wallDraft != null) WallBar(vm)
-            else if (vm.placing != null) PlacementBar(vm)
-            else {
-                if (vm.raiders) {
-                    Pill(
-                        "Raiders at the fog edge", GlyphKind.Shield, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
-                        sub = "${Nudges.scoutLine(s)} Optional. Up to ${Nudges.most(Village.hearth(s))} iron, more the more stands. Or let them leave at midnight.",
-                        onClick = vm::fightRaiders,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                vm.suggestion?.let { g ->
-                    val h = s.habits.first { it.id == g.habitId }
-                    Pill(
-                        "Ready for more: ${h.name}", GlyphKind.Up, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
-                        sub = "Three good weeks. Try a harder version?",
-                    ) { overlays.growth = true }
-                    Spacer(Modifier.height(8.dp))
-                }
-                if (Trader.here(s, vm.timeOfDay)) {
-                    val left = Trader.embersLeft(s, vm.today)
-                    Pill(
-                        "The trader's cart", GlyphKind.Ember, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
-                        sub = if (left > 0) "$left embers for sale" else "by the Hearth while your window is open",
-                    ) { overlays.trading = true }
-                    Spacer(Modifier.height(8.dp))
-                }
-                // The scout report, so the owner can place towers and pick troops for who is coming.
-                Text(
-                    app.keepwell.core.Campaign.scoutLine(app.keepwell.core.Campaign.waves(app.keepwell.core.Village.hearth(s))),
-                    style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp),
+        Mist()
+        VillageHud(vm, overlays, onArmy, onFocus)
+    }
+}
+
+/**
+ * The resources the village HUD shows. The Today sheet spends nothing, so it shows none. Embers show
+ * once there are some or a timed habit can bring them, so an owner without one never meets them.
+ */
+private fun hudKeys(vm: GameUi, o: Overlays): List<Res> {
+    val s = vm.state
+    val goal = s.buildings.firstOrNull { it.id == vm.selected }?.let { Goals.goalOf(it.kind) } != null
+    val embers = s.store.embers > 0 || s.habits.any { it.window != null }
+    return when {
+        o.today || o.editing != null -> emptyList()
+        o.trading -> listOf(Res.Food, Res.Work, Res.Embers)
+        goal -> listOf(Res.Embers)
+        o.battle -> listOf(Res.Food, Res.Timber, Res.Iron)
+        else -> listOf(Res.Food, Res.Timber, Res.Stone, Res.Lore, Res.Work) + if (embers) listOf(Res.Embers) else emptyList()
+    }
+}
+
+/** When the trader's cart leaves, or null when it is not here: a while after the last open window closes. */
+fun traderUntil(s: GameState, at: LocalTime): LocalTime? {
+    if (!Trader.here(s, at)) return null
+    val minute = at.hour * 60 + at.minute
+    return s.habits.mapNotNull { it.window }
+        .filter { minute in it.opens.hour * 60 + it.opens.minute..it.closes.hour * 60 + it.closes.minute + Trader.STAYS }
+        .maxOfOrNull { it.closes }?.plusMinutes(Trader.STAYS.toLong())
+}
+
+/**
+ * Everything drawn over the village: the profile and storage bars at the top; at the bottom the
+ * Battle and Build tiles with the start banner between them, or the placement bar while placing.
+ */
+@Composable
+fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -> Unit) {
+    val s = vm.state
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 12.dp)) {
+            Profile(vm, Modifier)
+            // Events stack under the profile as trays, each a tap away from what it offers. The
+            // storage bars sit beside them, so the copy stays short.
+            if (vm.raiders) {
+                Spacer(Modifier.height(10.dp))
+                EventTray(
+                    KwIcon.Battle, "Raiders", "Up to ${Nudges.most(Village.hearth(s))} iron",
+                    expanded = true, onToggle = vm::fightRaiders,
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Fight the raiders at the fog edge" },
                 )
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Build", GlyphKind.Hammer, Modifier.weight(1f), solid = false) { overlays.building = true }
-                    val paid = s.defendedOn == vm.today
-                    Pill(if (paid) "Defend again" else "Defend", GlyphKind.Shield, Modifier.weight(1f), solid = false, onClick = vm::defend)
+            }
+            vm.suggestion?.let { g ->
+                val h = s.habits.firstOrNull { it.id == g.habitId } ?: return@let
+                Spacer(Modifier.height(10.dp))
+                EventTray(
+                    KwIcon.Reward, "Ready for more", h.name.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it },
+                    expanded = true, onToggle = { overlays.growth = true },
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Open the harder version of ${h.name}" },
+                )
+            }
+            traderUntil(s, vm.timeOfDay)?.let { until ->
+                val left = Trader.embersLeft(s, vm.today)
+                Spacer(Modifier.height(10.dp))
+                // Always open: a tap goes to the trader, so the tray never hides what it says.
+                EventTray(
+                    KwIcon.Trader, "Trader",
+                    if (left > 0) "$left embers for sale" else "Until ${clockText(until)}",
+                    expanded = true, onToggle = { overlays.trading = true },
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Open the trader" },
+                )
+            }
+        }
+        StoreBars(s, hudKeys(vm, overlays), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp))
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            when {
+                vm.wallDraft != null -> WallBar(vm)
+                vm.placing != null -> PlacementBar(vm)
+                else -> {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val ready = Troop.entries.sumOf { Village.ready(s, it) }
+                        ResourceChip(KwIcon.Army, "Army $ready", Modifier.clickable(role = Role.Button, onClickLabel = "Open the army", onClick = onArmy))
+                        Spacer(Modifier.weight(1f))
+                        vm.focusSecondsLeft?.let { left ->
+                            ResourceChip(KwIcon.Focus, "%d:%02d".format(left / 60, left % 60), Modifier.clickable(role = Role.Button, onClickLabel = "Open the focus session", onClick = onFocus))
+                            Spacer(Modifier.weight(1f))
+                        }
+                        ResourceChip(KwIcon.Builder, "${Village.buildersFree(s)}/${Village.builders(s)}", Modifier.semantics { contentDescription = "${Village.buildersFree(s)} of ${Village.builders(s)} builders free" })
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 18.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        // The pip says today's defence still pays.
+                        CornerTile(
+                            "Battle", KwIcon.Battle, TileTone.Battle, { overlays.battle = true },
+                            Modifier.semantics { role = Role.Button },
+                            pipIcon = if (s.defendedOn != vm.today) KwIcon.Flame else null,
+                        )
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            TodayChip(vm) { overlays.todayTab = 0; overlays.today = true }
+                            Spacer(Modifier.height(10.dp))
+                            StartBanner(vm, onAddTask = { overlays.editing = newTaskDraft(vm) })
+                        }
+                        CornerTile("Build", KwIcon.Build, TileTone.Build, { overlays.building = true }, Modifier.semantics { role = Role.Button })
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
-                Stakes(vm, onEdit = { overlays.editing = it })
-                Spacer(Modifier.height(10.dp))
-                StartPill(vm, onAddTask = { overlays.editing = newTaskDraft(vm) })
-                Spacer(Modifier.height(12.dp))
             }
         }
     }
 }
 
-/** Shade over the top and bottom of a full-bleed scene, so text and glass stay readable on grass. */
-@Composable
-fun Scrims(top: androidx.compose.ui.unit.Dp = 200.dp, bottom: androidx.compose.ui.unit.Dp = 300.dp) {
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(top).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Glass.Deep.copy(alpha = 0.85f), Color.Transparent))))
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottom)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Glass.Deep.copy(alpha = 0.8f)))),
-        )
-    }
-}
-
+/** The Hearth's medallion and name. Debug builds hide shortcuts behind a long press on it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Header(vm: GameViewModel) {
-    val s = vm.state
-    val age = Village.hearth(s)
-    var tools by androidx.compose.runtime.remember { mutableStateOf(false) }
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
-        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.Bottom) {
-            Text(
-                Village.hearthTitle(age),
-                style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
-                // Debug builds hide shortcuts behind a long press on the title.
-                modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { if (vm.debug) tools = !tools }),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(dateLine(vm.today), style = MaterialTheme.typography.bodyMedium, color = Glass.Muted, modifier = Modifier.padding(bottom = 4.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        ResourceBar(s.store, embers = s.habits.any { it.window != null })
+private fun Profile(vm: GameUi, modifier: Modifier) {
+    val age = Village.hearth(vm.state)
+    var tools by remember { mutableStateOf(false) }
+    Column(modifier) {
+        ProfileBadge(
+            Village.hearthName(age), "Hearth $age · ${dateLine(vm.today)}", age,
+            Modifier.combinedClickable(onClick = {}, onLongClick = { if (vm.debug) tools = !tools }),
+        )
         if (tools) {
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((label, act) in listOf("+ all" to vm::debugGrant, "+ day" to vm::debugAddDay, "Hearth 2" to { vm.debugJump(2) }, "Hearth 3" to { vm.debugJump(3) })) {
-                    Box(
-                        Modifier.weight(1f).height(36.dp).pane(RoundedCornerShape(18.dp)).clickable(onClick = act),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, style = MaterialTheme.typography.labelMedium, color = Glass.Ink) }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((label, act) in listOf("+ all" to vm::debugGrant, "+ day" to vm::debugAddDay, "H2" to { vm.debugJump(2) }, "H3" to { vm.debugJump(3) })) {
+                    KwButton(label, act, tone = ButtonTone.Gold, size = ButtonSize.Small)
                 }
             }
         }
@@ -190,302 +267,367 @@ private fun Header(vm: GameViewModel) {
 fun dateLine(d: LocalDate) =
     "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}"
 
-/** A rounded action. [solid] is the screen's one primary action, in moss. */
+/**
+ * A kit button that can say no. The kit's button has no disabled state, so a button that cannot
+ * act wears the Off enamel and ignores the tap.
+ */
 @Composable
-fun Pill(text: String, glyph: GlyphKind?, modifier: Modifier = Modifier, solid: Boolean = true, enabled: Boolean = true, sub: String? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
-    Row(
-        // Faded as a whole, fill included, so a disabled action does not look ready.
-        modifier.heightIn(min = 52.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .then(if (solid) Modifier.clip(shape).background(Glass.Moss) else Modifier.pane(shape))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        val fg = if (solid) Glass.OnMoss else Glass.Ink
-        if (glyph != null) {
-            Glyph(glyph, if (solid) fg else Glass.Moss, size = 20.dp)
-            Spacer(Modifier.width(8.dp))
-        }
-        Column {
-            Text(text, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.75f), maxLines = 1)
-        }
-    }
+fun ActButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: ButtonTone = ButtonTone.Crimson,
+    enabled: Boolean = true,
+    size: ButtonSize = ButtonSize.Regular,
+    icon: KwIcon? = null,
+    costIcon: KwIcon? = null,
+    cost: String? = null,
+) {
+    KwButton(
+        text, { if (enabled) onClick() },
+        modifier.semantics { role = Role.Button; if (!enabled) contentDescription = "$text, not possible yet" },
+        tone = if (enabled) tone else ButtonTone.Off, size = size, icon = icon, costIcon = costIcon, cost = cost,
+    )
 }
 
 @Composable
-private fun PlacementBar(vm: GameViewModel) {
+private fun PlacementBar(vm: GameUi) {
     val p = vm.placing ?: return
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
-        Text(if (p.moving != null) "Move the ${p.kind.label.lowercase()}" else "Place the ${p.kind.label.lowercase()}", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-        Text(
+    FramedPanel(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()) {
+        RowText(if (p.moving != null) "Move the ${p.kind.label.lowercase()}" else "Place the ${p.kind.label.lowercase()}", null)
+        Note(
             if (vm.placeFits) "Tap the ground to move it. Drag to look around." else "Something is in the way. Tap a free spot.",
-            style = MaterialTheme.typography.bodyMedium, color = if (vm.placeFits) Glass.Muted else Glass.Cap,
+            color = if (vm.placeFits) KwColors.InkMuted else KwColors.Short,
         )
-        if (p.moving == null) {
-            Spacer(Modifier.height(8.dp))
-            CostLine(p.kind.levels[0].cost, vm.state.store)
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Cancel", null, Modifier.weight(1f), solid = false) { vm.placing = null }
-            Pill(if (p.moving != null) "Move here" else "Build here", GlyphKind.Check, Modifier.weight(1f), enabled = vm.placeFits, onClick = vm::confirmPlace)
+        if (p.moving == null) CostRow(p.kind.levels[0].cost, vm.state.store, Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KwButton("Cancel", { vm.placing = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
+            ActButton(if (p.moving != null) "Move here" else "Build here", vm::confirmPlace, Modifier.weight(1.3f), enabled = vm.placeFits)
         }
     }
 }
 
 @Composable
-private fun WallBar(vm: GameViewModel) {
+private fun WallBar(vm: GameUi) {
     val d = vm.wallDraft ?: return
     val s = vm.state
     val tiles = d.tiles
     val blocked = if (tiles.isEmpty()) null else Walls.blockedLine(s, tiles)
     val new = tiles.count { (x, z) -> Walls.at(s, x, z) == null }
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
-        Text("Lay a wall", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-        Text(
+    FramedPanel(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()) {
+        RowText("Lay a wall", null)
+        Note(
             when {
                 d.start == null -> "Tap where the wall starts."
                 blocked != null -> blocked
                 else -> "Tap where it ends. $new tiles, ${s.walls.size + new} of ${Walls.max(s)} allowed."
             },
-            style = MaterialTheme.typography.bodyMedium, color = if (blocked != null) Glass.Cap else Glass.Muted,
+            color = if (blocked != null) KwColors.Short else KwColors.InkMuted,
         )
-        if (new > 0) {
-            Spacer(Modifier.height(8.dp))
-            CostLine(Walls.cost(s, tiles), s.store)
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Done", null, Modifier.weight(1f), solid = false) { vm.wallDraft = null }
-            Pill("Build wall", GlyphKind.Check, Modifier.weight(1f), enabled = new > 0 && blocked == null, onClick = vm::confirmWalls)
+        if (new > 0) CostRow(Walls.cost(s, tiles), s.store, Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KwButton("Done", { vm.wallDraft = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
+            ActButton("Build wall", vm::confirmWalls, Modifier.weight(1.3f), enabled = new > 0 && blocked == null)
         }
     }
 }
 
-/** The card for a tile of wall: its level, upgrading it or its whole row, and taking it down. */
+// The build sheet.
+
+/** Everything that can be built, what each costs, and why some cannot be built yet. */
 @Composable
-fun ColumnScope.WallCard(vm: GameViewModel, x: Int, z: Int, onClose: () -> Unit) {
+fun BuildSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
     val s = vm.state
-    val w = Walls.at(s, x, z) ?: return
-    val spec = Walls.LEVELS[w.level - 1]
-    Text(spec.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-    Text("Level ${w.level} · ${spec.hp} hit points", style = MaterialTheme.typography.titleSmall, color = Glass.Moss)
-    Spacer(Modifier.height(6.dp))
-    Text("Raiders walk round a wall when the way round is short and break through when it is not.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
-    Spacer(Modifier.height(16.dp))
-    val row = Walls.row(s, x, z)
-    if (w.level < Walls.LEVELS.size) {
-        val next = Walls.LEVELS[w.level]
-        Text("Next: ${next.label.lowercase()}, ${next.hp} hit points", style = MaterialTheme.typography.titleSmall, color = Glass.Ink)
-        Spacer(Modifier.height(6.dp))
-        CostLine(next.cost, s.store)
-        Walls.blockedUpgrade(s, listOf(w))?.let {
-            Spacer(Modifier.height(6.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Label)
-        }
-        Spacer(Modifier.height(14.dp))
-        val ok = Walls.blockedUpgrade(s, listOf(w)) == null
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Upgrade", GlyphKind.Up, Modifier.weight(1f), enabled = ok && s.store.covers(next.cost)) { vm.upgradeWalls(listOf(w)) }
-            if (row.size > 1) {
-                val cost = Walls.upgradeCost(row)
-                Pill("Row of ${row.size}", GlyphKind.Up, Modifier.weight(1f), enabled = ok && s.store.covers(cost), sub = cost.describe()) { vm.upgradeWalls(row) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
+    var tab by remember { mutableIntStateOf(0) }
+    Sheet(
+        visible, onClose, "Build",
+        bottomBar = {
+            SheetTabs(
+                listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Buildings"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls")),
+                tab, { tab = it },
+            )
+        },
+        // The storage bars stay in view above the list, so the player sees what each build leaves.
+        maxHeight = 0.68f,
+    ) {
+        if (tab == 0) Buildings(vm, onClose) else WallsTab(vm, onClose)
     }
-    Pill("Take down", null, Modifier.fillMaxWidth(), solid = false, sub = "Nothing is paid back") { vm.removeWall(x, z); onClose() }
 }
 
-/** The list of everything that can be built, with what each costs and why it may not be possible yet. */
 @Composable
-fun BuildSheet(vm: GameViewModel, onClose: () -> Unit) {
+private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
     val s = vm.state
-    Text("Build", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-    Text("Work comes from focus sessions and finished steps. Everything else comes from habits, your buildings and war.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
-    Spacer(Modifier.height(6.dp))
-    Text(
+    Note(
         "${Village.buildersFree(s)} of ${Village.builders(s)} builders free. They work ${Village.FOCUS_BUILD_SPEED}× faster while you focus.",
-        style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
+        Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
     )
-    Spacer(Modifier.height(12.dp))
-    Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
-        WallRow(vm, onClose)
-        val kinds = Kind.entries.filter { it != Kind.Hall }.sortedBy { if (Village.blockedBuild(s, it) == null) 0 else 1 }
-        for (k in kinds) {
-            val blocked = Village.blockedBuild(s, k)
-            val cost = k.levels[0].cost
-            val affordable = s.store.covers(cost)
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Build ${k.label}") { onClose(); vm.beginBuild(k) }
-                    .padding(vertical = 12.dp, horizontal = 6.dp)
-                    .alpha(if (blocked == null) 1f else 0.55f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(k.label, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-                        Spacer(Modifier.width(8.dp))
-                        Text("${Village.count(s, k)} of ${Village.maxCount(s, k)}", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
-                    }
-                    Text(blocked ?: k.blurb, style = MaterialTheme.typography.bodySmall, color = if (blocked != null) Glass.Label else Glass.Muted)
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CostLine(cost, s.store)
-                        Spacer(Modifier.width(10.dp))
-                        Text(buildTime(k.levels[0].minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
-                    }
-                }
-                if (blocked == null && affordable) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(Glass.Moss), contentAlignment = Alignment.Center) {
-                        Glyph(GlyphKind.Plus, Glass.OnMoss, size = 18.dp)
-                    }
-                }
-            }
+    if (s.sites.isNotEmpty()) {
+        SectionLabel("At work")
+        for (c in s.sites) {
+            BuildRow(
+                c.kind, c.kind.label,
+                if (c.upgrade) "Level ${c.level - 1} → ${c.level} · done in ${shortTime(Actions.timeLeft(s, c, false))}" else "New · done in ${shortTime(Actions.timeLeft(s, c, false))}",
+                trailingTop = if (s.focus != null) "Focus ×${Village.FOCUS_BUILD_SPEED}" else shortTime(Actions.timeLeft(s, c, false)),
+                cost = null, progress = c.progress,
+                clickLabel = "Open the ${c.kind.label.lowercase()}",
+            ) { onClose(); vm.selected = c.id }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+    val kinds = Kind.entries.filter { it != Kind.Hall }
+    val (open, shut) = kinds.partition { Village.blockedBuild(s, it) == null }
+    if (open.isNotEmpty()) {
+        SectionLabel("Ready to build")
+        for (k in open) {
+            BuildRow(
+                k, k.label, if (Village.count(s, k) == 0) k.blurb else "${Village.count(s, k)} of ${Village.maxCount(s, k)} built",
+                trailingTop = buildTime(k.levels[0].minutes), cost = k.levels[0].cost, store = s.store,
+                clickLabel = "Build ${k.label}",
+            ) { onClose(); vm.beginBuild(k) }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+    if (shut.isNotEmpty()) {
+        SectionLabel("Not yet")
+        for (k in shut) {
+            BuildRow(
+                k, k.label, Village.blockedBuild(s, k) ?: k.blurb,
+                trailingTop = buildTime(k.levels[0].minutes), cost = k.levels[0].cost, store = s.store, locked = true,
+                clickLabel = "Build ${k.label}",
+            ) { onClose(); vm.beginBuild(k) }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+    Note(
+        "Work comes from focus sessions and finished steps. Everything else comes from habits, your buildings and war.",
+        Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
+    )
+}
+
+/**
+ * A building in the build list. The kit's BuildingCard shows a single cost, and most buildings
+ * cost two or three things, so this row lays out the same parts with a full cost.
+ */
+@Composable
+private fun BuildRow(
+    kind: Kind,
+    name: String,
+    detail: String,
+    trailingTop: String,
+    cost: app.keepwell.core.Stock?,
+    store: app.keepwell.core.Stock? = null,
+    progress: Float? = null,
+    locked: Boolean = false,
+    clickLabel: String,
+    onClick: () -> Unit,
+) {
+    TapRow(
+        onClick, clickLabel = clickLabel, faded = locked,
+        modifier = if (progress != null) Modifier.drawBehind {
+            drawRoundRect(Color(0x59A7D65A), size = size.copy(width = size.width * progress.coerceIn(0f, 1f)), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+        } else Modifier,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Thumb(kind, Modifier.alpha(if (locked) 0.6f else 1f))
+            if (locked) LockBadge(null, size = 26.dp)
+        }
+        // A cost of three or more parts does not fit beside the name, so it goes under it.
+        val wide = cost?.takeIf { it.parts.size > 2 }
+        Column(Modifier.weight(1f)) {
+            RowText(name, detail)
+            wide?.let { CostRow(it, store, Modifier.padding(top = 4.dp), iconSize = 15.dp) }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            BasicText(trailingTop, style = Kw.type.number.copy(color = KwColors.InkMuted))
+            if (wide == null && cost != null) CostRow(cost, store, iconSize = 15.dp)
         }
     }
 }
 
-/** The wall entry of the build list: walls need no builders and go up at once. */
+/** A building's thumbnail: its stand-in icon in the kit's brass frame. */
 @Composable
-private fun WallRow(vm: GameViewModel, onClose: () -> Unit) {
+fun Thumb(kind: Kind, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 52.dp) {
+    Box(
+        modifier.size(size).kwFrame(Corners(10.dp), KwBrush.vertical(KwColors.SelectedHi, KwColors.Brass), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid))).clip(Corners(10.dp).shape),
+        contentAlignment = Alignment.Center,
+    ) { Image(kind.icon.painter(), null, Modifier.size(size * 0.8f), contentScale = ContentScale.Fit) }
+}
+
+@Composable
+private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
     val s = vm.state
     val full = s.walls.size >= Walls.max(s)
-    val cost = Walls.LEVELS[0].cost
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .clickable(role = Role.Button, onClickLabel = "Lay wall") { onClose(); vm.beginWalls() }
-            .padding(vertical = 12.dp, horizontal = 6.dp)
-            .alpha(if (full) 0.55f else 1f),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Wall", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-                Spacer(Modifier.width(8.dp))
-                Text("${s.walls.size} of ${Walls.max(s)}", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
-            }
-            Text(
-                if (full) "More at the next Hearth level" else "Lay a line of wall, a tile at a time. No builders needed.",
-                style = MaterialTheme.typography.bodySmall, color = if (full) Glass.Label else Glass.Muted,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CostLine(cost, s.store)
-                Spacer(Modifier.width(6.dp))
-                Text("a tile", style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
-            }
+    SectionLabel("Walls")
+    TapRow({ onClose(); vm.beginWalls() }, clickLabel = "Lay wall", faded = full) {
+        Medal(KwIcon.Defend)
+        RowText("Wall", if (full) "More at the next Hearth level" else "Lay a line of wall, a tile at a time. No builders needed.", Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            BasicText("a tile", style = Kw.type.number.copy(color = KwColors.InkMuted))
+            CostRow(Walls.LEVELS[0].cost, s.store, iconSize = 15.dp)
         }
-        if (!full && s.store.covers(cost)) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(Glass.Moss), contentAlignment = Alignment.Center) {
-                Glyph(GlyphKind.Plus, Glass.OnMoss, size = 18.dp)
-            }
-        }
+    }
+    Note(
+        "${s.walls.size} of ${Walls.max(s)} tiles laid. Tap a wall in the village to raise or take it down.",
+        Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
+    )
+}
+
+// The building, site and wall sheets.
+
+/** The sheet for whatever is selected in the village: a building or a site still going up. */
+@Composable
+fun SelectionSheet(vm: GameUi, id: Int?, visible: Boolean, onClose: () -> Unit, onFocus: () -> Unit, onTrader: () -> Unit = {}) {
+    val b = vm.state.buildings.firstOrNull { it.id == id }
+    val c = vm.state.sites.firstOrNull { it.id == id && !it.upgrade }
+    val goal = b?.let { Goals.goalOf(it.kind) }
+    when {
+        b != null && goal != null -> GoalSheet(vm, b, goal, visible, onClose, onTrader)
+        b != null -> BuildingSheet(vm, b, visible, onClose)
+        c != null -> SiteSheet(vm, c, visible, onClose, onFocus)
+        else -> Sheet(visible, onClose, "") {}
     }
 }
 
-/** The card for one building: what it does now, what the next level costs, and moving it. */
+/** One building: what it does now, what the next level costs, and moving it. */
 @Composable
-fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit) {
+private fun BuildingSheet(vm: GameUi, b: Building, visible: Boolean, onClose: () -> Unit) {
     val s = vm.state
-    Text(b.kind.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-    Text(
-        if (b.kind == Kind.Hall) "Level ${b.level} · ${Village.hearthName(b.level)}" else "Level ${b.level}",
-        style = MaterialTheme.typography.titleSmall, color = Glass.Moss,
-    )
-    Spacer(Modifier.height(6.dp))
-    Text(b.kind.blurb, style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
-    effect(s, b)?.let {
-        Spacer(Modifier.height(10.dp))
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink)
-    }
-    Spacer(Modifier.height(16.dp))
     val site = s.sites.firstOrNull { it.upgrade && it.id == b.id }
     val blocked = Village.blockedUpgrade(s, b)
-    if (site != null) {
-        Text(
-            if (b.kind == Kind.Hall) "Building level ${site.level} · ${Village.hearthName(site.level)}" else "Building level ${site.level}",
-            style = MaterialTheme.typography.titleSmall, color = Glass.Ink,
-        )
-        Spacer(Modifier.height(8.dp))
-        Progress(vm, site)
-        Spacer(Modifier.height(14.dp))
-    } else if (b.level < b.kind.levels.size) {
-        val next = b.kind.levels[b.level]
-        Text(
-            if (b.kind == Kind.Hall) "Level ${b.level + 1} · ${Village.hearthName(b.level + 1)}" else "Level ${b.level + 1}",
-            style = MaterialTheme.typography.titleSmall, color = Glass.Ink,
-        )
-        nextEffect(b)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Muted) }
-        Spacer(Modifier.height(6.dp))
-        val goal = Goals.goalOf(b.kind)
-        // A goal building without a timed habit levels by days kept, so it has no price to show.
-        if (goal == null || Goals.timed(s, goal)) Row(verticalAlignment = Alignment.CenterVertically) {
-            CostLine(next.cost, s.store)
-            Spacer(Modifier.width(10.dp))
-            Text(buildTime(next.minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
-        }
-        if (blocked != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(blocked, style = MaterialTheme.typography.bodySmall, color = Glass.Label)
-        }
-        Spacer(Modifier.height(14.dp))
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(b.id) }
-        if (b.level < b.kind.levels.size && site == null && Goals.goalOf(b.kind)?.let { Goals.timed(s, it) } != false) {
-            val ok = blocked == null && s.store.covers(b.kind.levels[b.level].cost)
-            Pill("Upgrade", GlyphKind.Up, Modifier.weight(1f), enabled = ok) { vm.upgrade(b.id); onClose() }
+    val canRise = b.level < b.kind.levels.size && site == null
+    Sheet(
+        visible, onClose, b.kind.label,
+        bottomBar = {
+            SheetFoot {
+                KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                if (canRise) {
+                    val ok = blocked == null && s.store.covers(b.kind.levels[b.level].cost)
+                    ActButton("Upgrade", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = ok)
+                }
+            }
+        },
+    ) {
+        Hero(b.kind, b.level, if (b.kind == Kind.Hall) "Level ${b.level} · ${Village.hearthName(b.level)}" else "Level ${b.level}", b.kind.blurb)
+        effect(s, b)?.let { Note(it, Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), color = KwColors.InkSoft) }
+        if (site != null) {
+            SectionLabel(if (b.kind == Kind.Hall) "Building level ${site.level} · ${Village.hearthName(site.level)}" else "Building level ${site.level}")
+            Progress(vm, site)
+        } else if (b.level < b.kind.levels.size) {
+            val next = b.kind.levels[b.level]
+            SectionLabel(if (b.kind == Kind.Hall) "Level ${b.level + 1} · ${Village.hearthName(b.level + 1)}" else "Level ${b.level + 1}")
+            TapRow(null) {
+                RowText(nextEffect(b) ?: "A stronger ${b.kind.label.lowercase()}", buildTime(next.minutes), Modifier.weight(1f))
+                CostRow(next.cost, s.store)
+            }
+            if (blocked != null) Warning(blocked, Modifier.padding(top = 6.dp, start = 4.dp))
         }
     }
 }
 
-/** The card for a building that is not finished yet. */
+/** A building that is not finished yet. */
 @Composable
-fun ColumnScope.SiteCard(vm: GameViewModel, c: Construction, onFocus: () -> Unit) {
-    Text(c.kind.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-    Text("Being built", style = MaterialTheme.typography.titleSmall, color = Glass.Moss)
-    Spacer(Modifier.height(6.dp))
-    Text(c.kind.blurb, style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
-    Spacer(Modifier.height(14.dp))
-    Progress(vm, c)
-    Spacer(Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(c.id) }
-        if (vm.state.focus == null) Pill("Focus", GlyphKind.Focus, Modifier.weight(1f), onClick = onFocus)
+private fun SiteSheet(vm: GameUi, c: Construction, visible: Boolean, onClose: () -> Unit, onFocus: () -> Unit) {
+    Sheet(
+        visible, onClose, c.kind.label,
+        bottomBar = {
+            SheetFoot {
+                KwButton("Move", { vm.beginMove(c.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                if (vm.state.focus == null) KwButton("Focus", onFocus, Modifier.weight(1.3f), tone = ButtonTone.Ember, icon = KwIcon.Focus)
+            }
+        },
+    ) {
+        Hero(c.kind, null, "Being built", c.kind.blurb)
+        SectionLabel("At work")
+        Progress(vm, c)
     }
 }
 
-/** A wide bar and the time left, now and if the owner focuses. */
+/** The big icon in its medal, the level coin, a title and a line, at the top of a sheet. */
 @Composable
-private fun Progress(vm: GameViewModel, c: Construction) {
+private fun Hero(kind: Kind, level: Int?, title: String, detail: String) {
+    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(76.dp)) {
+            Box(
+                Modifier.size(72.dp).kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(3.dp, KwColors.Bronze), Ring(4.5.dp, KwColors.Outline))),
+                contentAlignment = Alignment.Center,
+            ) { KwIconImage(kind.icon, 50.dp) }
+            if (level != null) LevelCoin(level, Modifier.align(Alignment.BottomEnd), size = 28.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            BasicText(title, style = Kw.type.titleLarge.copy(color = KwColors.Ink))
+            Note(detail, Modifier.padding(top = 4.dp), color = KwColors.InkMuted)
+        }
+    }
+}
+
+/** A wide bar with the time left, now and if the owner focuses. */
+@Composable
+private fun Progress(vm: GameUi, c: Construction) {
     val focusing = vm.state.focus != null
-    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.4f))) {
-        Box(Modifier.fillMaxWidth(c.progress).height(8.dp).background(Glass.Moss))
+    LabeledProgressBar(c.progress, "${shortTime(Actions.timeLeft(vm.state, c, false))} left", fill = KwFill.Work)
+    Note(
+        if (focusing) "${shortTime(Actions.timeLeft(vm.state, c, true))} left while your session runs."
+        else "${shortTime(Actions.timeLeft(vm.state, c, false))} left, or ${shortTime(Actions.timeLeft(vm.state, c, true))} if you focus the whole time. Builders work ${Village.FOCUS_BUILD_SPEED}× faster during a focus session.",
+        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), small = true,
+    )
+}
+
+/** The sheet for a tile of wall: its level, upgrading it or its whole row, and taking it down. */
+@Composable
+fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> Unit) {
+    val s = vm.state
+    val (x, z) = at ?: (0 to 0)
+    val w = if (at == null) null else Walls.at(s, x, z)
+    if (w == null) { Sheet(visible, onClose, "") {}; return }
+    val spec = Walls.LEVELS[w.level - 1]
+    val row = Walls.row(s, x, z)
+    val next = Walls.LEVELS.getOrNull(w.level)
+    val ok = next != null && Walls.blockedUpgrade(s, listOf(w)) == null
+    Sheet(
+        visible, onClose, spec.label,
+        bottomBar = {
+            SheetFoot {
+                GhostButton("Take down", { vm.removeWall(x, z); onClose() }, Modifier.semantics { role = Role.Button })
+                if (next != null) ActButton("Upgrade", { vm.upgradeWalls(listOf(w)) }, Modifier.weight(1f), enabled = ok && s.store.covers(next.cost))
+            }
+        },
+    ) {
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Medal(KwIcon.Defend, 56.dp)
+            RowText("Level ${w.level} · ${spec.hp} hit points", "Raiders walk round a wall when the way round is short and break through when it is not.", Modifier.weight(1f))
+        }
+        if (next != null) {
+            SectionLabel("Next: ${next.label.lowercase()}")
+            TapRow(null) {
+                RowText("This tile", "${next.hp} hit points", Modifier.weight(1f))
+                CostRow(next.cost, s.store)
+            }
+            if (row.size > 1) {
+                Spacer(Modifier.height(6.dp))
+                TapRow(null) {
+                    Column(Modifier.weight(1f)) {
+                        RowText("The row of ${row.size}", "${next.hp} hit points each")
+                        CostRow(Walls.upgradeCost(row), s.store, Modifier.padding(top = 4.dp))
+                    }
+                    ActButton(
+                        "Upgrade ${row.size}", { vm.upgradeWalls(row) }, tone = ButtonTone.Gold, size = ButtonSize.Small,
+                        enabled = ok && s.store.covers(Walls.upgradeCost(row)),
+                    )
+                }
+            }
+            Walls.blockedUpgrade(s, listOf(w))?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
+        }
+        Note("Taking a wall down pays nothing back.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
     }
-    Spacer(Modifier.height(8.dp))
-    Text(
-        if (focusing) "${shortTime(Actions.timeLeft(vm.state, c, true))} left while your session runs"
-        else "${shortTime(Actions.timeLeft(vm.state, c, false))} left, or ${shortTime(Actions.timeLeft(vm.state, c, true))} if you focus the whole time",
-        style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
-    )
-    Text(
-        "Builders work ${Village.FOCUS_BUILD_SPEED}× faster during a focus session.",
-        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
-    )
 }
 
 /** "Builds in 45 min". */
-private fun buildTime(minutes: Int) = if (minutes <= 0) "Ready at once" else "Builds in ${shortTime(minutes * 60_000L)}"
+private fun buildTime(minutes: Int) = if (minutes <= 0) "At once" else shortTime(minutes * 60_000L)
 
 private fun effect(s: GameState, b: Building): String? {
     val l = b.spec
-    goalEffect(s, b)?.let { return it }
     return when {
         !l.yields.isEmpty -> "Brings ${l.yields.describe()} on every day you show up."
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
@@ -496,23 +638,6 @@ private fun effect(s: GameState, b: Building): String? {
         b.kind == Kind.Barracks -> if (b.level >= 2) "Wakes clay brutes, wicker archers and moss colossi." else "Wakes clay brutes and wicker archers."
         else -> null
     }
-}
-
-/** What a goal building does now and how it grows. */
-private fun goalEffect(s: GameState, b: Building): String? {
-    val g = Goals.goalOf(b.kind) ?: return null
-    val now = when (g) {
-        Goal.Sleep -> "Builders work ${Goals.BELL_SPEED[b.level - 1]}× as fast for an hour after it rings."
-        Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[b.level - 1] - 1f)} more health."
-        Goal.Study -> "Copies ${b.spec.yields.lore} lore on every day you show up."
-        Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[b.level - 1])}."
-    }
-    val grows = when {
-        g !in Goals.live(s) -> "No habit has this goal now, so it stays as it is."
-        Goals.timed(s, g) -> "A timed habit serves it, so it grows with embers from the trader."
-        else -> "${Goals.days(s, g)} days kept."
-    }
-    return "$now $grows"
 }
 
 private fun percent(f: Float) = "${(f * 100 + 0.5f).toInt()}%"
@@ -529,81 +654,227 @@ private fun nextEffect(b: Building): String? {
     }
 }
 
-/** The trader's cart: embers for an owner who kept a timed habit in its window, and one offer a day. */
+/**
+ * A goal building: what it does, the last seven days of its goal, and how it reaches the next level.
+ * Without a timed habit it levels by days kept; with one it is raised with embers from the trader.
+ */
 @Composable
-fun TraderSheet(vm: GameViewModel) {
+private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClose: () -> Unit, onTrader: () -> Unit) {
     val s = vm.state
-    val day = vm.today
-    val at = vm.timeOfDay
-    Text("The trader's cart", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-    Text(
-        "He comes while a timed habit's window is open and sells what no one else has.",
-        style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
-    )
-    Spacer(Modifier.height(16.dp))
-    val left = Trader.embersLeft(s, day)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Glyph(GlyphKind.Ember, Res.Embers.colour, size = 22.dp)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Embers", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-            Text(
-                Trader.blockedEmbers(s, day, at) ?: "$left left today. Embers raise goal buildings.",
-                style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    val timed = Goals.timed(s, g)
+    val top = b.level >= Goals.cap(s, g)
+    val next = b.kind.levels.getOrNull(b.level)
+    val raise = timed && next != null && !top
+    val trader = Trader.here(s, vm.timeOfDay)
+    // Three buttons do not fit the foot with a price on one, so Move then goes to the end of the sheet.
+    val moveInFoot = !(raise && trader)
+    Sheet(
+        visible, onClose, b.kind.label,
+        bottomBar = {
+            SheetFoot {
+                if (moveInFoot) KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                if (raise) {
+                    val ok = Village.blockedUpgrade(s, b) == null && s.store.covers(next.cost)
+                    ActButton("Raise", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = ok, costIcon = KwIcon.Embers, cost = "${next.cost.embers}")
+                }
+                if (trader) KwButton("Trader", { onClose(); onTrader() }, Modifier.weight(1f), tone = ButtonTone.Gold, icon = KwIcon.Trader)
+            }
+        },
+    ) {
+        Hero(b.kind, b.level, g.label, goalNow(g, b.level))
+        val habits = s.habits.filter { it.goal == g }
+        val week = (6 downTo 0).map { vm.today.minusDays(it.toLong()) }
+        val kept = week.count { d -> habits.any { d in it.doneOn } }
+        val timedHabit = habits.firstOrNull { it.window != null }
+        SectionLabel((timedHabit?.let { "${it.name} · " } ?: "") + "$kept of the last 7")
+        Row(Modifier.fillMaxWidth().rowCard().padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (d in week) {
+                val state = when {
+                    habits.any { d in it.doneOn } -> SealState.Kept
+                    d != vm.today -> SealState.Missed
+                    habits.any { h -> h.window?.contains(vm.timeOfDay) == true } -> SealState.Now
+                    else -> SealState.Open
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BasicText(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = Kw.type.section.copy(color = KwColors.InkMuted))
+                    WaxSeal(state, size = 30.dp)
+                }
+            }
+        }
+        if (next != null && !top) {
+            SectionLabel("Level ${b.level + 1}")
+            TapRow(null) {
+                Column(Modifier.weight(1f)) {
+                    if (timed) {
+                        val need = next.cost.embers
+                        LabeledProgressBar((s.store.embers.toFloat() / need).coerceIn(0f, 1f), "${minOf(s.store.embers, need)} of $need")
+                    } else {
+                        val need = Goals.DAYS[b.level]
+                        LabeledProgressBar((Goals.days(s, g).toFloat() / need).coerceIn(0f, 1f), "${minOf(Goals.days(s, g), need)} of $need days", fill = KwFill.Work)
+                    }
+                    Note(goalNext(g, b), Modifier.padding(top = 6.dp), small = true)
+                }
+                KwIconImage(if (timed) KwIcon.Embers else KwIcon.Day, 34.dp)
+            }
+            Note(
+                when {
+                    g !in Goals.live(s) -> "No habit has this goal now, so it stays as it is."
+                    timed -> "A timed habit serves it, so it is raised with embers from the trader."
+                    else -> "It levels by itself with the days its goal is kept. A timed habit would raise it with embers instead."
+                },
+                Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
             )
+        } else if (next != null) {
+            // Below the last level but at the cap: a harder version of its habit lifts the cap.
+            SectionLabel("Level ${b.level + 1}")
+            TapRow(null) {
+                KwIconImage(KwIcon.Lock, 34.dp)
+                RowText("Capped at level ${b.level}", Village.blockedUpgrade(s, b), Modifier.weight(1f))
+            }
         }
-    }
-    // One row per price, so the owner pays in food or in work.
-    for (price in Trader.EMBER_PRICES) {
-        Spacer(Modifier.height(10.dp))
-        val can = Trader.blockedEmbers(s, day, at, price) == null
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CostLine(price, s.store)
-            Pill("Buy 1", GlyphKind.Plus, Modifier.weight(1f), solid = false, enabled = can) { vm.buyEmbers(1, price) }
-            Pill("Buy all", GlyphKind.Plus, Modifier.weight(1f), enabled = can && left > 1) { vm.buyEmbers(left, price) }
+        val hearth = Village.hearth(s) + 1
+        if (g in Goals.live(s) && hearth <= Kind.Hall.levels.size) {
+            val need = Goals.FOR_HEARTH.getOrElse(hearth - 1) { 3 }
+            if (need > 0) {
+                Spacer(Modifier.height(10.dp))
+                TapRow(null) {
+                    KwIconImage(KwIcon.Flame, 34.dp)
+                    RowText(
+                        "Hearth $hearth needs level $need",
+                        if (b.level >= need) "Met. Every goal building has to keep up." else "Not yet. Every goal building has to keep up.",
+                        Modifier.weight(1f),
+                    )
+                    WaxSeal(if (b.level >= need) SealState.Kept else SealState.Open, size = 30.dp)
+                }
+            }
         }
-    }
-    Spacer(Modifier.height(20.dp))
-    val o = Trader.offer(day)
-    val blocked = Trader.blockedOffer(s, day, at)
-    Text("Today only", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
-    Spacer(Modifier.height(6.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(o.label, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-            Text(blocked ?: o.blurb, style = MaterialTheme.typography.bodySmall, color = if (blocked != null) Glass.Label else Glass.Muted)
-            Spacer(Modifier.height(4.dp))
-            CostLine(o.cost, s.store)
+        if (!moveInFoot) {
+            Spacer(Modifier.height(10.dp))
+            TapRow({ vm.beginMove(b.id) }, clickLabel = "Move the ${b.kind.label.lowercase()}") {
+                KwIconImage(KwIcon.Build, 30.dp)
+                RowText("Move the ${b.kind.label.lowercase()}", "Pick it up and set it down elsewhere", Modifier.weight(1f))
+            }
         }
-        Pill("Buy", GlyphKind.Check, solid = false, enabled = blocked == null, onClick = vm::buyOffer)
     }
 }
 
+/** What a goal building does at [level]. */
+private fun goalNow(g: Goal, level: Int): String = when (g) {
+    Goal.Sleep -> "Rings when you keep the habit. Builders work ${times(Goals.BELL_SPEED[level - 1])} as fast for an hour after."
+    Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[level - 1] - 1f)} more health."
+    Goal.Study -> "Copies ${Kind.Scriptorium.levels[level - 1].yields.lore} lore on every day you show up."
+    Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[level - 1])}."
+}
+
+/** What the next level of a goal building brings. */
+private fun goalNext(g: Goal, b: Building): String = when (g) {
+    Goal.Sleep -> "The bell speeds builders ${times(Goals.BELL_SPEED[b.level])} after it rings."
+    Goal.Exercise -> "Troops get ${percent(Goals.TOUGHNESS[b.level] - 1f)} more health."
+    Goal.Study -> "It copies ${b.kind.levels[b.level].yields.lore} lore a day."
+    Goal.Other -> "Yields grow by ${percent(Goals.BOOST[b.level])}."
+}
+
+/** "2×" or "2.5×". */
+private fun times(f: Float) = (if (f % 1f == 0f) "${f.toInt()}" else "$f") + "×"
+
+/** The trader's cart: embers for an owner who kept a timed habit in its window, and one offer a day. */
+@Composable
+fun TraderSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
+    val s = vm.state
+    val day = vm.today
+    val at = vm.timeOfDay
+    Sheet(visible, onClose, "The trader") {
+        TapRow(null, Modifier.padding(top = 12.dp)) {
+            KwIconImage(KwIcon.Trader, 56.dp)
+            RowText(
+                traderUntil(s, at)?.let { "Here until ${clockText(it)}" } ?: "Gone for today",
+                "The cart comes while a timed habit's window is open.", Modifier.weight(1f), large = true,
+            )
+        }
+        val left = Trader.embersLeft(s, day)
+        SectionLabel("Embers · $left left today")
+        Trader.blockedEmbers(s, day, at)?.takeIf { left == 0 || !Trader.here(s, at) }?.let { Warning(it, Modifier.padding(start = 4.dp, bottom = 6.dp)) }
+        // One card per price, so the owner pays in food or in work.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (price in Trader.EMBER_PRICES) {
+                val can = Trader.blockedEmbers(s, day, at, price) == null
+                val (r, n) = price.parts.first()
+                Column(
+                    Modifier.weight(1f).rowCard().padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KwIconImage(KwIcon.Embers, 44.dp)
+                    BasicText("Pay in ${r.label}", style = Kw.type.title.copy(color = KwColors.Ink))
+                    ActButton("Buy 1", { vm.buyEmbers(1, price) }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = can, costIcon = r.icon, cost = "$n")
+                    // As many as are left and the store covers, so the price shown is the price paid.
+                    val most = minOf(left, s.store[r] / n)
+                    if (most > 1) ActButton("Buy $most", { vm.buyEmbers(most, price) }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = can, costIcon = r.icon, cost = "${n * most}")
+                }
+            }
+        }
+        SectionLabel("Today only")
+        val o = Trader.offer(day)
+        val blocked = Trader.blockedOffer(s, day, at)
+        TapRow(null) {
+            Medal(o.icon)
+            Column(Modifier.weight(1f)) {
+                RowText(o.label, o.blurb)
+                CostRow(o.cost, s.store, Modifier.padding(top = 4.dp), iconSize = 15.dp)
+            }
+            ActButton("Buy", vm::buyOffer, tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = blocked == null)
+        }
+        blocked?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
+        Row(Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KwIconImage(KwIcon.Info, 22.dp)
+            Note("Only the trader has embers. They raise goal buildings like the bell tower.", small = true)
+        }
+    }
+}
+
+private val Offer.icon: KwIcon
+    get() = when (this) {
+        Offer.Brute -> KwIcon.Army
+        Offer.BuildersHour -> KwIcon.Builder
+        Offer.Iron -> KwIcon.Iron
+        Offer.Books -> KwIcon.Lore
+    }
+
 /** The harder version the game suggests: yes pays embers and lets the goal building grow; no costs nothing. */
 @Composable
-fun GrowthSheet(vm: GameViewModel, onEdit: (Draft) -> Unit, onClose: () -> Unit) {
-    val g = vm.suggestion ?: return
-    val h = vm.state.habits.firstOrNull { it.id == g.habitId } ?: return
-    Text("Ready for more?", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-    Text(
-        "You kept ${h.name} for three good weeks. A harder version keeps it worth doing.",
-        style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
-    )
-    Spacer(Modifier.height(16.dp))
-    Text(g.text, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-    val goal = h.goal
-    Text(
-        "+${Growth.EMBERS} embers" + if (goal != null) ", and the ${goal.kind.label.lowercase()} can grow a level higher." else ".",
-        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
-    )
-    Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("Not now", null, Modifier.weight(1f), solid = false) { vm.declineGrowth(); onClose() }
-        Pill(if (g.next != null) "Yes" else "Write it", GlyphKind.Up, Modifier.weight(1f)) {
-            onClose()
-            val next = g.next
-            if (next != null) vm.acceptGrowth(next)
-            else { vm.growing = h.id; onEdit(Draft.HabitDraft(h, isNew = false)) }
+fun GrowthSheet(vm: GameUi, visible: Boolean, onEdit: (Draft) -> Unit, onClose: () -> Unit) {
+    val g = vm.suggestion
+    val h = g?.let { vm.state.habits.firstOrNull { it.id == g.habitId } }
+    Sheet(
+        visible, onClose, "Ready for more?",
+        bottomBar = {
+            if (g != null && h != null) SheetFoot {
+                KwButton("Not now", { vm.declineGrowth(); onClose() }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                KwButton(
+                    if (g.next != null) "Yes" else "Write it",
+                    {
+                        onClose()
+                        val next = g.next
+                        if (next != null) vm.acceptGrowth(next)
+                        else { vm.growing = h.id; onEdit(Draft.HabitDraft(h, isNew = false)) }
+                    },
+                    Modifier.weight(1.3f),
+                )
+            }
+        },
+    ) {
+        if (g == null || h == null) return@Sheet
+        Note("You kept ${h.name} for three good weeks. A harder version keeps it worth doing.", Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
+        SectionLabel("The harder version")
+        TapRow(null) {
+            Medal(h.yields.icon)
+            RowText(g.text, h.name, Modifier.weight(1f))
+            Amount(KwIcon.Embers, "+${Growth.EMBERS}")
         }
+        val goal = h.goal
+        if (goal != null) Note(
+            "The ${goal.kind.label.lowercase()} can grow a level higher.",
+            Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
+        )
+        Note("Saying no costs nothing. The next suggestion comes in three weeks either way.", Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true)
     }
 }

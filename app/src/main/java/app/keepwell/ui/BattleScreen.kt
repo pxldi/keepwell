@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,10 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Battle
+import app.keepwell.core.Campaign
 import app.keepwell.core.BattleEvent
 import app.keepwell.core.Fighter
 import app.keepwell.core.Models
@@ -63,6 +59,24 @@ import app.keepwell.stage.Fog
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Shadow
+import app.keepwell.ui.kit.Amount
+import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.ButtonTone
+import app.keepwell.ui.kit.FramedPanel
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwButton
+import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.KwIconImage
+import app.keepwell.ui.kit.PanelStyle
+import app.keepwell.ui.kit.RowText
+import app.keepwell.ui.kit.SectionLabel
+import app.keepwell.ui.kit.StarRating
+import app.keepwell.ui.kit.rowCard
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -76,9 +90,10 @@ private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
 /**
  * A battle, full screen. In an attack the owner picks a troop and taps the grass to send it in;
  * the fight plays itself. In a defence the raiders come by themselves and the owner watches.
+ * [back] names where the result screen returns to: the village or the campaign map.
  */
 @Composable
-fun BattleScreen(vm: GameViewModel, f: Fight) {
+fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val b = f.battle
     val defence = f.target == null
     val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f - b.ring + 1f)
@@ -153,10 +168,7 @@ fun BattleScreen(vm: GameViewModel, f: Fight) {
             TopBar(f, b, tick, defence)
             Spacer(Modifier.weight(1f))
             hint?.let {
-                Text(
-                    it, style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp).pane(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
-                )
+                Tip(it, Modifier.padding(16.dp))
                 LaunchedEffect(it) { kotlinx.coroutines.delay(2500); hint = null }
             }
             if (f.result == null) {
@@ -165,9 +177,7 @@ fun BattleScreen(vm: GameViewModel, f: Fight) {
             }
         }
         AnimatedVisibility(f.result != null, enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.92f), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Glass.Deep.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                ResultCard(vm, f)
-            }
+            ResultCard(vm, f, back)
         }
     }
 }
@@ -236,7 +246,7 @@ private fun Overlay(
                     val p = at(s.x + cos(ang) * r, 0f, s.z + sin(ang) * r)
                     if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
                 }
-                drawPath(path, Glass.Cap.copy(alpha = if (started) 0.05f else 0.13f))
+                drawPath(path, KwColors.CloseHi.copy(alpha = if (started) 0.05f else 0.13f))
             }
         }
         val unit = size.height / (cam.view.halfHeight * 2f)
@@ -257,13 +267,13 @@ private fun Overlay(
             drawPath(fog, FogTint.copy(alpha = 0.5f), style = Stroke(unit * 0.05f))
         }
         for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
-            bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, Glass.Cap)
+            bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, KwColors.CloseHi)
         }
         for (f in b.fighters) if (f.alive && f.hp < f.maxHp) {
             val tr = tracks[f.id]
             val x = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
             val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
-            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, f.hp.toFloat() / f.maxHp, if (f.side == Side.Attack) Glass.Moss else Glass.Cap)
+            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, f.hp.toFloat() / f.maxHp, if (f.side == Side.Attack) Color(0xFFA7D65A) else KwColors.CloseHi)
         }
         for (fl in flashes) {
             val age = b.time + a * Battle.DT - fl.at
@@ -277,7 +287,7 @@ private fun Overlay(
                         val head = at(x, y, z)
                         val k2 = (k - 0.12f).coerceAtLeast(0f)
                         val tail = at(e.fromX + (e.toX - e.fromX) * k2, e.fromY + (0.5f - e.fromY) * k2 + sin(k2 * Math.PI.toFloat()) * 0.6f, e.fromZ + (e.toZ - e.fromZ) * k2)
-                        drawLine(Glass.Label, tail, head, strokeWidth = unit * 0.06f)
+                        drawLine(KwColors.BronzeHi, tail, head, strokeWidth = unit * 0.06f)
                     }
                 }
                 is BattleEvent.Blow -> if (age < 0.18f) {
@@ -301,35 +311,35 @@ private fun DrawScope.bar(centre: Offset, width: Float, share: Float, colour: Co
 }
 
 @Composable
-private fun TopBar(f: Fight, b: Battle, tick: Int, defence: Boolean) {
+internal fun TopBar(f: Fight, b: Battle, tick: Int, defence: Boolean) {
     @Suppress("UNUSED_EXPRESSION") tick
     val r = b.result()
-    Row(
-        Modifier.padding(16.dp).fillMaxWidth().pane(RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(f.target?.name ?: "Defend the village", style = MaterialTheme.typography.titleMedium, color = Glass.Ink, maxLines = 1)
-            val left = (b.limit - b.time).toInt().coerceAtLeast(0)
-            val clock = "${left / 60}:${(left % 60).toString().padStart(2, '0')}"
-            Text(
-                if (defence) "Hold the hall · $clock" else "${(r.destroyed * 100).toInt()}% destroyed · $clock",
-                style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
-            )
+    FramedPanel(Modifier.padding(16.dp).fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                BasicText(f.target?.name ?: "Defend the village", style = Kw.type.title.copy(color = KwColors.LightWarm), maxLines = 1)
+                val left = (b.limit - b.time).toInt().coerceAtLeast(0)
+                val clock = "${left / 60}:${(left % 60).toString().padStart(2, '0')}"
+                BasicText(
+                    if (defence) "Hold the hall · $clock" else "${(r.destroyed * 100).toInt()}% destroyed · $clock",
+                    style = Kw.type.bodySmall.copy(color = KwColors.Soft),
+                )
+            }
+            if (!defence) StarRating(r.stars, size = 24.dp)
         }
-        if (!defence) Stars(r.stars, 22)
+    }
+}
+
+/** A line of help over the scene, on dark wood so it reads over grass and cloud. */
+@Composable
+private fun Tip(text: String, modifier: Modifier = Modifier) {
+    FramedPanel(modifier.fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 10.dp) {
+        BasicText(text, style = Kw.type.body.copy(color = KwColors.LightCream))
     }
 }
 
 @Composable
-fun Stars(n: Int, size: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (i in 0 until 3) Glyph(if (i < n) GlyphKind.Star else GlyphKind.StarEmpty, if (i < n) Color(0xFFF0C840) else Glass.Muted, size = size.dp)
-    }
-}
-
-@Composable
-private fun DeployBar(
+internal fun DeployBar(
     b: Battle,
     tick: Int,
     pick: Troop?,
@@ -341,90 +351,89 @@ private fun DeployBar(
 ) {
     @Suppress("UNUSED_EXPRESSION") tick
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        if (!started) {
-            Text(
-                "Pick a troop, then tap the grass to send it in. Each tap sends one.",
-                style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
-                modifier = Modifier.padding(bottom = 10.dp).pane(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
-            )
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (t in Troop.entries) {
-                val left = b.reserve[t] ?: 0
-                if (left == 0 && !b.fighters.any { it.troop == t }) continue
-                val on = pick == t
-                Column(
-                    Modifier.width(88.dp).height(72.dp)
-                        .then(if (on) Modifier.clip(RoundedCornerShape(18.dp)).background(Glass.Moss) else Modifier.pane(RoundedCornerShape(18.dp)))
-                        .clickable(enabled = left > 0, role = Role.RadioButton) { onPick(t) }
-                        .padding(10.dp),
-                ) {
-                    Text(t.plural.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall, color = if (on) Glass.OnMoss else Glass.Ink)
-                    Spacer(Modifier.weight(1f))
-                    Text("$left left", style = MaterialTheme.typography.bodySmall, color = if (on) Glass.OnMoss else Glass.Muted)
+        if (!started) Tip("Pick a troop, then tap the grass to send it in. Each tap sends one.", Modifier.padding(bottom = 12.dp))
+        FramedPanel(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (t in Troop.entries) {
+                    val left = b.reserve[t] ?: 0
+                    if (left == 0 && !b.fighters.any { it.troop == t }) continue
+                    val on = pick == t
+                    Row(
+                        Modifier.rowCard(selected = on)
+                            .clickable(enabled = left > 0, role = Role.RadioButton, onClickLabel = "Send ${t.plural}") { onPick(t) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        UnitTile(t.icon, left, size = 40.dp, dark = !on)
+                        BasicText(t.plural.capitalised(), style = Kw.type.titleSmall.copy(color = if (left > 0) KwColors.Ink else KwColors.InkFaint))
+                    }
                 }
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(if (started) "Call them back" else "Leave", null, Modifier.weight(1f), solid = false, onClick = onEnd)
-            Pill(if (fast) "Speed 2×" else "Speed 1×", null, Modifier.weight(1f), solid = false, onClick = onFast)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KwButton(if (started) "Call them back" else "Leave", onEnd, Modifier.weight(1f), tone = ButtonTone.Gold)
+                KwButton(if (fast) "Speed 2×" else "Speed 1×", onFast, Modifier.weight(1f), tone = ButtonTone.Gold)
+            }
         }
     }
 }
 
 @Composable
-private fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit, onLeave: () -> Unit) {
+internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit, onLeave: () -> Unit) {
     @Suppress("UNUSED_EXPRESSION") tick
     val raiders = b.fighters.count { it.side == Side.Attack && it.alive }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(
-            if (b.time < 3f) app.keepwell.core.Campaign.scoutLine(b.waves) + " Your troops and towers hold the hall. Nothing here stays broken."
+        Tip(
+            if (b.time < 3f) Campaign.scoutLine(b.waves) + " Your troops and towers hold the hall. Nothing here stays broken."
             else if (raiders == 1) "1 raider on the field" else "$raiders raiders on the field",
-            style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
-            modifier = Modifier.padding(bottom = 10.dp).fillMaxWidth().pane(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.padding(bottom = 12.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Stop", null, Modifier.weight(1f), solid = false, onClick = onLeave)
-            Pill(if (fast) "Speed 2×" else "Speed 1×", null, Modifier.weight(1f), solid = false, onClick = onFast)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KwButton("Stop", onLeave, Modifier.weight(1f), tone = ButtonTone.Gold)
+            KwButton(if (fast) "Speed 2×" else "Speed 1×", onFast, Modifier.weight(1f), tone = ButtonTone.Gold)
         }
     }
 }
 
+/**
+ * The end of a fight, as the victory and defeat screens: an emblem, the verdict, the stars, then a
+ * card with what came home and which troops were spent.
+ */
 @Composable
-private fun ResultCard(vm: GameViewModel, f: Fight) {
+fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val r = f.result ?: return
     val t = f.target
-    Column(
-        Modifier.padding(24.dp).fillMaxWidth().pane(RoundedCornerShape(28.dp)).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (t != null) {
-            Stars(r.stars, 40)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                when {
-                    r.stars == 3 -> "${t.name} is yours"
-                    r.stars > 0 && t.repeatable -> "The camp is raided"
-                    r.stars > 0 -> "${t.name} is yours"
-                    else -> "Driven back"
-                },
-                style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
-            )
-            Text("${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
-            if (r.stars > 0 && !t.repeatable && !t.tribute.isEmpty) {
-                Spacer(Modifier.height(6.dp))
-                Text("From now on it pays you every day you show up.", style = MaterialTheme.typography.bodyMedium, color = Glass.Muted)
+    val won = if (t != null) r.stars > 0 else f.held
+    Box(Modifier.fillMaxSize().background(Backdrop).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            KwIconImage(if (t == null) KwIcon.Defend else if (won) KwIcon.Victory else KwIcon.Defeat, 92.dp)
+            val title = when {
+                t == null -> if (f.held) "The hall held" else if (f.stopped) "Called off" else "The hall fell"
+                r.stars > 0 && t.repeatable -> "Raided"
+                r.stars > 0 -> "Victory"
+                else -> "Driven back"
             }
-        } else {
-            Glyph(GlyphKind.Shield, if (f.held) Glass.Moss else if (f.stopped) Glass.Muted else Glass.Cap, size = 44.dp)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (f.held) "The hall held" else if (f.stopped) "You called it off" else "The hall fell",
-                style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
+            BasicText(
+                title,
+                style = Kw.type.hero.copy(
+                    fontSize = Kw.type.hero.fontSize * 0.95f, textAlign = TextAlign.Center,
+                    color = if (won) Color(0xFFFFF3D6) else Color(0xFFF0D2C0),
+                    shadow = Shadow(if (won) Color(0xFF3A1A0A) else Color(0xFF2A0A0A), Offset(0f, 6f), 0f),
+                ),
             )
-            Text(
-                when {
+            BasicText(
+                if (t != null) {
+                    val what = when {
+                        r.stars > 0 && t.repeatable -> "The camp is raided"
+                        r.stars > 0 -> "${t.name} is yours"
+                        else -> "${t.name} holds"
+                    }
+                    "$what · ${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s"
+                } else when {
                     f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
                     f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
                     f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."
@@ -432,25 +441,47 @@ private fun ResultCard(vm: GameViewModel, f: Fight) {
                     f.firstToday -> "Everything is repaired. You earned today's reward and a banner."
                     else -> "Everything is repaired. Today's reward was already paid; come back tomorrow."
                 },
-                style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
+                Modifier.padding(top = 4.dp),
+                style = Kw.type.section.copy(color = Color(0xFFF2C98A), textAlign = TextAlign.Center),
             )
+            if (t != null) StarRating(r.stars, Modifier.padding(top = 8.dp), size = 58.dp, raisedMiddle = true)
+            val spent = r.spent.filterValues { it > 0 }
+            val showCard = !f.paid.isEmpty || (t != null && (spent.isNotEmpty() || r.stars == 0))
+            if (showCard) FramedPanel(Modifier.padding(top = 12.dp).fillMaxWidth(), contentPadding = 12.dp) {
+                if (!f.paid.isEmpty) {
+                    SectionLabel(if (won) "Spoils" else "You keep what you took")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)) {
+                        for ((res, n) in f.paid.parts) Amount(res.icon, "$n", iconSize = 34.dp, large = true)
+                    }
+                }
+                if (t != null && r.stars > 0 && !t.repeatable && !t.tribute.isEmpty) {
+                    Spacer(Modifier.height(8.dp))
+                    TapRow(null) {
+                        KwIconImage(KwIcon.Campaign, 40.dp)
+                        RowText("Tribute from now on", "Every day you show up", Modifier.weight(1f))
+                        CostRow(t.tribute, null)
+                    }
+                }
+                if (t != null && r.stars == 0) {
+                    Spacer(Modifier.height(8.dp))
+                    TapRow(null) {
+                        KwIconImage(KwIcon.Info, 36.dp)
+                        RowText(
+                            "What the scouts say",
+                            "Held by ${defenders(t)}. " + t.advice.ifEmpty { "Train more troops, or other ones, and try again." },
+                            Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (t != null && spent.isNotEmpty()) {
+                    SectionLabel("Troops spent")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                        for ((k, n) in spent) UnitTile(k.icon, n, size = 60.dp, dark = false)
+                    }
+                    Note("Train more in the army.", Modifier.padding(top = 8.dp).fillMaxWidth(), small = true)
+                }
+            }
+            KwButton(back, vm::closeFight, Modifier.padding(top = 22.dp).fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Large, icon = KwIcon.Flame)
         }
-        if (!f.paid.isEmpty) {
-            Spacer(Modifier.height(16.dp))
-            Text("Brought home", style = MaterialTheme.typography.titleSmall, color = Glass.Ink)
-            Spacer(Modifier.height(6.dp))
-            CostLine(f.paid, null)
-        }
-        val spent = r.spent.filterValues { it > 0 }
-        if (t != null && spent.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "Spent: " + spent.entries.joinToString(", ") { (k, n) -> "$n ${if (n == 1) k.label else k.plural}" } +
-                    ". Train more in the Army tab.",
-                style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
-            )
-        }
-        Spacer(Modifier.height(20.dp))
-        Pill("Back to the village", null, Modifier.fillMaxWidth(), onClick = vm::closeFight)
     }
 }

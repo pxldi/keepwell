@@ -1,33 +1,46 @@
 package app.keepwell.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import android.Manifest
-import android.content.pm.PackageManager
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.keepwell.core.Actions
+import app.keepwell.core.GameState
 import app.keepwell.core.Village
+import app.keepwell.ui.kit.BackButton
+import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.ButtonTone
+import app.keepwell.ui.kit.FramedPanel
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwButton
+import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.KwFill
+import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.KwTextShadow
+import app.keepwell.ui.kit.LabeledProgressBar
+import app.keepwell.ui.kit.SectionLabel
+import app.keepwell.ui.kit.SegmentedChoice
 
 /**
  * A focus session puts the builders to work: every minute is one work, with a bonus for finishing.
@@ -35,92 +48,99 @@ import app.keepwell.core.Village
  * Nothing earned is taken away.
  */
 @Composable
-fun FocusScreen(vm: GameViewModel, insets: PaddingValues, modifier: Modifier = Modifier) {
+fun FocusScreen(vm: GameUi, onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        World(see = true) {
+            VillageScene(vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = Village.SIZE / 2f + 1f, half = 9f, reach = Village.OPEN.last() / 2f))
+        }
+        Mist(bottom = 360.dp)
+        FocusHud(vm, onBack)
+    }
+}
+
+/** The session over the village: the clock while it runs, the lengths to pick while it does not. */
+@Composable
+fun FocusHud(vm: GameUi, onBack: () -> Unit) {
     val left = vm.focusSecondsLeft
     val running = left != null
-    val total = vm.focusMinutes * 60
-    val progress = if (left == null) 0f else 1f - left.toFloat() / total
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackButton(onBack)
+            BasicText(
+                if (running) "Builders at work" else "Focus",
+                Modifier.padding(start = 14.dp),
+                style = Kw.type.display.copy(fontSize = Kw.type.display.fontSize * 0.85f, color = KwColors.LightCream, shadow = KwTextShadow.Embossed),
+            )
+        }
+        // Before a start the picker below explains the session, so the notes up here are only for a running one.
+        if (running) {
+            LightNote("Lock the phone if you like. Switching apps ends the session early, at half the work.", Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp))
+            builderLine(vm.state, true)?.let { LightNote(it, Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp)) }
+        }
+        Spacer(Modifier.weight(1f))
+        if (left != null) {
+            val total = vm.focusMinutes * 60
+            BasicText(
+                "%d:%02d".format(left / 60, left % 60),
+                Modifier.fillMaxWidth(),
+                style = Kw.type.hero.copy(
+                    fontFamily = Kw.type.title.fontFamily, fontSize = Kw.type.hero.fontSize * 1.2f, lineHeight = Kw.type.hero.lineHeight * 1.2f,
+                    color = Color(0xFFFFF3D6), textAlign = TextAlign.Center, shadow = Shadow(Color(0xFF3A1A0A), Offset(0f, 6f), 0f),
+                ),
+            )
+            FramedPanel(Modifier.padding(16.dp).fillMaxWidth()) {
+                val earned = (total - left) / 60
+                LabeledProgressBar(1f - left.toFloat() / total, if (earned == 0) "The first work comes after a minute" else "$earned work so far", fill = KwFill.Work)
+                Spacer(Modifier.height(12.dp))
+                KwButton("Leave early", vm::leaveFocus, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+            }
+        } else {
+            FramedPanel(Modifier.padding(16.dp).fillMaxWidth()) { FocusPicker(vm, onOpen = {}) }
+        }
+    }
+}
 
+/**
+ * The lengths and the start. While a session runs it offers the way back to it. [onOpen] shows
+ * the session; it also runs right after a start.
+ */
+@Composable
+fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit) {
     // The countdown notification needs this. A no still lets the session run, with no notification.
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.startFocus() }
     val begin = {
         val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (granted) vm.startFocus() else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        onOpen()
     }
-
-    Box(modifier.fillMaxSize()) {
-    World(see = true) {
-        VillageScene(vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = app.keepwell.core.Village.SIZE / 2f + 1f, half = 9f, reach = app.keepwell.core.Village.OPEN.last() / 2f))
+    val left = vm.focusSecondsLeft
+    if (left != null) {
+        SectionLabel("A session is running")
+        Note("%d:%02d left. Builders work %d× faster until it ends.".format(left / 60, left % 60, Village.FOCUS_BUILD_SPEED), Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.height(12.dp))
+        KwButton("Back to the session", onOpen, Modifier.fillMaxWidth(), tone = ButtonTone.Ember, icon = KwIcon.Focus)
+        return
     }
-    Scrims()
-    Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
-        Column(Modifier.padding(start = 24.dp, top = 14.dp, end = 24.dp)) {
-            Text(if (running) "Builders at work" else "Focus", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-            Text(
-                if (running) "Lock the phone if you like. Switching apps ends the session early, at half the work."
-                else "Each minute is 1 work for your builders, +20% if you finish.",
-                style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
-            )
-            builderLine(vm.state, running)?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = Glass.Moss)
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        if (running) {
-            Text(
-                "%d:%02d".format(left / 60, left % 60),
-                style = MaterialTheme.typography.displaySmall,
-                color = Glass.Ink,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-            // How far the session has come, as a bar the width of the controls.
-            Box(Modifier.padding(horizontal = 40.dp, vertical = 12.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Glass.Pane.copy(alpha = 0.15f))) {
-                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(6.dp).background(Glass.Moss))
-            }
-            val earned = (total - left) / 60
-            Text(
-                if (earned == 0) "The first work comes after a minute" else "$earned work so far",
-                style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp),
-            )
-        }
-        if (!running) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (if (vm.debug) listOf(1, 25, 50) else listOf(10, 25, 50)).forEach { m ->
-                    val on = vm.focusPlanned == m
-                    Box(
-                        Modifier.weight(1f).height(52.dp)
-                            .pane(RoundedCornerShape(26.dp), tint = if (on) Glass.Slate.copy(alpha = 0.7f) else null)
-                            .clickable(role = Role.RadioButton, onClickLabel = "$m minutes") { vm.focusPlanned = m },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(if (m == 1) "1 min (demo)" else "$m min", style = MaterialTheme.typography.titleSmall, color = Glass.Ink) }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(68.dp).clip(RoundedCornerShape(34.dp))
-                    .background(Glass.Moss).clickable(role = Role.Button, onClick = begin),
-                contentAlignment = Alignment.Center,
-            ) { Text("Start · ${vm.focusPlanned} min", style = MaterialTheme.typography.labelLarge, color = Glass.OnMoss) }
-        } else {
-            Box(
-                Modifier.align(Alignment.CenterHorizontally).height(56.dp).pane(RoundedCornerShape(28.dp))
-                    .clickable(role = Role.Button) { vm.leaveFocus() }.padding(horizontal = 28.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("Leave early", style = MaterialTheme.typography.titleMedium, color = Glass.Ink) }
-        }
-        Spacer(Modifier.height(14.dp))
-    }
-    }
+    SectionLabel("Focus session")
+    Note("Each minute is 1 work for your builders, +20% if you finish.", Modifier.padding(horizontal = 4.dp))
+    builderLine(vm.state, false)?.let { Note(it, Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), color = KwColors.InkSoft) }
+    Spacer(Modifier.height(10.dp))
+    val lengths = if (vm.debug) listOf(1, 25, 50) else listOf(10, 25, 50)
+    SegmentedChoice(
+        lengths.map { if (it == 1) "1 min (demo)" else "$it min" },
+        lengths.indexOf(vm.focusPlanned).coerceAtLeast(0),
+        { vm.focusPlanned = lengths[it] },
+    )
+    Spacer(Modifier.height(12.dp))
+    KwButton("Start · ${vm.focusPlanned} min", begin, Modifier.fillMaxWidth(), tone = ButtonTone.Ember, size = ButtonSize.Large, icon = KwIcon.Focus)
 }
 
 /** What the builders are on and when the first site is done at focus speed, or null when idle. */
-private fun builderLine(s: app.keepwell.core.GameState, running: Boolean): String? {
+private fun builderLine(s: GameState, running: Boolean): String? {
     val first = s.sites.minByOrNull { it.left } ?: return null
-    val speed = app.keepwell.core.Village.FOCUS_BUILD_SPEED
-    val ready = shortTime(app.keepwell.core.Actions.timeLeft(s, first, true))
+    val speed = Village.FOCUS_BUILD_SPEED
+    val ready = shortTime(Actions.timeLeft(s, first, true))
     val what = if (first.upgrade) "level ${first.level} of the ${first.kind.label.lowercase()}" else "the ${first.kind.label.lowercase()}"
     val others = if (s.sites.size > 1) " ${s.sites.size - 1} more under way." else ""
     return if (running) "Builders work ${speed}× faster now: $what is ready in $ready.$others"
