@@ -11,7 +11,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import buildings  # noqa: E402
+import campaign  # noqa: E402
 import habits  # noqa: E402
+import landmarks  # noqa: E402
 import kit  # noqa: E402
 import sites  # noqa: E402
 import terrain  # noqa: E402
@@ -53,6 +55,18 @@ MODELS.update({
     "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
+# The campaign maps: a landmark per place, plain and taken, the ring round the picked one, and per
+# map its land, its woods and its cloud. The first place of each map is open from the start, so it
+# gets no cloud.
+MODELS.update({f"lm_{n}": (lambda n=n: landmarks.landmark(n, False)) for n in landmarks.NAMES})
+MODELS.update({f"lm_{n}_taken": (lambda n=n: landmarks.landmark(n, True)) for n in landmarks.NAMES})
+MODELS["lm_ring"] = landmarks.ring
+for _map, _first in (("vale", "den"), ("marsh", "reeds")):
+    MODELS.update({
+        f"{_map}_ground": (lambda m=_map: campaign.ground(m)),
+        f"{_map}_trees": (lambda m=_map: campaign.trees(m)),
+        f"{_map}_clouds": (lambda m=_map, f=_first: campaign.clouds(m, {f})),
+    })
 MODELS.update(walls.models())
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
 
@@ -194,8 +208,10 @@ def main(argv):
             if only_check:
                 continue
             # The ground's board and a building's patch stay lit, so they take shadows; the rest is cel.
+            # The campaign's cloud gets its bands from its own shader (godot/mapcloud.gdshader).
             import bpy
-            board = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith((".board", ".patch")))
+            board = tuple(o.name for o in bpy.context.scene.objects
+                          if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
             kit.cel(upright=name in ANIMATED, skip=board)
             kit.ink(INK_UNIT if name in ANIMATED else INK_BUILDING, skip=board)
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
