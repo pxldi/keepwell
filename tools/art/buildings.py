@@ -78,7 +78,7 @@ def house(level):
 
 
 # The Hearth's ring by level: radius of the ring's centre line, stones round it, courses of stone.
-RING = {1: (0.5, 9, 1), 2: (0.68, 12, 2), 3: (0.86, 12, 2), 4: (1.0, 12, 3), 5: (1.0, 12, 3)}
+RING = {1: (0.5, 9, 1), 2: (0.68, 12, 2), 3: (0.86, 12, 2), 4: (1.0, 12, 3), 5: (1.0, 12, 4)}
 
 
 def flame_mark(m, y):
@@ -94,8 +94,9 @@ def hall(level):
     """The Hearth: a fire on a ring of hearth stones, as on the app icon. The ring grows wider and
     taller with the level, rough stones at Spark, a double course at Kindling, dressed stone with a
     gold band at Ember, and at Flame a wider ring three courses high with eight gold-capped posts,
-    which build.py turns to granite. Blaze (5) keeps Flame's ring and hangs two moss banners on it,
-    as banners count the levels inside a band. The flame is not part of the model: the game draws it
+    which build.py turns to granite. Blaze (5) packs four thinner courses into the same height, raises
+    the fire on a marble dais, sets violet braziers on taller posts, adds a marble gateway on the
+    face the camera sees and hangs a second banner. The flame is not part of the model: the game draws it
     and it grows and turns from amber to gold to white, pale blue, then violet, with the level
     (docs/ART.md, docs/CONTENT.md)."""
     rnd = random.Random(30 + level)
@@ -103,8 +104,14 @@ def hall(level):
     pad(m, 3)
     r, n, courses = RING[level]
     # The fire bed: dark ash with embers, and logs laid across it.
-    bed = PAD + (0.08 if level >= 3 else 0.0)
-    m.cyl("soil", (0, PAD, 0), r - 0.06, bed - PAD + 0.05, n=16, bevel=0.02)
+    bed = PAD + (0.22 if level >= 5 else 0.08 if level >= 3 else 0.0)
+    if level >= 5:
+        # A marble dais in two steps lifts the fire bed, so Blaze reads as grander without the flame.
+        m.cyl("marble_dark", (0, PAD, 0), r - 0.1, 0.12, n=24, bevel=0.02)
+        m.cyl("marble", (0, PAD + 0.12, 0), 0.58, 0.1, n=20, bevel=0.02)
+        m.cyl("soil", (0, bed, 0), 0.46, 0.03, n=16, bevel=0.01)
+    else:
+        m.cyl("soil", (0, PAD, 0), r - 0.06, bed - PAD + 0.05, n=16, bevel=0.02)
     m.cyl("ember", (0, bed + 0.03, 0), 0.26, 0.04, n=12, bevel=0.0)
     logs = 2 if level == 1 else 3
     for i in range(logs):
@@ -129,13 +136,15 @@ def hall(level):
         # Dressed stone: a plinth step, cut blocks in courses, a gold band and gold caps on four posts.
         m.cyl("stone_dark", (0, PAD, 0), r + 0.26, 0.08, n=16, bevel=0.03)
         y = PAD + 0.08
+        # Blaze's four courses are thinner so the ring stays under HEARTH_TOP.
+        ch = 0.12 if level >= 5 else 0.15
         for c in range(courses):
             k = 12
             for i in range(k):
                 a = (i + 0.5 * (c % 2)) / k * 2 * math.pi
-                m.box("stone" if (i + c) % 4 else "stone_dark", (math.cos(a) * r, y + 0.075, math.sin(a) * r),
-                      (0.17, 0.14, 2 * math.pi * r / k * 0.95), rot=(0, -math.degrees(a), 0), bevel=0.035, seg=1)
-            y += 0.15
+                m.box("stone" if (i + c) % 4 else "stone_dark", (math.cos(a) * r, y + ch / 2, math.sin(a) * r),
+                      (0.17, ch - 0.01, 2 * math.pi * r / k * 0.95), rot=(0, -math.degrees(a), 0), bevel=0.03, seg=1)
+            y += ch
         # The gold band: a coping of gold blocks round the rim.
         k = 16
         for i in range(k):
@@ -147,13 +156,25 @@ def hall(level):
         for i in range(posts):
             a = (i + 0.5) / posts * 2 * math.pi
             x, z = math.cos(a) * (r + 0.27), math.sin(a) * (r + 0.27)
-            m.box("stone", (x, PAD + 0.2, z), (0.16, 0.4, 0.16), bevel=0.03)
             if level >= 5:
-                # Blaze lights the posts: a gold bowl of embers on each.
-                m.cyl("gold_dark", (x, PAD + 0.4, z), 0.07, 0.08, n=10, r_top=0.11, bevel=0.015)
-                m.ball("amber", (x, PAD + 0.5, z), 0.07, squash=(1, 0.8, 1), detail=1)
+                # Blaze lights taller posts: a gold bowl on each with a small violet fire.
+                m.box("stone", (x, PAD + 0.25, z), (0.16, 0.5, 0.16), bevel=0.03)
+                m.cyl("gold_dark", (x, PAD + 0.5, z), 0.07, 0.08, n=10, r_top=0.11, bevel=0.015)
+                m.ball("blaze", (x, PAD + 0.6, z), 0.075, squash=(1, 0.8, 1), detail=1)
+                m.cone("blaze_white", (x, PAD + 0.6, z), 0.04, 0.11, n=8)
             else:
+                m.box("stone", (x, PAD + 0.2, z), (0.16, 0.4, 0.16), bevel=0.03)
                 m.ball("gold", (x, PAD + 0.46, z), 0.08, detail=1)
+        if level >= 5:
+            # A marble gateway on the corner the camera faces, between two posts.
+            a = math.pi / 4
+            cx, cz, tx, tz = math.cos(a) * (r + 0.12), math.sin(a) * (r + 0.12), -math.sin(a), math.cos(a)
+            for side in (-1, 1):
+                px, pz = cx + tx * 0.27 * side, cz + tz * 0.27 * side
+                m.box("marble_dark", (px, PAD + 0.03, pz), (0.2, 0.06, 0.2), rot=(0, -math.degrees(a), 0), bevel=0.02, seg=1)
+                m.box("marble", (px, PAD + 0.33, pz), (0.13, 0.6, 0.13), rot=(0, -math.degrees(a), 0), bevel=0.03, seg=1)
+            m.box("marble", (cx, PAD + 0.67, cz), (0.17, 0.08, 0.72), rot=(0, -math.degrees(a), 0), bevel=0.025, seg=1)
+            m.box("gold", (cx, PAD + 0.68, cz), (0.19, 0.1, 0.12), rot=(0, -math.degrees(a), 0), bevel=0.02, seg=1)
         # Inside the stone band one banner more per level: Blaze hangs two on the faces the camera sees.
         for i in range(level - 3):
             a = math.pi / 2 * (1 - i)

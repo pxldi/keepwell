@@ -44,10 +44,10 @@ PALETTE = {
     # The trader and the goal buildings: ember cloth, bell bronze, sand and runes.
     "embercloth": "#d9692e", "embercloth_dark": "#a84a1f", "bronze": "#e3a43c", "bronze_dark": "#a8742a",
     "sand": "#e3c98f", "sand_dark": "#c4a868", "verdigris": "#5fa89a", "verdigris_dark": "#43806f",
-    "runestone": "#8e97a0", "runestone_dark": "#6b737c", "rune": "#8ff0d6",
+    "runestone": "#8e97a0", "runestone_dark": "#6b737c", "rune": "#8ff0d6", "blaze": "#9b6bff", "blaze_white": "#eee4ff",
 }
 # Glowing materials: windows at dusk, fire, magic.
-EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8}
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0}
 
 
 def linear(hexstr):

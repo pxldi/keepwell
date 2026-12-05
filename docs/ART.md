@@ -88,7 +88,7 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 
 | Building | Signature |
 |---|---|
-| Hearth | a fire on a ring of hearth stones, as on the app icon: rough stones at level 1, a wider double ring at 2, dressed stone with a gold band at 3, and at Flame (4) a still wider ring of granite three courses high with eight gold-capped posts and a moss banner, two banners at Blaze (5); the flame grows and turns amber, gold, white, pale blue, then violet |
+| Hearth | a fire on a ring of hearth stones, as on the app icon: rough stones at level 1, a wider double ring at 2, dressed stone with a gold band at 3, and at Flame (4) a still wider ring of granite three courses high with eight gold-capped posts and a moss banner, and at Blaze (5) four thinner courses in the same height, the fire on a two-step marble dais, taller posts with violet braziers, a marble gateway on the front corner and two banners; the flame grows and turns amber, gold, white, pale blue, then violet |
 | House | warm thatch (level 1), red tile (levels 2 and 3) |
 | Army camp | the cream pavilion with moss stripes, and the fire pit in a yard of trodden dirt |
 | Farm | the gold wheat field |
