@@ -42,10 +42,12 @@ PALETTE = {
     "fog_dark": "#8d7fa3", "bone": "#e9e1cc", "bog": "#5d6b3c", "bog_dark": "#3f4a28", "fungus": "#c24f7c",
     "fungus_spot": "#f3d9e6", "mire": "#6f7f6a", "mire_dark": "#4d5a4a",
     # The trader and the goal buildings: ember cloth, bell bronze, sand and runes.
-    "embercloth": "#d9692e", "embercloth_dark": "#a84a1f", "bronze": "#c08a3e", "bronze_dark": "#8a5f26",
+    "embercloth": "#d9692e", "embercloth_dark": "#a84a1f", "bronze": "#e3a43c", "bronze_dark": "#a8742a",
+    "sand": "#e3c98f", "sand_dark": "#c4a868", "verdigris": "#5fa89a", "verdigris_dark": "#43806f",
+    "runestone": "#8e97a0", "runestone_dark": "#6b737c", "rune": "#8ff0d6",
 }
 # Glowing materials: windows at dusk, fire, magic.
-EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5}
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8}
 
 
 def linear(hexstr):

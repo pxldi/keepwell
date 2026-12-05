@@ -375,7 +375,7 @@ object Campaign {
     /** A defence of [s]: its buildings and ready troops against the waves of its Hearth level, out of the fog. */
     fun defence(s: GameState, seed: Long): Battle {
         val level = Village.hearth(s)
-        return Battle(villageSites(s), villagePosts(s), waves = waves(level), seed = seed, field = Village.SIZE, ring = Village.openStart(level))
+        return Battle(villageSites(s), villagePosts(s), waves = waves(level), seed = seed, field = Village.SIZE, ring = Village.openStart(level), toughness = Goals.toughness(s))
     }
 
     /** Your buildings as battle sites. The hall is the one that must stand. */

@@ -91,6 +91,10 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 | Tower | the slate-blue cap on a narrow shaft |
 | Forge | the smoke-grey roof and the ember chimney |
 | Watermill | the wheel and its blue water |
+| Bell tower | the bronze bell in an open belfry under a shingle pyramid, beside a ringer's lodge |
+| Training yard | the sand ring with straw dummies, in front of an open weapon shed |
+| Scriptorium | the verdigris copper roof over tall lit windows, and a writing desk outside |
+| Standing stone | a grey stone with pale teal glowing runes |
 | Trader's cart | the ember-orange cloth cover and a glowing lantern; it has no patch, because it only visits |
 
 **Levels** add height, material and trim, never footprint, and keep the signature colour. Level 1

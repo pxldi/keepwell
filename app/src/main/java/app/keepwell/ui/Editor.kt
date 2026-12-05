@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.Goal
 import app.keepwell.core.Habit
 import app.keepwell.core.Res
 import app.keepwell.core.Schedule
@@ -189,6 +190,21 @@ private fun HabitFields(h: Habit, onChange: (Habit) -> Unit) {
         "Smallest version", h.smallestVersion.orEmpty(), "1 page",
         help = "Still counts on a bad day.",
     ) { onChange(h.copy(smallestVersion = it.ifBlank { null })) }
+    Spacer(Modifier.height(20.dp))
+    Text("Goal", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
+    Spacer(Modifier.height(8.dp))
+    val goals = listOf(null) + Goal.entries
+    Choices(
+        options = listOf("None", "Sleep", "Exercise", "Study", "Other"),
+        selected = goals.indexOf(h.goal).coerceAtLeast(0),
+        wideFirst = false,
+    ) { i -> onChange(h.copy(goal = goals[i])) }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        h.goal?.let { "${it.label}: a ${it.kind.label.lowercase()} stands in the village and grows as you keep it." }
+            ?: "A goal gives the village a building that grows with it.",
+        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    )
     Spacer(Modifier.height(20.dp))
     // A new window brings a reminder at its opening, unless the owner already chose a time.
     WindowField(h.window) { w -> onChange(h.copy(window = w, remindAt = h.remindAt ?: w?.opens)) }
