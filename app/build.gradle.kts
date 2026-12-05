@@ -125,8 +125,6 @@ dependencies {
     implementation(libs.godot)
     implementation(libs.androidx.fragment)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.haze)
-    implementation(libs.haze.glass)
     testImplementation(libs.junit)
     implementation(libs.compose.ui.text.google.fonts)
     testImplementation(libs.robolectric)

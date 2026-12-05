@@ -41,10 +41,13 @@ import kotlin.math.tan
  * A campaign map as Godot draws it (godot/main.gd): the land, a landmark on every open place and
  * cloud over the rest. Only open places are sent, so nothing of a locked one shows. One finger
  * drags the map up and down; a tap picks the open place nearest to it, worked out from the same
- * camera Godot is given.
+ * camera Godot is given. [overlay] draws over the map and is told where each place shows.
  */
 @Composable
-fun CampaignScene(s: GameState, map: Int, picked: String, onPick: (String) -> Unit) {
+fun CampaignScene(
+    s: GameState, map: Int, picked: String, onPick: (String) -> Unit,
+    overlay: @Composable (place: (String) -> Offset) -> Unit = {},
+) {
     val owner = remember { Any() }
     DisposableEffect(owner) {
         Feed.open(owner)
@@ -83,7 +86,10 @@ fun CampaignScene(s: GameState, map: Int, picked: String, onPick: (String) -> Un
                         ?.let { pick(it.first) }
                 }
             },
-    )
+    ) {
+        // Where each landmark's top shows now, for plaques that follow the map as it moves.
+        overlay { id -> CampaignMap.screen(board.spot(id), focus.value, size) }
+    }
 }
 
 /** What Godot draws for campaign [map]: the board, the home village and every open place. */
