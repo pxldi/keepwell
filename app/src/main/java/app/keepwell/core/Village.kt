@@ -98,9 +98,9 @@ enum class Kind(
         "Hearth", 3, listOf(1, 1, 1, 1), listOf(1, 2, 3, 4),
         listOf(
             Level(Stock(), 500),
-            Level(Stock(food = 100, timber = 150, stone = 120, lore = 40, work = 30), 700, activeDays = 3, minutes = 240),
-            Level(Stock(food = 300, timber = 300, stone = 260, lore = 150, iron = 40, work = 60), 900, activeDays = 10, minutes = 480),
-            Level(Stock(food = 380, timber = 380, stone = 340, lore = 260, iron = 50, work = 90), 1100, activeDays = 24, minutes = 720),
+            Level(Stock(food = 80, timber = 110, stone = 60, lore = 25, work = 25), 700, activeDays = 6, minutes = 240),
+            Level(Stock(food = 130, timber = 130, stone = 110, lore = 60, work = 30), 900, activeDays = 18, minutes = 480),
+            Level(Stock(food = 180, timber = 180, stone = 160, lore = 140, iron = 25, work = 45), 1100, activeDays = 45, minutes = 720),
         ),
         "The heart of the village. Each level of the hearth opens more buildings and higher levels.",
     ),
@@ -118,7 +118,7 @@ enum class Kind(
         "Army camp", 3, listOf(1, 2, 3, 4), listOf(1, 2, 3, 3),
         listOf(
             Level(Stock(timber = 60, work = 10), 160, space = 6, minutes = 10),
-            Level(Stock(food = 60, timber = 120, stone = 60, work = 20), 220, space = 8, minutes = 60),
+            Level(Stock(food = 50, timber = 90, stone = 40, work = 15), 220, space = 8, minutes = 60),
             Level(Stock(food = 120, timber = 200, stone = 150, lore = 30, iron = 5, work = 35), 280, space = 10, minutes = 180),
         ),
         "Holds the army. Troops you train wait here until you send them out.",
@@ -405,13 +405,29 @@ object Village {
     const val HOUSE_SPEED = 5
 
     /** Hit points and damage for troop levels 1 to 3. */
-    val LEVEL_MULT = listOf(1f, 1.3f, 1.6f)
+    val LEVEL_MULT = listOf(1f, 1.3f, 1.6f, 1.9f)
 
     /** Hit points and damage for raiders by level. Level 4 raiders guard the Drowned Marsh. */
-    val FOE_MULT = listOf(1f, 1.3f, 1.6f, 1.85f)
+    val FOE_MULT = listOf(1f, 1.3f, 1.6f, 2.5f)
 
     /** Forge research: iron and lore to reach troop level 2 and 3. */
-    val RESEARCH = listOf(Stock(iron = 20, lore = 40), Stock(iron = 40, lore = 80))
+    val RESEARCH = listOf(Stock(iron = 20, lore = 40), Stock(iron = 40, lore = 80), Stock(iron = 50, lore = 130))
+
+    /**
+     * What stops research of troop [t] beyond level [now] other than its cost, or null. A level 2
+     * forge teaches up to level 3; level 4 needs no new forge but opens at Flame, so the marsh has
+     * a goal on the way.
+     */
+    fun researchGate(s: GameState, t: Troop, now: Int): String? {
+        val forge = level(s, Kind.Forge)
+        return when {
+            now >= LEVEL_MULT.size -> "Highest level"
+            hearth(s) < t.hearth -> "Opens at ${hearthTitle(t.hearth)}"
+            forge < minOf(now, 2) -> if (forge == 0) "Build a forge first" else "Needs forge level ${minOf(now, 2)}"
+            now >= 3 && hearth(s) < 4 -> "Level 4 opens at ${hearthTitle(4)}"
+            else -> null
+        }
+    }
 
     /** One name per Hearth level. Each content drop adds a level and its name. */
     val HEARTH_NAMES = listOf("Spark", "Kindling", "Ember", "Flame", "Blaze", "Bonfire", "Beacon", "Pyre", "Furnace", "Hearthfire", "Sunfire", "Starfire")

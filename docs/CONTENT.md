@@ -15,9 +15,9 @@ rename has shipped.
 | Level | Name | Today | Target day |
 |---|---|---|---|
 | 1 | Spark | Hamlet | 0 |
-| 2 | Kindling | Town | 9 |
+| 2 | Kindling | Town | 7 |
 | 3 | Ember | Keep | 19 |
-| 4 | Flame | first drop | 32 |
+| 4 | Flame | first drop | 45 |
 | 5 | Blaze | second drop | 48 |
 | 6 | Bonfire | third drop | 66 |
 | 7 | Beacon | | |
@@ -123,8 +123,17 @@ models.
 
 ### Drop 1: Flame (Hearth 4)
 
-Shipped except the night watch. The plain player reaches Flame a few days after Varn falls (see
-`PlaythroughTest`), later than the day 32 in the table above.
+Shipped except the night watch. The plain player takes Varn on about day 44, raises the Hearth to
+Flame the next day and needs about three weeks for the marsh (see `PlaythroughTest`). Flame also
+opens troop level 4 at the forge, which the marsh's last places need.
+
+### Pacing: something every day or two
+
+`PlaythroughTest` counts what the plain player gets each day: a building or upgrade finished, a
+troop or research level, a troop unlocked, a place taken, a Hearth level. The longest stretch with
+none of these may be 1 day in the first two weeks, 2 days up to Flame and 3 days after it. The
+Hearth levels wait for active days (6, 18 and 45) more than for resources, so the stock in between
+goes into the many small upgrades.
 
 - Level 4, in the stone band, for the Hearth, houses, towers and walls. (Done. Granite and stone,
   and the Hearth's flame turns pale blue. Flame also allows a fourth house, a fourth camp and a

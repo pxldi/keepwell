@@ -71,7 +71,9 @@ class VillageTest {
         val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999))
         val hall = rich.buildings.first { it.kind == Kind.Hall }
         assertNull(Actions.upgrade(rich, hall.id, t0))
-        val days = rich.copy(activeDays = (0L..2L).map { day.minusDays(it) }.toSet())
+        val need = Kind.Hall.levels[1].activeDays.toLong()
+        assertNull(Actions.upgrade(rich.copy(activeDays = (1L until need).map { day.minusDays(it) }.toSet()), hall.id, t0))
+        val days = rich.copy(activeDays = (0L until need).map { day.minusDays(it) }.toSet())
         val going = Actions.upgrade(days, hall.id, t0)!!
         assertEquals("the age changes when the work is done", 1, Village.hearth(going))
         assertEquals(2, Village.hearth(Actions.advance(going, later)))
@@ -112,7 +114,7 @@ class VillageTest {
     }
 
     @Test fun anUpgradingBuildingKeepsWorking() {
-        val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999), activeDays = (0L..5L).map { day.minusDays(it) }.toSet())
+        val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999), activeDays = (0L until Kind.Hall.levels[1].activeDays.toLong()).map { day.minusDays(it) }.toSet())
         val farm = built(rich, Kind.Farm, o, o)
         val id = farm.buildings.first { it.kind == Kind.Farm }.id
         // A farm goes past level 1 only in the Town age, so the hall goes first.

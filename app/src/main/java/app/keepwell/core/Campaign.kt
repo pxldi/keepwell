@@ -275,7 +275,7 @@ object Campaign {
                         hut(8f, 4.5f), hut(8f, 11.5f), store(4.5f, 8f), store(11.5f, 8f),
                     ),
                 ),
-                many(UnitKind.MireMother, 6f to 8f) + many(UnitKind.Knight, 5f to 6.5f) +
+                many(UnitKind.MireMother, 6f to 8f) + many(UnitKind.Knight, 5f to 6.5f) + many(UnitKind.Guard, 5f to 9.5f) +
                     many(UnitKind.Spider, 10f to 6.5f, 10f to 9.5f, 8f to 5.8f, 8f to 10.2f) +
                     many(UnitKind.Bats, 7f to 6f, 9f to 10.5f) + many(UnitKind.Bowman, 10.5f to 8f, 3f to 8f),
                 Stock(food = 200, timber = 200, stone = 200, iron = 80, relics = 1),
@@ -350,6 +350,18 @@ object Campaign {
             Wave(32f, n(2, UnitKind.Knight) + n(4, UnitKind.Guard) + n(3, UnitKind.Spider) + n(3, UnitKind.Bowman), level = 3),
         ),
     )
+
+    /** How many of each raider [waves] bring, biggest group first, so a player can plan the defence. */
+    fun scout(waves: List<Wave>): List<Pair<UnitKind, Int>> =
+        waves.flatMap { it.units }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key to it.value }
+
+    /** The scout report as one line: "Scouts see 6 fog wolves, 4 bog spiders and 1 bat swarm in 3 waves." */
+    fun scoutLine(waves: List<Wave>): String {
+        val parts = scout(waves).map { (k, n) -> "$n ${if (n == 1) k.label.lowercase() else k.plural}" }
+        val list = if (parts.size <= 1) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+        val w = if (waves.size == 1) "1 wave" else "${waves.size} waves"
+        return "Scouts see $list in $w."
+    }
 
     /** The waves raiders come in at Hearth [level]. */
     fun waves(level: Int): List<Wave> = WAVES[(level - 1).coerceIn(0, WAVES.lastIndex)]

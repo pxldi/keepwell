@@ -22,7 +22,7 @@ val AgeArmy = mapOf(
     1 to (mapOf(Troop.Warden to 6, Troop.Archer to 4) to emptyMap<Troop, Int>()),
     2 to (mapOf(Troop.Warden to 8, Troop.Archer to 6, Troop.Rider to 3) to mapOf(Troop.Warden to 2, Troop.Archer to 2)),
     3 to (mapOf(Troop.Warden to 12, Troop.Archer to 10, Troop.Rider to 6) to mapOf(Troop.Warden to 3, Troop.Archer to 3, Troop.Rider to 2)),
-    4 to (mapOf(Troop.Warden to 16, Troop.Archer to 12, Troop.Rider to 4, Troop.Wisp to 4) to mapOf(Troop.Warden to 3, Troop.Archer to 3, Troop.Rider to 3)),
+    4 to (mapOf(Troop.Warden to 16, Troop.Archer to 12, Troop.Rider to 4, Troop.Wisp to 4) to mapOf(Troop.Warden to 4, Troop.Archer to 4, Troop.Rider to 4, Troop.Wisp to 3)),
 )
 
 /** Camp space at each Hearth level once its camps are built and upgraded. */
@@ -192,6 +192,21 @@ class BattleTest {
         assertEquals("she stops at the cap", Battle.BROOD_MAX, brood)
         assertTrue("it still ends in time", steps <= (90f / Battle.DT).toInt() + 1)
         assertEquals(brood to steps, run())
+    }
+
+    @Test fun scoutsSayWhoIsComing() {
+        assertEquals(listOf(UnitKind.Wolf to 4, UnitKind.Bandit to 4, UnitKind.Bowman to 2), Campaign.scout(Campaign.waves(1)))
+        assertEquals("Scouts see 4 fog wolves, 4 rot imps and 2 bog slingers in 3 waves.", Campaign.scoutLine(Campaign.waves(1)))
+        assertTrue(Campaign.scoutLine(Campaign.waves(4)).contains("bat swarms"))
+    }
+
+    @Test fun theNestWantsTroopsResearchedAtFlame() {
+        // The marsh's last place is the reason to research level 4: at level 3 the Flame army falls short.
+        val t = Campaign.target("nest")!!
+        val (army, _) = fit(t)
+        val three = Troop.entries.associateWith { 3 }
+        val r = (1L..4L).map { attack(t, army, three, it) }
+        assertTrue("at level 3: ${r.map { it.stars }}", r.count { it.stars >= 2 } <= 1)
     }
 
     @Test fun raidsGrowWithTheHearth() {

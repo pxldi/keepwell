@@ -114,7 +114,7 @@ class Battle(
     /** Troops the player can still deploy. Empty in a defence. */
     reserve: Map<Troop, Int> = emptyMap(),
     private val levels: Map<Troop, Int> = emptyMap(),
-    private val waves: List<Wave> = emptyList(),
+    val waves: List<Wave> = emptyList(),
     seed: Long = 1,
     val limit: Float = 90f,
     /** The side of the square field in tiles: [Village.SIZE] in a defence, [Campaign.FIELD] in an attack. */

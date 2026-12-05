@@ -178,13 +178,14 @@ private fun Research(vm: GameViewModel, t: Troop) {
         return
     }
     val cost = Village.RESEARCH[level - 1]
+    val gate = Village.researchGate(s, t, level)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Forge: level ${level + 1}", style = MaterialTheme.typography.labelLarge, color = Glass.Ink)
-            if (forge < level) Text("Needs forge level $level", style = MaterialTheme.typography.bodySmall, color = Glass.Cap)
+            if (gate != null) Text(gate, style = MaterialTheme.typography.bodySmall, color = Glass.Cap)
             else CostLine(cost, s.store, Modifier.padding(top = 4.dp))
         }
-        Pill("Research", GlyphKind.Up, solid = false, enabled = forge >= level) { vm.research(t) }
+        Pill("Research", GlyphKind.Up, solid = false, enabled = gate == null) { vm.research(t) }
     }
 }
 
