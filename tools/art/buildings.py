@@ -20,13 +20,6 @@ def tier(level, top=3):
     return level + 3 - top
 
 
-def crest(m, x, y, z):
-    """The town hall's gold crest: a sun disc standing on the ridge."""
-    m.cyl("gold_dark", (x, y + 0.13, z - 0.04), 0.17, 0.08, n=16, rot=(90, 0, 0), bevel=0.02)
-    m.cyl("gold", (x, y + 0.13, z - 0.02), 0.12, 0.08, n=16, rot=(90, 0, 0), bevel=0.02)
-    m.box("gold_dark", (x, y + 0.02, z), (0.1, 0.12, 0.1), bevel=0.02)
-
-
 def finial(m, x, y, z):
     """A gold ball on a short post: level 3 trim on a ridge or a cap."""
     m.cyl("gold_dark", (x, y, z), 0.035, 0.12, n=8, bevel=0.0)
@@ -84,89 +77,82 @@ def house(level):
     return m
 
 
-# The hearth's fire by level, outer flame and inner flame: amber, then gold, then white (docs/CONTENT.md).
-# Their glow is lower than other fire, so the colour still shows instead of washing out to white.
-HEARTH_FIRE = {1: ("hearth_amber", "hearth_gold", 0.11), 2: ("hearth_gold", "hearth_white", 0.13), 3: ("hearth_white", "hearth_white", 0.15)}
+# The Hearth's ring by level: radius of the ring's centre line, stones round it, courses of stone.
+RING = {1: (0.5, 9, 1), 2: (0.68, 12, 2), 3: (0.86, 12, 2), 4: (1.0, 12, 3)}
 
 
-def hearth_fire(m, x, z, level):
-    """A stone fire bowl on the ground with the hearth's flame in it, which grows and whitens with the level."""
-    outer, inner, r = HEARTH_FIRE[level]
-    m.cyl("stone_dark", (x, 0, z), 0.09, 0.22, n=10, r_top=0.13, bevel=0.025)
-    m.ball(outer, (x, 0.22 + r * 0.7, z), r, squash=(1, 1.5, 1), detail=2)
-    m.ball(inner, (x, 0.22 + r * 1.6, z), r * 0.5, squash=(1, 1.7, 1), detail=1)
+def flame_mark(m, y):
+    """An empty named flame where the game lights the Hearth's fire (godot/fire.gd)."""
+    import bpy
+    from kit import g2b
+    ob = bpy.data.objects.new("flame", None)
+    ob.location = g2b(0, y, 0)
+    bpy.context.scene.collection.objects.link(ob)
 
 
 def hall(level):
-    """The hearth, three tiles wide: a longhouse, a manor with a porch, a stone hall with towers.
-    Two fire bowls stand at the front of every level; their flame shows the level."""
+    """The Hearth: a fire on a ring of hearth stones, as on the app icon. The ring grows wider and
+    taller with the level, rough stones at Spark, a double course at Kindling, dressed stone with a
+    gold band at Ember, and at Flame a wider ring three courses high with eight gold-capped posts,
+    which build.py turns to granite. The flame is not part of the model: the game draws it and it
+    grows and turns from amber to gold to white, then pale blue, with the level (docs/ART.md,
+    docs/CONTENT.md)."""
+    rnd = random.Random(30 + level)
     m = Model(f"hall_{level}")
     pad(m, 3)
-    w, d = 2.1, 1.55
-    t = tier(level)
-    eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t] + 0.03
-    if level == 1:
-        # A longhouse: stone footing, plank walls, a long thatch roof, braziers at the doors.
-        m.box("stone_dark", (0, PAD + 0.07, 0), (w + 0.08, 0.14, d + 0.08), bevel=0.04)
-        plank_walls(m, w, d, PAD + 0.14, eave - PAD - 0.14)
-        m.prism("wood", (0, eave, 0), w - 0.04, d, rh - 0.04, bevel=0.0)
-        thatch_roof(m, (0, eave, 0), w, d, rh, bands=2)
-        door(m, -0.18, PAD, d / 2 + 0.05, w=0.28, h=0.4, step=False)
-        door(m, 0.18, PAD, d / 2 + 0.05, w=0.28, h=0.4, step=False)
-        for x in (-0.66, 0.66):
-            banner(m, x, eave - 0.06, d / 2 + 0.04, h=0.3)
-        for z in (-0.4, 0.4):
-            window(m, w / 2 + 0.01, 0.42, z, facing="x", h=0.2)
-        with m.at(0, PAD, 0):
-            for x in (-0.5, 0.5):
-                hearth_fire(m, x, d / 2 + 0.36, 1)
-            barrel(m, w / 2 + 0.1, 0.62)
-    elif level == 2:
-        # A manor: a stone ground floor, a timber floor above, a tile roof and a porch over the door.
-        stone_walls(m, w, d, PAD, 0.34, seed=22)
-        timber_walls(m, w + 0.1, d + 0.1, PAD + 0.34, eave - PAD - 0.34, posts=3)
-        m.prism("plaster_shade", (0, eave, 0), w + 0.08, d + 0.1, rh - 0.04, bevel=0.0)
-        tile_roof(m, (0, eave, 0), w + 0.1, d + 0.1, rh, overhang=0.15)
-        with m.at(0, 0, d / 2 + 0.22):
-            for x in (-0.36, 0.36):
-                m.box("beam", (x, PAD + 0.28, 0.12), (0.09, 0.56, 0.09), bevel=0.025)
-            tile_roof(m, (0, PAD + 0.56, -0.02), 0.82, 0.5, 0.22, overhang=0.08, rows=1)
-        door(m, 0.0, PAD, d / 2 + 0.03, w=0.32, h=0.42)
-        for x in (-0.66, 0.66):
-            window(m, x, 0.28, d / 2 + 0.01, w=0.18, h=0.16, shutters=None)
-            window(m, x, 0.56, d / 2 + 0.06, box_flowers=True, h=0.2)
-        for z in (-0.4, 0.4):
-            window(m, w / 2 + 0.06, 0.56, z, facing="x", h=0.2)
-        banner(m, w / 2 + 0.06, 0.62, 0.0, facing="x", h=0.3, w=0.18)
-        chimney(m, 0.7, 0.95, -0.4, 0.36)
-        with m.at(0, PAD, 0):
-            for x in (-0.66, 0.66):
-                hearth_fire(m, x, d / 2 + 0.36, 2)
+    r, n, courses = RING[level]
+    # The fire bed: dark ash with embers, and logs laid across it.
+    bed = PAD + (0.08 if level >= 3 else 0.0)
+    m.cyl("soil", (0, PAD, 0), r - 0.06, bed - PAD + 0.05, n=16, bevel=0.02)
+    m.cyl("ember", (0, bed + 0.03, 0), 0.26, 0.04, n=12, bevel=0.0)
+    logs = 2 if level == 1 else 3
+    for i in range(logs):
+        yaw = i * 180 / logs + 20
+        # Two halves from the middle out, so the log is centred whichever way the turn goes.
+        for half in (0, 180):
+            m.cyl("trunk", (0, bed + 0.1, 0), 0.06 + 0.01 * level, 0.3 + 0.04 * level, n=8, rot=(90, yaw + half, 0), bevel=0.0)
+    if level < 3:
+        # Rough round stones, each a little different, packed round the bed.
+        y = PAD
+        for c in range(courses):
+            k = n + c
+            size = 0.15 + 0.04 * level - 0.02 * c
+            for i in range(k):
+                a = (i + 0.5 * c) / k * 2 * math.pi + rnd.uniform(-0.05, 0.05)
+                rr = r - 0.03 * c
+                m.rock("stone" if (i + c) % 3 else "stone_dark", (math.cos(a) * rr, y + size * 0.55, math.sin(a) * rr),
+                       size, squash=(1.15, 0.8, 1.0), seed=rnd.randrange(999), rot=(0, -math.degrees(a), 0))
+            y += size * 1.05
+        top = y
     else:
-        # A stone hall: dressed stone, a slate roof trimmed in gold, two squat towers at the front.
-        stone_walls(m, w, d, PAD, eave - PAD, seed=24, mats=("stone", "stone_dark"), course=0.17, size=0.3)
-        m.box("gold_dark", (0, eave - 0.04, d / 2 + 0.02), (w + 0.04, 0.07, 0.06), bevel=0.02)
-        m.box("gold_dark", (w / 2 + 0.02, eave - 0.04, 0), (0.06, 0.07, d + 0.04), bevel=0.02)
-        m.prism("stone", (0, eave, 0), w - 0.02, d, rh - 0.04, bevel=0.0)
-        tile_roof(m, (0, eave, 0), w, d, rh, kind="slate", overhang=0.15)
-        for x in (-1, 1):
-            round_tower(m, x * (w / 2 - 0.13), d / 2, 0.3, 0.95, base=PAD, cap="slate", cap_h=0.5)
-        m.box("stone_dark", (0, PAD + 0.3, d / 2 + 0.03), (0.62, 0.6, 0.08), bevel=0.025)
-        m.cyl("stone_dark", (0, PAD + 0.6, d / 2 - 0.01), 0.31, 0.08, n=14, rot=(90, 0, 0), bevel=0.015)
-        m.box("window", (0, PAD + 0.28, d / 2 + 0.06), (0.44, 0.56, 0.04), bevel=0.0)
-        for x in (-0.12, 0.0, 0.12):
-            m.box("iron", (x, PAD + 0.28, d / 2 + 0.09), (0.05, 0.56, 0.04), bevel=0.01)
-        m.box("iron", (0, PAD + 0.36, d / 2 + 0.09), (0.42, 0.05, 0.04), bevel=0.01)
-        for x in (-0.52, 0.52):
-            banner(m, x, 0.78, d / 2 + 0.04, h=0.5, w=0.24)
-        banner(m, w / 2 + 0.04, 0.78, 0.0, facing="x", h=0.5, w=0.24)
-        for z in (-0.45, 0.45):
-            arch_window(m, w / 2 + 0.02, 0.45, z, facing="x")
-        with m.at(0, PAD, 0):
-            for x in (-0.42, 0.42):
-                hearth_fire(m, x, d / 2 + 0.36, 3)
-    crest(m, 0, eave + rh, 0)
+        # Dressed stone: a plinth step, cut blocks in courses, a gold band and gold caps on four posts.
+        m.cyl("stone_dark", (0, PAD, 0), r + 0.26, 0.08, n=16, bevel=0.03)
+        y = PAD + 0.08
+        for c in range(courses):
+            k = 12
+            for i in range(k):
+                a = (i + 0.5 * (c % 2)) / k * 2 * math.pi
+                m.box("stone" if (i + c) % 4 else "stone_dark", (math.cos(a) * r, y + 0.075, math.sin(a) * r),
+                      (0.17, 0.14, 2 * math.pi * r / k * 0.95), rot=(0, -math.degrees(a), 0), bevel=0.035, seg=1)
+            y += 0.15
+        # The gold band: a coping of gold blocks round the rim.
+        k = 16
+        for i in range(k):
+            a = (i + 0.5) / k * 2 * math.pi
+            m.box("gold" if i % 2 else "gold_dark", (math.cos(a) * r, y + 0.035, math.sin(a) * r),
+                  (0.2, 0.07, 2 * math.pi * r / k * 0.97), rot=(0, -math.degrees(a), 0), bevel=0.02, seg=1)
+        top = y + 0.07
+        posts = 8 if level >= 4 else 4
+        for i in range(posts):
+            a = (i + 0.5) / posts * 2 * math.pi
+            x, z = math.cos(a) * (r + 0.27), math.sin(a) * (r + 0.27)
+            m.box("stone", (x, PAD + 0.2, z), (0.16, 0.4, 0.16), bevel=0.03)
+            m.ball("gold", (x, PAD + 0.46, z), 0.08, detail=1)
+    if level == 2:
+        # A short pile of firewood beside the ring.
+        log_pile(m, r + 0.45, r * 0.2 + 0.35, length=0.34, along="z", rows=(2, 1), r=0.05)
     m.join()
+    flame_mark(m, bed + 0.12)
     return m
 
 

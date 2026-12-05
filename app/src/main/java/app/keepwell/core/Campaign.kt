@@ -402,10 +402,8 @@ object Campaign {
 
 /** Model file names, shared by the scene and the battle. */
 object Models {
-    /** The fog round an open square [open] tiles across, or null when nothing is left under fog. */
-    fun fog(open: Int): String? = if (open < Village.SIZE) "fog_$open" else null
-
-    fun fogModels(): List<String> = Village.OPEN.distinct().mapNotNull(::fog)
+    /** The level of the Hearth's fire that burns on [model], or 0 for a model without one. */
+    fun fire(model: String): Int = if (model.startsWith("hall_")) model.removePrefix("hall_").toIntOrNull() ?: 0 else 0
 
     fun building(b: Building): String = look(model(b.kind, b.level), b.id)
 

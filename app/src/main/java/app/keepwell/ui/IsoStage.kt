@@ -6,26 +6,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntSize
 import app.keepwell.core.Ground
 import app.keepwell.core.IsoView
-import com.google.android.filament.Engine
-import dev.romainguy.kotlin.math.Float3
-import io.github.sceneview.FrameRatePolicy
-import io.github.sceneview.SceneScope
-import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
-import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.rememberMainLightNode
-import io.github.sceneview.rememberMaterialLoader
+import app.keepwell.stage.Feed
+import app.keepwell.stage.Poses
+import app.keepwell.stage.Scene
 import kotlin.math.floor
 
 /** Where the camera looks and how far it is zoomed; the stage owns it while the finger pans. */
@@ -65,61 +67,74 @@ fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, m
     remember { IsoCam(IsoView(targetX = centre, targetZ = centre, halfHeight = half), minHalf, maxHalf, (centre - reach)..(centre + reach)) }
 
 /**
- * An isometric scene with a fixed-angle orthographic camera. One finger pans, two pinch,
- * and a tap reports the tile under it. SceneView would take every touch itself, so a transparent
- * layer on top owns them. [overlay] draws over the scene in screen space and gets the size.
+ * An isometric view of [scene] through a fixed-angle orthographic camera. Godot draws it behind
+ * the Compose UI (stage/Feed.kt), so this box is transparent: it tells Godot the scene, the camera
+ * and where on the window the view sits, and owns the touches. One finger pans, two pinch, and a
+ * tap reports the tile under it, worked out from the same [IsoView] Godot's camera is set from.
+ * [onFrame] runs once a frame and poses the scene's actors. [overlay] draws over the scene in
+ * screen space and gets the size.
  */
 @Composable
 fun IsoStage(
-    engine: Engine,
-    modelLoader: ModelLoader,
     cam: IsoCam,
+    scene: Scene,
     modifier: Modifier = Modifier,
-    continuous: Boolean = false,
-    onFrame: ((Long) -> Unit)? = null,
+    onFrame: ((nanos: Long, poses: Poses) -> Unit)? = null,
     onTap: ((tileX: Int, tileZ: Int, ground: Ground) -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
-    content: @Composable SceneScope.() -> Unit,
 ) {
-    val camera = rememberIsoCamera(engine, cam.view)
-    val materials = rememberMaterialLoader(engine)
-    // Light from the upper left, so the two faces the camera sees differ in shade.
-    val sun = rememberMainLightNode(engine) {
-        intensity = 120_000f
-        lightDirection = Float3(0.45f, -1f, -0.75f)
+    val owner = remember { Any() }
+    DisposableEffect(owner) {
+        Feed.open(owner)
+        onDispose { Feed.close(owner) }
     }
+    val json = remember(scene) { scene.json() }
+    SideEffect { Feed.scene(owner, json) }
+
     var size by remember { mutableStateOf(IntSize.Zero) }
-    Box(modifier.fillMaxSize().onSizeChanged { size = it }) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader,
-            materialLoader = materials,
-            surfaceType = SurfaceType.TextureSurface,
-            isOpaque = false,
-            autoCenterContent = false,
-            cameraNode = camera,
-            cameraManipulator = null,
-            mainLightNode = sun,
-            frameRatePolicy = if (continuous) FrameRatePolicy.Continuous() else FrameRatePolicy.OnDemand(),
-            onFrame = onFrame,
-            content = content,
-        )
-        Box(
-            Modifier.fillMaxSize()
-                .pointerInput(cam) {
-                    detectTransformGestures { centroid, pan, zoom, _ ->
-                        if (zoom != 1f) cam.zoom(zoom)
-                        if (pan != Offset.Zero) cam.pan(centroid - pan, centroid, IntSize(this.size.width, this.size.height))
-                    }
+    // Left, top, width and height of this box in fractions of the window.
+    var rect by remember { mutableStateOf(floatArrayOf(0f, 0f, 1f, 1f)) }
+    LaunchedEffect(owner, cam) {
+        snapshotFlow { cam.view to rect }.collect { (v, r) ->
+            Feed.camera(owner, floatArrayOf(v.targetX, v.targetZ, v.yawDeg, v.pitchDeg, v.halfHeight, v.distance, r[0], r[1], r[2], r[3]))
+        }
+    }
+    val frame by rememberUpdatedState(onFrame)
+    if (onFrame != null) LaunchedEffect(owner) {
+        val poses = Poses()
+        while (true) {
+            withFrameNanos { nanos ->
+                poses.clear()
+                frame?.invoke(nanos, poses)
+                Feed.poses(owner, poses.toArray())
+            }
+        }
+    }
+
+    Box(
+        modifier.fillMaxSize()
+            .onGloballyPositioned { c ->
+                size = c.size
+                val root = c.findRootCoordinates().size
+                if (root.width > 0 && root.height > 0) {
+                    val b = c.boundsInRoot()
+                    val r = floatArrayOf(b.left / root.width, b.top / root.height, b.width / root.width, b.height / root.height)
+                    if (!r.contentEquals(rect)) rect = r
                 }
-                .pointerInput(cam, onTap) {
-                    if (onTap != null) detectTapGestures { p ->
-                        val g = cam.ground(p, IntSize(this.size.width, this.size.height))
-                        onTap(floor(g.x).toInt(), floor(g.z).toInt(), g)
-                    }
-                },
-        )
+            }
+            .pointerInput(cam) {
+                detectTransformGestures { centroid, pan, zoom, _ ->
+                    if (zoom != 1f) cam.zoom(zoom)
+                    if (pan != Offset.Zero) cam.pan(centroid - pan, centroid, IntSize(this.size.width, this.size.height))
+                }
+            }
+            .pointerInput(cam, onTap) {
+                if (onTap != null) detectTapGestures { p ->
+                    val g = cam.ground(p, IntSize(this.size.width, this.size.height))
+                    onTap(floor(g.x).toInt(), floor(g.z).toInt(), g)
+                }
+            },
+    ) {
         overlay(size)
     }
 }

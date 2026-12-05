@@ -51,8 +51,6 @@ import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.Trader
 import app.keepwell.core.describe
-import com.google.android.filament.Engine
-import io.github.sceneview.loaders.ModelLoader
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -66,15 +64,15 @@ class Overlays {
 }
 
 @Composable
-fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, overlays: Overlays) {
+fun VillageScreen(vm: GameViewModel, insets: PaddingValues, overlays: Overlays) {
     val s = vm.state
     // The village sits in the open band between the header and the stakes, so the camera looks a
     // little past the middle of the plot, towards the near corner. It pans as far as the fog.
     val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     Box(Modifier.fillMaxSize()) {
-        World {
+        World(see = true) {
             VillageScene(
-                engine, modelLoader, s, Modifier.fillMaxSize(), cam,
+                s, Modifier.fillMaxSize(), cam,
                 placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
                 wallDraft = vm.wallDraft?.tiles.orEmpty(),
                 wallFits = vm.wallDraft?.tiles?.let { Walls.blockedLine(s, it) == null } ?: true,
