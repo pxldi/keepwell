@@ -6,7 +6,7 @@ import math
 import random
 
 from kit import Model
-from parts import (PAD, arch_window, banner, barrel, chimney, crate, door, fence, flag, log_pile, pad, plank_walls,
+from parts import (PAD, _rolls, arch_window, banner, barrel, chimney, crate, door, fence, flag, log_pile, pad, plank_walls,
                    roof, round_tower, sack, stone_walls, thatch_roof, tile_roof, timber_walls, torch, window)
 
 EAVE = 0.82  # wall top of a building at its highest level
@@ -467,5 +467,80 @@ def watermill():
         sack(m, -0.12, 0.74)
         sack(m, 0.1, 0.76)
         sack(m, -0.02, 0.64, y=0.13)
+    m.join()
+    return m
+
+
+# Wall top and roof height of the camp's pavilion by level; the roof's slopes carry its main mass.
+CAMP_EAVE = {1: 0.8, 2: 0.96, 3: 1.14}
+CAMP_ROOF = {1: 0.38, 2: 0.42, 3: 0.44}
+
+
+def camp(level):
+    """An army camp, three tiles wide. A striped pavilion stands in the far corner and the rest is an
+    open yard round a fire pit, where the troops wander (core/Camps.kt keeps them in it). Level 2
+    puts the pavilion on a stone footing behind a short palisade; level 3 adds gold trim and banners."""
+    m = Model(f"camp_{level}")
+    pad(m, 3, mat="dirt")
+    eave, rh = CAMP_EAVE[level], CAMP_ROOF[level]
+    w, d = 0.96, 0.84
+    px, pz = -0.68, -0.72
+    with m.at(px, 0, pz):
+        foot = 0.12 if level >= 2 else 0.0
+        if foot:
+            m.box("stone_dark", (0, PAD + foot / 2, 0), (w + 0.1, foot, d + 0.1), bevel=0.03)
+        # Canvas walls with a post at each corner, open at the front.
+        m.box("cloth", (0, PAD + foot + (eave - PAD - foot) / 2, 0), (w, eave - PAD - foot, d), bevel=0.04)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                m.box("darkwood", (sx * (w / 2 - 0.02), PAD + foot + (eave - PAD - foot) / 2, sz * (d / 2 - 0.02)),
+                      (0.07, eave - PAD - foot, 0.07), bevel=0.02)
+        # The entrance: a dark opening with its two flaps tied back.
+        dh = min(0.5, eave - PAD - foot - 0.08)
+        m.box("window", (0.1, PAD + foot + dh / 2, d / 2 + 0.01), (0.3, dh, 0.04), bevel=0.012)
+        for sx in (-1, 1):
+            m.box("moss", (0.1 + sx * 0.2, PAD + foot + dh / 2, d / 2 + 0.04), (0.1, dh, 0.06), rot=(0, 0, sx * 6), bevel=0.02)
+        m.prism("cloth", (0, eave, 0), w - 0.02, d, rh - 0.04, bevel=0.0)
+        length = w + 0.24
+        m.prism("cloth", (0, eave, 0), length, d, rh, overhang=0.13, thick=0.09, bevel=0.035)
+        # Moss stripes down both slopes and a moss ridge: the camp's signature.
+        _rolls(m, "moss", (0, eave, 0), length, d, rh, 0.13, 2, 0.04, 0.045)
+        m.cyl("moss_dark", (-length / 2, eave + rh, 0), 0.07, length, n=10, rot=(0, 0, 90), bevel=0.02)
+        if level == 3:
+            finial(m, 0, eave + rh + 0.05, 0)
+            banner(m, w / 2 + 0.02, eave - 0.05, 0.0, facing="x", h=0.34, w=0.18)
+        else:
+            flag(m, 0.0, 0.0, eave + rh, 0.22)
+    # The fire pit the troops gather round, a ring of stones with logs and flame.
+    fx, fz = 0.25, 0.25
+    for i in range(7):
+        a = i / 7 * 2 * math.pi
+        m.rock("stone_dark" if i % 2 else "stone", (fx + math.cos(a) * 0.2, PAD + 0.04, fz + math.sin(a) * 0.2), 0.07,
+               squash=(1, 0.6, 1), seed=80 + i)
+    for a in (20, 110):
+        m.cyl("darkwood", (fx, PAD + 0.05, fz), 0.035, 0.3, n=8, rot=(0, a, 90), bevel=0.01)
+    m.ball("fire", (fx, PAD + 0.13, fz), 0.09, squash=(1, 1.5, 1), detail=2)
+    m.ball("ember", (fx, PAD + 0.2, fz), 0.045, squash=(1, 1.6, 1), detail=1)
+    # A spear rack and bedrolls on the side edges, clear of the yard.
+    with m.at(1.12, PAD, -0.78):
+        m.box("darkwood", (0, 0.06, 0), (0.08, 0.12, 0.5), bevel=0.02)
+        for i in range(3 if level == 1 else 4):
+            z = -0.18 + i * (0.36 / (2 if level == 1 else 3))
+            m.cyl("wood", (0, 0.0, z), 0.032, 0.62, n=6, bevel=0.0)
+            m.cone("steel" if level >= 2 else "iron", (0, 0.62, z), 0.05, 0.12, n=6)
+    for i, (x, z) in enumerate(((-1.05, 0.5), (-1.05, 1.0)) if level >= 2 else ((-1.05, 0.7),)):
+        m.box("leather", (x, PAD + 0.05, z), (0.36, 0.1, 0.22), bevel=0.04)
+        m.cyl("cloth", (x - 0.12, PAD + 0.09, z), 0.07, 0.24, n=10, rot=(90, 0, 0), bevel=0.02)
+    if level >= 2:
+        # A short palisade along the two far edges, behind the pavilion.
+        for i in range(5):
+            m.cyl("wood", (-1.25 + i * 0.3, PAD, -1.25), 0.05, 0.46 + (i % 2) * 0.06, n=7, bevel=0.012)
+            m.cyl("wood", (-1.25, PAD, -0.95 + i * 0.3), 0.05, 0.46 + ((i + 1) % 2) * 0.06, n=7, bevel=0.012)
+    if level == 3:
+        m.box("gold_dark", (1.12, PAD + 0.13, -0.78), (0.1, 0.03, 0.52), bevel=0.01)
+        barrel(m, 1.08, 1.05, y=PAD)
+        crate(m, 0.7, 1.12, y=PAD, rot=15)
+    elif level == 2:
+        barrel(m, 1.08, 1.05, y=PAD)
     m.join()
     return m

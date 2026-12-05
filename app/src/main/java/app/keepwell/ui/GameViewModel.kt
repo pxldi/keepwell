@@ -15,6 +15,7 @@ import app.keepwell.core.BattleResult
 import app.keepwell.core.Campaign
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
+import app.keepwell.core.Gates
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Growth
@@ -462,6 +463,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun attack(t: Target) {
         if (fight != null) return
+        Gates.blocked(state, t, today)?.let { message = it; return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
         fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state)), t)
