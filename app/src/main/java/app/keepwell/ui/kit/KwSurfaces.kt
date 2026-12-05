@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Sfx
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -187,7 +189,7 @@ fun SheetTabs(tabs: List<SheetTab>, selected: Int, onSelect: (Int) -> Unit, modi
                         if (on) Modifier.kwFrame(Corners(KwRadius.Row), KwBrush.vertical(KwColors.TabOnHi, KwColors.TabOnLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)))
                         else Modifier
                     )
-                    .clickable { onSelect(i) }
+                    .clickable { if (i != selected) Audio.play(Sfx.Tab); onSelect(i) }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,

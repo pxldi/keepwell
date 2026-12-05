@@ -88,10 +88,18 @@ class Fighter(
     var routeWalls = -1
 }
 
-/** Something the scene shows for a moment: an arrow in flight, a blow, a fall. */
+/**
+ * Something the scene shows or the speaker plays for a moment: an arrow in flight, a blow, a fall.
+ * [Shot.by] and [Blow.by] name the fighter, null for a structure; [Blow.wall] marks a blow on a wall.
+ */
 sealed interface BattleEvent {
-    data class Shot(val fromX: Float, val fromZ: Float, val fromY: Float, val toX: Float, val toZ: Float, val tower: Boolean) : BattleEvent
-    data class Blow(val x: Float, val z: Float) : BattleEvent
+    data class Shot(
+        val fromX: Float, val fromZ: Float, val fromY: Float, val toX: Float, val toZ: Float, val tower: Boolean,
+        val mortar: Boolean = false, val by: UnitKind? = null,
+    ) : BattleEvent
+    data class Blow(val x: Float, val z: Float, val by: UnitKind? = null, val wall: Boolean = false) : BattleEvent
+    /** A healer mended the allies round it. */
+    data class Heal(val x: Float, val z: Float) : BattleEvent
     data class Fell(val id: Int, val side: Side) : BattleEvent
     data class Razed(val id: Int) : BattleEvent
 }
@@ -253,7 +261,9 @@ class Battle(
         if (d > f.kind.range * 0.5f) walk(f, ward.x, ward.z, d) else { f.moving = false; f.facing = atan2(ward.x - f.x, ward.z - f.z) }
         if (f.timer > 0f) return
         f.timer = f.kind.cooldown * if (slowed(f)) FOG_SLOW else 1f
-        for (a in allies) if (dist(f, a.x, a.z) <= f.kind.range) a.hp = minOf(a.maxHp, a.hp + f.heal)
+        val mended = allies.filter { dist(f, it.x, it.z) <= f.kind.range && it.hp < it.maxHp }
+        for (a in mended) a.hp = minOf(a.maxHp, a.hp + f.heal)
+        if (mended.isNotEmpty()) events += BattleEvent.Heal(f.x, f.z)
     }
 
     /** Broods spawned so far, against [BROOD_MAX]. */
@@ -313,8 +323,8 @@ class Battle(
         f.facing = atan2(tx - f.x, tz - f.z)
         if (f.timer > 0f) return
         f.timer = f.kind.cooldown * if (slowed(f)) FOG_SLOW else 1f
-        if (f.kind.ranged) events += BattleEvent.Shot(f.x, f.z, 0.5f, tx, tz, tower = false)
-        else events += BattleEvent.Blow((f.x + tx) / 2, (f.z + tz) / 2)
+        if (f.kind.ranged) events += BattleEvent.Shot(f.x, f.z, 0.5f, tx, tz, tower = false, by = f.kind)
+        else events += BattleEvent.Blow((f.x + tx) / 2, (f.z + tz) / 2, by = f.kind, wall = t is Structure && t.site.wall)
         when (t) {
             is Fighter -> {
                 hurt(t, f.damage)
@@ -474,7 +484,7 @@ class Battle(
         val t = fighters.filter { it.alive && it.side == Side.Attack && dist2(s, it) <= s.site.range && (!mortar || (!it.kind.flies && dist2(s, it) >= s.site.blind)) }
             .minByOrNull { dist2(s, it) } ?: return
         s.timer = s.site.cooldown
-        events += BattleEvent.Shot(s.x, s.z, 1.6f, t.x, t.z, tower = true)
+        events += BattleEvent.Shot(s.x, s.z, 1.6f, t.x, t.z, tower = true, mortar = mortar)
         if (!mortar) return hurt(t, s.site.damage)
         events += BattleEvent.Blow(t.x, t.z)
         for (o in fighters.filter { it.alive && it.side == Side.Attack && !it.kind.flies && hypot(it.x - t.x, it.z - t.z) <= s.site.splash }) hurt(o, s.site.damage)

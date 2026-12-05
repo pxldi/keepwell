@@ -56,6 +56,8 @@ android {
     // asset inflates it again from the start, which made loading the models 1.4 s slower.
     androidResources {
         ignoreAssetsPatterns += "<dir>models"
+        // The effects' CREDITS.md sits next to them in assets/sfx but is not shipped.
+        ignoreAssetsPatterns += "*.md"
         noCompress += "pck"
     }
 
@@ -105,9 +107,40 @@ val godotPack = tasks.register<GodotPack>("godotPack") {
     sources.from(godotStage)
     outDir = layout.buildDirectory.dir("generated/godot")
 }
-androidComponents {
-    onVariants { it.sources.assets?.addGeneratedSourceDirectory(godotPack, GodotPack::outDir) }
+// The music is licensed and may not sit in this public repo. It lives in the private
+// keepwell-audio repo, and the build copies its music/*.ogg into the APK's assets. Point
+// keepwell.audioDir (or KEEPWELL_AUDIO_DIR) at a checkout; ../keepwell-audio is the default. Without
+// one the app builds and runs without music.
+val audioDir: File? = (providers.gradleProperty("keepwell.audioDir").orNull ?: System.getenv("KEEPWELL_AUDIO_DIR"))
+    ?.let { rootProject.file(it) }
+    ?.takeIf { it.isDirectory }
+    ?: rootProject.file("../keepwell-audio").takeIf { it.isDirectory }
+
+abstract class MusicStage : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val tracks: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outDir: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+
+    // Cleared every run, so a build without the music never ships tracks left from an earlier one.
+    @TaskAction fun copy() {
+        fs.sync { from(tracks); into(outDir.dir("music")) }
+    }
 }
+
+val musicStage = tasks.register<MusicStage>("musicStage") {
+    if (audioDir != null) tracks.from(fileTree(File(audioDir, "music")) { include("*.ogg") })
+    outDir = layout.buildDirectory.dir("generated/music")
+}
+
+androidComponents {
+    onVariants {
+        it.sources.assets?.addGeneratedSourceDirectory(godotPack, GodotPack::outDir)
+        it.sources.assets?.addGeneratedSourceDirectory(musicStage, MusicStage::outDir)
+    }
+}
+
+// The music test checks every track in the checkout against the gain table, when there is one.
+tasks.withType<Test>().configureEach { systemProperty("keepwell.audioDir", audioDir?.path ?: "") }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

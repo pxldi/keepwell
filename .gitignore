@@ -8,3 +8,6 @@ local.properties
 *.apk
 __pycache__/
 /reference/
+# The licensed music comes from the private keepwell-audio repo at build time and is never committed.
+/keepwell-audio/
+app/src/main/assets/music/
