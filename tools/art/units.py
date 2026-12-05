@@ -695,9 +695,9 @@ def bog_spider():
 
 def bat_swarm():
     """Three blight bats flying in a loose knot: furry rot bodies, big ears, glowing eyes and wide
-    leather wings that beat. They fly at about a troop's head height, so walls never stop them; the Walk
+    leather wings that beat. They fly above the wall tops (0.46), so walls never stop them; the Walk
     clip is the same flight as Idle, a little faster."""
-    bats = [(0.0, 0.5, 0.06, 1.0), (-0.17, 0.4, -0.08, 0.85), (0.16, 0.6, -0.1, 0.8)]
+    bats = [(0.0, 0.7, 0.06, 1.0), (-0.17, 0.62, -0.08, 0.85), (0.16, 0.8, -0.1, 0.8)]
     joints = {}
     for i, (x, y, z, k) in enumerate(bats):
         joints[f"bat{i}"] = (x, y, z)
@@ -721,7 +721,6 @@ def bat_swarm():
                 m.box("rot_light", (wx + sx * 0.16 * k, y + 0.02, z + 0.04 * k), (0.06 * k, 0.04, 0.05 * k), bevel=0.01)
                 m.box("rot_dark", (wx + sx * 0.09 * k, y + 0.035, z + 0.045 * k), (0.18 * k, 0.04, 0.04), rot=(0, 0, sx * 8), bevel=0.01)
     fig.finish()
-    rest = {b: Matrix.Translation(g2b(*p)) for b, p in joints.items()}
 
     def pose(u, beat, swoop):
         out = {}
@@ -742,6 +741,5 @@ def bat_swarm():
     fig.clip("Idle", 120, lambda u: pose(u, 6, bob))
     fig.clip("Walk", 60, lambda u: pose(u, 4, bob))
     # The swarm dives: each bat drops and comes back up, the lead bat at the strike.
-    dive = lambda i, u: -0.32 * math.exp(-((u - STRIKE + i * 0.08) / 0.12) ** 2)
+    dive = lambda i, u: -0.14 * math.exp(-((u - STRIKE + i * 0.08) / 0.12) ** 2)
     fig.clip("Attack", 54, lambda u: pose(u, 3, dive))
-    del rest

@@ -319,6 +319,6 @@ object Models {
         UnitKind.Knight -> 0.95f
         UnitKind.BlightKing -> 1.5f
         UnitKind.Spider -> 0.32f
-        UnitKind.Bats -> 0.8f
+        UnitKind.Bats -> 1.0f
     }
 }
