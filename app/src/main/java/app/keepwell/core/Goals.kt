@@ -120,10 +120,18 @@ object Goals {
         else -> null
     }
 
-    /** Why the Hearth cannot reach [level] for want of a goal building, or null. Only goals with a habit count. */
+    /**
+     * Why the Hearth cannot reach [level] for want of a goal building, or null. Only goals with a habit
+     * count. The Hearth never asks for more than the building's cap, so a player who declines a harder
+     * habit is not shut out of the next Hearth level.
+     */
     fun blockedHearth(s: GameState, level: Int): String? {
-        val need = FOR_HEARTH.getOrElse(level - 1) { 3 }
-        val short = live(s).firstOrNull { g -> building(s, g)?.let { it.level < need } ?: false } ?: return null
-        return "Needs the ${short.kind.label.lowercase()} at level $need"
+        val base = FOR_HEARTH.getOrElse(level - 1) { 3 }
+        for (g in live(s)) {
+            val b = building(s, g) ?: continue
+            val need = minOf(base, cap(s, g))
+            if (b.level < need) return "Needs the ${b.kind.label.lowercase()} at level $need"
+        }
+        return null
     }
 }
