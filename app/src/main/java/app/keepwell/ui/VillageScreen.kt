@@ -102,7 +102,7 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
                 if (vm.raiders) {
                     Pill(
                         "Raiders at the fog edge", GlyphKind.Shield, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
-                        sub = "Optional. Up to ${Nudges.most(Village.hearth(s))} iron, more the more stands. Or let them leave at midnight.",
+                        sub = "${Nudges.scoutLine(s)} Optional. Up to ${Nudges.most(Village.hearth(s))} iron, more the more stands. Or let them leave at midnight.",
                         onClick = vm::fightRaiders,
                     )
                     Spacer(Modifier.height(8.dp))

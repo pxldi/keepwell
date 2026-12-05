@@ -43,6 +43,9 @@ object Nudges {
         ),
     )
 
+    /** The scout report on the raiders at the edge, as the village screen shows it with them. */
+    fun scoutLine(s: GameState): String = Campaign.scoutLine(wave(Village.hearth(s)))
+
     /** The most iron holding them can pay at a Hearth level: 4, 6 or 8. Provisional. */
     fun most(level: Int) = 2 + 2 * level
 
