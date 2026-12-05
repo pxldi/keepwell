@@ -22,10 +22,11 @@ val AgeArmy = mapOf(
     1 to (mapOf(Troop.Warden to 6, Troop.Archer to 4) to emptyMap<Troop, Int>()),
     2 to (mapOf(Troop.Warden to 8, Troop.Archer to 6, Troop.Rider to 3) to mapOf(Troop.Warden to 2, Troop.Archer to 2)),
     3 to (mapOf(Troop.Warden to 12, Troop.Archer to 10, Troop.Rider to 6) to mapOf(Troop.Warden to 3, Troop.Archer to 3, Troop.Rider to 2)),
+    4 to (mapOf(Troop.Warden to 16, Troop.Archer to 12, Troop.Rider to 4, Troop.Wisp to 4) to mapOf(Troop.Warden to 4, Troop.Archer to 4, Troop.Rider to 4, Troop.Wisp to 3)),
 )
 
 /** Camp space at each Hearth level once its camps are built and upgraded. */
-val AgeRoom = mapOf(1 to 10, 2 to 20, 3 to 34)
+val AgeRoom = mapOf(1 to 10, 2 to 20, 3 to 34, 4 to 44)
 
 /** The army of a full camp that fits [t], at the troop levels of its age. */
 fun fit(t: Target) = Campaign.fitArmy(t, AgeRoom[t.age]!!) to AgeArmy[t.age]!!.second
@@ -86,7 +87,8 @@ class BattleTest {
     @Test fun theBlightKingEndsTheFirstCampaign() {
         val varn = Campaign.target("varn")!!
         assertEquals(listOf(UnitKind.BlightKing), varn.posts.map { it.kind }.filter { it.boss })
-        assertEquals(varn, Campaign.TARGETS.last())
+        assertEquals(varn, Campaign.of(1).last())
+        assertEquals(listOf(UnitKind.MireMother), Campaign.of(2).last().posts.map { it.kind }.filter { it.boss })
         assertTrue(varn.advice.isNotEmpty())
         assertEquals("Blight champion", UnitKind.Knight.label)
         assertEquals("blight_champion", Models.unit(UnitKind.Knight))
@@ -156,6 +158,57 @@ class BattleTest {
         }
     }
 
+    @Test fun aWispMendsTheTroopsNearItButNoFurtherThanTheirHealth() {
+        val b = Battle(listOf(Site("hut", 14f, 14f, 2, 9999, main = true)), emptyList(), mapOf(Troop.Warden to 2, Troop.Wisp to 1), seed = 1)
+        b.deploy(Troop.Warden, -1f, 2f)
+        b.deploy(Troop.Warden, -1f, 12f)
+        b.deploy(Troop.Wisp, -1f, 2.3f)
+        val (near, far) = b.fighters.filter { it.kind == UnitKind.Warden }
+        near.hp = 50; far.hp = 50
+        repeat(30) { b.step() }
+        assertTrue("the brute by the wisp mended: ${near.hp}", near.hp > 50)
+        assertEquals("the brute far off not", 50, far.hp)
+        repeat(300) { b.step() }
+        assertTrue("never past full health", b.fighters.all { it.hp <= it.maxHp })
+    }
+
+    @Test fun wispsAloneTakeNothing() {
+        val t = Campaign.target("reeds")!!
+        val r = attack(t, mapOf(Troop.Wisp to 20), mapOf(), 1)
+        assertEquals(0, r.stars)
+        assertTrue("it ends when only wisps are left, ${r.seconds}s", r.seconds < 90)
+    }
+
+    @Test fun theMireMotherCallsACappedBroodTheSameWayEachTime() {
+        val t = Campaign.target("nest")!!
+        fun run(): Pair<Int, Int> {
+            // Nobody is sent, so the battle runs its full time and she calls her brood all the way.
+            val b = Battle(t.sites, t.posts, mapOf(Troop.Warden to 1), seed = 5, field = Campaign.FIELD)
+            var steps = 0
+            while (!b.ended) { b.step(); steps++ }
+            return b.fighters.count { it.kind == UnitKind.Spiderling } to steps
+        }
+        val (brood, steps) = run()
+        assertEquals("she stops at the cap", Battle.BROOD_MAX, brood)
+        assertTrue("it still ends in time", steps <= (90f / Battle.DT).toInt() + 1)
+        assertEquals(brood to steps, run())
+    }
+
+    @Test fun scoutsSayWhoIsComing() {
+        assertEquals(listOf(UnitKind.Wolf to 4, UnitKind.Bandit to 4, UnitKind.Bowman to 2), Campaign.scout(Campaign.waves(1)))
+        assertEquals("Scouts see 4 fog wolves, 4 rot imps and 2 bog slingers in 3 waves.", Campaign.scoutLine(Campaign.waves(1)))
+        assertTrue(Campaign.scoutLine(Campaign.waves(4)).contains("bat swarms"))
+    }
+
+    @Test fun theNestWantsTroopsResearchedAtFlame() {
+        // The marsh's last place is the reason to research level 4: at level 3 the Flame army falls short.
+        val t = Campaign.target("nest")!!
+        val (army, _) = fit(t)
+        val three = Troop.entries.associateWith { 3 }
+        val r = (1L..4L).map { attack(t, army, three, it) }
+        assertTrue("at level 3: ${r.map { it.stars }}", r.count { it.stars >= 2 } <= 1)
+    }
+
     @Test fun raidsGrowWithTheHearth() {
         fun strength(level: Int) = Campaign.waves(level).sumOf { w -> w.units.sumOf { it.hp * w.level } }
         for (level in 2..Campaign.WAVES.size) assertTrue("level $level", strength(level) > strength(level - 1))
@@ -166,13 +219,13 @@ class BattleTest {
     private fun villageIn(level: Int): GameState {
         var s = Playthrough.start()
         var d = java.time.LocalDate.of(2026, 1, 1)
-        repeat(mapOf(1 to 5, 2 to 13, 3 to 24)[level]!!) { s = Playthrough.day(s, d); d = d.plusDays(1) }
+        repeat(mapOf(1 to 5, 2 to 13, 3 to 24, 4 to 58)[level]!!) { s = Playthrough.day(s, d); d = d.plusDays(1) }
         check(Village.hearth(s) == level)
         return s
     }
 
     @Test fun aDefenceWithTheAgeArmyMostlyHoldsAndAnEmptyVillageFalls() {
-        for (level in 1..3) {
+        for (level in 1..4) {
             val s = villageIn(level)
             val (army, levels) = AgeArmy[level]!!
             val held = (1L..8L).count { seed ->

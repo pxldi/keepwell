@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Battle
+import app.keepwell.core.Campaign
 import app.keepwell.core.BattleEvent
 import app.keepwell.core.Fighter
 import app.keepwell.core.Models
@@ -383,7 +384,7 @@ internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit,
     val raiders = b.fighters.count { it.side == Side.Attack && it.alive }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Tip(
-            if (b.time < 3f) "Raiders are coming in three waves. Your troops and towers hold the hall. Nothing here stays broken."
+            if (b.time < 3f) Campaign.scoutLine(b.waves) + " Your troops and towers hold the hall. Nothing here stays broken."
             else if (raiders == 1) "1 raider on the field" else "$raiders raiders on the field",
             Modifier.padding(bottom = 12.dp),
         )

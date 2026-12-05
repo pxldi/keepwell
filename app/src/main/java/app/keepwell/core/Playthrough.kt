@@ -64,16 +64,24 @@ object Playthrough {
     private fun goal(s: GameState): Target? {
         val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) }
         val hall = s.buildings.first { it.kind == Kind.Hall }
-        val hallIron = hall.kind.levels.getOrNull(hall.level)?.cost?.iron ?: 0
+        val hallIron = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) }?.cost?.iron ?: 0
         val key = next?.mix?.maxByOrNull { it.value }?.key
         val researchIron = key?.let { t ->
             val level = Village.troopLevel(s, t)
-            if (level < Village.LEVEL_MULT.size && Village.level(s, Kind.Forge) >= level) Village.RESEARCH[level - 1].iron else 0
+            if (Village.researchGate(s, t, level) == null) Village.RESEARCH[level - 1].iron else 0
         } ?: 0
         val campIron = if (next != null && Village.space(s) < fullRoom(next.age)) Kind.Camp.levels.maxOf { it.cost.iron } else 0
-        val camp = Campaign.target("camp")!!.takeIf { Campaign.open(s, it) && s.store.iron < maxOf(hallIron, researchIron, campIron) }
+        // The raid camp of the campaign the next place is on: the imp camp, then the bog camp.
+        val camp = Campaign.of(next?.campaign ?: 1).firstOrNull { it.repeatable }
+            ?.takeIf { Campaign.open(s, it) && s.store.iron < maxOf(hallIron, researchIron, campIron) }
         return camp ?: next
     }
+
+    /**
+     * The plain player finishes the first campaign before raising the Hearth past Ember. Flame costs
+     * as much as an army, and spending it before Varn pushes Varn back by weeks.
+     */
+    private fun holdsHall(s: GameState): Boolean = Village.hearth(s) >= 3 && "varn" !in s.taken
 
     /** The camp space at Hearth [level] once every camp it allows stands at its best level. */
     fun fullRoom(level: Int): Int {
@@ -88,26 +96,28 @@ object Playthrough {
         while (changed) {
             changed = false
             val hall = s.buildings.first { it.kind == Kind.Hall }
-            val up = Actions.upgrade(s, hall.id, now)
+            val up = if (holdsHall(s)) null else Actions.upgrade(s, hall.id, now)
             if (up != null) { s = up; changed = true; continue }
-            // Saving for the next Hearth level comes before anything else once the days allow it.
-            val nextHall = hall.kind.levels.getOrNull(hall.level)
+            // Saving for the next Hearth level comes first once the days allow it. Only what is left
+            // over the Hearth's cost is spent meanwhile, as a player keeps building with the surplus.
+            val nextHall = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) }
             val saving = nextHall != null && s.activeDays.size >= nextHall.activeDays
+            fun spare(next: GameState?) = next?.takeIf { !saving || it.store.covers(nextHall!!.cost) }
             for (k in Order) {
-                if (saving && k != Kind.Barracks && Village.count(s, k) > 0) continue
                 val spot = Village.freeSpot(s, k) ?: continue
                 val built = Actions.build(s, k, spot.first, spot.second, now)
+                    ?.let { if (k == Kind.Barracks && Village.count(s, k) == 0) it else spare(it) }
                 if (built != null) { s = built; changed = true; break }
             }
-            if (changed || saving) continue
+            if (changed) continue
             // Research the troops the next place needs most first.
             val goal = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
-            for (t in Troop.entries.sortedByDescending { goal?.mix?.get(it) ?: 0 }) Actions.research(s, t)?.let { s = it; changed = true }
+            for (t in Troop.entries.sortedByDescending { goal?.mix?.get(it) ?: 0 }) spare(Actions.research(s, t))?.let { s = it; changed = true }
             if (changed) continue
             // Camps first: the later places need every place in them. A camp that could go up but
             // is short of something is saved for.
             for (b in s.buildings.sortedWith(compareBy({ it.kind != Kind.Camp }, { it.level }))) {
-                val next = Actions.upgrade(s, b.id, now)
+                val next = spare(Actions.upgrade(s, b.id, now))
                 if (next != null) { s = next; changed = true; break }
                 if (b.kind == Kind.Camp && Village.blockedUpgrade(s, b) == null) break
             }
@@ -118,7 +128,7 @@ object Playthrough {
     /** The food the next hall level needs, once the days allow it, so training does not eat it. */
     private fun reserve(s: GameState): Int {
         val hall = s.buildings.first { it.kind == Kind.Hall }
-        val next = hall.kind.levels.getOrNull(hall.level) ?: return 0
+        val next = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) } ?: return 0
         return if (s.activeDays.size >= next.activeDays) next.cost.food else 0
     }
 
@@ -149,6 +159,31 @@ object Playthrough {
     }
 
     fun start(): GameState = Start.village().copy(habits = Habits)
+
+    /**
+     * The meaningful things that happened between [before] and [after]: a building or upgrade
+     * finished, a troop or research level gained, a troop unlocked, a place taken, a Hearth level.
+     * The pacing test wants one of these every day or two, the way Clash of Clans always has a
+     * timer about to finish.
+     */
+    fun events(before: GameState, after: GameState): List<String> {
+        val out = mutableListOf<String>()
+        val had = before.buildings.associate { it.id to it.level }
+        for (b in after.buildings) {
+            val was = had[b.id]
+            if (b.kind == Kind.Hall) continue
+            if (was == null) out += "built ${b.kind.label.lowercase()}"
+            else if (b.level > was) out += "${b.kind.label.lowercase()} to level ${b.level}"
+        }
+        if (Village.hearth(after) > Village.hearth(before)) out += "Hearth ${Village.hearth(after)}"
+        fun open(s: GameState, t: Troop) = Village.level(s, Kind.Barracks) >= t.barracks && Village.hearth(s) >= t.hearth
+        for (t in Troop.entries) {
+            if (open(after, t) && !open(before, t)) out += "unlocked ${t.plural}"
+            if (Village.troopLevel(after, t) > Village.troopLevel(before, t)) out += "${t.plural} to level ${Village.troopLevel(after, t)}"
+        }
+        for (id in after.taken - before.taken) out += "took $id"
+        return out
+    }
 
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR

@@ -143,7 +143,7 @@ fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolea
 private fun TroopRow(vm: GameUi, t: Troop) {
     val s = vm.state
     val trainBlock = Actions.blockedTrain(s, t)
-    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks
+    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks || Village.hearth(s) < t.hearth
     TapRow(null, faded = needsBarracks, vertical = 6.dp) {
         Portrait(t, locked = needsBarracks)
         Column(Modifier.weight(1f)) {
@@ -176,15 +176,22 @@ private fun ColumnScope.Forge(vm: GameUi) {
         TapRow(null, vertical = 6.dp) {
             Portrait(t, 48.dp)
             Column(Modifier.weight(1f)) {
-                RowText(t.label.capitalised(), "Level $level · ${(t.unit.hp * Village.LEVEL_MULT[level - 1]).roundToInt()} health")
+                val mult = Village.LEVEL_MULT[level - 1]
+                val u = t.unit
+                RowText(
+                    t.label.capitalised(),
+                    if (u.heals > 0) "Level $level · ${(u.hp * mult).roundToInt()} health · mends ${(u.heals * mult).roundToInt()} a second"
+                    else "Level $level · ${(u.hp * mult).roundToInt()} health",
+                )
+                val gate = if (level >= Village.LEVEL_MULT.size) null else Village.researchGate(s, t, level)
                 when {
                     level >= Village.LEVEL_MULT.size -> Note("Highest level reached", small = true)
-                    forge < level -> Warning("Needs forge level $level")
+                    gate != null -> Warning(gate)
                     else -> CostRow(Village.RESEARCH[level - 1], s.store, Modifier.padding(top = 2.dp), iconSize = 15.dp)
                 }
             }
             if (level < Village.LEVEL_MULT.size) {
-                ActButton("Research", { vm.research(t) }, enabled = forge >= level, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+                ActButton("Research", { vm.research(t) }, enabled = Village.researchGate(s, t, level) == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -235,4 +242,5 @@ private fun role(t: Troop) = when (t) {
     Troop.Warden -> "fights up close"
     Troop.Archer -> "shoots from range"
     Troop.Rider -> "fast, goes for towers"
+    Troop.Wisp -> "flies, mends the troops near it"
 }

@@ -20,6 +20,22 @@ class VillageTest {
     /** Builds [k] at [x], [z] and waits until the builders are done. */
     private fun built(s: GameState, k: Kind, x: Int, z: Int) = Actions.advance(Actions.build(s, k, x, z, t0)!!, later)
 
+    @Test fun everyTableByHearthLevelReachesTheTopLevel() {
+        // A table that stops short would quietly reuse its last row, so Hearth 4 must be written out.
+        val top = Kind.Hall.levels.size
+        assertEquals(4, top)
+        for (k in Kind.entries) {
+            assertEquals("$k counts", top, k.counts.size)
+            assertEquals("$k max levels", top, k.maxLevel.size)
+            assertTrue("$k levels", k.maxLevel.all { it <= k.levels.size })
+        }
+        assertEquals(top, Walls.COUNTS.size)
+        assertEquals(top, Walls.MAX_LEVEL.size)
+        assertEquals(top, Village.OPEN.size)
+        assertEquals(top, Campaign.WAVES.size)
+        assertTrue(Village.HEARTH_NAMES.size >= top)
+    }
+
     @Test fun theFirstSessionCanBuildAndWinTheFirstFight() {
         var s = start
         // The Hearth and the starting house give two builders: a workshop and a camp go up together.
@@ -55,7 +71,9 @@ class VillageTest {
         val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999))
         val hall = rich.buildings.first { it.kind == Kind.Hall }
         assertNull(Actions.upgrade(rich, hall.id, t0))
-        val days = rich.copy(activeDays = (0L..2L).map { day.minusDays(it) }.toSet())
+        val need = Kind.Hall.levels[1].activeDays.toLong()
+        assertNull(Actions.upgrade(rich.copy(activeDays = (1L until need).map { day.minusDays(it) }.toSet()), hall.id, t0))
+        val days = rich.copy(activeDays = (0L until need).map { day.minusDays(it) }.toSet())
         val going = Actions.upgrade(days, hall.id, t0)!!
         assertEquals("the age changes when the work is done", 1, Village.hearth(going))
         assertEquals(2, Village.hearth(Actions.advance(going, later)))
@@ -96,7 +114,7 @@ class VillageTest {
     }
 
     @Test fun anUpgradingBuildingKeepsWorking() {
-        val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999), activeDays = (0L..5L).map { day.minusDays(it) }.toSet())
+        val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999), activeDays = (0L until Kind.Hall.levels[1].activeDays.toLong()).map { day.minusDays(it) }.toSet())
         val farm = built(rich, Kind.Farm, o, o)
         val id = farm.buildings.first { it.kind == Kind.Farm }.id
         // A farm goes past level 1 only in the Town age, so the hall goes first.

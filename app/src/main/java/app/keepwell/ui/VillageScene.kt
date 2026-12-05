@@ -141,7 +141,9 @@ private const val MAX_WALKERS = 18
  * and each level below it 0.2 lower, so this is that cap less a little. Taps and labels use it.
  */
 fun heightOf(kind: Kind, level: Int): Float =
-    if (kind == Kind.Hall) hearthFlame(level) else 1.5f - 0.2f * (kind.levels.size - level.coerceIn(1, kind.levels.size))
+    if (kind == Kind.Hall) hearthFlame(level)
+    // From level 4 on, buildings keep the level 3 height and change material (docs/CONTENT.md).
+    else 1.5f - 0.2f * (minOf(kind.levels.size, 3) - level.coerceIn(1, kind.levels.size)).coerceAtLeast(0)
 
 /** The Hearth is a low ring, but its flame (godot/fire.gd) stands this tall, and a tap on it counts. */
 private fun hearthFlame(level: Int) = minOf(0.75f + 0.4f * (level - 1), 2.2f) * 0.8f

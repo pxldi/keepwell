@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.core.Gates
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.describe
@@ -42,8 +43,9 @@ fun BattleSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onMap: () -> 
     val goal = nextGoal(s)
     val ready = Troop.entries.sumOf { Village.ready(s, it) }
     Sheet(visible, onClose, "Battle") {
-        val takenCount = Campaign.TARGETS.count { Campaign.taken(s, it) }
-        SectionLabel("Campaign · $REGION · $takenCount taken")
+        val map = goal?.campaign ?: Campaign.CAMPAIGNS.keys.last { Campaign.opened(s, it) }
+        val takenCount = Campaign.of(map).count { Campaign.taken(s, it) }
+        SectionLabel("${mapName(map)} · $takenCount taken")
         if (goal != null) {
             val stars = s.stars[goal.id] ?: 0
             TapRow(null, vertical = 8.dp) {
@@ -64,13 +66,16 @@ fun BattleSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onMap: () -> 
                 }
             }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                KwButton(REGION, { onClose(); onMap() }, tone = ButtonTone.Gold, icon = KwIcon.Campaign)
-                ActButton("Attack", { onClose(); vm.attack(goal) }, Modifier.weight(1f), enabled = ready > 0, icon = KwIcon.Battle)
+                KwButton("Map", { onClose(); onMap() }, tone = ButtonTone.Gold, icon = KwIcon.Campaign)
+                val gate = Gates.blocked(s, goal, vm.today)
+                ActButton(if (gate != null) "Not yet" else "Attack", { onClose(); vm.attack(goal) }, Modifier.weight(1f), enabled = ready > 0 && gate == null, icon = KwIcon.Battle)
             }
+            val gate = Gates.blocked(s, goal, vm.today)
             if (ready == 0) Warning("Nobody is in camp. Train troops in the army first.", Modifier.padding(top = 6.dp, start = 4.dp))
+            else if (gate != null) Warning(gate, Modifier.padding(top = 6.dp, start = 4.dp))
         } else {
             TapRow(null) { RowText("Every place is taken", "More lands open at the next Hearth level.", Modifier.weight(1f)) }
-            KwButton(REGION, { onClose(); onMap() }, Modifier.padding(top = 12.dp), tone = ButtonTone.Gold, icon = KwIcon.Campaign)
+            KwButton("Map", { onClose(); onMap() }, Modifier.padding(top = 12.dp), tone = ButtonTone.Gold, icon = KwIcon.Campaign)
         }
         ArmyLine(vm, onArmy)
         Spacer(Modifier.height(12.dp))
@@ -79,8 +84,9 @@ fun BattleSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onMap: () -> 
             KwIconImage(KwIcon.Defend, 40.dp)
             RowText(
                 "Hold the village",
-                if (paid) "3 waves from the fog · today's reward is paid"
-                else "3 waves from the fog · pays ${Campaign.defenceReward(Village.hearth(s)).describe()}",
+                // The scout report, so the owner can place towers and pick troops for who is coming.
+                Campaign.scoutLine(Campaign.waves(Village.hearth(s))) +
+                    if (paid) " Today's reward is paid." else " Holding it pays ${Campaign.defenceReward(Village.hearth(s)).describe()}.",
                 Modifier.weight(1f),
             )
             KwButton(if (paid) "Defend again" else "Defend", { onClose(); vm.defend() }, tone = ButtonTone.Blue, size = ButtonSize.Small)

@@ -638,7 +638,7 @@ def _blight_lord(name, boss):
         fig.ob.scale = (BOSS_SCALE,) * 3
 
 
-def bog_spider():
+def _spider(name, scale=1.0, swaps=None, mother=False):
     """A bog spider as wide as a wolf is long: a round mottled abdomen with a blight mark, six
     glowing eyes and bone fangs. Its eight legs hang in pairs on four leg bones, so they scuttle
     in the wolf's gait. It rears and spits web."""
@@ -646,24 +646,34 @@ def bog_spider():
              tail_at=(0.02, 0.02), paw=0.015, stride=0.14, lift=0.04, stance=0.45, phases=(0.0, 0.5, 0.5, 0.0),
              bob=0.01, rock=3.0)
     j = Q.joints()
-    fig = Figure("bog_spider", j)
+    fig = Figure(name, j)
+    M = lambda k: (swaps or {}).get(k, k)
     m = fig.m
     with fig.on("body"):
-        m.ball("bog_dark", (0, 0.15, 0.02), 0.075, squash=(1.1, 0.75, 1.1))
+        m.ball(M("bog_dark"), (0, 0.15, 0.02), 0.075, squash=(1.1, 0.75, 1.1))
     with fig.on("tail"):
         # The abdomen: a big round sack behind, mottled, with the blight's mark on its back.
-        m.ball("bog", (0, 0.2, -0.13), 0.13, squash=(1.05, 0.85, 1.15))
-        m.ball("bog_dark", (0, 0.24, -0.2), 0.07, squash=(1.2, 0.6, 1))
-        m.box("blight", (0, 0.31, -0.12), (0.05, 0.02, 0.09), rot=(-15, 0, 0), bevel=0.008)
-        m.box("blight", (0, 0.305, -0.12), (0.09, 0.02, 0.03), rot=(-15, 0, 0), bevel=0.008)
-        m.ball("fungus", (0.07, 0.27, -0.2), 0.03, squash=(1, 0.6, 1))
+        m.ball(M("bog"), (0, 0.2, -0.13), 0.13, squash=(1.05, 0.85, 1.15))
+        m.ball(M("bog_dark"), (0, 0.24, -0.2), 0.07, squash=(1.2, 0.6, 1))
+        m.box(M("blight"), (0, 0.31, -0.12), (0.05, 0.02, 0.09), rot=(-15, 0, 0), bevel=0.008)
+        m.box(M("blight"), (0, 0.305, -0.12), (0.09, 0.02, 0.03), rot=(-15, 0, 0), bevel=0.008)
+        m.ball(M("fungus"), (0.07, 0.27, -0.2), 0.03, squash=(1, 0.6, 1))
     with fig.on("head"):
-        m.ball("bog_dark", (0, 0.16, 0.11), 0.055, squash=(1, 0.8, 1))
+        m.ball(M("bog_dark"), (0, 0.16, 0.11), 0.055, squash=(1, 0.8, 1))
         for sx, y, z, r in ((1, 0.19, 0.155, 0.016), (-1, 0.19, 0.155, 0.016), (1, 0.175, 0.162, 0.011),
                             (-1, 0.175, 0.162, 0.011), (1, 0.2, 0.14, 0.011), (-1, 0.2, 0.14, 0.011)):
-            m.ball("blight", (sx * (0.02 if r > 0.012 else 0.036), y, z), r)
+            m.ball(M("blight"), (sx * (0.02 if r > 0.012 else 0.036), y, z), r)
         for sx in (1, -1):
-            m.cone("bone", (sx * 0.018, 0.115, 0.15), 0.014, 0.05, rot=(160, 0, sx * 10))
+            m.cone(M("bone"), (sx * 0.018, 0.115, 0.15), 0.014, 0.05, rot=(160, 0, sx * 10))
+    if mother:
+        with fig.on("tail"):
+            # Egg sacs clustered on her back and a ridge of bone spines: she carries her brood.
+            for x, z, r in ((0.06, -0.08, 0.04), (-0.05, -0.1, 0.045), (0.0, -0.17, 0.04), (0.08, -0.17, 0.035), (-0.08, -0.18, 0.035)):
+                m.ball("marble", (x, 0.3, z), r, squash=(1, 0.85, 1))
+            for k in range(4):
+                m.cone("bone", (0, 0.33 - k * 0.01, -0.05 - k * 0.06), 0.02, 0.06, n=5)
+        with fig.on("head"):
+            m.ball("fog", (0, 0.2, 0.1), 0.05, squash=(1.6, 0.6, 1.2))
     for leg in Q.LEGS:
         x, top, z = j["upper_" + leg]
         sx = 1 if leg[1] == "l" else -1
@@ -674,11 +684,11 @@ def bog_spider():
                 kz = z + dz + (0.05 if front else -0.05) * (k == 0 if front else k == 1)
                 knee = (x + sx * 0.13, top + 0.08, kz)
                 mid = ((x + knee[0]) / 2, (top + knee[1]) / 2, (z + kz) / 2)
-                m.box("bog_dark", mid, (0.15, 0.04, 0.04), rot=(0, 0, sx * 32), bevel=0.012)
+                m.box(M("bog_dark"), mid, (0.15, 0.04, 0.04), rot=(0, 0, sx * 32), bevel=0.012)
                 foot = (x + sx * 0.22, 0.04, kz + dz * 0.6)
                 low = ((knee[0] + foot[0]) / 2, (knee[1] + foot[1]) / 2, (knee[2] + foot[2]) / 2)
-                m.box("rot_dark", low, (0.17, 0.04, 0.04), rot=(0, 0, -sx * 62), bevel=0.012)
-                m.ball("bog", knee, 0.026)
+                m.box(M("rot_dark"), low, (0.17, 0.04, 0.04), rot=(0, 0, -sx * 62), bevel=0.012)
+                m.ball(M("bog"), knee, 0.026)
 
     def idle(u):
         s = math.sin(2 * math.pi * u)
@@ -691,6 +701,25 @@ def bog_spider():
         (0.72, Q.stand(fwd=-0.02, lift=-0.004, pitch=2.0, nod=6.0)),
     ]
     _clips(fig, Q, idle, attack)
+    if scale != 1.0:
+        # Grown or shrunk as a whole, so the clips keep their shape; the glTF carries it as the root's scale.
+        fig.ob.scale = (scale,) * 3
+
+
+def bog_spider():
+    """A bog spider as wide as a wolf is long. It rears and spits web."""
+    _spider("bog_spider")
+
+
+def bog_spiderling():
+    """A small pale spiderling of the Mire Mother's brood, about half a bog spider."""
+    _spider("bog_spiderling", 0.55, {"bog": "mire", "bog_dark": "mire_dark"})
+
+
+def mire_mother():
+    """The Mire Mother: a bog spider grown to the size of a hut, egg sacs on her back and fog at
+    her jaws. She spits web and calls up her brood."""
+    _spider("mire_mother", 2.3, {"bog": "bog_dark", "bog_dark": "rot_dark"}, mother=True)
 
 
 def bat_swarm():
@@ -743,3 +772,48 @@ def bat_swarm():
     # The swarm dives: each bat drops and comes back up, the lead bat at the strike.
     dive = lambda i, u: -0.14 * math.exp(-((u - STRIKE + i * 0.08) / 0.12) ** 2)
     fig.clip("Attack", 54, lambda u: pose(u, 3, dive))
+
+
+def lantern_wisp():
+    """A lantern wisp: a hearth construct of wicker round a pale blue Flame-level fire, held up by
+    two moss leaves for wings. It floats at a troop's head height and mends the troops under it;
+    its Attack clip is the mending pulse, a lift and a beat of the leaves."""
+    y = 0.6
+    joints = {"body": (0.0, y, 0.0), "leaf_l": (0.07, y + 0.05, -0.02), "leaf_r": (-0.07, y + 0.05, -0.02)}
+    fig = Figure("lantern_wisp", joints)
+    m = fig.m
+    with fig.on("body"):
+        # The wicker cage: a cap, a base and four ribs round the flame.
+        m.cyl("wicker", (0, y + 0.1, 0), 0.075, 0.05, n=10, r_top=0.04, bevel=0.015)
+        m.cyl("wicker", (0, y - 0.1, 0), 0.06, 0.04, n=10, bevel=0.015)
+        for i in range(4):
+            a = i / 4 * 2 * math.pi + math.pi / 4
+            m.box("wicker_dark", (math.cos(a) * 0.065, y, math.sin(a) * 0.065), (0.035, 0.2, 0.035), bevel=0.01)
+        m.ball("hearth_flame", (0, y + 0.01, 0), 0.06, squash=(1, 1.4, 1), detail=2)
+        m.ball("hearth_white", (0, y - 0.01, 0), 0.03, detail=1)
+        m.cone("wicker_dark", (0, y + 0.15, 0), 0.03, 0.06, n=6)
+        # A short tail of flame below, so it reads as alight from above.
+        m.cone("hearth_flame", (0, y - 0.12, 0), 0.03, 0.08, n=6, rot=(180, 0, 0))
+    for side, sx in (("l", 1), ("r", -1)):
+        with fig.on(f"leaf_{side}"):
+            m.box("moss", (sx * 0.15, y + 0.06, -0.02), (0.16, 0.035, 0.09), rot=(0, 0, sx * 18), bevel=0.012)
+            m.box("moss_dark", (sx * 0.15, y + 0.075, -0.02), (0.14, 0.02, 0.02), rot=(0, 0, sx * 18), bevel=0.006)
+    fig.finish()
+
+    def pose(u, beat, lift, tilt):
+        ph = 2 * math.pi * u
+        up = 0.035 * math.sin(ph) + lift(u)
+        # A posed frame is the bone's place in the world, as in bat_swarm.
+        body = Matrix.Translation(g2b(0, y + up, 0)) @ Matrix.Rotation(math.radians(tilt(u)), 4, "X")
+        out = {"body": body}
+        flap = 30 * math.sin(2 * math.pi * u * beat)
+        for side, sx in (("l", 1), ("r", -1)):
+            hinge = g2b(sx * 0.07, y + 0.05 + up, -0.02)
+            out[f"leaf_{side}"] = Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(-sx * flap), 4, "Y")
+        return out
+
+    none = lambda u: 0.0
+    fig.clip("Idle", 120, lambda u: pose(u, 3, none, none))
+    fig.clip("Walk", 60, lambda u: pose(u, 3, none, lambda u: -8.0))
+    pulse = lambda u: 0.08 * math.exp(-((u - STRIKE) / 0.15) ** 2)
+    fig.clip("Attack", 54, lambda u: pose(u, 4, pulse, none))
