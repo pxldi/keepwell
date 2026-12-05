@@ -13,9 +13,9 @@ from mathutils import Matrix, Vector
 # Every colour in the game. Names say what they are made of, not where they are used.
 PALETTE = {
     # Building materials.
-    "plaster": "#f1e2bd", "plaster_shade": "#d9c59a", "wood": "#a8703e", "darkwood": "#6b4428", "beam": "#5a3820",
+    "plaster": "#f1e2bd", "plaster_shade": "#d9c59a", "plaster_rose": "#efcdb9", "plaster_rose_shade": "#d6ad98", "wood": "#a8703e", "darkwood": "#6b4428", "beam": "#5a3820",
     "thatch": "#e2b356", "thatch_dark": "#b98a3a", "tile": "#d4573c", "tile_dark": "#a63f2c",
-    "slate": "#4f6c9a", "slate_dark": "#3b5480", "stone": "#c4bfae", "stone_dark": "#9a9583", "cobble": "#a9a596",
+    "slate": "#4f6c9a", "slate_dark": "#3b5480", "shingle": "#8a6440", "shingle_dark": "#654528", "smoke": "#4c525c", "smoke_dark": "#363b44", "stone": "#c4bfae", "stone_dark": "#9a9583", "cobble": "#a9a596",
     "rock": "#8f8c80", "rock_dark": "#6e6b61", "window": "#2b3440", "glass": "#ffd977", "door": "#7a4a26",
     "iron": "#7c8790", "steel": "#c9d3db", "gold": "#f4c542", "gold_dark": "#c8962a", "brass": "#d9a441",
     # Living things.
@@ -27,7 +27,7 @@ PALETTE = {
     # Ground and plants.
     "grass": "#6db33f", "grass_dark": "#5a9c34", "grass_light": "#82c44e", "dirt": "#b48a55", "dirt_dark": "#93693c",
     "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5a963a", "plot_dark": "#548e37", "path": "#9a7a4c",
-    "soil": "#7a5232", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
+    "soil": "#7a5232", "ink": "#2b2230", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
     "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",
     "flower": "#ffe066", "flower_red": "#f2706a", "fire": "#ff9a3a", "ember": "#ffd27a", "book": "#7a3a8a",
     "white": "#f7f3ea", "black": "#2a2622", "purple": "#7d4fb0", "purple_dark": "#5c3888", "marble": "#ece6d6", "marble_dark": "#c9c1ab",
@@ -283,11 +283,125 @@ class Model:
         return ob
 
 
+def _cel_material():
+    """One unlit material for every non-glowing face, coloured by the mesh's colour attribute, where
+    the light is baked in. The renderer ignores vertex colours on lit materials."""
+    if "cel" in bpy.data.materials:
+        return bpy.data.materials["cel"]
+    m = bpy.data.materials.new("cel")
+    m.use_nodes = True
+    nt = m.node_tree
+    col = nt.nodes.new("ShaderNodeVertexColor")
+    col.layer_name = "Col"
+    out = nt.nodes["Material Output"]
+    # A colour wired straight to the output exports as KHR_materials_unlit.
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    nt.links.new(col.outputs["Color"], out.inputs["Surface"])
+    return m
+
+
+def cel(upright=False, skip=()):
+    """Bakes cel shading into colour attributes: each face takes one of three light bands from the
+    game's sun, and the shade band is cooler. Troops turn, so upright lights them from above and a
+    little in front instead of from the sun. Glowing materials keep their own."""
+    to_light = (g2b(0.0, 1.0, 0.35) if upright else g2b(-0.45, 1.0, 0.75)).normalized()
+    mat = _cel_material()
+    for ob in [o for o in bpy.context.scene.objects if o.type == "MESH" and o.name not in skip]:
+        me = ob.data
+        nm = ob.matrix_world.to_3x3().inverted().transposed()
+        attr = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+        if mat.name not in me.materials:
+            me.materials.append(mat)
+        slot = list(me.materials).index(mat)
+        for poly in me.polygons:
+            src = me.materials[poly.material_index]
+            if src is None or src.name not in PALETTE or src.name in EMISSIVE:
+                continue
+            base = Vector(linear(PALETTE[src.name])[:3])
+            d = (nm @ poly.normal).normalized().dot(to_light)
+            band = 1.0 if d > 0.3 else (0.78 if d > -0.1 else 0.6)
+            c = base * band
+            if band < 0.7:
+                c = Vector((c.x * 0.88, c.y * 0.93, c.z * 1.12))
+            for li in poly.loop_indices:
+                attr.data[li].color = (*c, 1.0)
+            poly.material_index = slot
+        me.color_attributes.active_color = attr
+
+
+def _thinnest(verts):
+    """A loose part's smallest size, measured along its own axes, so a tilted spear counts as thin."""
+    import numpy as np
+    p = np.array([tuple(v.co) for v in verts])
+    if len(p) < 4:
+        return 0.0
+    p = p - p.mean(axis=0)
+    _, axes = np.linalg.eigh(p.T @ p)
+    q = p @ axes
+    return float(min(q.max(axis=0) - q.min(axis=0)))
+
+
+def ink(width, skip=()):
+    """Gives every mesh an inverted hull: a copy pushed out along its normals, faces turned in and
+    drawn in ink with back faces culled, so only a dark rim shows round each shape. Each loose part
+    gets at most a third of its smallest size, so small details keep their colour, and glowing parts
+    get none."""
+    mat = material("ink")
+    mat.use_backface_culling = True
+    for ob in [o for o in bpy.context.scene.objects if o.type == "MESH" and o.name not in skip]:
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.normal_update()
+        glowing = {i for i, ms in enumerate(ob.data.materials) if ms and ms.name in EMISSIVE}
+        seen, drop = set(), []
+        for start in bm.faces:
+            if start.index in seen:
+                continue
+            island, stack = [], [start]
+            seen.add(start.index)
+            while stack:
+                f = stack.pop()
+                island.append(f)
+                for e in f.edges:
+                    for g in e.link_faces:
+                        if g.index not in seen:
+                            seen.add(g.index)
+                            stack.append(g)
+            verts = {v for f in island for v in f.verts}
+            if all(f.material_index in glowing for f in island):
+                drop.extend(island)
+                continue
+            w = min(width, _thinnest(verts) / 3)
+            for v in verts:
+                v.co += v.normal * w
+        if drop:
+            bmesh.ops.delete(bm, geom=drop, context="FACES")
+        if not bm.faces:
+            bm.free()
+            continue
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        for f in bm.faces:
+            f.material_index = 0
+            f.smooth = True
+        me = bpy.data.meshes.new(ob.name + ".ink")
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(mat)
+        hull = bpy.data.objects.new(ob.name + ".ink", me)
+        bpy.context.scene.collection.objects.link(hull)
+        hull.parent = ob.parent
+        hull.parent_type = ob.parent_type
+        if ob.parent_type == "BONE":
+            hull.parent_bone = ob.parent_bone
+        hull.matrix_parent_inverse = ob.matrix_parent_inverse.copy()
+        hull.matrix_basis = ob.matrix_basis.copy()
+
+
 def export(path, animations=False):
     bpy.ops.export_scene.gltf(
         filepath=str(path), export_format="GLB", export_apply=True, export_yup=True,
         export_animations=animations, export_animation_mode="ACTIONS", export_force_sampling=True,
         export_optimize_animation_size=True, export_def_bones=False, export_materials="EXPORT",
         export_image_format="NONE", export_normals=True, export_texcoords=False, export_cameras=False,
-        export_lights=False, export_extras=False, use_selection=False,
+        export_lights=False, export_extras=False, use_selection=False, export_vertex_color="MATERIAL",
     )

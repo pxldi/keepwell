@@ -59,7 +59,7 @@ fun CampaignScreen(vm: GameViewModel, insets: PaddingValues) {
     Box(Modifier.fillMaxSize()) {
         World {
             Canvas(
-                Modifier.fillMaxSize().pixelated(rim = false).pointerInput(s) {
+                Modifier.fillMaxSize().pointerInput(s) {
                     detectTapGestures { p ->
                         val area = mapArea(size.width.toFloat(), size.height.toFloat(), top, bottom)
                         Campaign.TARGETS.minByOrNull { hypot(at(it, area).x - p.x, at(it, area).y - p.y) }

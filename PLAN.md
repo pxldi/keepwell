@@ -88,9 +88,9 @@ Gods and myth powers. App blocking and app limits (they need Accessibility or Us
 
 ## 3. Visual identity
 
-A small isometric world in 3D, drawn as pixel art. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. A post-process shader turns the Filament render into blocks of 2 dp and outlines silhouettes. Controls are frosted glass panes over the scene, with moss chartreuse as the one action colour. `DESIGN.md` has the tokens and components.
+A small isometric world in 3D, drawn with cel shading and ink outlines. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. The light bands and the outlines are baked into the models, so Filament draws them as they are. Controls are frosted glass panes over the scene, with moss chartreuse as the one action colour. `DESIGN.md` has the tokens and components.
 
-The models are built by Blender scripts in `tools/art/` from bevelled, smooth-shaded primitives in one shared palette (`kit.py`). Units hang rigid parts on bones; their Idle, Walk and Attack clips are solved per frame from a walk cycle (`body.py`) and baked as keys. Buildings that repeat come in mirrored and recoloured looks, picked by id. The launcher icon is the Keep-age hall rendered in Blender (`tools/icon/keepwell_icon.py`).
+The models are built by Blender scripts in `tools/art/` from bevelled primitives in one shared palette (`kit.py`), to the rules in `docs/ART.md`: every building as tall as every other, standing on a pad that fills its tiles, with no part too thin for its outline. The build fails when a model breaks the height or footprint rules. Units hang rigid parts on bones; their Idle, Walk and Attack clips are solved per frame from a walk cycle (`body.py`) and baked as keys. Buildings that repeat come in mirrored and recoloured looks, picked by id. The launcher icon is the Keep-age hall rendered in Blender (`tools/icon/keepwell_icon.py`).
 
 ### Motion
 - A new building rises out of its footprint inside a timber scaffold, with the time left and a progress bar over it; an upgrade gets the scaffold.
@@ -104,7 +104,6 @@ The models are built by Blender scripts in `tools/art/` from bevelled, smooth-sh
 |---|---|---|
 | Language/UI | Kotlin, Jetpack Compose, Material 3 | Native, as asked |
 | 3D | SceneView 4.x over Filament, glTF models, a custom orthographic `CameraNode` | Compose-native, small, glTF assets |
-| Pixel look | AGSL `RuntimeShader` as a Compose `RenderEffect` (`ui/Pixel.kt`) | One pass over the whole scene |
 | Assets | GLB files built by Blender scripts; icon rendered by Blender | Original and GPL-clean |
 | Data | One versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile) | The state is one small aggregate that the pure rules pass around |
 | Reminders | Exact alarms, rescheduled on boot | Survives reboots |
@@ -118,10 +117,9 @@ Battery: the village, the parade ground and battles render every frame while on 
 ## 5. Roadmap
 
 1. **First version (this release):** village, three ages, eleven buildings, three troops, forge research, seven targets, defence, habits, tasks, reminders, focus.
-2. **Art pass:** modelled buildings, units and sites; less pixelation; walk and attack animations.
+2. **Art pass:** modelled buildings, units and sites; walk and attack animations; cel shading and ink outlines in place of the pixel shader.
 3. **Next:** a Glance widget for today's habits, backup and export to a file, sound, a light scheme.
 4. **Later:** more campaign maps, seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.
 
 ## 6. Open decisions
-- How much pixelation the scene keeps after the art pass.
 - Whether the Wonder ends the game or opens a second map.

@@ -48,11 +48,12 @@ def _bounds():
     return lo, hi
 
 
-def render(name, out_dir, animated=False):
+def render(name, out_dir, animated=False, size=None):
+    """size fixes the framing in world units, so buildings render at one scale and their heights compare."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     lo, hi = _bounds()
-    size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z) * 1.35
+    size = size or max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z) * 1.35
     _setup(size)
     sc = bpy.context.scene
     if not animated:

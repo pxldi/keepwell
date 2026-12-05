@@ -112,19 +112,19 @@ fun VillageScene(
 
 private const val MAX_WALKERS = 14
 
-/** Roughly how tall each building's model stands, in tiles. Taps and labels use it. */
-fun heightOf(kind: Kind, level: Int): Float = when (kind) {
-    Kind.Hall -> listOf(2.1f, 3.4f, 4.25f)[(level - 1).coerceIn(0, 2)]
-    Kind.House -> if (level >= 2) 1.9f else 1.5f
-    Kind.Farm -> 0.85f
-    Kind.Lumber -> 0.95f
-    Kind.Quarry -> 1f
-    Kind.Library -> 2.45f
+/** How tall each building stands, in tiles; docs/ART.md keeps them all near 1.5. Taps and labels use it. */
+fun heightOf(kind: Kind, @Suppress("UNUSED_PARAMETER") level: Int): Float = when (kind) {
+    Kind.Hall -> 1.55f
+    Kind.House -> 1.5f
+    Kind.Farm -> 1.4f
+    Kind.Lumber -> 1.45f
+    Kind.Quarry -> 1.3f
+    Kind.Library -> 1.5f
     Kind.Barracks -> 1.5f
-    Kind.Tower -> 3.1f
-    Kind.Forge -> 1.9f
+    Kind.Tower -> 1.6f
+    Kind.Forge -> 1.4f
     Kind.Watermill -> 1.45f
-    Kind.Wonder -> 2.9f
+    Kind.Wonder -> 1.5f
 }
 
 /**
@@ -133,7 +133,7 @@ fun heightOf(kind: Kind, level: Int): Float = when (kind) {
  * axes is where the ray stands about t tiles high. The building nearest the camera wins.
  */
 fun pickAt(s: GameState, g: Ground): Int? {
-    var t = 4.25f
+    var t = 1.9f
     while (t >= 0f) {
         val x = kotlin.math.floor(g.x + t).toInt()
         val z = kotlin.math.floor(g.z + t).toInt()

@@ -89,7 +89,9 @@ def ground(village, seed):
             m.box("water", (x, 0.01, z), (1.25, 0.03, 1.45), bevel=0.0)
             if i % 3 == 0:
                 m.ball("water_light", (x + rnd.uniform(-0.4, 0.4), 0.03, z), 0.08, squash=(1.6, 0.3, 1), detail=1)
-    m.join()
+    board = m.parts[:2]
+    m.join(f"{m.name}.board", board)
+    m.join(f"{m.name}.props", [p for p in m.parts if p.name != f"{m.name}.board"])
 
 
 def village_ground():
