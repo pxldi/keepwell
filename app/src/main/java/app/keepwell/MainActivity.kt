@@ -15,7 +15,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +60,6 @@ import app.keepwell.ui.GlyphKind
 import app.keepwell.ui.Draft
 import app.keepwell.ui.EditorContent
 import app.keepwell.ui.GlassSheet
-import app.keepwell.ui.GroundGradient
 import app.keepwell.ui.LocalHaze
 import app.keepwell.ui.pane
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -176,13 +174,12 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val night = remember(base) {
         Configuration(base).apply { uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES }
     }
-    // Godot draws the 3D scenes under this window, so the tabs that show one let it through.
-    val see = tab != Tab.Campaign
     CompositionLocalProvider(LocalHaze provides haze, LocalConfiguration provides night) { Box(Modifier.fillMaxSize()) {
         // A battle draws its own scene over everything; the app under it is hidden but stays composed.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f else 0f }) {
             Scaffold(
-                containerColor = if (see) Color.Transparent else Glass.Deep,
+                // Godot draws every tab's scene under this window, so the window lets it through.
+                containerColor = Color.Transparent,
                 bottomBar = {
                     if (vm.placing == null) NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
                         Tab.entries.forEach { t ->
@@ -201,7 +198,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                     }
                 },
             ) { pad ->
-                Box(if (see) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(GroundGradient)) {
+                Box(Modifier.fillMaxSize()) {
                     AnimatedContent(tab, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "tab") { t ->
                         when (t) {
                             Tab.Village -> VillageScreen(vm, insets = pad, overlays = overlays)

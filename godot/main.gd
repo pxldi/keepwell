@@ -20,6 +20,10 @@ var meshes := {}
 var colours := {}
 var fixed := {}
 var cel := ShaderMaterial.new()
+## Per campaign map, the places whose cloud has been cleared while this process ran.
+var lifted := {}
+## The campaign maps' land and cloud, which draw with their own shaders (tools/art/campaign.py).
+var swaps := {}
 var world: Node3D
 var cam: Camera3D
 var clouds: Node3D
@@ -40,6 +44,10 @@ func _ready() -> void:
 
 func _stage() -> void:
 	cel.shader = load("res://cel.gdshader")
+	for name in ["terrain", "mapcloud"]:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://%s.gdshader" % name)
+		swaps["cloud" if name == "mapcloud" else name] = m
 	var env := Environment.new()
 	# The radial background on canvas layer -1 shows wherever no ground is drawn.
 	env.background_mode = Environment.BG_CANVAS
@@ -117,7 +125,9 @@ func _process(delta: float) -> void:
 
 
 ## Camera floats: target x, target z, yaw, pitch, half height, distance, and the rectangle of the
-## window the view fills as left, top, width, height in fractions of the window.
+## window the view fills as left, top, width, height in fractions of the window. An eleventh float
+## over 0 is a vertical field of view in degrees and makes the camera a perspective one that fills
+## the window, as the campaign map has it.
 func apply_camera(c: PackedFloat32Array) -> void:
 	if c.size() < 10:
 		return
@@ -125,6 +135,16 @@ func apply_camera(c: PackedFloat32Array) -> void:
 	var pitch := deg_to_rad(c[3])
 	var back := Vector3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
 	var target := Vector3(c[0], 0.0, c[1])
+	if c.size() > 10 and c[10] > 0.0:
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		cam.fov = c[10]
+		cam.near = 1.0
+		cam.far = c[5] * 3.0
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
+		cam.look_at_from_position(target + back * c[5], target, Vector3.UP)
+		return
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	var h: float = max(c[9], 0.01)
 	var size := 2.0 * c[4] / h
 	cam.size = size
@@ -161,6 +181,8 @@ func apply_scene(s: Dictionary) -> void:
 				e.drop = 0.6
 			items[key] = e
 		_place(e, it)
+		if str(it.get("m", "")).ends_with("_clouds"):
+			_clear(e.node, str(it["m"]), s.get("clear", []))
 	for key in items.keys():
 		if not seen.has(key):
 			items[key].node.queue_free()
@@ -194,6 +216,28 @@ func apply_scene(s: Dictionary) -> void:
 		var wrong := _verify(s)
 		if not wrong.is_empty() and bridge != null:
 			bridge.problem("%s; godot holds %s" % ["; ".join(wrong), ",".join(items.keys())])
+
+
+## Hides the cloud of every campaign place in [open]. A place that opened since its map last
+## showed, as after the battle that opened it, has its cloud lift and thin away; the first time a
+## map shows, its open places are clear at once.
+func _clear(clouds_node: Node, model: String, open: Array) -> void:
+	var first := not lifted.has(model)
+	var shown: Dictionary = lifted.get_or_add(model, {})
+	for node in clouds_node.find_children("cloud_*", "MeshInstance3D", true, false):
+		var c := node as Node3D
+		var place := str(c.name).trim_prefix("cloud_")
+		if not open.has(place) or not c.visible or c.has_meta("lifting"):
+			continue
+		if first or shown.has(place):
+			c.visible = false
+		else:
+			c.set_meta("lifting", true)
+			var t: Tween = c.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			t.tween_property(c, "position:y", c.position.y + 6.0, 1.6)
+			t.tween_property(c, "scale", Vector3(0.2, 0.2, 0.2), 1.6)
+			t.chain().tween_callback(c.hide)
+		shown[place] = true
 
 
 ## The cloud fog and the ground gradient behind the scene.
@@ -371,6 +415,13 @@ func _fix(n: Node) -> void:
 			if m.resource_name == "cel":
 				mesh.surface_set_material(i, cel)
 				lit = false
+				continue
+			if swaps.has(m.resource_name):
+				# The campaign land keeps its shadow, since its hills are not flat; cloud casts none.
+				mesh.surface_set_material(i, swaps[m.resource_name])
+				lit = false
+				if m.resource_name == "cloud":
+					n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				continue
 			if not fixed.has(m):
 				fixed[m] = _share(m)

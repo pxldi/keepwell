@@ -1,0 +1,219 @@
+package app.keepwell.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import app.keepwell.core.Campaign
+import app.keepwell.core.GameState
+import app.keepwell.core.Kind
+import app.keepwell.core.Models
+import app.keepwell.core.Village
+import app.keepwell.stage.Feed
+import app.keepwell.stage.Item
+import app.keepwell.stage.Scene
+import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.tan
+
+/**
+ * A campaign map as Godot draws it (godot/main.gd): the land, a landmark on every open place and
+ * cloud over the rest. Only open places are sent, so nothing of a locked one shows. One finger
+ * drags the map up and down; a tap picks the open place nearest to it, worked out from the same
+ * camera Godot is given.
+ */
+@Composable
+fun CampaignScene(s: GameState, map: Int, picked: String, onPick: (String) -> Unit) {
+    val owner = remember { Any() }
+    DisposableEffect(owner) {
+        Feed.open(owner)
+        onDispose { Feed.close(owner) }
+    }
+    val scene = remember(s, map, picked) { campaignScene(s, map, picked) }
+    val json = remember(scene) { scene.json() }
+    SideEffect { Feed.scene(owner, json) }
+
+    val board = CampaignMap.board(map)
+    val focus = remember(map) { Animatable(board.focus(picked)) }
+    val scope = rememberCoroutineScope()
+    // A newly picked place slides into view; a drag stops the slide.
+    LaunchedEffect(map, picked) { focus.animateTo(board.focus(picked), tween(600)) }
+    LaunchedEffect(owner) {
+        snapshotFlow { focus.value }.collect { Feed.camera(owner, CampaignMap.camera(it)) }
+    }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val pick by rememberUpdatedState(onPick)
+    Box(
+        Modifier.fillMaxSize()
+            .onSizeChanged { size = it }
+            .pointerInput(map) {
+                detectVerticalDragGestures { _, dy ->
+                    val z = focus.value - dy * CampaignMap.worldPerPixel(size.height)
+                    scope.launch { focus.snapTo(z.coerceIn(board.far, board.near)) }
+                }
+            }
+            .pointerInput(map, s) {
+                detectTapGestures { p ->
+                    val reach = 56.dp.toPx()
+                    Campaign.of(map).filter { Campaign.open(s, it) }
+                        .map { it.id to CampaignMap.screen(board.spot(it.id), focus.value, size) }
+                        .minByOrNull { (_, at) -> hypot(at.x - p.x, at.y - p.y) }
+                        ?.takeIf { (_, at) -> hypot(at.x - p.x, at.y - p.y) < reach }
+                        ?.let { pick(it.first) }
+                }
+            },
+    )
+}
+
+/** What Godot draws for campaign [map]: the board, the home village and every open place. */
+fun campaignScene(s: GameState, map: Int, picked: String): Scene {
+    val board = CampaignMap.board(map)
+    val items = ArrayList<Item>()
+    items += Item("board", listOf(0f, 0f, 0f), m = "${board.name}_ground")
+    items += Item("trees", listOf(0f, 0f, 0f), m = "${board.name}_trees")
+    items += Item("clouds", listOf(0f, 0f, 0f), m = "${board.name}_clouds")
+    if (map == 1) {
+        // Home: the Hearth at its own level among a few houses, as the village stands in the Vale.
+        val (hx, hy, hz) = board.home
+        val hearth = Models.model(Kind.Hall, Village.hearth(s))
+        items += Item("home.hearth", listOf(hx, hy, hz), m = hearth, s = listOf(1.4f, 1.4f, 1.4f), f = Models.fire(hearth))
+        for ((i, h) in HOME.withIndex()) {
+            items += Item("home.$i", listOf(hx + h.dx * 1.15f, hy, hz + h.dz * 1.15f), m = h.model, s = listOf(1.15f, 1.15f, 1.15f))
+        }
+    }
+    val open = Campaign.of(map).filter { Campaign.open(s, it) }
+    for (t in open) {
+        val at = board.spot(t.id)
+        val taken = Campaign.taken(s, t) || (t.repeatable && (s.stars[t.id] ?: 0) > 0)
+        items += Item("lm.${t.id}", listOf(at.x, at.y, at.z), m = "lm_${t.id}" + if (taken) "_taken" else "", r = at.yaw,
+            s = listOf(at.scale, at.scale, at.scale))
+    }
+    board.spots[picked]?.takeIf { open.any { it.id == picked } }?.let { at ->
+        items += Item("ring", listOf(at.x, at.y + 0.02f, at.z), m = "lm_ring")
+    }
+    return Scene(items, clear = open.map { it.id }, bg = board.sky)
+}
+
+private data class HomePiece(val model: String, val dx: Float, val dz: Float)
+
+// The houses round the Hearth on the Vale map, as in the approved mockup.
+private val HOME = listOf(
+    HomePiece("house_2", -3.2f, -1.2f), HomePiece("house_3", 3.2f, -1.0f), HomePiece("house_1_b", -3.0f, 2.6f),
+    HomePiece("house_2_b", 3.4f, 2.4f), HomePiece("library_1", -5.6f, 0.8f), HomePiece("tower_1", 5.6f, -2.8f),
+    HomePiece("lumber_2", 6.0f, 1.6f), HomePiece("farm_2", -1.8f, 5.2f), HomePiece("farm_1_b", 2.6f, 5.4f),
+)
+
+/**
+ * Where everything stands on the campaign maps, and the camera that looks at them. The place
+ * positions and heights come from tools/art/campaign.py, which prints them when it builds the
+ * ground; CampaignMapTest checks that every campaign place has one.
+ */
+object CampaignMap {
+    data class Spot(val x: Float, val y: Float, val z: Float, val scale: Float = 1.9f, val yaw: Float = 0f, val top: Float = 2.5f)
+
+    class Board(
+        val name: String,
+        val home: Triple<Float, Float, Float>,
+        val spots: Map<String, Spot>,
+        /** How far the camera's target may move towards the viewer and away, in z. */
+        val near: Float,
+        val far: Float,
+        val sky: List<String>,
+    ) {
+        fun spot(id: String) = spots.getValue(id)
+
+        /** The camera target that shows [id] in the open band between the header and the card. */
+        fun focus(id: String) = ((spots[id]?.z ?: home.third) + 7f).coerceIn(far, near)
+    }
+
+    private val SKY = listOf("#c6d6e6", "#b9c9dc", "#a9bcd2", "1500")
+
+    val VALE = Board(
+        "vale", Triple(0f, 0.37f, 25f),
+        mapOf(
+            "den" to Spot(-6.5f, 0.54f, 16f, yaw = 10f, top = 2.6f),
+            "mill" to Spot(6f, 0.72f, 9.5f, yaw = -15f, top = 3.6f),
+            "camp" to Spot(8.5f, 0.13f, 19f, yaw = 15f, top = 3.2f),
+            "ford" to Spot(-3f, 0.44f, -6f, top = 4.6f),
+            "hill" to Spot(-6f, 5.32f, -13f, scale = 1.8f, top = 4.4f),
+            "abbey" to Spot(5.5f, 0.06f, -20.5f, scale = 1.8f, yaw = 10f, top = 4.2f),
+            "varn" to Spot(-0.5f, 0.66f, -30f, scale = 2f, top = 6.2f),
+        ),
+        near = 26f, far = -22f, sky = SKY,
+    )
+
+    val MARSH = Board(
+        "marsh", Triple(0f, -0.02f, 29f),
+        mapOf(
+            "reeds" to Spot(-5f, -0.07f, 17f, top = 3.2f),
+            "bogcamp" to Spot(7.5f, 0.15f, 20f, yaw = -10f, top = 3.2f),
+            "farmstead" to Spot(6f, 0.01f, 8f, yaw = -10f, top = 3.2f),
+            "causeway" to Spot(-1f, -0.2f, -3f, top = 3.6f),
+            "chapel" to Spot(-7.5f, 0.27f, -13f, yaw = 10f, top = 4f),
+            "stilts" to Spot(5f, 0.03f, -21f, yaw = -10f, top = 4f),
+            "nest" to Spot(-0.5f, -0.12f, -31f, scale = 2f, top = 3.6f),
+        ),
+        near = 26f, far = -23f, sky = SKY,
+    )
+
+    fun board(map: Int) = if (map == 2) MARSH else VALE
+
+    // A perspective camera from the south, as in the mockup: 41.5 degrees down from 69 units away
+    // with a vertical field of view of 46.4 degrees (a 28 mm lens on a 24 mm sensor).
+    private const val PITCH = 41.5f
+    private const val DISTANCE = 69.4f
+    private const val FOV = 46.4f
+
+    /** The floats Godot's camera takes (godot/main.gd apply_camera), looking at (0, 0, [z]). */
+    fun camera(z: Float) = floatArrayOf(0f, z, 0f, PITCH, 0f, DISTANCE, 0f, 0f, 1f, 1f, FOV)
+
+    /** How far a one-pixel drag moves the ground under the finger, near the middle of the view. */
+    fun worldPerPixel(height: Int): Float {
+        if (height == 0) return 0f
+        val t = tan(Math.toRadians(FOV / 2.0)).toFloat()
+        return 2f * DISTANCE * t / height / sin(Math.toRadians(PITCH.toDouble())).toFloat()
+    }
+
+    /** Where the top of the landmark at [p] shows on a view of [size] pixels, with the target at z [focus]. */
+    fun screen(p: Spot, focus: Float, size: IntSize): Offset {
+        if (size.height == 0) return Offset(-1e6f, -1e6f)
+        val pitch = Math.toRadians(PITCH.toDouble())
+        val sp = sin(pitch).toFloat()
+        val cp = cos(pitch).toFloat()
+        // The eye sits up and back along the view, which looks towards -z.
+        val ex = 0f
+        val ey = DISTANCE * sp
+        val ez = focus + DISTANCE * cp
+        val rx = p.x - ex
+        val ry = p.y + p.top * 0.5f * p.scale - ey
+        val rz = p.z - ez
+        val up = ry * cp - rz * sp
+        val depth = -(ry * sp + rz * cp)
+        val t = tan(Math.toRadians(FOV / 2.0)).toFloat()
+        val aspect = size.width.toFloat() / size.height
+        val nx = rx / (depth * t * aspect)
+        val ny = up / (depth * t)
+        return Offset((nx + 1f) / 2f * size.width, (1f - ny) / 2f * size.height)
+    }
+}

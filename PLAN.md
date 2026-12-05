@@ -148,7 +148,7 @@ The models are built by Blender scripts in `tools/art/` from bevelled primitives
 | Build/release | Gradle, AGP, GitHub Actions builds signed APKs, git-cliff release notes, Conventional Commits | Obtainium reads GitHub Releases |
 | minSdk/target | 33 / 36 (compile 37) | |
 
-Battery: the village, the parade ground and battles render every frame while on screen, because troops, the flame and the clouds move in all of them. The campaign map is drawn by Compose; Godot draws an empty scene behind it. Rendering only while something moves is open work.
+Battery: the village, the parade ground and battles render every frame while on screen, because troops, the flame and the clouds move in all of them. The campaign map is a Godot scene too, so it renders every frame while open. Rendering only while something moves is open work.
 
 ## 5. Roadmap
 
