@@ -1,9 +1,12 @@
 package app.keepwell
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentContainerView
+import android.widget.FrameLayout
+import androidx.compose.ui.platform.ComposeView
+import app.keepwell.stage.Stage
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
@@ -73,13 +76,17 @@ import app.keepwell.focus.Focus
 import kotlinx.coroutines.launch
 import io.github.sceneview.rememberModelLoader
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: GameViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeepwellTheme { App(vm) } }
+        // Godot draws under the Compose UI, which is transparent wherever a scene should show.
+        val stage = FragmentContainerView(this).apply { id = R.id.stage }
+        val ui = ComposeView(this).apply { setContent { KeepwellTheme { App(vm) } } }
+        setContentView(FrameLayout(this).apply { addView(stage); addView(ui) })
+        if (savedInstanceState == null) supportFragmentManager.beginTransaction().replace(stage.id, Stage()).commitNow()
         lifecycle.addObserver(
             LifecycleEventObserver { _, e ->
                 when (e) {
@@ -140,7 +147,8 @@ private fun App(vm: GameViewModel) {
     }
     CompositionLocalProvider(LocalHaze provides haze, LocalConfiguration provides night) { Box(Modifier.fillMaxSize()) {
         Scaffold(
-            containerColor = Glass.Deep,
+            // The village is drawn by Godot under this window, so its tab lets it show through.
+            containerColor = if (tab == Tab.Village) Color.Transparent else Glass.Deep,
             bottomBar = {
                 if (vm.placing == null) NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
                     Tab.entries.forEach { t ->
@@ -159,7 +167,7 @@ private fun App(vm: GameViewModel) {
                 }
             },
         ) { pad ->
-            Box(Modifier.fillMaxSize().background(GroundGradient)) {
+            Box(if (tab == Tab.Village) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(GroundGradient)) {
                 AnimatedContent(tab, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "tab") { t ->
                     when (t) {
                         Tab.Village -> VillageScreen(vm, engine, modelLoader, insets = pad, overlays = overlays)

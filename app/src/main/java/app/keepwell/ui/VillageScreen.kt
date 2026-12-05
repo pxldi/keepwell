@@ -66,7 +66,7 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
     // little past the middle of the plot, towards the near corner. It pans as far as the fog.
     val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     Box(Modifier.fillMaxSize()) {
-        World {
+        if (false) World {
             VillageScene(
                 engine, modelLoader, s, Modifier.fillMaxSize(), cam,
                 placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
