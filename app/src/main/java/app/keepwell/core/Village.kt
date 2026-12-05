@@ -240,9 +240,8 @@ object Walls {
         }
     }
 
-    /** True when a wall could stand on ([x], [z]): inside the village and clear of everything. */
-    fun free(s: GameState, x: Int, z: Int): Boolean =
-        x in 0 until Village.SIZE && z in 0 until Village.SIZE && Village.fits(s, 1, x, z)
+    /** True when a wall could stand on ([x], [z]): on open ground and clear of everything. */
+    fun free(s: GameState, x: Int, z: Int): Boolean = Village.fits(s, 1, x, z)
 
     /** What new wall on [tiles] costs: every tile not yet walled, at level 1. */
     fun cost(s: GameState, tiles: List<Pair<Int, Int>>): Stock {
@@ -337,9 +336,27 @@ enum class UnitKind(
 object Village {
     /**
      * The village is a square of this many tiles. It is far bigger than the buildings need, so they
-     * stand apart on open grass as in Clash of Clans. Save version 1 used 16.
+     * stand apart on open grass as in Clash of Clans. The blight fog covers the edge of it, and each
+     * Hearth level pushes the fog back ([OPEN]). Save version 1 used 16 and versions 2 and 3 used 24.
      */
-    const val SIZE = 24
+    const val SIZE = 32
+
+    /** How many tiles across the fog leaves open at each Hearth level. Later levels add to the list, up to [SIZE]. */
+    val OPEN = listOf(20, 22, 24)
+
+    fun open(level: Int) = OPEN[(level - 1).coerceIn(0, OPEN.lastIndex)]
+
+    /** The first open tile on each axis at [level]; the open square ends before [openEnd]. */
+    fun openStart(level: Int) = (SIZE - open(level)) / 2
+
+    fun openEnd(level: Int) = openStart(level) + open(level)
+
+    /** True when a [size] square at ([x], [z]) lies wholly on open ground, out of the fog. */
+    fun inOpen(s: GameState, size: Int, x: Int, z: Int): Boolean {
+        val lo = openStart(hearth(s))
+        val hi = openEnd(hearth(s))
+        return x >= lo && z >= lo && x + size <= hi && z + size <= hi
+    }
 
     /** Tiles of grass [freeSpot] tries to leave between a new building and its neighbours. */
     const val GAP = 1
@@ -414,9 +431,12 @@ object Village {
         return busy(s)
     }
 
-    /** True when every tile of a [size] square at ([x], [z]) is inside the village and free, ignoring [except]. */
+    /**
+     * True when every tile of a [size] square at ([x], [z]) is on open ground and free, ignoring
+     * [except]. Buildings that stood before the fog came keep standing; only new spots must be open.
+     */
     fun fits(s: GameState, size: Int, x: Int, z: Int, except: Int? = null): Boolean {
-        if (x < 0 || z < 0 || x + size > SIZE || z + size > SIZE) return false
+        if (!inOpen(s, size, x, z)) return false
         fun clear(id: Int, bx: Int, bz: Int, bs: Int) = id == except || !(x < bx + bs && bx < x + size && z < bz + bs && bz < z + size)
         return s.buildings.all { clear(it.id, it.x, it.z, it.kind.size) } &&
             s.sites.filter { !it.upgrade }.all { clear(it.id, it.x, it.z, it.kind.size) } &&
@@ -435,7 +455,9 @@ object Village {
      */
     fun freeSpot(s: GameState, k: Kind): Pair<Int, Int>? {
         val c = (SIZE - k.size) / 2f
-        val free = (0..SIZE - k.size).flatMap { x -> (0..SIZE - k.size).map { z -> x to z } }
+        val lo = openStart(hearth(s))
+        val hi = openEnd(hearth(s)) - k.size
+        val free = (lo..hi).flatMap { x -> (lo..hi).map { z -> x to z } }
             .filter { (x, z) -> fits(s, k.size, x, z) }
         fun near(p: Pair<Int, Int>) = (p.first - c) * (p.first - c) + (p.second - c) * (p.second - c) + p.first * 0.001f
         return free.filter { (x, z) -> roomy(s, k.size, x, z) }.minByOrNull(::near) ?: free.minByOrNull(::near)

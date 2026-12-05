@@ -182,6 +182,12 @@ object Campaign {
     /** Campaign targets are laid out on a square field of this many tiles. */
     const val FIELD = 16
 
+    /** A defence of [s]: its buildings and ready troops against the waves of its Hearth level, out of the fog. */
+    fun defence(s: GameState, seed: Long): Battle {
+        val level = Village.hearth(s)
+        return Battle(villageSites(s), villagePosts(s), waves = waves(level), seed = seed, field = Village.SIZE, ring = Village.openStart(level))
+    }
+
     /** Your buildings as battle sites. The hall is the one that must stand. */
     fun villageSites(s: GameState): List<Site> = s.buildings.map { b ->
         Site(
@@ -206,6 +212,11 @@ object Campaign {
 
 /** Model file names, shared by the scene and the battle. */
 object Models {
+    /** The fog round an open square [open] tiles across, or null when nothing is left under fog. */
+    fun fog(open: Int): String? = if (open < Village.SIZE) "fog_$open" else null
+
+    fun fogModels(): List<String> = Village.OPEN.mapNotNull(::fog)
+
     fun building(b: Building): String = look(model(b.kind, b.level), b.id)
 
     /** A building that upgrades has a model per level, <kind>_<level>; one with a single level has one. */

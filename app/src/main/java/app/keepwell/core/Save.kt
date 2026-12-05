@@ -36,10 +36,10 @@ object TimeSerializer : KSerializer<LocalTime> {
  * missing keys take their defaults.
  */
 object Save {
-    const val CURRENT = 3
+    const val CURRENT = 4
 
-    /** Version 1 villages were 16 tiles across; version 2 centres them on the bigger plot. */
-    private const val V1_SHIFT = (Village.SIZE - 16) / 2
+    /** How far an older file's tiles move to stay centred: villages were 16 tiles across in version 1 and 24 in versions 2 and 3. */
+    private fun shift(version: Int) = (Village.SIZE - if (version < 2) 16 else 24) / 2
 
     /**
      * Version 3 dropped the Wonder. A Wonder or a Wonder site in an older file is taken away and its
@@ -76,10 +76,12 @@ object Save {
             }
         }
         var s = json.decodeFromJsonElement(GameState.serializer(), state)
-        if (version < 2) {
+        if (version < 4) {
+            val d = shift(version)
             s = s.copy(
-                buildings = s.buildings.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
-                sites = s.sites.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
+                buildings = s.buildings.map { it.copy(x = it.x + d, z = it.z + d) },
+                sites = s.sites.map { it.copy(x = it.x + d, z = it.z + d) },
+                walls = s.walls.map { it.copy(x = it.x + d, z = it.z + d) },
             )
         }
         repeat(wonders) { s = s.copy(store = s.store + WONDER_REFUND) }

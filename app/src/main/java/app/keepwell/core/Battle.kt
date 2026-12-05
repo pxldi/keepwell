@@ -111,6 +111,8 @@ class Battle(
     val limit: Float = 90f,
     /** The side of the square field in tiles: [Village.SIZE] in a defence, [Campaign.FIELD] in an attack. */
     val field: Int = Village.SIZE,
+    /** Tiles of fog on each side of the field. Raiders come out of it at the edge of the open ground. */
+    val ring: Int = 0,
 ) {
     private val rng = Random(seed)
     val structures = sites.mapIndexed { i, s -> Structure(i, s) }
@@ -210,10 +212,10 @@ class Battle(
             w.units.forEachIndexed { i, k ->
                 val along = field / 2f + (i - w.units.size / 2f) * 0.9f + rng.nextFloat() * 0.4f
                 val (x, z) = when (edge) {
-                    0 -> -1.5f to along
-                    1 -> field + 1.5f to along
-                    2 -> along to -1.5f
-                    else -> along to field + 1.5f
+                    0 -> ring - 1.5f to along
+                    1 -> field - ring + 1.5f to along
+                    2 -> along to ring - 1.5f
+                    else -> along to field - ring + 1.5f
                 }
                 fighters += Fighter(nextId++, Side.Attack, k, null, 1, x, z).also { it.timer = rng.nextFloat() * 0.6f }
             }

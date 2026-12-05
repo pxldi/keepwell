@@ -67,6 +67,15 @@ class SaveTest {
         assertEquals("the checker under a building stays the same colour", 0, shift % 2)
     }
 
+    @Test fun versionThreeVillagesMoveToTheMiddleOfTheFoggedPlot() {
+        val walled = full.copy(walls = listOf(Wall(5, 5), Wall(6, 5, 2)))
+        val s = Save.decode(Save.encode(walled).replace("\"version\":${Save.CURRENT}", "\"version\":3"))
+        val shift = (Village.SIZE - 24) / 2
+        assertEquals(walled.buildings.map { it.x + shift to it.z + shift }, s.buildings.map { it.x to it.z })
+        assertEquals(walled.walls.map { it.copy(x = it.x + shift, z = it.z + shift) }, s.walls)
+        assertEquals("the checker under a building stays the same colour", 0, shift % 2)
+    }
+
     /** A real version 2 save from the playthrough: the end village, with a Wonder. */
     private val v2 = javaClass.getResource("/saves/v2-wonder.json")!!.readText()
 
@@ -89,7 +98,8 @@ class SaveTest {
         val old = Save.encode(full).replace("\"version\":${Save.CURRENT}", "\"version\":2")
             .replace("\"sites\":[", "\"sites\":[{\"id\":9,\"kind\":\"Wonder\",\"level\":1,\"x\":12,\"z\":12,\"left\":5000},")
         val s = Save.decode(old)
-        assertEquals(full.sites, s.sites)
+        val shift = (Village.SIZE - 24) / 2
+        assertEquals(full.sites.map { it.copy(x = it.x + shift, z = it.z + shift) }, s.sites)
         assertEquals(full.store + Save.WONDER_REFUND, s.store)
     }
 

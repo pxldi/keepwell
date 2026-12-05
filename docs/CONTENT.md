@@ -38,9 +38,10 @@ active-day gate stays: each level needs more days kept, as the ages do now.
 ### The fog edge
 
 The blight fog stands round the village. Every Hearth level pushes it back and opens more ground,
-which is how the village expands. Proposed plot sizes: 20 tiles at Spark, 22 at Kindling, 24 at
-Ember, then 2 more every second level up to 32. Ground outside the fog cannot be built on. The fog
-is drawn as a soft grey wall at the plot's edge with the grass fading into it.
+which is how the village expands. The plot is 32 tiles across; the open square is 20 tiles at
+Spark, 22 at Kindling and 24 at Ember (built), then 2 more every second level up to 32. Nothing new
+can be built under the fog, but what stood there before stays. The fog is a grey-lavender blanket
+with a bank of cloud puffs along its edge, and raiders in a defence walk out of it.
 
 ### Height after level 3
 
@@ -61,7 +62,7 @@ Inside a band, small parts mark the level: one, two or three banners.
 
 The core comes before any drop. It is the base the drops build on.
 
-1. **Hearth and fog edge.** Rename the town hall and ages (done). The Wonder goes (done). A save that has a
+1. **Hearth and fog edge** (done). Rename the town hall and ages. The Wonder goes. A save that has a
    Wonder, or a Wonder site, gets its full cost back, relics included. Relics get new uses: Hearth
    levels from 4 on and outposts need them. Code facts: `Kind.Wonder` is in saves. `counts`,
    `maxLevel`, `Walls.COUNTS` and `Campaign.waves(age)` are tables with three entries that become

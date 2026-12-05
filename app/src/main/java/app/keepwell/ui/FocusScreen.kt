@@ -53,7 +53,7 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
 
     Box(modifier.fillMaxSize()) {
     World {
-        VillageScene(engine, modelLoader, vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = app.keepwell.core.Village.SIZE / 2f + 1f, half = 9f, reach = app.keepwell.core.Village.SIZE / 2f + 1f))
+        VillageScene(engine, modelLoader, vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = app.keepwell.core.Village.SIZE / 2f + 1f, half = 9f, reach = app.keepwell.core.Village.OPEN.last() / 2f))
     }
     Scrims()
     Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {

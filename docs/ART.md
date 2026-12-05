@@ -18,7 +18,8 @@ its smallest size, so eyes and buttons keep their colour. Glowing parts get no r
 ## The grid
 
 One tile is one unit. A building covers a whole square of tiles: 1×1, 2×2, 3×3. The village is
-24 tiles across and campaign fields 16, far more than the buildings need, so buildings stand apart
+32 tiles across, of which the blight fog leaves 20 to 24 open (`fog_<open>` models, by Hearth
+level), and campaign fields are 16, far more than the buildings need, so buildings stand apart
 on open grass as in Clash of Clans. When the game picks a spot it leaves a tile of grass round the
 new building.
 
