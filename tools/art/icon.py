@@ -33,6 +33,18 @@ MASTER = 2048
 JOBS = [("icon", 0.315), ("store", 0.40), ("hero", 0.46)]
 
 
+PITCH = 30  # a little flatter than the game's 35, so more of the flame clears the top collar
+
+
+def aim(pitch):
+    """Points the camera of preview.py down at the given pitch, from the game's yaw of 45."""
+    cam = bpy.context.scene.camera
+    yaw, p = math.radians(45), math.radians(pitch)
+    back = kit.g2b(math.cos(p) * math.sin(yaw), math.sin(p), math.cos(p) * math.cos(yaw))
+    cam.location = back * 20
+    cam.rotation_euler = (-back).to_track_quat("-Z", "Y").to_euler()
+
+
 def build():
     kit.reset()
     buildings.lantern()
@@ -76,6 +88,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     build()
     preview._setup(1.0)
+    aim(PITCH)
     sc = bpy.context.scene
     sc.render.image_settings.color_mode = "RGBA"
     if "--check" in args:
