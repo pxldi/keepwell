@@ -27,6 +27,9 @@ class PlaythroughTest {
         println("hearth levels reached on days $ageDay; Varn taken after $days days; store ${s.store}; army ${s.army}; levels ${s.troopLevels}")
         println("buildings: " + s.buildings.groupBy { it.kind }.map { (k, v) -> "$k x${v.size} L${v.maxOf { it.level }}" })
         assertTrue("varn taken", "varn" in s.taken)
-        assertTrue("took $days days", days in 20..120)
+        // Pacing targets from docs/CONTENT.md: Kindling on day 9, Ember on day 19.
+        assertTrue("Hearth 2 on day ${ageDay[2]}", ageDay[2]!! in 8..10)
+        assertTrue("Hearth 3 on day ${ageDay[3]}", ageDay[3]!! in 17..21)
+        assertTrue("Varn and the Blight King fell on day $days", days in 40..55)
     }
 }

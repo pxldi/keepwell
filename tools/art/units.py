@@ -513,21 +513,44 @@ def mire_troll():
     _clips(fig, B, idle, attack)
 
 
-def blight_king():
+def blight_champion():
     """An empty suit of rotten armour with a blight flame for a head and a bone crown floating
-    in it; a torn cape and a great blade."""
+    in it; a torn cape and a great blade. It was called the blight king until the boss took the name."""
+    _blight_lord("blight_champion", boss=False)
+
+
+# The Blight King is the champion's armour grown this much, with a crown, a mantle and fog.
+BOSS_SCALE = 1.6
+
+
+def blight_king():
+    """The Blight King, who ends the first campaign: a giant suit of rotten armour wrapped in a
+    skirt of fog, with a tall bone crown set with blight gems and a heavy mantle. The fog he wears
+    is the cloud that slows troops near him in battle."""
+    _blight_lord("blight_king", boss=True)
+
+
+def _blight_lord(name, boss):
     B = Biped(ankle=0.04, shin=0.12, thigh=0.12, socket=0.03, belly=0.08, chest=0.22, neck=0.03,
               hip_w=0.075, shoulder_w=0.17, shoulder_drop=0.05, upper=0.14, fore=0.13,
               stride=0.19, lift=0.05, dip=0.012, bob=0.012, sway=0.012, hip_yaw=6.0, foot_x=0.08,
               arm_swing=14.0, arm_out=12.0, elbow=14.0, counter=6.0, lean=4.0, wrist=45.0)
     j = B.joints()
-    fig = Figure("blight_king", j)
+    fig = Figure(name, j)
     m = fig.m
     hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
     with fig.on("hips"):
         m.cyl("rot_dark", (0, hip - 0.07, 0), 0.1, 0.1, r_top=0.085, bevel=0.015, n=10)
         m.box("iron", (0, hip + 0.01, 0), (0.18, 0.035, 0.14), bevel=0.012)
         m.box("purple_dark", (0, hip - 0.09, 0.075), (0.09, 0.14, 0.02), bevel=0.008)
+        if boss:
+            # A skirt of fog puffs round the hips, light above and dark below.
+            for i in range(9):
+                a = i / 9 * 2 * math.pi
+                r = 0.15 + 0.02 * (i % 2)
+                m.ball("fog_dark" if i % 2 else "fog", (math.sin(a) * r, hip - 0.13 - 0.02 * (i % 3), math.cos(a) * r),
+                       0.065 + 0.01 * (i % 3), squash=(1.2, 0.8, 1.2), detail=1)
+            m.box("gold_dark", (0, hip + 0.01, 0.075), (0.07, 0.05, 0.02), bevel=0.01)
     with fig.on("chest"):
         m.cyl("rot_dark", (0, ch, 0), 0.1, 0.18, r_top=0.14, bevel=0.03, n=10)
         m.box("purple_dark", (0, ch + 0.1, 0.085), (0.15, 0.14, 0.04), bevel=0.02)
@@ -535,22 +558,39 @@ def blight_king():
         m.ball("blight", (0, ch + 0.07, 0.11), 0.018)
         m.cyl("iron", (0, ch + 0.17, 0), 0.12, 0.04, r_top=0.09, bevel=0.012, n=10)
         # The cape hangs behind from the shoulders.
-        m.box("rot", (0, ch + 0.02, -0.13), (0.26, 0.3, 0.025), rot=(-6, 0, 0), bevel=0.01)
-        m.box("rot_light", (0, ch - 0.13, -0.15), (0.24, 0.04, 0.02), rot=(-6, 0, 0), bevel=0.008)
+        if boss:
+            # A heavy mantle: wider and longer, with a fog-grey collar.
+            m.box("rot", (0, ch - 0.02, -0.14), (0.34, 0.4, 0.03), rot=(-8, 0, 0), bevel=0.012)
+            m.box("rot_light", (0, ch - 0.22, -0.17), (0.32, 0.05, 0.025), rot=(-8, 0, 0), bevel=0.008)
+            m.ball("fog_dark", (0, ch + 0.17, -0.06), 0.13, squash=(1.3, 0.45, 0.9), detail=1)
+        else:
+            m.box("rot", (0, ch + 0.02, -0.13), (0.26, 0.3, 0.025), rot=(-6, 0, 0), bevel=0.01)
+            m.box("rot_light", (0, ch - 0.13, -0.15), (0.24, 0.04, 0.02), rot=(-6, 0, 0), bevel=0.008)
     with fig.on("head"):
         m.cone("blight", (0, hd, 0), 0.07, 0.17, n=8)
         m.cone("purple", (0.03, hd, 0.01), 0.05, 0.11, n=7, rot=(0, 0, -10))
         m.cone("blight", (-0.03, hd, -0.01), 0.04, 0.12, n=6, rot=(0, 0, 14))
         m.cyl("bone", (0, hd + 0.08, 0), 0.075, 0.035, r_top=0.085, bevel=0.008, n=10)
-        for a in range(0, 360, 60):
-            r = math.radians(a)
-            m.cone("bone", (0.078 * math.sin(r), hd + 0.112, 0.078 * math.cos(r)), 0.016, 0.045, n=4)
+        if boss:
+            # A tall crown: five long bone points, each with a blight gem, over a gold band.
+            m.cyl("gold_dark", (0, hd + 0.075, 0), 0.088, 0.03, r_top=0.09, bevel=0.008, n=10)
+            for a in range(0, 360, 72):
+                r = math.radians(a)
+                x, z = 0.08 * math.sin(r), 0.08 * math.cos(r)
+                m.cone("bone", (x, hd + 0.11, z), 0.022, 0.1, n=5)
+                m.ball("blight", (x * 1.05, hd + 0.13, z * 1.05), 0.014, detail=1)
+        else:
+            for a in range(0, 360, 60):
+                r = math.radians(a)
+                m.cone("bone", (0.078 * math.sin(r), hd + 0.112, 0.078 * math.cos(r)), 0.016, 0.045, n=4)
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * B.shoulder_w
         sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
         with fig.on("upper_" + side):
             m.ball("purple_dark", (x + sx * 0.01, sh + 0.01, 0), 0.075, squash=(1.1, 0.75, 1.05))
             m.cone("bone", (x + sx * 0.03, sh + 0.055, 0), 0.02, 0.06, rot=(0, 0, -sx * 20))
+            if boss:
+                m.cone("bone", (x + sx * 0.05, sh + 0.04, -0.03), 0.022, 0.09, rot=(-20, 0, -sx * 45))
             m.cyl("iron", (x, el, 0), 0.042, B.upper)
         with fig.on("fore_" + side):
             m.cyl("rot_dark", (x, hand + 0.01, 0), 0.05, B.fore - 0.01, r_top=0.044)
@@ -590,3 +630,6 @@ def blight_king():
         (0.7, key(16, 0.03, (-0.14, -0.15, -0.12), 60.0, 30.0)),
     ]
     _clips(fig, B, idle, attack)
+    if boss:
+        # Grown as a whole, so the clips keep their shape; the glTF carries it as the root's scale.
+        fig.ob.scale = (BOSS_SCALE,) * 3

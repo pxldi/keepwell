@@ -20,6 +20,10 @@ data class Target(
     /** Where it sits on the map, in 0..1 of the map's width and height. */
     val mapX: Float,
     val mapY: Float,
+    /** What the scouts say about the defence: which troops fit the place. */
+    val advice: String = "",
+    /** The army that fits: each troop's share of the camp space, in percent. */
+    val mix: Map<Troop, Int> = mapOf(Troop.Warden to 60, Troop.Archer to 40),
 )
 
 object Campaign {
@@ -27,7 +31,7 @@ object Campaign {
     private fun tent(x: Float, z: Float) = Site("tent", x, z, 2, 110, label = "Tent")
     private fun palisade(x: Float, z: Float, dmg: Int = 10) = Site("watchtower", x, z, 1, 150, damage = dmg, range = 5f, label = "Watchtower")
     private fun store(x: Float, z: Float) = Site("storehouse", x, z, 2, 200, label = "Storehouse")
-    private fun tower(x: Float, z: Float) = Site("stonetower", x, z, 1, 260, damage = 15, range = 5.5f, label = "Stone tower")
+    private fun tower(x: Float, z: Float, dmg: Int = 15) = Site("stonetower", x, z, 1, 260, damage = dmg, range = 5.5f, label = "Stone tower")
 
     /**
      * A square ring of raider wall from tile [lo] to tile [hi] on both axes. Tiles that would touch
@@ -52,6 +56,8 @@ object Campaign {
             many(UnitKind.Wolf, 7f to 9.5f, 9.5f to 9f, 8.5f to 6.2f, 6.4f to 7.4f),
             Stock(food = 60, timber = 40),
             mapX = 0.2f, mapY = 0.72f,
+            advice = "Wolves are quick but weak. Any troops will do.",
+            mix = mapOf(Troop.Warden to 100),
         ),
         Target(
             "mill", "Old Mill outpost", "Rot imps hold the old mill on the river. Take it and it grinds for you.", 1, "den",
@@ -63,6 +69,7 @@ object Campaign {
             Stock(food = 40, timber = 80, iron = 12),
             tribute = Stock(food = 20, timber = 15),
             mapX = 0.42f, mapY = 0.62f,
+            advice = "Imps fight up close. Brutes hold them while archers shoot.",
         ),
         Target(
             "camp", "Imp camp", "The imps regroup here. Raid it as often as you like for iron.", 1, "mill",
@@ -74,17 +81,20 @@ object Campaign {
             Stock(food = 50, timber = 30, iron = 10),
             repeatable = true, again = Stock(food = 120, iron = 15),
             mapX = 0.38f, mapY = 0.36f,
+            advice = "Slingers stand behind the imps. Archers outrange them.",
         ),
         Target(
             "ford", "Ford tower", "A stone tower guards the ford. A relic hangs in its chapel.", 2, "mill",
             listOf(
-                Site("fordtower", 8f, 8f, 2, 450, main = true, damage = 14, range = 5.5f, label = "Ford tower"),
-                hut(5f, 6f), hut(11f, 10f), palisade(5.5f, 10.5f, 12), store(10.5f, 5.5f),
+                Site("fordtower", 8f, 8f, 2, 450, main = true, damage = 24, range = 5.5f, label = "Ford tower"),
+                hut(5f, 6f), hut(11f, 10f), tower(4.5f, 10.5f, 24), tower(4.5f, 4f, 24), store(10.5f, 5.5f),
             ),
-            many(UnitKind.Guard, 7f to 10f, 10f to 8f, 6.5f to 7.5f, 9f to 6f) + many(UnitKind.Bowman, 8f to 10.5f, 10.5f to 7.5f),
+            many(UnitKind.Guard, 7f to 10f, 10f to 8f, 6.5f to 7.5f, 9f to 6f, 5.5f to 8.5f) + many(UnitKind.Bowman, 8f to 10.5f, 10.5f to 7.5f, 6f to 5f),
             Stock(stone = 120, iron = 15, relics = 1),
             tribute = Stock(food = 20, stone = 15),
             mapX = 0.62f, mapY = 0.78f,
+            advice = "The ford tower hits hard. Moss colossi go for towers first.",
+            mix = mapOf(Troop.Warden to 30, Troop.Archer to 20, Troop.Rider to 50),
         ),
         Target(
             "hill", "Hill fort", "The fort on the hill watches every road. It keeps a relic in its vault.", 2, "ford",
@@ -100,20 +110,25 @@ object Campaign {
             Stock(iron = 30, lore = 60, relics = 1),
             tribute = Stock(food = 20, stone = 10, lore = 5),
             mapX = 0.7f, mapY = 0.5f,
+            advice = "Walls ring the fort. Archers shoot over them while brutes break through.",
+            mix = mapOf(Troop.Warden to 40, Troop.Archer to 50, Troop.Rider to 10),
         ),
         Target(
-            "abbey", "Abbey ruins", "Blight kings camp in the ruined abbey and guard its library.", 3, "hill",
+            "abbey", "Abbey ruins", "Blight champions camp in the ruined abbey and guard its library.", 3, "hill",
             listOf(
                 Site("chapel", 8f, 8f, 3, 550, main = true, label = "Chapel"),
-                store(5f, 6f), store(11f, 10.5f), tower(11f, 5f), tower(5f, 11f),
+                store(5f, 6f), store(11f, 10.5f), tower(11f, 5f), tower(5f, 11f), tower(4f, 8.5f),
             ),
-            many(UnitKind.Knight, 6.5f to 9.5f, 9.8f to 6.4f, 10f to 9.5f) + many(UnitKind.Bowman, 7f to 6f, 9.5f to 11f, 6f to 8.2f),
+            many(UnitKind.Knight, 6.5f to 9.5f, 9.8f to 6.4f, 10f to 9.5f, 5.5f to 7.5f, 6.5f to 11f) +
+                many(UnitKind.Bowman, 7f to 6f, 9.5f to 11f, 6f to 8.2f, 7.5f to 10.5f),
             Stock(lore = 120, iron = 20, relics = 1),
             tribute = Stock(food = 20, lore = 10),
             mapX = 0.56f, mapY = 0.22f,
+            advice = "Champions hit hard up close. Keep archers behind a line of brutes.",
+            mix = mapOf(Troop.Warden to 40, Troop.Archer to 40, Troop.Rider to 20),
         ),
         Target(
-            "varn", "City of Varn", "The old capital. Take it and every road pays you.", 3, "abbey",
+            "varn", "City of Varn", "The old capital, where the Blight King holds court. Take it and every road pays you.", 3, "abbey",
             walled(
                 1, 14,
                 listOf(
@@ -122,12 +137,15 @@ object Campaign {
                     hut(8f, 4.5f), hut(8f, 11.5f), store(4.5f, 8f), store(11.5f, 8f),
                 ),
             ),
-            many(UnitKind.Knight, 6f to 6.5f, 10f to 6.5f, 6f to 9.5f, 10f to 9.5f) +
-                many(UnitKind.Guard, 8f to 6f, 8f to 10f, 6f to 8f, 10f to 8f, 3f to 8f, 13f to 8f) +
-                many(UnitKind.Bowman, 7f to 5.5f, 9f to 10.5f, 5.5f to 7f, 10.5f to 9f),
+            many(UnitKind.BlightKing, 5.9f to 8f) +
+                many(UnitKind.Knight, 10f to 6.5f, 10f to 9.5f) +
+                many(UnitKind.Guard, 8f to 6f, 8f to 10f, 10f to 8f, 3f to 8f, 13f to 8f) +
+                many(UnitKind.Bowman, 7f to 5.5f, 9f to 10.5f, 10.5f to 9f),
             Stock(food = 150, timber = 150, stone = 150, iron = 60, relics = 1),
             tribute = Stock(food = 10, timber = 10, stone = 10, lore = 10, iron = 2),
             mapX = 0.84f, mapY = 0.2f,
+            advice = "The Blight King's fog slows everyone near him. Archers can shoot him from outside it; colossi take the towers.",
+            mix = mapOf(Troop.Warden to 20, Troop.Archer to 50, Troop.Rider to 30),
         ),
     ).map { t ->
         t.copy(
@@ -137,6 +155,14 @@ object Campaign {
     }
 
     fun target(id: String) = TARGETS.firstOrNull { it.id == id }
+
+    /** The army that fits [t] in [room] places: [Target.mix] rounded down, the rest filled with clay brutes. */
+    fun fitArmy(t: Target, room: Int): Map<Troop, Int> {
+        val out = t.mix.mapValues { (troop, share) -> room * share / 100 / troop.space }.toMutableMap()
+        val left = room - out.entries.sumOf { (troop, n) -> troop.space * n }
+        out[Troop.Warden] = (out[Troop.Warden] ?: 0) + left
+        return out.filterValues { it > 0 }
+    }
 
     /** Open targets are the ones whose predecessor is taken (or won once, for the repeatable camp). */
     fun open(s: GameState, t: Target): Boolean = t.after == null || t.after in s.taken || (s.stars[t.after] ?: 0) > 0
@@ -157,24 +183,32 @@ object Campaign {
 
     // Defence: raiders come for your own village.
 
-    /** Three waves, harder with each Hearth level. */
-    fun waves(age: Int): List<Wave> = when (age) {
-        1 -> listOf(
-            Wave(1f, List(3) { UnitKind.Wolf }),
-            Wave(16f, List(3) { UnitKind.Bandit }),
-            Wave(32f, List(2) { UnitKind.Bandit } + List(2) { UnitKind.Bowman }),
-        )
-        2 -> listOf(
-            Wave(1f, List(4) { UnitKind.Wolf } + List(2) { UnitKind.Bandit }),
-            Wave(16f, List(4) { UnitKind.Bandit } + List(2) { UnitKind.Bowman }),
-            Wave(32f, List(3) { UnitKind.Guard } + List(3) { UnitKind.Bowman }),
-        )
-        else -> listOf(
-            Wave(1f, List(6) { UnitKind.Wolf }),
-            Wave(16f, List(4) { UnitKind.Guard } + List(3) { UnitKind.Bowman }),
-            Wave(32f, List(2) { UnitKind.Knight } + List(4) { UnitKind.Guard } + List(3) { UnitKind.Bowman }),
-        )
-    }
+    private fun n(count: Int, k: UnitKind) = List(count) { k }
+
+    /**
+     * The defence waves for each Hearth level, index 0 for level 1. A level past the table fights the
+     * last entry until a content drop adds its own.
+     */
+    val WAVES: List<List<Wave>> = listOf(
+        listOf(
+            Wave(1f, n(3, UnitKind.Wolf)),
+            Wave(16f, n(2, UnitKind.Bandit) + n(1, UnitKind.Wolf)),
+            Wave(32f, n(2, UnitKind.Bandit) + n(2, UnitKind.Bowman)),
+        ),
+        listOf(
+            Wave(1f, n(4, UnitKind.Wolf) + n(2, UnitKind.Bandit)),
+            Wave(16f, n(4, UnitKind.Bandit) + n(3, UnitKind.Bowman)),
+            Wave(32f, n(4, UnitKind.Guard) + n(3, UnitKind.Bowman) + n(2, UnitKind.Wolf), level = 2),
+        ),
+        listOf(
+            Wave(1f, n(6, UnitKind.Wolf) + n(2, UnitKind.Bandit), level = 2),
+            Wave(16f, n(4, UnitKind.Guard) + n(4, UnitKind.Bowman), level = 2),
+            Wave(32f, n(2, UnitKind.Knight) + n(4, UnitKind.Guard) + n(3, UnitKind.Bowman), level = 2),
+        ),
+    )
+
+    /** The waves raiders come in at Hearth [level]. */
+    fun waves(level: Int): List<Wave> = WAVES[(level - 1).coerceIn(0, WAVES.lastIndex)]
 
     /** What holding a defence pays, once a day: iron by Hearth level, and a banner. */
     fun defenceReward(age: Int) = Stock(iron = 4 * age, food = 20 * age)
@@ -266,7 +300,8 @@ object Models {
         UnitKind.Bandit -> "rot_imp"
         UnitKind.Bowman -> "bog_slinger"
         UnitKind.Guard -> "mire_troll"
-        UnitKind.Knight -> "blight_king"
+        UnitKind.Knight -> "blight_champion"
+        UnitKind.BlightKing -> "blight_king"
     }
 
     /** How tall a unit's model stands, in tiles; its health bar floats above. */
@@ -279,5 +314,6 @@ object Models {
         UnitKind.Bowman -> 0.53f
         UnitKind.Guard -> 0.85f
         UnitKind.Knight -> 0.95f
+        UnitKind.BlightKing -> 1.5f
     }
 }
