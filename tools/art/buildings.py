@@ -83,8 +83,22 @@ def house(level):
     return m
 
 
+# The hearth's fire by level, outer flame and inner flame: amber, then gold, then white (docs/CONTENT.md).
+# Their glow is lower than other fire, so the colour still shows instead of washing out to white.
+HEARTH_FIRE = {1: ("hearth_amber", "hearth_gold", 0.11), 2: ("hearth_gold", "hearth_white", 0.13), 3: ("hearth_white", "hearth_white", 0.15)}
+
+
+def hearth_fire(m, x, z, level):
+    """A stone fire bowl on the ground with the hearth's flame in it, which grows and whitens with the level."""
+    outer, inner, r = HEARTH_FIRE[level]
+    m.cyl("stone_dark", (x, 0, z), 0.09, 0.22, n=10, r_top=0.13, bevel=0.025)
+    m.ball(outer, (x, 0.22 + r * 0.7, z), r, squash=(1, 1.5, 1), detail=2)
+    m.ball(inner, (x, 0.22 + r * 1.6, z), r * 0.5, squash=(1, 1.7, 1), detail=1)
+
+
 def hall(level):
-    """The town hall, three tiles wide: a longhouse, a manor with a porch, a stone hall with towers."""
+    """The hearth, three tiles wide: a longhouse, a manor with a porch, a stone hall with towers.
+    Two fire bowls stand at the front of every level; their flame shows the level."""
     m = Model(f"hall_{level}")
     pad(m, 3)
     w, d = 2.1, 1.55
@@ -104,8 +118,7 @@ def hall(level):
             window(m, w / 2 + 0.01, 0.42, z, facing="x", h=0.2)
         with m.at(0, PAD, 0):
             for x in (-0.5, 0.5):
-                m.cyl("stone_dark", (x, 0, d / 2 + 0.36), 0.08, 0.22, n=10, r_top=0.12, bevel=0.025)
-                m.ball("fire", (x, 0.28, d / 2 + 0.36), 0.08, squash=(1, 1.5, 1), detail=1)
+                hearth_fire(m, x, d / 2 + 0.36, 1)
             barrel(m, w / 2 + 0.1, 0.62)
     elif level == 2:
         # A manor: a stone ground floor, a timber floor above, a tile roof and a porch over the door.
@@ -125,6 +138,9 @@ def hall(level):
             window(m, w / 2 + 0.06, 0.56, z, facing="x", h=0.2)
         banner(m, w / 2 + 0.06, 0.62, 0.0, facing="x", h=0.3, w=0.18)
         chimney(m, 0.7, 0.95, -0.4, 0.36)
+        with m.at(0, PAD, 0):
+            for x in (-0.66, 0.66):
+                hearth_fire(m, x, d / 2 + 0.36, 2)
     else:
         # A stone hall: dressed stone, a slate roof trimmed in gold, two squat towers at the front.
         stone_walls(m, w, d, PAD, eave - PAD, seed=24, mats=("stone", "stone_dark"), course=0.17, size=0.3)
@@ -145,6 +161,9 @@ def hall(level):
         banner(m, w / 2 + 0.04, 0.78, 0.0, facing="x", h=0.5, w=0.24)
         for z in (-0.45, 0.45):
             arch_window(m, w / 2 + 0.02, 0.45, z, facing="x")
+        with m.at(0, PAD, 0):
+            for x in (-0.42, 0.42):
+                hearth_fire(m, x, d / 2 + 0.36, 3)
     crest(m, 0, eave + rh, 0)
     m.join()
     return m
