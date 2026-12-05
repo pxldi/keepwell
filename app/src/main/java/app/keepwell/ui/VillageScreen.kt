@@ -123,12 +123,12 @@ fun Scrims(top: androidx.compose.ui.unit.Dp = 200.dp, bottom: androidx.compose.u
 @Composable
 private fun Header(vm: GameViewModel) {
     val s = vm.state
-    val age = Village.age(s)
+    val age = Village.hearth(s)
     var tools by androidx.compose.runtime.remember { mutableStateOf(false) }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.Bottom) {
             Text(
-                "${Village.ageName(age)} age",
+                Village.hearthTitle(age),
                 style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
                 // Debug builds hide shortcuts behind a long press on the title.
                 modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { if (vm.debug) tools = !tools }),
@@ -141,7 +141,7 @@ private fun Header(vm: GameViewModel) {
         if (tools) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((label, act) in listOf("+ all" to vm::debugGrant, "+ day" to vm::debugAddDay, "Age II" to { vm.debugJump(2) }, "Age III" to { vm.debugJump(3) })) {
+                for ((label, act) in listOf("+ all" to vm::debugGrant, "+ day" to vm::debugAddDay, "Hearth 2" to { vm.debugJump(2) }, "Hearth 3" to { vm.debugJump(3) })) {
                     Box(
                         Modifier.weight(1f).height(36.dp).pane(RoundedCornerShape(18.dp)).clickable(onClick = act),
                         contentAlignment = Alignment.Center,
@@ -215,7 +215,7 @@ private fun WallBar(vm: GameViewModel) {
             when {
                 d.start == null -> "Tap where the wall starts."
                 blocked != null -> blocked
-                else -> "Tap where it ends. $new tiles, ${s.walls.size + new} of ${Walls.max(s)} this age."
+                else -> "Tap where it ends. $new tiles, ${s.walls.size + new} of ${Walls.max(s)} allowed."
             },
             style = MaterialTheme.typography.bodyMedium, color = if (blocked != null) Glass.Cap else Glass.Muted,
         )
@@ -336,7 +336,7 @@ private fun WallRow(vm: GameViewModel, onClose: () -> Unit) {
                 Text("${s.walls.size} of ${Walls.max(s)}", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
             }
             Text(
-                if (full) "More in the next age" else "Lay a line of wall, a tile at a time. No builders needed.",
+                if (full) "More at the next Hearth level" else "Lay a line of wall, a tile at a time. No builders needed.",
                 style = MaterialTheme.typography.bodySmall, color = if (full) Glass.Label else Glass.Muted,
             )
             Spacer(Modifier.height(6.dp))
@@ -360,7 +360,7 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
     val s = vm.state
     Text(b.kind.label, style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
     Text(
-        if (b.kind == Kind.Hall) "${Village.ageName(b.level)} age" else "Level ${b.level}",
+        if (b.kind == Kind.Hall) "Level ${b.level} · ${Village.hearthName(b.level)}" else "Level ${b.level}",
         style = MaterialTheme.typography.titleSmall, color = Glass.Moss,
     )
     Spacer(Modifier.height(6.dp))
@@ -374,7 +374,7 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
     val blocked = Village.blockedUpgrade(s, b)
     if (site != null) {
         Text(
-            if (b.kind == Kind.Hall) "Building the ${Village.ageName(site.level)} age" else "Building level ${site.level}",
+            if (b.kind == Kind.Hall) "Building level ${site.level} · ${Village.hearthName(site.level)}" else "Building level ${site.level}",
             style = MaterialTheme.typography.titleSmall, color = Glass.Ink,
         )
         Spacer(Modifier.height(8.dp))
@@ -383,7 +383,7 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
     } else if (b.level < b.kind.levels.size) {
         val next = b.kind.levels[b.level]
         Text(
-            if (b.kind == Kind.Hall) "Next: the ${Village.ageName(b.level + 1)} age" else "Level ${b.level + 1}",
+            if (b.kind == Kind.Hall) "Level ${b.level + 1} · ${Village.hearthName(b.level + 1)}" else "Level ${b.level + 1}",
             style = MaterialTheme.typography.titleSmall, color = Glass.Ink,
         )
         nextEffect(b)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Muted) }

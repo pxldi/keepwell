@@ -101,13 +101,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val yielded = Village.dailyYield(state)
         state = next
         saves.trySend(next)
-        if (newDay && !yielded.isEmpty) dayMessage = "A new day in ${villageName()}: ${yielded.describe()} came in."
+        if (newDay && !yielded.isEmpty) dayMessage = "A new day in the village: ${yielded.describe()} came in."
     }
 
     /** Shown once after the first action of a day. */
     var dayMessage by mutableStateOf<String?>(null)
-
-    fun villageName() = "the ${Village.ageName(Village.age(state)).lowercase()}"
 
     var message by mutableStateOf<String?>(null)
 
@@ -207,7 +205,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var selectedWall by mutableStateOf<Pair<Int, Int>?>(null)
 
     fun beginWalls() {
-        if (state.walls.size >= Walls.max(state)) { message = "You have all ${Walls.max(state)} walls of this age"; return }
+        if (state.walls.size >= Walls.max(state)) { message = "You have all ${Walls.max(state)} tiles of wall this Hearth level allows"; return }
         if (!state.store.covers(Walls.LEVELS[0].cost)) { message = short(Walls.LEVELS[0].cost); return }
         selected = null
         wallDraft = WallDraft()
@@ -293,7 +291,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!state.store.covers(cost)) { message = short(cost); return }
         tick()
         update(Actions.upgrade(state, id, System.currentTimeMillis()) ?: return)
-        message = if (b.kind == Kind.Hall) "Builders started on the ${Village.ageName(b.level + 1)} age"
+        message = if (b.kind == Kind.Hall) "Builders started on ${Village.hearthTitle(b.level + 1)}"
         else "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
         keepBuilding()
     }
@@ -314,7 +312,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         update(next)
         val hall = done.firstOrNull { it.kind == Kind.Hall }
         message = when {
-            hall != null -> "Welcome to the ${Village.ageName(hall.level)} age"
+            hall != null -> "The hearth burns brighter: ${Village.hearthTitle(hall.level)}"
             done.size > 1 -> "${done.size} buildings are ready"
             done[0].upgrade -> "${done[0].kind.label} is now level ${done[0].level}"
             else -> "The ${done[0].kind.label.lowercase()} is ready"
@@ -363,7 +361,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun defend() {
         if (fight != null) return
-        val age = Village.age(state)
+        val age = Village.hearth(state)
         val b = Battle(Campaign.villageSites(state), Campaign.villagePosts(state), waves = Campaign.waves(age), seed = System.nanoTime())
         fight = Fight(b, null)
     }
@@ -482,7 +480,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         // The scripted player has often just spent its army, so the camps are filled for testing.
         val s = Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)))
         update(s.copy(habits = state.habits, tasks = state.tasks, focus = state.focus, activeDays = s.activeDays + state.activeDays, army = s.army))
-        message = "Jumped to the ${Village.ageName(age)} age"
+        message = "Jumped to ${Village.hearthTitle(age)}"
     }
 
     val debug: Boolean get() = BuildConfig.DEBUG

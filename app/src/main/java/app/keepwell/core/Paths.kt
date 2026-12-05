@@ -3,7 +3,7 @@ package app.keepwell.core
 import java.util.PriorityQueue
 
 /**
- * Dirt paths from every building's door to the town hall's. They follow the layout and are never
+ * Dirt paths from every building's door to the hearth's. They follow the layout and are never
  * saved: each path is the cheapest walk over free tiles, and a tile that already carries a path costs
  * less, so later paths join earlier ones and the whole thing grows like a tree from the hall.
  */

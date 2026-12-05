@@ -102,7 +102,7 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (open) t.name else "Beyond the fog", style = MaterialTheme.typography.titleLarge, color = Glass.Ink)
-                Text("${Village.ageName(t.age)} age", style = MaterialTheme.typography.labelMedium, color = Glass.Label)
+                Text("Level ${t.age}", style = MaterialTheme.typography.labelMedium, color = Glass.Label)
             }
             if (open) Stars(stars, 20)
         }

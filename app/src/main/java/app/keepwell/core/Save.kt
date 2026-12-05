@@ -7,6 +7,12 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -30,10 +36,16 @@ object TimeSerializer : KSerializer<LocalTime> {
  * missing keys take their defaults.
  */
 object Save {
-    const val CURRENT = 2
+    const val CURRENT = 3
 
     /** Version 1 villages were 16 tiles across; version 2 centres them on the bigger plot. */
     private const val V1_SHIFT = (Village.SIZE - 16) / 2
+
+    /**
+     * Version 3 dropped the Wonder. A Wonder or a Wonder site in an older file is taken away and its
+     * whole cost paid back, relics included, so nothing the owner spent is lost.
+     */
+    val WONDER_REFUND = Stock(food = 400, timber = 400, stone = 500, lore = 400, iron = 100, relics = 2, work = 120)
 
     @Serializable
     private data class File(val version: Int, val state: GameState)
@@ -45,15 +57,32 @@ object Save {
 
     fun encode(state: GameState): String = json.encodeToString(File.serializer(), File(CURRENT, state))
 
-    /** Throws on a file from a newer app version rather than silently dropping what it cannot read. */
+    /**
+     * Throws on a file from a newer app version rather than silently dropping what it cannot read.
+     * Older files are migrated as JSON first, because a kind that no longer exists cannot be decoded.
+     */
     fun decode(text: String): GameState {
-        val file = json.decodeFromString(File.serializer(), text)
-        require(file.version <= CURRENT) { "Save file version ${file.version} is newer than this app ($CURRENT)" }
-        if (file.version >= 2) return file.state
-        val s = file.state
-        return s.copy(
-            buildings = s.buildings.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
-            sites = s.sites.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
-        )
+        val root = json.parseToJsonElement(text).jsonObject
+        val version = root.getValue("version").jsonPrimitive.int
+        require(version <= CURRENT) { "Save file version $version is newer than this app ($CURRENT)" }
+        var state = root["state"]?.jsonObject ?: JsonObject(emptyMap())
+        var wonders = 0
+        if (version < 3) {
+            for (key in listOf("buildings", "sites")) {
+                val list = state[key]?.jsonArray ?: continue
+                val kept = list.filter { it.jsonObject["kind"]?.jsonPrimitive?.content != "Wonder" }
+                wonders += list.size - kept.size
+                state = JsonObject(state + (key to JsonArray(kept)))
+            }
+        }
+        var s = json.decodeFromJsonElement(GameState.serializer(), state)
+        if (version < 2) {
+            s = s.copy(
+                buildings = s.buildings.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
+                sites = s.sites.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
+            )
+        }
+        repeat(wonders) { s = s.copy(store = s.store + WONDER_REFUND) }
+        return s
     }
 }

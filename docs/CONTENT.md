@@ -9,7 +9,8 @@ number is a target that `PlaythroughTest` will check once it is built.
 
 The town hall becomes the Hearth. The village's troops are hearth constructs, so they come from the
 same fire. The Hearth's level replaces the age. Each level has a number and a name of its own, shown
-together: "Hearth 4 · Flame".
+together: "Hearth 4 · Flame". The owner approved the scheme and the names on 2026-12-05, and the
+rename has shipped.
 
 | Level | Name | Today | Target day |
 |---|---|---|---|
@@ -60,7 +61,7 @@ Inside a band, small parts mark the level: one, two or three banners.
 
 The core comes before any drop. It is the base the drops build on.
 
-1. **Hearth and fog edge.** Rename the town hall and ages. The Wonder goes. A save that has a
+1. **Hearth and fog edge.** Rename the town hall and ages (done). The Wonder goes (done). A save that has a
    Wonder, or a Wonder site, gets its full cost back, relics included. Relics get new uses: Hearth
    levels from 4 on and outposts need them. Code facts: `Kind.Wonder` is in saves. `counts`,
    `maxLevel`, `Walls.COUNTS` and `Campaign.waves(age)` are tables with three entries that become

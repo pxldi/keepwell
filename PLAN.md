@@ -1,6 +1,6 @@
 # Keepwell: plan
 
-Keepwell is an open-source Android habit game. Habits, task steps and focus sessions become the resources of a small village. The village grows through three ages, trains an army and takes the places on a campaign map. Battles are deploy-and-watch and only ever start when you start them.
+Keepwell is an open-source Android habit game. Habits, task steps and focus sessions become the resources of a small village. The village grows through the levels of its hearth, trains an army and takes the places on a campaign map. Battles are deploy-and-watch and only ever start when you start them.
 
 GPL-3.0. No account, no ads, no tracking, no paywall. Releases go to GitHub Releases, installable with Obtainium. There is no store release for now.
 
@@ -52,20 +52,19 @@ A 24 by 24 tile plot, far bigger than the buildings need, so they stand apart on
 
 | Building | Does |
 |---|---|
-| Town hall | Sets the age |
+| Hearth (was the town hall) | Its level sets what you may build; each level has a name: 1 Spark, 2 Kindling, 3 Ember |
 | House | Army space |
 | Farm, lumber camp, quarry, library | Yield food, timber, stone, lore on each active day |
 | Workshop | Wakes clay brutes and wicker archers; level 2 wakes moss colossi |
 | Tower | Shoots raiders in a defence |
-| Forge (Town age) | Researches troop levels 2 and 3 with iron and lore |
-| Watermill (Town age) | Farms yield half again as much; needs a relic |
-| Wonder (Keep age) | The end goal; needs two relics |
+| Forge (Hearth 2) | Researches troop levels 2 and 3 with iron and lore |
+| Watermill (Hearth 2) | Farms yield half again as much; needs a relic |
 
 Buildings are placed by hand and can be moved for free, also while they are being built.
 
 Walls (`Walls` in `core/Village.kt`) work as in Clash of Clans: you lay them a tile at a time in straight lines (tap where a line starts, then where it ends; the next line starts where the last ended), they go up at once without builders, and you upgrade one tile or its whole straight row: timber palisade, stone, dressed stone. Each age allows more tiles (16, 36, 60) and a higher level. Taking a wall down pays nothing back.
 
-Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the Keep-age hall and 12 for the Wonder. You have two builders in the Hamlet age and one more each age, and each works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
+Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the level 3 hearth. You have two builders at Hearth 1 and one more each level, and each works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
 
 ### Troops and battles (`core/Battle.kt`)
 Your troops are hearth constructs the workshop wakes: clay brutes fight up close, wicker archers shoot from range, moss colossi are fast and go for towers. The raiders come out of the blight: fog wolves, rot imps, bog slingers, mire trolls and Blight kings. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Walls block attackers: a troop walks round when the way round is at most 7 tiles longer than straight through and breaks the first wall in its way otherwise. Archers shoot over walls. Walls do not count towards stars. The Hill fort and the City of Varn have raider walls. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Every troop you send onto the field is spent, win or lose; the ones you keep back stay in camp. A defence spends nobody.
@@ -74,7 +73,7 @@ Your troops are hearth constructs the workshop wakes: clay brutes fight up close
 Seven places on one map, each opened by taking the one before: Wolf den, Old Mill outpost, Imp camp (repeatable, pays iron each time), Ford tower, Hill fort, Abbey ruins and the City of Varn. Defenders fight at the level of the place's age. Taken places pay tribute on every active day.
 
 ### Defence
-The owner can start a defence at any time. Raiders come in three waves sized by the age. Your ready troops and towers hold the hall. Whatever breaks is repaired when the fight ends, win or lose. The first held defence each day pays iron and food and a banner.
+The owner can start a defence at any time. Raiders come in three waves sized by the Hearth level. Your ready troops and towers hold the hall. Whatever breaks is repaired when the fight ends, win or lose. The first held defence each day pays iron and food and a banner.
 
 ### Start-helpers (anti-procrastination)
 - **Now task:** one task at a time is pinned to the big button. The rest wait.
@@ -83,13 +82,13 @@ The owner can start a defence at any time. Raiders come in three waves sized by 
 - **2-minute start:** pressing start pays before any work is done.
 
 ### Pacing
-`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next age, and attacking once its camps are full. It raids the bandit camp first while the next age, or the Wonder once both relics are in, is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches the Town age on day 9, the Keep age on day 19, and has built the Wonder and taken the City of Varn on day 73. The Wonder is going (see below), so the test will track the climb instead of an end. Every target falls to its age's army and none falls to three wardens.
+`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 32. Every target falls to an army of its level and none falls to three wardens.
 
 ### Long-term direction (decided 2026-12-05, not built yet)
 The game has no end, so it keeps paying for routines for as long as the owner keeps them.
 
-**Progression like Clash of Clans.** The Wonder goes. The climb goes on:
-- more ages with more town hall levels;
+**Progression like Clash of Clans.** The Wonder is gone. The climb goes on:
+- more Hearth levels, each with a name;
 - higher building levels;
 - new buildings and new troops;
 - bosses;
@@ -103,7 +102,7 @@ New content comes in drops every few weeks, once the core below is solid. Nothin
 
 **Habits grow.** After about three good weeks on a habit, the game suggests raising the bar: 1 page becomes 5, wake at 7:00 becomes 6:45. Saying yes unlocks something. Saying no costs nothing.
 
-**Consistency gates.** Ages already wait for active days. More steps work the same way, for example a campaign place that opens only after 10 of the last 14 days were kept.
+**Consistency gates.** Hearth levels already wait for active days. More steps work the same way, for example a campaign place that opens only after 10 of the last 14 days were kept.
 
 **A real challenge.** Defences scale with the village, so raids get harder as it grows. Campaign places need a planned army, not just a full camp. Each campaign ends in a boss.
 
@@ -148,7 +147,7 @@ Battery: the village, the parade ground and battles render every frame while on 
 
 ## 5. Roadmap
 
-1. **First version (this release):** village, three ages, eleven buildings, three troops, forge research, seven targets, defence, habits, tasks, reminders, focus.
+1. **First version (this release):** village, three Hearth levels, ten buildings, three troops, forge research, seven targets, defence, habits, tasks, reminders, focus.
 2. **Art pass:** modelled buildings, units and sites; walk and attack animations; cel shading and ink outlines in place of the pixel shader.
 3. **Next:** a Glance widget for today's habits, backup and export to a file, sound, a light scheme.
 4. **Later:** the long-term direction above, then content drops every few weeks. Also seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.

@@ -450,39 +450,3 @@ def watermill():
         sack(m, -0.02, 0.64, y=0.13)
     m.join()
     return m
-
-
-def wonder():
-    """The work of a lifetime: a stepped marble plinth, a ring of columns, a gold dome and the hearth flame."""
-    m = Model("wonder")
-    pad(m, 3, mat="marble", edge="marble_dark")
-    for i, s in enumerate((2.5, 2.2)):
-        m.box("marble_dark" if i == 0 else "marble", (0, PAD + i * 0.12 + 0.06, 0), (s, 0.12, s), bevel=0.035)
-    base = PAD + 0.24
-    m.cyl("marble", (0, base, 0), 0.98, 0.07, n=24, bevel=0.025)
-    for i in range(10):
-        a = i / 10 * 2 * math.pi
-        x, z = math.cos(a) * 0.84, math.sin(a) * 0.84
-        m.cyl("marble_dark", (x, base + 0.07, z), 0.11, 0.06, n=10, bevel=0.015)
-        m.cyl("marble", (x, base + 0.13, z), 0.085, 0.5, n=12, bevel=0.0)
-        m.cyl("marble_dark", (x, base + 0.63, z), 0.11, 0.06, n=10, bevel=0.015)
-    m.cyl("marble", (0, base + 0.07, 0), 0.58, 0.62, n=20, bevel=0.0)
-    for i in range(4):
-        a = i / 4 * 2 * math.pi + math.pi / 4
-        m.box("amber", (math.cos(a) * 0.57, base + 0.36, math.sin(a) * 0.57), (0.14, 0.32, 0.14),
-              rot=(0, -math.degrees(a), 0), bevel=0.025)
-    m.cyl("gold_dark", (0, base + 0.69, 0), 1.0, 0.1, n=24, bevel=0.03)
-    m.ball("gold", (0, base + 0.79, 0), 0.76, squash=(1, 0.58, 1), detail=3)
-    m.cyl("gold_dark", (0, base + 1.2, 0), 0.13, 0.1, n=12, bevel=0.03)
-    # The hearth flame: an amber crystal held in gold prongs.
-    m.ball("amber", (0, base + 1.42, 0), 0.1, squash=(0.8, 1.6, 0.8), detail=1, smooth=False)
-    for i in range(4):
-        a = i / 4 * 2 * math.pi
-        m.box("gold", (math.cos(a) * 0.1, base + 1.33, math.sin(a) * 0.1), (0.05, 0.2, 0.05),
-              rot=(0, -math.degrees(a), 16), bevel=0.012)
-    m.box("marble", (0, PAD + 0.06, 1.2), (0.7, 0.12, 0.2), bevel=0.025)
-    for x, z in [(-0.92, 0.92), (0.92, 0.92), (0.92, -0.92)]:
-        m.cyl("marble_dark", (x, base, z), 0.09, 0.1, n=10, bevel=0.025)
-        flag(m, x, z, base + 0.1, 0.9)
-    m.join()
-    return m

@@ -107,7 +107,7 @@ The mood is a sunny strategy board seen from above: bright grass, warm roofs, sm
 - **Moss #b8d534** is the one action colour. Only the screen's main action is a solid moss pill. It also marks a placement ghost that fits and a target you have taken.
 - **Coral #ff7a59** is for warnings and danger: a cost you cannot pay, a blocked placement, an enemy target, a health bar.
 - **Ground #0e2b23, Deep #081a15 and Air #1d4a3b** form the backdrop gradient and the scrims at the top and bottom of every scene.
-- **Ink #e9f3d6** for text, **Muted #9fbf9a** for secondary text, **Label #e8d9b0** for small tags such as a troop's level or a target's age.
+- **Ink #e9f3d6** for text, **Muted #9fbf9a** for secondary text, **Label #e8d9b0** for small tags such as a troop's level or a target's level.
 
 ### Resources
 Each resource has one colour and one glyph, used everywhere it appears (the resource bar, costs, spoils, habit cards): food #e8c860 with a wheat ear, timber #c8925a with a log, stone #c4c8c0 with a block, lore #9cc8f0 with an open book, iron #a8b4c0 with an ingot, relics #e88ad8 with a gem, work #b8d534 with a hammer.
@@ -122,7 +122,7 @@ The system sans with heavy weights. Headlines (28sp, ExtraBold) name the screen.
 ## Layout
 
 - A screen has three layers: the world, the scrims, the glass.
-- The header sits top-left: the screen name and one line of status ("Keep age" and the date, "13 ready · 13 of 13 space used").
+- The header sits top-left: the screen name and one line of status ("Hearth 3 · Ember" and the date, "13 ready · 13 of 13 space used").
 - Actions sit at the bottom, within thumb reach, above the navigation bar. On the village: Build and Defend, the habit cards, then the start pill.
 - Cards are full width with 16dp side margins and 10dp between them.
 
@@ -164,7 +164,7 @@ A parade ground at the top with every troop in camp standing in ranks. Below, a 
 Build, the building card and the editor are glass sheets that slide up over the navigation bar.
 
 ### Launcher Icon
-The Keep-age hall, rendered in Blender from the game's own model at the game's camera angle, at a quarter size and scaled up without smoothing. The background is a radial gradient from #1a4436 to Deep. The monochrome layer is the hall's silhouette.
+The level 3 hearth, rendered in Blender from the game's own model at the game's camera angle, at a quarter size and scaled up without smoothing. The background is a radial gradient from #1a4436 to Deep. The monochrome layer is the hall's silhouette.
 
 ## Do's and Don'ts
 
