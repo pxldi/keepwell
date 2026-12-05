@@ -44,6 +44,7 @@ habit / task step / focus minute ──► resources and work ──► build, t
 | Focus session left early | half the minutes done |
 | Any focus time | builders work 5× faster while it runs |
 | Each active day | every building's yield, plus tribute from every place taken |
+| Timed habit kept in its window | 3 embers on sale at the trader's cart (5 food each) |
 
 Momentum loses one point per miss and never resets to zero. Nothing lowers your store except spending.
 

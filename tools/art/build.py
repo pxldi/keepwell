@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import buildings  # noqa: E402
+import habits  # noqa: E402
 import kit  # noqa: E402
 import sites  # noqa: E402
 import terrain  # noqa: E402
@@ -43,6 +44,7 @@ MODELS.update({
     "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm, "bog_spiderling": units.bog_spiderling,
     "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp,
 })
+MODELS.update({"trader_cart": habits.trader_cart})
 MODELS.update(walls.models())
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
 

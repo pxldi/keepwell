@@ -76,10 +76,20 @@ The core comes before any drop. It is the base the drops build on.
    6:45 to 7:15. It can be ticked only inside the window. While the window is open, a trader's cart
    stands by the Hearth. The trader sells **embers**, a new resource found nowhere else, plus one
    rotating offer such as a cheap troop or a builder's hour. Embers level goal buildings (next
-   point). Defaults, to be confirmed by the owner:
+   point). The owner confirmed:
    - A missed window counts as a missed day for momentum.
-   - The smallest version also has to be ticked inside the window.
    - The comeback bonus applies as usual.
+   - A window that would run past midnight ends at 23:59.
+   - The smallest version also has to be ticked inside the window, for now (see "Waiting for the
+     owner").
+
+   Built (`core/Trader.kt`, `TimedHabitTest`), waiting for review. A window is the target time
+   with 10, 15 or 30 minutes either side and never crosses midnight. The cart stands from the
+   window's start until 20 minutes after its end. The trader sells embers only to an owner who kept
+   a timed habit in its window that day, 3 per habit, at 5 food or 3 work each, so opening the
+   app in the window is not enough. The rotating offer changes daily and does not need the habit
+   kept: a clay brute (4 food), a builder's hour (20 food, 10 timber), 5 iron (40 stone) or 20 lore
+   (30 timber). All these prices are provisional; the owner will balance them later.
 4. **Goal buildings.** Setting up a goal gives a building for it. The first ones:
 
    | Goal | Building | What it gives |
@@ -181,4 +191,10 @@ goes into the many small upgrades.
 
 - The Hearth names, and whether a name per level is right.
 - Whether houses should give builders.
-- The defaults for timed habits under point 3.
+
+## Waiting for the owner
+
+The current behaviour stays until the owner decides.
+
+- Whether the smallest version of a timed habit also has to be ticked inside the window (point 3).
+  Now it does.

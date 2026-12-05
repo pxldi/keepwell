@@ -41,6 +41,8 @@ PALETTE = {
     "rot": "#5b416f", "rot_dark": "#3c2a4c", "rot_light": "#8a68a6", "blight": "#ff4fb4", "fog": "#b3a6c4",
     "fog_dark": "#8d7fa3", "bone": "#e9e1cc", "bog": "#5d6b3c", "bog_dark": "#3f4a28", "fungus": "#c24f7c",
     "fungus_spot": "#f3d9e6", "mire": "#6f7f6a", "mire_dark": "#4d5a4a",
+    # The trader and the goal buildings: ember cloth, bell bronze, sand and runes.
+    "embercloth": "#d9692e", "embercloth_dark": "#a84a1f", "bronze": "#c08a3e", "bronze_dark": "#8a5f26",
 }
 # Glowing materials: windows at dusk, fire, magic.
 EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5}

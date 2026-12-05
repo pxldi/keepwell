@@ -43,6 +43,7 @@ import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.BuildingCard
 import app.keepwell.ui.SiteCard
+import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.WallCard
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.GameViewModel
@@ -189,6 +190,9 @@ private fun App(vm: GameViewModel) {
         }
         GlassSheet(visible = overlays.building, onDismiss = { overlays.building = false }) {
             BuildSheet(vm, onClose = { overlays.building = false })
+        }
+        GlassSheet(visible = overlays.trading, onDismiss = { overlays.trading = false }) {
+            TraderSheet(vm)
         }
         GlassSheet(visible = vm.selected != null, onDismiss = { vm.selected = null }) {
             val b = vm.state.buildings.firstOrNull { it.id == lastBuilding }

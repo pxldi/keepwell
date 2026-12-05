@@ -36,6 +36,7 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Ground
 import app.keepwell.core.Models
 import app.keepwell.core.Paths
+import app.keepwell.core.Prop
 import app.keepwell.core.Village
 import com.google.android.filament.Engine
 import dev.romainguy.kotlin.math.Float3
@@ -63,6 +64,8 @@ fun VillageScene(
     wallDraft: List<Pair<Int, Int>> = emptyList(),
     wallFits: Boolean = true,
     selectedWall: Pair<Int, Int>? = null,
+    /** Things that stand in the village for a while, such as the trader's cart. */
+    props: List<Prop> = emptyList(),
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
@@ -105,6 +108,7 @@ fun VillageScene(
             if (placing?.moving == c.id) continue
             key(c.id, c.upgrade) { SiteNode(modelLoader, c) }
         }
+        for (p in props) key("prop", p.model, p.x, p.z) { Model(modelLoader, p.model, Float3(p.x, 0f, p.z), rotY = p.turn) }
         val posts = remember(s.walls) { s.walls.associate { (it.x to it.z) to Models.wall(it.level) } }
         WallPieces(modelLoader, posts)
         if (wallDraft.isNotEmpty()) {

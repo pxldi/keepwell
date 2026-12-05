@@ -15,6 +15,7 @@ import app.keepwell.core.Habit
 import app.keepwell.core.Rules
 import app.keepwell.data.StateStore
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,12 +73,19 @@ object Reminders {
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(habit.name)
-            .setContentText(habit.smallestVersion?.let { "Or just $it. It still counts." } ?: "Still open today.")
+            .setContentText(text(habit))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
         nm.notify(noteId(habit.id), note)
+    }
+
+    private fun text(habit: Habit): String {
+        val w = habit.window
+        val small = habit.smallestVersion?.let { " Or just $it, it still counts." }.orEmpty()
+        if (w != null) return "Open until %02d:%02d. The trader's cart is by the Hearth.".format(w.closes.hour, w.closes.minute) + small
+        return habit.smallestVersion?.let { "Or just $it. It still counts." } ?: "Still open today."
     }
 
     internal fun habitIdOf(intent: Intent): String? = intent.getStringExtra(EXTRA_ID)
@@ -100,7 +108,7 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val habit = StateStore(context.filesDir).load()?.habits?.firstOrNull { it.id == id } ?: return@launch
-                if (Rules.shouldRemind(habit, LocalDate.now())) Reminders.notify(context, habit)
+                if (Rules.shouldRemind(habit, LocalDate.now(), LocalTime.now())) Reminders.notify(context, habit)
                 // A minute on, so an alarm delivered a moment early does not set itself for today again.
                 Reminders.schedule(context, habit, ZonedDateTime.now().plusMinutes(1))
             } finally {
