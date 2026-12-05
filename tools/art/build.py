@@ -35,6 +35,7 @@ MODELS.update({
     "mire_troll": units.mire_troll, "blight_king": units.blight_king,
 })
 MODELS.update(walls.models())
+MODELS.update({f"fog_{n}": (lambda n=n: terrain.fog(n)) for n in terrain.FOG})
 # Models a village or a camp shows more than once get other looks, so a row of them does not
 # repeat: _b is mirrored across the x = z diagonal, which keeps the door and the dressing on the
 # faces the camera sees; _c swaps colours (and mirrors when asked). Swaps keep each kind's

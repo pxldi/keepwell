@@ -87,6 +87,7 @@ fun VillageScene(
         },
     ) {
         Model(modelLoader, "ground", Float3(0f))
+        Models.fog(Village.open(Village.hearth(s)))?.let { Model(modelLoader, it, Float3(0f)) }
         val paths = remember(s.buildings, s.sites) { Paths.tiles(s) }
         val doors = remember(s.buildings) { s.buildings.map { Paths.door(it) to it } }
         for ((x, z) in paths) key("path", x, z) {

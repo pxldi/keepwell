@@ -52,7 +52,7 @@ object Playthrough {
             log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}%")
             s = Actions.settleRaid(s, target.id, r)
         }
-        val b = Battle(Campaign.villageSites(s), Campaign.villagePosts(s), waves = Campaign.waves(Village.hearth(s)), seed = day.toEpochDay())
+        val b = Campaign.defence(s, seed = day.toEpochDay())
         b.run()
         s = Actions.settleDefence(s, day, b.holding)
         return s

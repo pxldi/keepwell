@@ -63,8 +63,8 @@ class Overlays {
 fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, overlays: Overlays) {
     val s = vm.state
     // The village sits in the open band between the header and the stakes, so the camera looks a
-    // little past the middle of the plot, towards the near corner.
-    val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.SIZE / 2f + 1f)
+    // little past the middle of the plot, towards the near corner. It pans as far as the fog.
+    val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     Box(Modifier.fillMaxSize()) {
         World {
             VillageScene(

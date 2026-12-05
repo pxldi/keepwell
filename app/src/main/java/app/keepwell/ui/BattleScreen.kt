@@ -81,7 +81,7 @@ private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
 fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: ModelLoader) {
     val b = f.battle
     val defence = f.target == null
-    val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f + 1f)
+    val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f - b.ring + 1f)
     val nodes = remember { HashMap<Int, ModelNode>() }
     val tracks = remember { HashMap<Int, Track>() }
     val flashes = remember { ArrayList<Flash>() }
@@ -147,6 +147,7 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
             overlay = { size -> Overlay(b, cam, size, tracks, flashes, tick, started, ::alpha) },
         ) {
             Model(modelLoader, if (defence) "ground" else "field", Float3(0f))
+            if (b.ring > 0) Models.fog(b.field - 2 * b.ring)?.let { Model(modelLoader, it, Float3(0f)) }
             for (s in b.structures) if (!s.site.wall) key(s.id, razed[s.id] == true) {
                 val name = if (razed[s.id] == true) "rubble_${s.site.size}" else Models.look(s.site.model, s.id)
                 Model(modelLoader, name, Float3(s.x, 0f, s.z))

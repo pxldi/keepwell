@@ -261,8 +261,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun aim(tileX: Int, tileZ: Int) {
         val p = placing ?: return
         val off = (p.kind.size - 1) / 2
-        val x = (tileX - off).coerceIn(0, Village.SIZE - p.kind.size)
-        val z = (tileZ - off).coerceIn(0, Village.SIZE - p.kind.size)
+        val level = Village.hearth(state)
+        val x = (tileX - off).coerceIn(Village.openStart(level), Village.openEnd(level) - p.kind.size)
+        val z = (tileZ - off).coerceIn(Village.openStart(level), Village.openEnd(level) - p.kind.size)
         placing = p.copy(x = x, z = z)
     }
 
@@ -361,8 +362,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun defend() {
         if (fight != null) return
-        val age = Village.hearth(state)
-        val b = Battle(Campaign.villageSites(state), Campaign.villagePosts(state), waves = Campaign.waves(age), seed = System.nanoTime())
+        val b = Campaign.defence(state, seed = System.nanoTime())
         fight = Fight(b, null)
     }
 

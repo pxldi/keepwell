@@ -14,6 +14,9 @@ class VillageTest {
     private val t0 = 1_000_000_000L
     private val later = t0 + 24 * 3_600_000L
 
+    /** The corner of the open ground at Hearth 1. */
+    private val o = Village.openStart(1)
+
     /** Builds [k] at [x], [z] and waits until the builders are done. */
     private fun built(s: GameState, k: Kind, x: Int, z: Int) = Actions.advance(Actions.build(s, k, x, z, t0)!!, later)
 
@@ -38,11 +41,12 @@ class VillageTest {
     @Test fun buildingsNeedRoomMoneyAndTheirAge() {
         val hall = start.buildings.single()
         assertNull("no room on the hall", Actions.build(start, Kind.House, hall.x, hall.z, t0))
-        assertNull("too poor", Actions.build(start.copy(store = Stock()), Kind.House, 0, 0, t0))
-        assertNull("forge needs age II", Actions.build(start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999)), Kind.Forge, 0, 0, t0))
-        val built = Actions.build(start, Kind.House, 0, 0, t0)!!
+        assertNull("too poor", Actions.build(start.copy(store = Stock()), Kind.House, o, o, t0))
+        assertNull("forge needs age II", Actions.build(start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999)), Kind.Forge, o, o, t0))
+        val built = Actions.build(start, Kind.House, o, o, t0)!!
         assertEquals(start.store - Kind.House.levels[0].cost, built.store)
-        assertFalse(Village.fits(built, 2, 1, 1))
+        assertFalse(Village.fits(built, 2, o + 1, o + 1))
+        assertNull("nothing new goes under the fog", Actions.build(start, Kind.House, o - 2, o, t0))
     }
 
     @Test fun theHallWaitsForActiveDays() {
@@ -56,7 +60,7 @@ class VillageTest {
     }
 
     @Test fun theVillageYieldsOnceADay() {
-        var s = built(start, Kind.Farm, 0, 0)
+        var s = built(start, Kind.Farm, o, o)
         val food = s.store.food
         s = Actions.startTask(s, day)
         assertEquals(food + 12, s.store.food)
@@ -66,7 +70,7 @@ class VillageTest {
 
     @Test fun buildingTakesTimeAndFocusSpeedsItUp() {
         val minute = 60_000L
-        val site = Actions.build(start, Kind.House, 0, 0, t0)!!
+        val site = Actions.build(start, Kind.House, o, o, t0)!!
         assertEquals(0, site.buildings.count { it.kind == Kind.House })
         assertEquals(1, Village.count(site, Kind.House))
         // A house takes 10 minutes: not done after 9, done after 10.
@@ -83,15 +87,15 @@ class VillageTest {
 
     @Test fun buildersLimitWhatIsUnderWay() {
         val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999))
-        var s = Actions.build(rich, Kind.House, 0, 0, t0)!!
-        s = Actions.build(s, Kind.Farm, 3, 0, t0)!!
+        var s = Actions.build(rich, Kind.House, o, o, t0)!!
+        s = Actions.build(s, Kind.Farm, o + 3, o, t0)!!
         assertEquals("All 2 builders are busy", Village.blockedBuild(s, Kind.Lumber))
-        assertNull(Actions.build(s, Kind.Lumber, 6, 0, t0))
+        assertNull(Actions.build(s, Kind.Lumber, o + 6, o, t0))
     }
 
     @Test fun anUpgradingBuildingKeepsWorking() {
         val rich = start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999), activeDays = (0L..5L).map { day.minusDays(it) }.toSet())
-        val farm = built(rich, Kind.Farm, 0, 0)
+        val farm = built(rich, Kind.Farm, o, o)
         val id = farm.buildings.first { it.kind == Kind.Farm }.id
         // A farm goes past level 1 only in the Town age, so the hall goes first.
         val town = Actions.advance(Actions.upgrade(farm, 1, later)!!, later + 24 * 3_600_000L)
@@ -103,13 +107,13 @@ class VillageTest {
     }
 
     @Test fun aSiteCanBeMovedAndFinishesWhereItStands() {
-        val site = Actions.build(start, Kind.House, 0, 0, t0)!!
+        val site = Actions.build(start, Kind.House, o, o, t0)!!
         val id = site.sites.single().id
-        val moved = Actions.move(site, id, 0, 3)!!
-        assertTrue("the old spot is free", Village.fits(moved, 2, 0, 0))
-        assertFalse("the new spot is taken", Village.fits(moved, 2, 0, 3))
+        val moved = Actions.move(site, id, o, o + 3)!!
+        assertTrue("the old spot is free", Village.fits(moved, 2, o, o))
+        assertFalse("the new spot is taken", Village.fits(moved, 2, o, o + 3))
         val done = Actions.advance(moved, later)
-        assertEquals(0 to 3, done.buildings.first { it.id == id }.let { it.x to it.z })
+        assertEquals(o to o + 3, done.buildings.first { it.id == id }.let { it.x to it.z })
     }
 
     @Test fun takenTargetsPayTribute() {
@@ -136,10 +140,10 @@ class VillageTest {
 
     @Test fun trainingNeedsBarracksAndRoom() {
         assertEquals("Build a workshop first", Actions.blockedTrain(start, Troop.Warden))
-        val s = built(start, Kind.Barracks, 0, 0)
+        val s = built(start, Kind.Barracks, o, o)
         // Four wardens fill the four places there are before any house.
         assertEquals("No room. Build or upgrade a house", Actions.blockedTrain(s, Troop.Warden))
-        val house = built(s, Kind.House, 3, 0)
+        val house = built(s, Kind.House, o + 3, o)
         assertNotNull(Actions.train(house, Troop.Archer))
         assertEquals("Needs workshop level 2", Actions.blockedTrain(house, Troop.Rider))
     }
