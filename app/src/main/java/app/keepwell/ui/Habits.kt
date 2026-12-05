@@ -124,7 +124,7 @@ private fun windowLine(w: Window, at: LocalTime): String = when {
 }
 
 private fun habitMeta(h: Habit, today: LocalDate, at: LocalTime): String? = h.window?.let { windowLine(it, at) } ?: when (val s = h.schedule) {
-    Schedule.Daily -> h.smallestVersion?.let { "or just $it" }
+    Schedule.Daily -> null
     is Schedule.TimesPerWeek -> {
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         "${h.doneOn.count { !it.isBefore(monday) }} of ${s.times} this week"

@@ -186,11 +186,6 @@ private fun HabitFields(h: Habit, onChange: (Habit) -> Unit) {
         style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
     )
     Spacer(Modifier.height(20.dp))
-    Field(
-        "Smallest version", h.smallestVersion.orEmpty(), "1 page",
-        help = "Still counts on a bad day.",
-    ) { onChange(h.copy(smallestVersion = it.ifBlank { null })) }
-    Spacer(Modifier.height(20.dp))
     Text("Goal", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
     Spacer(Modifier.height(8.dp))
     val goals = listOf(null) + Goal.entries
@@ -293,7 +288,7 @@ private fun WindowField(w: Window?, onChange: (Window?) -> Unit) {
     }
     Spacer(Modifier.height(6.dp))
     Text(
-        if (w != null) "Only counts inside the window, the smallest version too. The trader comes while it is open."
+        if (w != null) "Only counts inside the window. The trader comes while it is open."
         else "Set a time to keep it at. The trader comes while its window is open.",
         style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
     )

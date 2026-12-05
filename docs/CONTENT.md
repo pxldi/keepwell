@@ -80,8 +80,8 @@ The core comes before any drop. It is the base the drops build on.
    - A missed window counts as a missed day for momentum.
    - The comeback bonus applies as usual.
    - A window that would run past midnight ends at 23:59.
-   - The smallest version also has to be ticked inside the window, for now (see "Waiting for the
-     owner").
+   - There is no smallest version any more: a day counts only when the habit itself is done.
+     Days kept with it in old saves stay kept.
 
    Built (`core/Trader.kt`, `TimedHabitTest`), waiting for review. A window is the target time
    with 10, 15 or 30 minutes either side and never crosses midnight. The cart stands from the
@@ -220,10 +220,3 @@ goes into the many small upgrades.
 
 - The Hearth names, and whether a name per level is right.
 - Whether houses should give builders.
-
-## Waiting for the owner
-
-The current behaviour stays until the owner decides.
-
-- Whether the smallest version of a timed habit also has to be ticked inside the window (point 3).
-  Now it does.

@@ -125,9 +125,8 @@ object Reminders {
 
     private fun text(habit: Habit): String {
         val w = habit.window
-        val small = habit.smallestVersion?.let { " Or just $it, it still counts." }.orEmpty()
-        if (w != null) return "Open until %02d:%02d. The trader's cart is by the Hearth.".format(w.closes.hour, w.closes.minute) + small
-        return habit.smallestVersion?.let { "Or just $it. It still counts." } ?: "Still open today."
+        if (w != null) return "Open until %02d:%02d. The trader's cart is by the Hearth.".format(w.closes.hour, w.closes.minute)
+        return "Still open today."
     }
 
     internal fun habitIdOf(intent: Intent): String? = intent.getStringExtra(EXTRA_ID)

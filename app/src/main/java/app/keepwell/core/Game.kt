@@ -46,7 +46,11 @@ data class Habit(
     val id: String,
     val name: String,
     val schedule: Schedule = Schedule.Daily,
-    /** The version that still counts on a bad day, e.g. "1 page". */
+    /**
+     * No longer used: a day counts only when the habit itself is done. Kept so saves that have it
+     * still load; its value is ignored and dropped the next time the habit is saved. A day ticked
+     * with the old smallest version is in [doneOn] like any other and stays kept.
+     */
     val smallestVersion: String? = null,
     val doneOn: Set<LocalDate> = emptySet(),
     /** The time of day to be reminded, or null for no reminder. */
@@ -159,8 +163,7 @@ object Rules {
 
     /**
      * True when [habit] can be ticked at [at]. A habit without a window can be ticked at any time; a
-     * timed one only inside its window, the smallest version included, so a call without a time
-     * cannot tick it.
+     * timed one only inside its window, so a call without a time cannot tick it.
      */
     fun canCheck(habit: Habit, at: LocalTime?): Boolean = habit.window == null || (at != null && habit.window.contains(at))
 
@@ -396,9 +399,9 @@ object Actions {
     /** Adds or edits a habit. A new goal puts its building in the village at once. */
     fun saveHabit(s: GameState, habit: Habit): GameState {
         val old = s.habits.firstOrNull { it.id == habit.id }
-            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted())))
+            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null)))
         // The editor never carries history: the days already done stay with the habit.
-        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn)
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn, smallestVersion = null)
         return Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it }))
     }
 

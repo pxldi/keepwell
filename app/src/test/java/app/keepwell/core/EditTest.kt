@@ -7,7 +7,7 @@ import java.time.LocalDate
 
 class EditTest {
     private val day = LocalDate.of(2026, 12, 4)
-    private val read = Habit("read", "Read", smallestVersion = "1 page", doneOn = setOf(day))
+    private val read = Habit("read", "Read", doneOn = setOf(day))
     private val tax = Task("tax", "Tax letter", listOf(Step("Open it", done = true), Step("Post it")))
     private val base = GameState(store = Stock(timber = 50, work = 30), habits = listOf(read), tasks = listOf(tax))
 

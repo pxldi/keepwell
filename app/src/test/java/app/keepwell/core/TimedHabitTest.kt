@@ -50,12 +50,6 @@ class TimedHabitTest {
         assertEquals(3, tomorrow)
     }
 
-    /** Default 2: the smallest version is kept in the same window; there is no other way to tick it. */
-    @Test fun theSmallestVersionAlsoNeedsTheWindow() {
-        val s = state(wake.copy(smallestVersion = "feet on the floor"))
-        assertEquals(s, Actions.checkHabit(s, "wake", today, t(8, 0)))
-    }
-
     /** Default 3: the comeback bonus applies as usual after a missed window. */
     @Test fun theComebackBonusComesAfterAMissedWindow() {
         val s = state(wake.copy(doneOn = days(2, 3)))
