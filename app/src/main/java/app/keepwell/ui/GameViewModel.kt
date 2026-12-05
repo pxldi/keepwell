@@ -15,6 +15,8 @@ import app.keepwell.core.BattleResult
 import app.keepwell.core.Campaign
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
+import app.keepwell.core.Goal
+import app.keepwell.core.Goals
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Playthrough
@@ -152,9 +154,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val reward = Rules.habitReward(habit, today)
-        update(Actions.checkHabit(state, id, today, at))
+        tick()
+        val before = state
+        update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
         Reminders.dismiss(app, id)
-        message = "${habit.name}: +$reward ${habit.yields.label}" + if (w != null) ". The trader has embers for you." else ""
+        val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
+        message = "${habit.name}: +$reward ${habit.yields.label}" + when {
+            grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
+            habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
+            w != null -> ". The trader has embers for you."
+            else -> ""
+        }
     }
 
     fun buyEmbers(n: Int) {
@@ -198,8 +208,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveHabit(habit: Habit) {
         val added = state.habits.none { it.id == habit.id }
+        val before = state
         update(Actions.saveHabit(state, habit))
-        message = if (added) "${habit.name.trim()} added. It brings ${habit.yields.label}." else "Saved"
+        val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
+        message = when {
+            raised != null -> "${habit.name.trim()} saved. A ${raised.kind.label.lowercase()} stands in the village for it."
+            added -> "${habit.name.trim()} added. It brings ${habit.yields.label}."
+            else -> "Saved"
+        }
     }
 
     fun deleteHabit(id: String) {
@@ -336,8 +352,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!state.store.covers(cost)) { message = short(cost); return }
         tick()
         update(Actions.upgrade(state, id, System.currentTimeMillis()) ?: return)
-        message = if (b.kind == Kind.Hall) "Builders started on ${Village.hearthTitle(b.level + 1)}"
-        else "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
+        message = when {
+            b.kind == Kind.Hall -> "Builders started on ${Village.hearthTitle(b.level + 1)}"
+            Goals.goalOf(b.kind) != null -> "The ${b.kind.label.lowercase()} reaches level ${b.level + 1}"
+            else -> "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
+        }
         keepBuilding()
     }
 
@@ -401,7 +420,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (fight != null) return
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
-        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD), t)
+        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state)), t)
     }
 
     fun defend() {

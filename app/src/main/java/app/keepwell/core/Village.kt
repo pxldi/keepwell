@@ -191,6 +191,33 @@ enum class Kind(
         listOf(Level(Stock(timber = 120, stone = 60, relics = 1, work = 20), 160, minutes = 120)),
         "Farms yield half again as much food. Needs a relic.",
     ),
+
+    // Goal buildings come with a habit's goal, not from the build list ([Goals]). Their cost is in
+    // embers and is only paid when a timed habit serves the goal; otherwise they level by days kept.
+    BellTower(
+        "Bell tower", 2, listOf(1, 1, 1), listOf(3, 3, 3),
+        listOf(Level(Stock(), 160), Level(Stock(embers = 12), 200), Level(Stock(embers = 30), 240)),
+        "Rings when you keep a sleep and waking habit. Builders work faster for an hour after it rings.",
+    ),
+    TrainingYard(
+        "Training yard", 2, listOf(1, 1, 1), listOf(3, 3, 3),
+        listOf(Level(Stock(), 150), Level(Stock(embers = 12), 190), Level(Stock(embers = 30), 230)),
+        "Where exercise shows. Your troops have more health.",
+    ),
+    Scriptorium(
+        "Scriptorium", 2, listOf(1, 1, 1), listOf(3, 3, 3),
+        listOf(
+            Level(Stock(), 140, yields = Stock(lore = 4)),
+            Level(Stock(embers = 12), 170, yields = Stock(lore = 7)),
+            Level(Stock(embers = 30), 200, yields = Stock(lore = 10)),
+        ),
+        "Where study and reading show. Copies lore on every day you show up.",
+    ),
+    StandingStone(
+        "Standing stone", 1, listOf(1, 1, 1), listOf(3, 3, 3),
+        listOf(Level(Stock(), 200), Level(Stock(embers = 12), 260), Level(Stock(embers = 30), 320)),
+        "Stands for any other goal. Everything the village yields grows a little.",
+    ),
 }
 
 /**
@@ -423,6 +450,7 @@ object Village {
 
     /** Why the next level of [k] cannot be built or reached, or null when it can. Costs are checked apart. */
     fun blockedBuild(s: GameState, k: Kind): String? = when {
+        Goals.goalOf(k) != null -> "Comes with a goal: give a habit one in its editor"
         k.counts.all { it == 0 } -> "Not available"
         maxCount(s, k) == 0 -> "Opens at ${hearthTitle(k.counts.indexOfFirst { it > 0 } + 1)}"
         count(s, k) >= maxCount(s, k) -> {
@@ -438,8 +466,10 @@ object Village {
         if (b.kind == Kind.Hall) {
             val need = b.kind.levels[b.level].activeDays
             if (s.activeDays.size < need) return "Needs $need active days (you have ${s.activeDays.size})"
+            Goals.blockedHearth(s, b.level + 1)?.let { return it }
             return busy(s)
         }
+        Goals.goalOf(b.kind)?.let { return Goals.blockedUpgrade(s, b, it) }
         if (b.level >= maxLevel(s, b.kind)) return "Upgrade the hearth first"
         return busy(s)
     }
@@ -485,6 +515,6 @@ object Village {
             total += Stock(food = food / 2)
         }
         for (id in s.taken) Campaign.target(id)?.let { total += it.tribute }
-        return total
+        return total + total.share(Goals.boost(s))
     }
 }

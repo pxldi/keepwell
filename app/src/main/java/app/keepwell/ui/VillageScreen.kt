@@ -40,6 +40,8 @@ import app.keepwell.core.Building
 import app.keepwell.core.Construction
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
+import app.keepwell.core.Goal
+import app.keepwell.core.Goals
 import app.keepwell.core.IsoView
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
@@ -398,7 +400,9 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
         )
         nextEffect(b)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Muted) }
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val goal = Goals.goalOf(b.kind)
+        // A goal building without a timed habit levels by days kept, so it has no price to show.
+        if (goal == null || Goals.timed(s, goal)) Row(verticalAlignment = Alignment.CenterVertically) {
             CostLine(next.cost, s.store)
             Spacer(Modifier.width(10.dp))
             Text(buildTime(next.minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
@@ -411,7 +415,7 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(b.id) }
-        if (b.level < b.kind.levels.size && site == null) {
+        if (b.level < b.kind.levels.size && site == null && Goals.goalOf(b.kind)?.let { Goals.timed(s, it) } != false) {
             val ok = blocked == null && s.store.covers(b.kind.levels[b.level].cost)
             Pill("Upgrade", GlyphKind.Up, Modifier.weight(1f), enabled = ok) { vm.upgrade(b.id); onClose() }
         }
@@ -458,6 +462,7 @@ private fun buildTime(minutes: Int) = if (minutes <= 0) "Ready at once" else "Bu
 
 private fun effect(s: GameState, b: Building): String? {
     val l = b.spec
+    goalEffect(s, b)?.let { return it }
     return when {
         !l.yields.isEmpty -> "Brings ${l.yields.describe()} on every day you show up."
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
@@ -468,6 +473,25 @@ private fun effect(s: GameState, b: Building): String? {
         else -> null
     }
 }
+
+/** What a goal building does now and how it grows. */
+private fun goalEffect(s: GameState, b: Building): String? {
+    val g = Goals.goalOf(b.kind) ?: return null
+    val now = when (g) {
+        Goal.Sleep -> "Builders work ${Goals.BELL_SPEED[b.level - 1]}× as fast for an hour after it rings."
+        Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[b.level - 1] - 1f)} more health."
+        Goal.Study -> "Copies ${b.spec.yields.lore} lore on every day you show up."
+        Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[b.level - 1])}."
+    }
+    val grows = when {
+        g !in Goals.live(s) -> "No habit has this goal now, so it stays as it is."
+        Goals.timed(s, g) -> "A timed habit serves it, so it grows with embers from the trader."
+        else -> "${Goals.days(s, g)} days kept."
+    }
+    return "$now $grows"
+}
+
+private fun percent(f: Float) = "${(f * 100 + 0.5f).toInt()}%"
 
 private fun nextEffect(b: Building): String? {
     val n = b.kind.levels[b.level]

@@ -1,6 +1,7 @@
 package app.keepwell.core
 
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * A plain player who keeps four habits and holds one 25-minute session a day, builds whatever it
@@ -16,6 +17,16 @@ object Playthrough {
         Habit("lore", "Read", yields = Res.Lore),
     )
 
+    /**
+     * The same player with a routine: a timed wake-up habit for sleep and waking, kept at 8:00 every
+     * day, whose embers raise the bell tower, and reading set to the study goal.
+     */
+    fun routineStart(): GameState {
+        var s = start()
+        s = Actions.saveHabit(s, s.habits.first { it.id == "lore" }.copy(goal = Goal.Study))
+        return Actions.saveHabit(s, Habit("wake", "Get up", window = Window(LocalTime.of(8, 0)), goal = Goal.Sleep, yields = Res.Food))
+    }
+
     private val Order = listOf(
         Kind.Barracks, Kind.House, Kind.Farm, Kind.Lumber, Kind.Quarry, Kind.Library, Kind.Tower,
         Kind.Forge, Kind.Watermill,
@@ -28,7 +39,8 @@ object Playthrough {
         val wake = day.toEpochDay() * DAY + 8 * HOUR
         val sleep = wake + 14 * HOUR
         var s = Actions.advance(start, wake)
-        for (h in s.habits) s = Actions.checkHabit(s, h.id, day)
+        for (h in s.habits) s = Actions.checkHabit(s, h.id, day, h.window?.at, wake)
+        s = tend(s, day, wake)
         s = Actions.finishFocus(s, FocusResult(25, 25), day)
         var t = wake
         while (true) {
@@ -55,6 +67,21 @@ object Playthrough {
         val b = Campaign.defence(s, seed = day.toEpochDay())
         b.run()
         s = Actions.settleDefence(s, day, b.holding)
+        return s
+    }
+
+    /** Buys the embers the next goal-building level still needs and spends them on it. */
+    private fun tend(start: GameState, day: LocalDate, now: Long): GameState {
+        val at = start.habits.firstNotNullOfOrNull { it.window?.at } ?: return start
+        val need = Goal.entries.filter { Goals.timed(start, it) }.sumOf { g ->
+            Goals.building(start, g)?.let { g.kind.levels.getOrNull(it.level)?.cost?.embers } ?: 0
+        } - start.store.embers
+        var s = if (need > 0) Trader.buyEmbers(start, day, at, n = need) ?: start else start
+        for (g in Goal.entries) {
+            if (!Goals.timed(s, g)) continue
+            val b = Goals.building(s, g) ?: continue
+            Actions.upgrade(s, b.id, now)?.let { s = it }
+        }
         return s
     }
 

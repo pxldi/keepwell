@@ -99,6 +99,18 @@ The core comes before any drop. It is the base the drops build on.
    level, so for an owner with a timed routine the routine is part of the climb. If a timed habit
    is deleted, its building keeps its level and from then on levels by days kept. Its count of days
    kept starts at zero.
+
+   Built (`core/Goals.kt`, `GoalsTest`), waiting for review. A habit's editor has a goal (none,
+   sleep, exercise, study, other), and the goal's building stands as soon as one habit has it. It
+   is not in the build list and needs no builder. Without a timed habit it reaches level 2 at 7 days
+   kept and level 3 at 21; with one it costs 12 and then 30 embers. Hearth 2 needs every goal
+   building at level 1, Hearth 3 at level 2, later levels at 3. A goal with no habit left keeps its
+   building and gates nothing. Effects by level 1, 2, 3: the bell rings when a sleep habit is kept
+   and builders work 1.5, 2 or 2.5 times as fast for the next hour (not on top of focus); the
+   training yard gives troops 5, 10 or 15 % more health; the scriptorium copies 4, 7 or 10 lore a
+   day; the standing stone adds 5, 8 or 12 % to every daily yield. A second playthrough with a
+   timed wake-up habit and a study goal reaches Hearth 2 on day 9 and Hearth 3 on day 19, as the
+   plain one does.
 5. **Habit growth.** After about three good weeks on a habit, the game suggests a harder version: 1
    page becomes 5, wake 15 minutes earlier. Saying yes gives an ember bonus and raises the goal
    building's level cap. Saying no costs nothing.

@@ -50,8 +50,10 @@ class Fighter(
     level: Int,
     var x: Float,
     var z: Float,
+    /** Health on top of the level's, from the village's training yard. */
+    tough: Float = 1f,
 ) {
-    val maxHp = (kind.hp * Village.LEVEL_MULT[level - 1]).toInt()
+    val maxHp = (kind.hp * Village.LEVEL_MULT[level - 1] * tough).toInt()
     val damage = (kind.damage * Village.LEVEL_MULT[level - 1]).toInt()
     var hp = maxHp
     var timer = 0f
@@ -113,6 +115,8 @@ class Battle(
     val field: Int = Village.SIZE,
     /** Tiles of fog on each side of the field. Raiders come out of it at the edge of the open ground. */
     val ring: Int = 0,
+    /** How much more health the village's own troops have, from its training yard ([Goals.toughness]). */
+    private val toughness: Float = 1f,
 ) {
     private val rng = Random(seed)
     val structures = sites.mapIndexed { i, s -> Structure(i, s) }
@@ -137,7 +141,7 @@ class Battle(
     private var deployed = 0
 
     init {
-        for (p in posts) fighters += Fighter(nextId++, Side.Defend, p.kind, p.troop, p.level, p.x, p.z).also { it.timer = rng.nextFloat() * 0.5f }
+        for (p in posts) fighters += Fighter(nextId++, Side.Defend, p.kind, p.troop, p.level, p.x, p.z, if (p.troop != null) toughness else 1f).also { it.timer = rng.nextFloat() * 0.5f }
     }
 
     /** True while the player may drop a troop at ([x], [z]): on the field, off the walls and clear of every standing building. */
@@ -158,7 +162,7 @@ class Battle(
         // A small scatter, so a row of taps on one spot does not stack the troops.
         val jx = (rng.nextFloat() - 0.5f) * 0.3f
         val jz = (rng.nextFloat() - 0.5f) * 0.3f
-        fighters += Fighter(nextId++, Side.Attack, t.unit, t, levels[t] ?: 1, x + jx, z + jz).also { it.timer = rng.nextFloat() * 0.4f }
+        fighters += Fighter(nextId++, Side.Attack, t.unit, t, levels[t] ?: 1, x + jx, z + jz, toughness).also { it.timer = rng.nextFloat() * 0.4f }
         deployed++
         return true
     }
