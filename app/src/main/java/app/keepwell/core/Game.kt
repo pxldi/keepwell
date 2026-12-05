@@ -109,6 +109,8 @@ data class GameState(
     val goals: Map<Goal, GoalDays> = emptyMap(),
     /** When the bell tower last rang, in epoch milliseconds. Builders work faster for an hour after. */
     val bellAt: Long? = null,
+    /** Raiders gathered at the fog edge because nothing was done by noon. */
+    val nudge: Nudge = Nudge(),
     /** The last day a defence was held; it pays once a day. */
     val defendedOn: LocalDate? = null,
     val banners: Int = 0,
