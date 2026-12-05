@@ -20,6 +20,22 @@ class VillageTest {
     /** Builds [k] at [x], [z] and waits until the builders are done. */
     private fun built(s: GameState, k: Kind, x: Int, z: Int) = Actions.advance(Actions.build(s, k, x, z, t0)!!, later)
 
+    @Test fun everyTableByHearthLevelReachesTheTopLevel() {
+        // A table that stops short would quietly reuse its last row, so Hearth 4 must be written out.
+        val top = Kind.Hall.levels.size
+        assertEquals(4, top)
+        for (k in Kind.entries) {
+            assertEquals("$k counts", top, k.counts.size)
+            assertEquals("$k max levels", top, k.maxLevel.size)
+            assertTrue("$k levels", k.maxLevel.all { it <= k.levels.size })
+        }
+        assertEquals(top, Walls.COUNTS.size)
+        assertEquals(top, Walls.MAX_LEVEL.size)
+        assertEquals(top, Village.OPEN.size)
+        assertEquals(top, Campaign.WAVES.size)
+        assertTrue(Village.HEARTH_NAMES.size >= top)
+    }
+
     @Test fun theFirstSessionCanBuildAndWinTheFirstFight() {
         var s = start
         // The Hearth and the starting house give two builders: a workshop and a camp go up together.

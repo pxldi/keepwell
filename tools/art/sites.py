@@ -420,3 +420,33 @@ def rubble(size):
               rot=(rnd.uniform(-20, 20), rnd.uniform(0, 180), 0), bevel=0.015)
     m.join()
     return m
+
+
+def nest():
+    """The Mire Mother's nest: a mound of bog and rock wrapped in pale web, egg sacs heaped round a
+    glowing mouth, bones at the door and fog over it."""
+    m = Model("nest")
+    rot_pad(m, 3)
+    for i, (x, z, r, sq) in enumerate([(-0.75, -0.55, 0.45, 0.8), (0.8, -0.5, 0.42, 0.8), (-0.85, 0.45, 0.36, 0.7),
+                                       (0.85, 0.5, 0.34, 0.7)]):
+        m.rock("rock_dark" if i % 2 else "rock", (x, PAD + r * sq * 0.5, z), r, squash=(1, sq, 1), seed=200 + i)
+    m.ball("bog_dark", (0, PAD + 0.32, -0.15), 0.95, squash=(1.05, 0.62, 0.95))
+    m.ball("bog", (0, PAD + 0.62, -0.2), 0.62, squash=(1, 0.75, 1))
+    # Web strands over the mound, thick enough for the ink.
+    for k in range(6):
+        a = k / 6 * math.pi
+        m.box("marble", (math.cos(a) * 0.45, PAD + 0.78, -0.2 + math.sin(a) * 0.3), (0.06, 0.06, 1.3),
+              rot=(0, math.degrees(a), 18 * (1 if k % 2 else -1)), bevel=0.02)
+    m.ball("black", (0, PAD + 0.28, 0.68), 0.36, squash=(1, 0.7, 0.45))
+    m.ball("blight", (0, PAD + 0.24, 0.66), 0.17, squash=(1, 0.6, 0.4), detail=1)
+    for x, z, r in ((-0.55, 0.85, 0.12), (-0.38, 0.95, 0.1), (0.5, 0.85, 0.12), (0.66, 0.72, 0.1), (0.36, 0.98, 0.09)):
+        m.ball("marble", (x, PAD + r * 0.8, z), r, squash=(1, 0.85, 1))
+    for i in range(3):
+        m.cone("bone", (-0.14 + i * 0.14, PAD + 0.5, 0.8), 0.05, 0.14, n=6, rot=(180, 0, 0))
+    bones(m, -0.95, 0.95, seed=11)
+    bones(m, 1.0, 0.95, seed=12)
+    fungus(m, -0.6, PAD + 0.55, -0.6, seed=13)
+    fog(m, 0.2, 0.9, 0.35, seed=14)
+    crystal(m, 1.0, PAD, -1.0, seed=15)
+    m.join()
+    return m

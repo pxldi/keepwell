@@ -64,7 +64,7 @@ object Playthrough {
     private fun goal(s: GameState): Target? {
         val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) }
         val hall = s.buildings.first { it.kind == Kind.Hall }
-        val hallIron = hall.kind.levels.getOrNull(hall.level)?.cost?.iron ?: 0
+        val hallIron = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) }?.cost?.iron ?: 0
         val key = next?.mix?.maxByOrNull { it.value }?.key
         val researchIron = key?.let { t ->
             val level = Village.troopLevel(s, t)
@@ -74,6 +74,12 @@ object Playthrough {
         val camp = Campaign.target("camp")!!.takeIf { Campaign.open(s, it) && s.store.iron < maxOf(hallIron, researchIron, campIron) }
         return camp ?: next
     }
+
+    /**
+     * The plain player finishes the first campaign before raising the Hearth past Ember. Flame costs
+     * as much as an army, and spending it before Varn pushes Varn back by weeks.
+     */
+    private fun holdsHall(s: GameState): Boolean = Village.hearth(s) >= 3 && "varn" !in s.taken
 
     /** The camp space at Hearth [level] once every camp it allows stands at its best level. */
     fun fullRoom(level: Int): Int {
@@ -88,10 +94,10 @@ object Playthrough {
         while (changed) {
             changed = false
             val hall = s.buildings.first { it.kind == Kind.Hall }
-            val up = Actions.upgrade(s, hall.id, now)
+            val up = if (holdsHall(s)) null else Actions.upgrade(s, hall.id, now)
             if (up != null) { s = up; changed = true; continue }
             // Saving for the next Hearth level comes before anything else once the days allow it.
-            val nextHall = hall.kind.levels.getOrNull(hall.level)
+            val nextHall = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) }
             val saving = nextHall != null && s.activeDays.size >= nextHall.activeDays
             for (k in Order) {
                 if (saving && k != Kind.Barracks && Village.count(s, k) > 0) continue
@@ -118,7 +124,7 @@ object Playthrough {
     /** The food the next hall level needs, once the days allow it, so training does not eat it. */
     private fun reserve(s: GameState): Int {
         val hall = s.buildings.first { it.kind == Kind.Hall }
-        val next = hall.kind.levels.getOrNull(hall.level) ?: return 0
+        val next = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) } ?: return 0
         return if (s.activeDays.size >= next.activeDays) next.cost.food else 0
     }
 

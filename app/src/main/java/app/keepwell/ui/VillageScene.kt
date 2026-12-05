@@ -140,7 +140,8 @@ private const val MAX_WALKERS = 18
  * How tall each building stands, in tiles. docs/ART.md caps every building's highest level at 1.6
  * and each level below it 0.2 lower, so this is that cap less a little. Taps and labels use it.
  */
-fun heightOf(kind: Kind, level: Int): Float = 1.5f - 0.2f * (kind.levels.size - level.coerceIn(1, kind.levels.size))
+// From level 4 on, buildings keep the level 3 height and change material (docs/CONTENT.md).
+fun heightOf(kind: Kind, level: Int): Float = 1.5f - 0.2f * (minOf(kind.levels.size, 3) - level.coerceIn(1, kind.levels.size)).coerceAtLeast(0)
 
 /**
  * The building or site the owner tapped, by id. A tap on a roof lands on the ground behind the

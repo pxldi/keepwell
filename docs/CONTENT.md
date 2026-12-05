@@ -123,14 +123,21 @@ models.
 
 ### Drop 1: Flame (Hearth 4)
 
-- Level 4, in the stone band, for the Hearth, houses, towers and walls.
-- New troop: **lantern wisp**, a flying light that heals troops near it.
+Shipped except the night watch. The plain player reaches Flame a few days after Varn falls (see
+`PlaythroughTest`), later than the day 32 in the table above.
+
+- Level 4, in the stone band, for the Hearth, houses, towers and walls. (Done. Granite and stone,
+  and the Hearth's flame turns pale blue. Flame also allows a fourth house, a fourth camp and a
+  fifth tower.)
+- New troop: **lantern wisp**, a flying light that heals troops near it. (Done. It opens at Flame,
+  needs a level 2 workshop and only ranged foes and towers can hit it.)
 - New raiders: **bog spider**, whose web slows troops, and **bat swarm**, which flies over walls.
   (Shipped ahead of the drop: both raid from Hearth 2 and 3 and guard the Hill fort and the Abbey.)
 - Campaign 2, **the Drowned Marsh**: seven places that end in a boss, **the Mire Mother**, a giant
-  spider who calls up small spiders.
+  spider who calls up small spiders. (Done. It opens at Flame once Varn has fallen; she calls two
+  spiderlings every 8 seconds, at most 12 a battle.)
 - New timed event: **night watch**. A bedtime habit ("in bed by 23:00") brings wisps that guard the
-  village, and the next defence starts with a free wisp.
+  village, and the next defence starts with a free wisp. (Not done: it belongs to the habits work.)
 
 ### Drop 2: Blaze (Hearth 5)
 
