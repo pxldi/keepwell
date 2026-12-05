@@ -17,7 +17,7 @@ PALETTE = {
     "thatch": "#e2b356", "thatch_dark": "#b98a3a", "tile": "#d4573c", "tile_dark": "#a63f2c",
     "slate": "#4f6c9a", "slate_dark": "#3b5480", "shingle": "#8a6440", "shingle_dark": "#654528", "smoke": "#4c525c", "smoke_dark": "#363b44", "stone": "#c4bfae", "stone_dark": "#9a9583", "cobble": "#a9a596",
     "rock": "#8f8c80", "rock_dark": "#6e6b61", "window": "#2b3440", "glass": "#ffd977", "door": "#7a4a26",
-    "iron": "#7c8790", "steel": "#c9d3db", "gold": "#f4c542", "gold_dark": "#c8962a", "brass": "#d9a441",
+    "iron": "#7c8790", "steel": "#c9d3db", "gold": "#f4c542", "gold_dark": "#c8962a", "brass": "#d9a441", "bronze_dark": "#7d5424",
     # Living things.
     "skin": "#f2b98f", "skin_dark": "#d99a70", "hair": "#6b3f22", "beard": "#8a5a32", "eye": "#24201c",
     "wolf": "#8d8f96", "wolf_dark": "#5f626b", "wolf_belly": "#c9c6bc", "tongue": "#d9566a",
@@ -325,10 +325,11 @@ def _cel_material():
     return m
 
 
-def cel(upright=False, skip=()):
+def cel(upright=False, skip=(), bands=(1.0, 0.78, 0.6)):
     """Bakes cel shading into colour attributes: each face takes one of three light bands from the
     game's sun, and the shade band is cooler. Troops turn, so upright lights them from above and a
-    little in front instead of from the sun. Glowing materials keep their own."""
+    little in front instead of from the sun. Glowing materials keep their own. The launcher icon
+    passes harder bands, because at that size the game's soft ones read as flat."""
     to_light = (g2b(0.0, 1.0, 0.35) if upright else g2b(-0.45, 1.0, 0.75)).normalized()
     mat = _cel_material()
     for ob in [o for o in bpy.context.scene.objects if o.type == "MESH" and o.name not in skip]:
@@ -344,7 +345,7 @@ def cel(upright=False, skip=()):
                 continue
             base = Vector(linear(PALETTE[src.name])[:3])
             d = (nm @ poly.normal).normalized().dot(to_light)
-            band = 1.0 if d > 0.3 else (0.78 if d > -0.1 else 0.6)
+            band = bands[0] if d > 0.3 else (bands[1] if d > -0.1 else bands[2])
             c = base * band
             if band < 0.7:
                 c = Vector((c.x * 0.88, c.y * 0.93, c.z * 1.12))

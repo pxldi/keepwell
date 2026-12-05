@@ -471,10 +471,10 @@ def watermill():
     return m
 
 
-def lantern_flame(m, y, h):
+def lantern_flame(m, y, h, w=0.3):
     """The hearth's flame in three tongues, amber round gold round white, standing at height y.
     The side tongues lean out across the camera's view, so all three read from the game camera."""
-    r = h * 0.26
+    r = h * w
     m.ball("hearth_amber", (0, y + r, 0), r, squash=(1, 1.1, 1), detail=2)
     m.cone("hearth_amber", (0, y + r * 1.4, 0), r * 0.92, h - r * 1.4, n=10)
     for side in (-1, 1):
@@ -488,26 +488,30 @@ def lantern_flame(m, y, h):
 
 def lantern():
     """A hexagonal bronze lantern with the hearth's flame inside: the app icon, and a prop for the
-    Hearth's posts. One face looks at the camera, so the flame shows between two dark bars. The
-    panes behind the flame glow; the front ones are open."""
+    Hearth. One face looks at the camera, so the flame shows between two dark iron bars. Each bar
+    runs into the bands above and below and ends in a brass rivet, so the cage reads as one piece.
+    The panes behind the flame are dark, so the flame is the brightest thing in the lantern."""
     m = Model("lantern")
-    R, hex_rot = 0.24, (0, -15, 0)
-    m.cyl("gold_dark", (0, 0, 0), R + 0.05, 0.05, n=6, rot=hex_rot, bevel=0.015)
-    m.cyl("brass", (0, 0.05, 0), R + 0.035, 0.07, n=6, rot=hex_rot, bevel=0.02)
-    y0, y1 = 0.12, 0.56
+    R, hex_rot = 0.26, (0, -15, 0)
+    m.cyl("bronze_dark", (0, 0, 0), R + 0.05, 0.05, n=6, rot=hex_rot, bevel=0.015)
+    m.cyl("brass", (0, 0.05, 0), R + 0.03, 0.07, n=6, rot=hex_rot, bevel=0.02)
+    y0, y1 = 0.12, 0.54
     for k in range(6):
         a = math.radians(15 + 60 * k)
-        m.box("beam", (R * math.cos(a), (y0 + y1) / 2, R * math.sin(a)), (0.04, y1 - y0, 0.04), bevel=0.01)
+        x, z = R * math.cos(a), R * math.sin(a)
+        m.box("smoke_dark", (x, (y0 + y1) / 2, z), (0.05, y1 - y0 + 0.06, 0.05), bevel=0.01)
+        for y in (y0 - 0.025, y1 + 0.025):
+            m.ball("brass", (x * 1.08, y, z * 1.08), 0.028, detail=1)
     for k in (2, 3, 4):
         a = 45 + 60 * k
         ar = math.radians(a)
-        d = R * math.cos(math.radians(30)) - 0.01
-        m.box("glass", (d * math.cos(ar), (y0 + y1) / 2, d * math.sin(ar)), (R * 0.98, y1 - y0, 0.02), rot=(0, -(a + 90), 0), bevel=0.0)
-    m.cyl("darkwood", (0, y0, 0), 0.08, 0.03, n=10, bevel=0.01)
-    lantern_flame(m, y0 + 0.02, 0.3)
-    m.cyl("brass", (0, y1, 0), R + 0.035, 0.06, n=6, rot=hex_rot, bevel=0.02)
-    m.cyl("gold_dark", (0, y1 + 0.06, 0), R + 0.035, 0.13, n=6, rot=hex_rot, r_top=0.06, bevel=0.015)
-    m.ball("brass", (0, y1 + 0.22, 0), 0.05, detail=2)
-    m.ring("brass", (0, y1 + 0.33, 0), 0.07, 0.028, rot=(0, 45, 0))
+        d = R * math.cos(math.radians(30)) - 0.015
+        m.box("leather_dark", (d * math.cos(ar), (y0 + y1) / 2, d * math.sin(ar)), (R * 0.98, y1 - y0, 0.02), rot=(0, -(a + 90), 0), bevel=0.0)
+    # Short and wide: from the game camera the front band hides anything above about y1 - 0.16.
+    lantern_flame(m, y0 - 0.01, 0.27, w=0.38)
+    m.cyl("brass", (0, y1, 0), R + 0.03, 0.07, n=6, rot=hex_rot, bevel=0.02)
+    m.cyl("bronze_dark", (0, y1 + 0.07, 0), R + 0.03, 0.15, n=6, rot=hex_rot, r_top=0.05, bevel=0.015)
+    m.ball("brass", (0, y1 + 0.245, 0), 0.05, detail=2)
+    m.ring("brass", (0, y1 + 0.34, 0), 0.068, 0.03, rot=(0, 45, 0))
     m.join()
     return m

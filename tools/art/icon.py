@@ -1,21 +1,20 @@
 """Renders the Keepwell lantern from the game's camera for the launcher icon, the splash and the store.
 
-    heavy blender -b --factory-startup --python tools/art/icon.py -- <out-dir>
+    heavy blender -b --factory-startup --python tools/art/icon.py -- <render-dir>
 
-Builds the lantern from buildings.py with the game's cel bands and ink, frames it with the camera
-of preview.py (orthographic, yaw 45, pitch 35, sun from the upper left) on a transparent
-background, and adds a soft glow round the flame. Writes into <out-dir>:
+Builds the lantern from buildings.py with cel bands and ink, and frames it with the camera of
+preview.py (orthographic, yaw 45, pitch 35, sun from the upper left) on a transparent background.
+Each framing renders once at 2048 px; tools/art/store.py adds the outer outline and the glow and
+scales the masters down, which keeps the small sizes sharp. Writes into <render-dir>:
 
-  fg_<px>.png      adaptive-icon foreground layers, the lantern inside the 66/108 safe circle
-  splash_<px>.png  the same framing at the sizes the Android 12 splash draws (288 dp)
-  store_512.png    a larger lantern for the Play Store icon, to lay over the background
-  hero_1600.png    a tight render for lockups and the feature graphic
+  icon_2048.png   the lantern inside the adaptive icon's mask; also the splash framing
+  store_2048.png  a larger lantern for the Play Store icon
+  hero_2048.png   a tight render for the feature graphic
 """
 import sys
 from pathlib import Path
 
 import bpy
-import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -24,19 +23,18 @@ import buildings  # noqa: E402
 import kit  # noqa: E402
 import preview  # noqa: E402
 
-# Canvas size in px -> share of the canvas the lantern's farthest point may reach from the centre.
-SAFE = 0.295  # inside the 33/108 safe radius, with a little room for the ink
-JOBS = ([(f"fg_{px}", px, SAFE) for px in (108, 162, 216, 324, 432)]
-        + [(f"splash_{px}", px, SAFE) for px in (576, 864, 1152)]
-        + [("store_512", 512, 0.40), ("hero_1600", 1600, 0.46)])
-GLOW = (1.0, 0.62, 0.22)
+MASTER = 2048
+# Framing -> share of the canvas the lantern's farthest vertex may reach from the centre. The icon
+# mask's edge is at 36/108 (0.333); store.py's outline adds about 0.012 round the model.
+JOBS = [("icon", 0.29), ("store", 0.40), ("hero", 0.46)]
 
 
 def build():
     kit.reset()
     buildings.lantern()
-    kit.cel()
-    kit.ink(0.03)
+    # Harder bands than the game's, so the bronze shows lit and shaded faces at icon size.
+    kit.cel(bands=(1.08, 0.74, 0.5))
+    kit.ink(0.04)
 
 
 def frame(reach):
@@ -53,37 +51,6 @@ def frame(reach):
     cam.data.ortho_scale = r / reach
 
 
-def blur(a, radius):
-    """Three box blurs in a row, close to a Gaussian, on a 2D array."""
-    r = max(1, int(radius))
-    for _ in range(3):
-        for axis in (0, 1):
-            c = np.cumsum(np.pad(a, [(r + 1, r) if i == axis else (0, 0) for i in range(2)], mode="edge"), axis=axis)
-            hi = np.take(c, range(2 * r + 1, c.shape[axis]), axis=axis)
-            lo = np.take(c, range(0, c.shape[axis] - 2 * r - 1), axis=axis)
-            a = (hi - lo) / (2 * r + 1)
-    return a
-
-
-def glow(path, px):
-    """Lays a warm glow under the render, spread from the fire's own pixels."""
-    img = bpy.data.images.load(str(path))
-    p = np.array(img.pixels[:]).reshape(px, px, 4)
-    rgb, a = p[..., :3], p[..., 3]
-    fire = ((rgb[..., 0] > 0.97) & (rgb[..., 1] > 0.4) & (a > 0.5)).astype(float)
-    g = np.clip(blur(fire, px * 0.07) * 3.0, 0, 0.85) + np.clip(blur(fire, px * 0.012) * 1.5, 0, 0.6)
-    g = np.clip(g, 0, 0.9)
-    out_a = a + g * (1 - a)
-    col = np.array(GLOW)
-    out = (rgb * a[..., None] + col * (g * (1 - a))[..., None]) / np.maximum(out_a, 1e-6)[..., None]
-    p = np.dstack([np.clip(out, 0, 1), out_a])
-    img.pixels.foreach_set(p.astype(np.float32).ravel())
-    img.filepath_raw = str(path)
-    img.file_format = "PNG"
-    img.save()
-    bpy.data.images.remove(img)
-
-
 def main():
     out = Path(sys.argv[sys.argv.index("--") + 1])
     out.mkdir(parents=True, exist_ok=True)
@@ -91,12 +58,11 @@ def main():
     preview._setup(1.0)
     sc = bpy.context.scene
     sc.render.image_settings.color_mode = "RGBA"
-    for name, px, reach in JOBS:
+    sc.render.resolution_x = sc.render.resolution_y = MASTER
+    for name, reach in JOBS:
         frame(reach)
-        sc.render.resolution_x = sc.render.resolution_y = px
-        sc.render.filepath = str(out / f"{name}.png")
+        sc.render.filepath = str(out / f"{name}_{MASTER}.png")
         bpy.ops.render.render(write_still=True)
-        glow(out / f"{name}.png", px)
         print("rendered", name)
 
 
