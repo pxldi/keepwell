@@ -487,7 +487,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             f.stopped = f.battle.retreated
             f.held = f.battle.holding && !f.stopped
             f.firstToday = before.defendedOn != today
-            update(if (f.nudge) Nudges.settle(before, today, f.held) else Actions.settleDefence(before, today, f.held))
+            update(if (f.nudge) Nudges.settle(before, today, f.held, standing = 1f - r.destroyed) else Actions.settleDefence(before, today, f.held))
             f.paid = state.store - before.store
         }
         f.result = r

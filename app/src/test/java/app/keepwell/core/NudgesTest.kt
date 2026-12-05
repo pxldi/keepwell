@@ -50,10 +50,28 @@ class NudgesTest {
     @Test fun holdingThemPaysIronOnce() {
         val gathered = Nudges.observe(s, today, t(12))
         val held = Nudges.settle(gathered, today, held = true)
-        assertEquals(gathered.store + Nudges.reward(Village.hearth(s)), held.store)
+        assertEquals(gathered.store + Stock(iron = Nudges.most(Village.hearth(s))), held.store)
         assertFalse(Nudges.waiting(held, today))
         assertEquals("paid once", held, Nudges.settle(held, today, held = true))
         assertEquals("they do not come back the same day", held, Nudges.observe(held, today, t(18)))
+    }
+
+    @Test fun theRewardFollowsHowMuchStood() {
+        val gathered = Nudges.observe(s, today, t(12))
+        val level = Village.hearth(s)
+        val iron = listOf(1f, 0.75f, 0.5f, 0f).map { Nudges.settle(gathered, today, held = true, standing = it).store.iron - gathered.store.iron }
+        assertEquals(iron.sortedDescending(), iron)
+        assertEquals(Nudges.most(level), iron.first())
+        assertEquals("a held Hearth always pays something", 1, iron.last())
+        assertTrue("modest: never more iron than a defence pays", (1..3).all { Nudges.most(it) <= Campaign.defenceReward(it).iron })
+    }
+
+    @Test fun ignoringThemCostsNothing() {
+        val gathered = Nudges.observe(s, today, t(12))
+        val next = Nudges.observe(gathered, today.plusDays(1), t(9))
+        assertEquals(s.store, next.store)
+        assertEquals(s.buildings, next.buildings)
+        assertEquals(s.army, next.army)
     }
 
     @Test fun losingTakesNothingAndTheyStay() {

@@ -43,8 +43,14 @@ object Nudges {
         ),
     )
 
-    /** What holding them pays. */
-    fun reward(level: Int) = Stock(iron = 2 + 2 * level)
+    /** The most iron holding them can pay at a Hearth level: 4, 6 or 8. Provisional. */
+    fun most(level: Int) = 2 + 2 * level
+
+    /**
+     * What holding them pays: iron in proportion to the share of buildings left standing, so a
+     * defence built well pays more. At least 1 iron once the Hearth stands.
+     */
+    fun reward(level: Int, standing: Float) = Stock(iron = maxOf(1, Math.round(most(level) * standing.coerceIn(0f, 1f))))
 
     /** The fight with the raiders at the edge, the village's buildings and ready troops against them. */
     fun battle(s: GameState, seed: Long): Battle {
@@ -55,10 +61,13 @@ object Nudges {
         )
     }
 
-    /** After the fight: held, they are gone and pay; lost, they stay till midnight and nothing is taken. */
-    fun settle(s: GameState, day: LocalDate, held: Boolean): GameState {
+    /**
+     * After the fight: held, they are gone and pay by [standing], the share of buildings still up;
+     * lost, they stay till midnight and nothing is taken.
+     */
+    fun settle(s: GameState, day: LocalDate, held: Boolean, standing: Float = 1f): GameState {
         if (!held || !waiting(s, day)) return s
-        return s.copy(nudge = s.nudge.copy(held = true), store = s.store + reward(Village.hearth(s)))
+        return s.copy(nudge = s.nudge.copy(held = true), store = s.store + reward(Village.hearth(s), standing))
     }
 
     /** The raiders standing just inside the fog edge, on the far side, facing the village. */
