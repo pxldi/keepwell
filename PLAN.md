@@ -119,13 +119,15 @@ Gods and myth powers. App blocking and app limits (they need Accessibility or Us
 
 ## 3. Visual identity
 
-A small isometric world in 3D, drawn with cel shading and ink outlines. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. The light bands and the outlines are baked into the models, so Filament draws them as they are. Controls are frosted glass panes over the scene, with moss chartreuse as the one action colour. `DESIGN.md` has the tokens and components.
+A small isometric world in 3D, drawn with cel shading and ink outlines. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. The light bands and the outlines are baked into the models, so Godot draws them as they are. The Hearth's flame and the blight's cloud banks are drawn by Godot itself (`godot/fire.gd`, `godot/clouds.gd`). Controls are frosted glass panes over the scene, with moss chartreuse as the one action colour. `DESIGN.md` has the tokens and components.
 
-The models are built by Blender scripts in `tools/art/` from bevelled primitives in one shared palette (`kit.py`), to the rules in `docs/ART.md`: one height scale for every building, where each level is taller than the last and only the highest reaches the cap, standing on a flat patch of trodden ground with a margin of grass inside its tiles, with no part too thin for its outline. The build fails when a model breaks the height or footprint rules. Units hang rigid parts on bones; their Idle, Walk and Attack clips are solved per frame from a walk cycle (`body.py`) and baked as keys. Buildings that repeat come in mirrored and recoloured looks, picked by id. The launcher icon is the Keep-age hall rendered in Blender (`tools/icon/keepwell_icon.py`).
+The models are built by Blender scripts in `tools/art/` from bevelled primitives in one shared palette (`kit.py`), to the rules in `docs/ART.md`: one height scale for every building, where each level is taller than the last and only the highest reaches the cap, standing on a flat patch of trodden ground with a margin of grass inside its tiles, with no part too thin for its outline. The build fails when a model breaks the height or footprint rules. Units hang rigid parts on bones; their Idle, Walk and Attack clips are solved per frame from a walk cycle (`body.py`) and baked as keys. Buildings that repeat come in mirrored and recoloured looks, picked by id. The Hearth is a ring of hearth stones that grows with its level; the game draws its flame. The launcher icon is the Keep-age hall rendered in Blender (`tools/icon/keepwell_icon.py`).
 
 ### Motion
 - A new building rises out of its footprint inside a timber scaffold, with the time left and a progress bar over it; an upgrade gets the scaffold.
 - A finished building drops in with a spring.
+- The Hearth's inked flame sways and flickers, throws sparks and lights the ground round it.
+- The blight's cloud banks drift and part when the Hearth levels up.
 - Ready troops stroll around the hall.
 - In battle, fighters bob as they walk, lean into each blow and fall over when beaten; a razed building turns to rubble; arrows and hit bars are drawn over the scene.
 
@@ -134,7 +136,7 @@ The models are built by Blender scripts in `tools/art/` from bevelled primitives
 | Concern | Choice | Why |
 |---|---|---|
 | Language/UI | Kotlin, Jetpack Compose, Material 3 | Native, as asked |
-| 3D | SceneView 4.x over Filament, glTF models, a custom orthographic `CameraNode` | Compose-native, small, glTF assets |
+| 3D | Godot 4.7 (Compatibility renderer) embedded as a fragment behind a transparent Compose layer; Kotlin sends the scene, camera and poses through a plugin (`stage/`), and the GLBs ship imported inside Godot's pack | Particles, shaders and cloud fog that Filament made hard; touch and game rules stay in Kotlin |
 | Assets | GLB files built by Blender scripts; icon rendered by Blender | Original and GPL-clean |
 | Data | One versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile) | The state is one small aggregate that the pure rules pass around |
 | Reminders | Exact alarms, rescheduled on boot | Survives reboots |
@@ -143,7 +145,7 @@ The models are built by Blender scripts in `tools/art/` from bevelled primitives
 | Build/release | Gradle, AGP, GitHub Actions builds signed APKs, git-cliff release notes, Conventional Commits | Obtainium reads GitHub Releases |
 | minSdk/target | 33 / 36 (compile 37) | |
 
-Battery: the village, the parade ground and battles render every frame while on screen, because troops move in all of them. The campaign map is drawn by Compose and redraws only when it changes. Rendering only while something moves is open work.
+Battery: the village, the parade ground and battles render every frame while on screen, because troops, the flame and the clouds move in all of them. The campaign map is drawn by Compose; Godot draws an empty scene behind it. Rendering only while something moves is open work.
 
 ## 5. Roadmap
 

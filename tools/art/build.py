@@ -35,7 +35,6 @@ MODELS.update({
     "mire_troll": units.mire_troll, "blight_king": units.blight_king,
 })
 MODELS.update(walls.models())
-MODELS.update({f"fog_{n}": (lambda n=n: terrain.fog(n)) for n in terrain.FOG})
 # Models a village or a camp shows more than once get other looks, so a row of them does not
 # repeat: _b is mirrored across the x = z diagonal, which keeps the door and the dressing on the
 # faces the camera sees; _c swaps colours (and mirrors when asked). Swaps keep each kind's
@@ -72,6 +71,9 @@ ACCENT = 0.3  # flags, finials and chimney tops may rise this far over the cap
 ACCENT_AREA = 0.09  # per square tile of footprint: how much surface counts as accents, not main mass
 MARGIN = 0.15  # grass kept inside the footprint edge: nothing but the ground patch reaches past it
 INK_BUILDING, INK_UNIT = 0.03, 0.018
+# The Hearth is a ring of stones round a fire the game draws, so it keeps no cap of its own: the
+# ring stays under this height at every level and the flame rises over it (docs/ART.md, Height).
+HEARTH_TOP = 0.75
 
 
 def kind_of(name):
@@ -115,6 +117,12 @@ def check(name):
             mass = z
             break
     bad = []
+    if kind == "hall":
+        if top > HEARTH_TOP + 1e-3:
+            bad.append(f"ring top {top:.2f} over {HEARTH_TOP:.2f}")
+        if wide > half + 1e-3:
+            bad.append(f"reaches {wide:.2f} from the centre, allowed {half:.2f} on {tiles} tiles")
+        return bad
     if top > cap + ACCENT + 1e-3:
         bad.append(f"top {top:.2f} over {cap + ACCENT:.2f}")
     if mass > cap + 1e-3:

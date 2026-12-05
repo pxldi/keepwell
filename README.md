@@ -46,7 +46,7 @@ Keepwell needs Android 13 or newer and OpenGL ES 3.0. Release builds contain onl
 
 ## Build
 
-You need JDK 21 and the Android SDK (platform 37, build tools 37.0.0).
+You need JDK 21, the Android SDK (platform 37, build tools 37.0.0) and the Godot 4.7.2 editor, as `godot` on the PATH or in `GODOT`. The build stages `godot/` and the models into `app/build/godot/project` and exports them as one pack.
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -64,6 +64,8 @@ blender -b --factory-startup --python tools/art/build.py -- app/src/main/assets/
 
 Add `--preview <dir>` to also render each model, and each clip of a unit, from the game's camera.
 
+The app does not ship the GLBs as they are: Godot imports them into its pack. Any new GLB in that folder reaches the game by its name with no change to `godot/`.
+
 The launcher icon is rendered from the level 3 hearth with Blender:
 
 ```bash
@@ -74,7 +76,7 @@ Debug builds have shortcuts behind a long press on the Hearth title: more resour
 
 ## Stack
 
-Kotlin, Jetpack Compose and Material 3. 3D runs on [SceneView](https://github.com/SceneView/sceneview-android) over Google's [Filament](https://github.com/google/filament), with an orthographic camera at a fixed isometric angle. The models carry their cel shading and ink outlines in their colours ([docs/ART.md](docs/ART.md)). The game rules, the battle simulation and the campaign are plain Kotlin in `app/src/main/java/app/keepwell/core/` with unit tests. A scripted playthrough in the tests checks that a plain player reaches every age and takes every target.
+Kotlin, Jetpack Compose and Material 3. 3D runs on an embedded [Godot](https://godotengine.org) 4.7 engine behind the Compose UI (`godot/`, built into the app by the `godotPack` Gradle task), with an orthographic camera at a fixed isometric angle. The models carry their cel shading and ink outlines in their colours ([docs/ART.md](docs/ART.md)). The game rules, the battle simulation and the campaign are plain Kotlin in `app/src/main/java/app/keepwell/core/` with unit tests. A scripted playthrough in the tests checks that a plain player reaches every age and takes every target.
 
 ## Contributing
 

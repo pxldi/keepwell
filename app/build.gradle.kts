@@ -16,7 +16,6 @@ android {
     defaultConfig {
         applicationId = "app.keepwell"
         // 29 keeps older phones in; shader effects switch on from 33 (RuntimeShader).
-        // SceneView ships Java 21 bytecode, hence the JVM 21 target below.
         minSdk = 33
         targetSdk = 36
         versionCode = 2
@@ -37,7 +36,7 @@ android {
 
     buildTypes {
         release {
-            // Filament ships a native library per ABI; phones that run GLES 3 are arm64.
+            // Godot ships a native library per ABI; phones that run GLES 3 are arm64.
             ndk { abiFilters += "arm64-v8a" }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -49,6 +48,10 @@ android {
     // Godot's native library is 71 MB stored and 24 MB compressed, so it ships compressed and is
     // unpacked once at install.
     packaging { jniLibs { useLegacyPackaging = true } }
+
+    // The models reach the app inside Godot's pack (godotPack below), so the GLBs are not shipped a
+    // second time as plain assets.
+    androidResources { ignoreAssetsPatterns += "<dir>models" }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -63,7 +66,9 @@ android {
 }
 
 // godot/ is exported as one pack into the app's assets; the embedded engine loads it with --main-pack.
-// The export needs a Godot editor of the same version as the library: GODOT, or godot on the PATH.
+// The models stay where tools/art writes them (src/main/assets/models) and are staged into a copy of
+// the project with it, so a new GLB needs no change on the Godot side. The export needs a Godot
+// editor of the same version as the library: GODOT, or godot on the PATH.
 abstract class GodotPack : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
     @get:Internal abstract val projectDir: DirectoryProperty
@@ -80,9 +85,16 @@ abstract class GodotPack : DefaultTask() {
 }
 
 val godotDir = rootProject.layout.projectDirectory.dir("godot")
+val godotStage = tasks.register<Sync>("godotStage") {
+    from(godotDir) { exclude(".godot/**", "*.pck", "models/**", "dev/**") }
+    from(layout.projectDirectory.dir("src/main/assets/models")) { into("models") }
+    into(layout.buildDirectory.dir("godot/project"))
+    // Godot's import cache, so only new or changed models are imported again.
+    preserve { include(".godot/**", "**/*.import") }
+}
 val godotPack = tasks.register<GodotPack>("godotPack") {
-    projectDir = godotDir
-    sources.from(fileTree(godotDir) { exclude(".godot/**", "*.pck") })
+    projectDir = layout.buildDirectory.dir("godot/project")
+    sources.from(godotStage)
     outDir = layout.buildDirectory.dir("generated/godot")
 }
 androidComponents {
@@ -102,7 +114,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
-    implementation(libs.sceneview)
     implementation(libs.godot)
     implementation(libs.androidx.fragment)
     implementation(libs.kotlinx.serialization.json)

@@ -1,0 +1,52 @@
+package app.keepwell.stage
+
+/**
+ * What Godot should draw. Each screen with a 3D view opens a layer and writes its scene, camera
+ * and poses to it; Godot draws the top layer. A layer stays open while its screen is composed, so
+ * a battle opened over the village draws the battle and the village comes back when it closes.
+ */
+object Feed {
+    private class Layer(val owner: Any) {
+        var scene = EMPTY
+        var camera = FloatArray(0)
+        var poses = FloatArray(0)
+    }
+
+    private const val EMPTY = "{}"
+    private val layers = ArrayList<Layer>()
+    private var version = 0
+
+    @Synchronized fun open(owner: Any) {
+        layers += Layer(owner)
+        version++
+    }
+
+    @Synchronized fun close(owner: Any) {
+        val top = layers.lastOrNull()
+        layers.removeAll { it.owner === owner }
+        if (top !== layers.lastOrNull()) version++
+    }
+
+    @Synchronized fun scene(owner: Any, json: String) {
+        val l = layers.lastOrNull { it.owner === owner } ?: return
+        if (l.scene == json) return
+        l.scene = json
+        if (l === layers.last()) version++
+    }
+
+    @Synchronized fun camera(owner: Any, c: FloatArray) {
+        layers.lastOrNull { it.owner === owner }?.camera = c
+    }
+
+    @Synchronized fun poses(owner: Any, p: FloatArray) {
+        layers.lastOrNull { it.owner === owner }?.poses = p
+    }
+
+    @Synchronized fun version(): Int = version
+
+    @Synchronized fun scene(): String = layers.lastOrNull()?.scene ?: EMPTY
+
+    @Synchronized fun camera(): FloatArray = layers.lastOrNull()?.camera ?: FloatArray(0)
+
+    @Synchronized fun poses(): FloatArray = layers.lastOrNull()?.poses ?: FloatArray(0)
+}

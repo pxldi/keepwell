@@ -8,7 +8,7 @@ android
 
 ## Stack
 
-Kotlin, Jetpack Compose, single-activity app, minSdk 33. Local-first: one versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile), AlarmManager for reminders and the end of a focus session, a foreground service for the running session. 3D with SceneView over Filament. No network, no account.
+Kotlin, Jetpack Compose, single-activity app, minSdk 33. Local-first: one versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile), AlarmManager for reminders and the end of a focus session, a foreground service for the running session. 3D on an embedded Godot 4.7 engine (Compatibility renderer). No network, no account.
 
 ## Users
 

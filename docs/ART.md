@@ -18,10 +18,10 @@ its smallest size, so eyes and buttons keep their colour. Glowing parts get no r
 ## The grid
 
 One tile is one unit. A building covers a whole square of tiles: 1×1, 2×2, 3×3. The village is
-32 tiles across, of which the blight fog leaves 20 to 24 open (`fog_<open>` models, by Hearth
-level), and campaign fields are 16, far more than the buildings need, so buildings stand apart
-on open grass as in Clash of Clans. When the game picks a spot it leaves a tile of grass round the
-new building.
+32 tiles across, of which the blight fog leaves 20 to 24 open by Hearth level (the game draws the
+fog as banks of cloud, `godot/clouds.gd`), and campaign fields are 16, far more than the buildings
+need, so buildings stand apart on open grass as in Clash of Clans. When the game picks a spot it
+leaves a tile of grass round the new building.
 
 - Every building and raider site stands on a **patch** of trodden ground, a shade darker than the
   grass and 0.02 high, that fills its footprint less 0.05 on each side. It shows where the tiles are
@@ -43,7 +43,14 @@ new building.
 Buildings share one height scale, whatever their footprint. A bigger building is wider, never
 taller. A building grows with its level, and only its highest level reaches the cap. The camera
 looks down at 35°, so a building of height h hides about 1.4 h of ground behind it along the view,
-about 1.5 tiles on each axis for a house at the cap. The hearth hides no more than a house does.
+about 1.5 tiles on each axis for a house at the cap.
+
+The Hearth is the exception. It is a ring of hearth stones round a fire, and the fire is not part
+of the model: the game draws the flame (`godot/fire.gd`), which rises over the cap and grows with
+the level, 0.75 tiles at Spark and 0.4 more each level. The ring itself stays under 0.75 at every
+level (`HEARTH_TOP` in `tools/art/build.py`) and its model marks where the flame stands with an
+empty named `flame`. The flame is thin and stands in the middle of three tiles, so it hides less
+than a house does.
 
 | Line | Height |
 |---|---|
@@ -72,7 +79,8 @@ by its narrow shape and its lookout, not by height.
 - **Chunky bevels:** 0.04 to 0.06 on main masses, so the cel bands catch a highlight on every edge.
 - Doors face +z and windows +z or +x, the faces the camera sees.
 - One glowing pane per window. Glow (windows, fire, kiln, crystals) is the only thing that is not
-  cel-banded.
+  cel-banded. The Hearth's flame is drawn like the app icon's: three nested tongues (outer, middle,
+  core) with an ink outline, flat colours and no bands.
 
 ## Recognition
 
@@ -80,7 +88,7 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 
 | Building | Signature |
 |---|---|
-| Hearth | moss banners, the gold crest on the ridge, and two fire bowls whose flame shows the level: amber, gold, white |
+| Hearth | a fire on a ring of hearth stones, as on the app icon: rough stones at level 1, a wider double ring at 2, dressed stone with a gold band at 3; the flame grows and turns amber, gold, white |
 | House | warm thatch (level 1), red tile (levels 2 and 3) |
 | Farm | the gold wheat field |
 | Lumber camp | stacked logs, cut ends pale |

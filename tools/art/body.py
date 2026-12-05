@@ -3,7 +3,7 @@
 The foot rolls heel to ball while the body passes over it, the hips bob, sway and turn, the chest
 turns against them, and two-bone legs bend toward the knee. Each part hangs rigidly on a bone, and
 every clip frame is solved in maths and baked as bone keys, so the glTF carries plain node
-animation that Filament plays cheaply.
+animation that Godot plays cheaply.
 
 Parts are modelled in the rest pose, in the game's coordinates (kit.Model): upright, legs and arms
 hanging straight down from their joints, facing +z. The solving below works in Blender's
