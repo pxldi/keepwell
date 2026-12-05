@@ -83,7 +83,7 @@ The owner can start a defence at any time. Raiders come in three waves sized by 
 - **2-minute start:** pressing start pays before any work is done.
 
 ### Pacing
-`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next age, and attacking once its camps are full. It raids the bandit camp first while the next age, or the Wonder once both relics are in, is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches the Town age on day 9, the Keep age on day 19, and has built the Wonder and taken the City of Varn on day 72. The Wonder is going (see below), so the test will track the climb instead of an end. Every target falls to its age's army and none falls to three wardens.
+`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next age, and attacking once its camps are full. It raids the bandit camp first while the next age, or the Wonder once both relics are in, is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches the Town age on day 9, the Keep age on day 19, and has built the Wonder and taken the City of Varn on day 73. The Wonder is going (see below), so the test will track the climb instead of an end. Every target falls to its age's army and none falls to three wardens.
 
 ### Long-term direction (decided 2026-12-05, not built yet)
 The game has no end, so it keeps paying for routines for as long as the owner keeps them.
@@ -107,9 +107,11 @@ New content comes in drops every few weeks, once the core below is solid. Nothin
 
 **A real challenge.** Defences scale with the village, so raids get harder as it grows. Campaign places need a planned army, not just a full camp. Each campaign ends in a boss.
 
-**Goals own buildings.** Habits keep paying resources as now. A goal also gets a building of its own: a bell tower for sleep that rings at the wake time, a training yard for exercise, the library for study. The building levels with how well its habits are kept, so each routine stands in the village.
+**Goals own buildings.** Habits keep paying resources as now. A goal also gets a building of its own: a bell tower for sleep that rings at the wake time, a training yard for exercise, a scriptorium for study. The building levels with how well its habits are kept, so each routine stands in the village.
 
 **Nudges.** The game may push but never punishes. For example, if nothing is done by noon, raiders gather at the edge of the map. The owner chooses whether to fight them, and ignoring them costs nothing.
+
+`docs/CONTENT.md` proposes the content: the Hearth, the core, and the first drops.
 
 Build order for the core: timed habits with the trader, then goal buildings, habit growth, consistency gates, harder defences and campaign bosses, then nudges. Content drops come after.
 

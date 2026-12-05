@@ -1,0 +1,151 @@
+# Keepwell: content plan
+
+The owner decided the direction on 2026-12-05 (PLAN.md, "Long-term direction"): no end, a climb like
+Clash of Clans, timed habits with events, goals that own buildings, hard battles with bosses. This
+file turns that into content. Everything below is a proposal until the owner says yes, and every
+number is a target that `PlaythroughTest` will check once it is built.
+
+## The Hearth
+
+The town hall becomes the Hearth. The village's troops are hearth constructs, so they come from the
+same fire. The Hearth's level replaces the age. Each level has a number and a name of its own, shown
+together: "Hearth 4 · Flame".
+
+| Level | Name | Today | Target day |
+|---|---|---|---|
+| 1 | Spark | Hamlet | 0 |
+| 2 | Kindling | Town | 9 |
+| 3 | Ember | Keep | 19 |
+| 4 | Flame | first drop | 32 |
+| 5 | Blaze | second drop | 48 |
+| 6 | Bonfire | third drop | 66 |
+| 7 | Beacon | | |
+| 8 | Pyre | | |
+| 9 | Furnace | | |
+| 10 | Hearthfire | | |
+| 11 | Sunfire | | |
+| 12 | Starfire | | |
+
+Each content drop adds one level and its name, so a new name is needed every few weeks and the list
+never has to be finished in advance. After level 6 each level should take about three weeks to
+reach, which is also the drop cadence, so a player who keeps their habits reaches the top level
+around the time the next drop lands.
+
+The flame on the Hearth grows and changes colour with the level: amber, then gold, then white. The
+active-day gate stays: each level needs more days kept, as the ages do now.
+
+### The fog edge
+
+The blight fog stands round the village. Every Hearth level pushes it back and opens more ground,
+which is how the village expands. Proposed plot sizes: 20 tiles at Spark, 22 at Kindling, 24 at
+Ember, then 2 more every second level up to 32. Ground outside the fog cannot be built on. The fog
+is drawn as a soft grey wall at the plot's edge with the grass fading into it.
+
+### Height after level 3
+
+`docs/ART.md` gives each level 0.2 more height up to the 1.6 cap, which fits three levels. From
+level 4 on, buildings stay at the cap and change their material instead, in bands of three levels,
+as walls already do:
+
+| Levels | Look |
+|---|---|
+| 1 to 3 | timber and thatch (today's models) |
+| 4 to 6 | stone walls, slate roofs |
+| 7 to 9 | dressed stone with gold trim |
+| 10 to 12 | emberstone, glowing seams |
+
+Inside a band, small parts mark the level: one, two or three banners.
+
+## The core
+
+The core comes before any drop. It is the base the drops build on.
+
+1. **Hearth and fog edge.** Rename the town hall and ages. The Wonder goes. A save that has a
+   Wonder, or a Wonder site, gets its full cost back, relics included. Relics get new uses: Hearth
+   levels from 4 on and outposts need them. Code facts: `Kind.Wonder` is in saves. `counts`,
+   `maxLevel`, `Walls.COUNTS` and `Campaign.waves(age)` are tables with three entries that become
+   per-level tables. Troop enum names are save ids and keep their names.
+2. **Army camps.** Camps hold the army, and troops stand and wander in them. Houses get a new job:
+   each house gives one builder. The balance needs checking (task `keepwell-army-camps`).
+3. **Timed habits and the trader.** A habit gets a target time and a window, for example 7:00 with
+   6:45 to 7:15. It can be ticked only inside the window. While the window is open, a trader's cart
+   stands by the Hearth. The trader sells **embers**, a new resource found nowhere else, plus one
+   rotating offer such as a cheap troop or a builder's hour. Embers level goal buildings (next
+   point). Defaults, to be confirmed by the owner:
+   - A missed window counts as a missed day for momentum.
+   - The smallest version also has to be ticked inside the window.
+   - The comeback bonus applies as usual.
+4. **Goal buildings.** Setting up a goal gives a building for it. The first ones:
+
+   | Goal | Building | What it gives |
+   |---|---|---|
+   | Sleep and waking | Bell tower | rings at the wake time; builders work faster for an hour after it rings |
+   | Exercise | Training yard | troops have more health |
+   | Study and reading | Scriptorium | more lore |
+   | Any other goal | Standing stone | a small boost to all yields |
+
+   A goal building levels with how well the goal's habits are kept. A goal with a timed habit levels
+   with embers from its event instead. Each Hearth level needs every goal building at a minimum
+   level, so for an owner with a timed routine the routine is part of the climb. If a timed habit
+   is deleted, its building keeps its level and from then on levels by days kept. Its count of days
+   kept starts at zero.
+5. **Habit growth.** After about three good weeks on a habit, the game suggests a harder version: 1
+   page becomes 5, wake 15 minutes earlier. Saying yes gives an ember bonus and raises the goal
+   building's level cap. Saying no costs nothing.
+6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
+   last place of each campaign opens only after 10 of the last 14 days were kept.
+7. **Harder battles and the first boss.** Defence waves scale with the Hearth level. Campaign places
+   are tuned so a full camp is not enough and the army has to fit the place. The City of Varn ends
+   the first campaign with a boss: **the Blight King**, one large raider with a fog cloud that slows
+   troops near him. The ordinary raider now called "Blight king" is renamed "blight champion".
+8. **Nudges.** If nothing is done by noon, raiders gather at the fog edge. The owner chooses
+   whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
+   iron. This keeps the rule that the owner starts every fight.
+
+Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
+trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
+and the Blight King.
+
+## Drops
+
+Each drop adds one Hearth level, higher levels for some buildings, at least one unit and a piece of
+campaign. Every model is built by our own Blender scripts, so a drop should stay at about 6 to 8 new
+models.
+
+### Drop 1: Flame (Hearth 4)
+
+- Level 4, in the stone band, for the Hearth, houses, towers and walls.
+- New troop: **lantern wisp**, a flying light that heals troops near it.
+- New raiders: **bog spider**, whose web slows troops, and **bat swarm**, which flies over walls.
+- Campaign 2, **the Drowned Marsh**: seven places that end in a boss, **the Mire Mother**, a giant
+  spider who calls up small spiders.
+- New timed event: **night watch**. A bedtime habit ("in bed by 23:00") brings wisps that guard the
+  village, and the next defence starts with a free wisp.
+
+### Drop 2: Blaze (Hearth 5)
+
+- Level 4 for farms, lumber camps, quarries and the library.
+- New troop: **stone ram**, which goes for walls first.
+- New defence: **ember mortar**, which hits an area.
+- **Outposts**: taken places can be built up. A built-up outpost pays more tribute, and raiders try
+  to take it back in an optional defence.
+
+### Drop 3: Bonfire (Hearth 6)
+
+- The fog moves back further (26 tiles), and level 5 for core buildings.
+- New troop: **hearth drake**, a small flying fire-lizard that breathes in a line.
+- Campaign 3, **the Ashen Hills**, with the boss **the Fog Wyrm**.
+- New goal building: **kitchen garden** (eating well).
+
+### Later, one line each
+
+- Beacon: watchtowers that show the next campaign's map, and a fourth goal building.
+- Pyre: troop level 4 at the forge, the raider **rot giant**.
+- Furnace: the emberstone band begins, plus a new campaign.
+- Seasonal events: a winter fair with timed evening habits and a summer festival.
+
+## Open questions for the owner
+
+- The Hearth names, and whether a name per level is right.
+- Whether houses should give builders.
+- The defaults for timed habits under point 3.
