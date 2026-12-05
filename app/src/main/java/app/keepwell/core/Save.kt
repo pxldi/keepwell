@@ -30,7 +30,10 @@ object TimeSerializer : KSerializer<LocalTime> {
  * missing keys take their defaults.
  */
 object Save {
-    const val CURRENT = 1
+    const val CURRENT = 2
+
+    /** Version 1 villages were 16 tiles across; version 2 centres them on the bigger plot. */
+    private const val V1_SHIFT = (Village.SIZE - 16) / 2
 
     @Serializable
     private data class File(val version: Int, val state: GameState)
@@ -46,6 +49,11 @@ object Save {
     fun decode(text: String): GameState {
         val file = json.decodeFromString(File.serializer(), text)
         require(file.version <= CURRENT) { "Save file version ${file.version} is newer than this app ($CURRENT)" }
-        return file.state
+        if (file.version >= 2) return file.state
+        val s = file.state
+        return s.copy(
+            buildings = s.buildings.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
+            sites = s.sites.map { it.copy(x = it.x + V1_SHIFT, z = it.z + V1_SHIFT) },
+        )
     }
 }

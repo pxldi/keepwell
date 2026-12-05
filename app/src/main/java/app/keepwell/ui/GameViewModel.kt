@@ -311,7 +311,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (fight != null) return
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
-        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime()), t)
+        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD), t)
     }
 
     fun defend() {

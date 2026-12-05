@@ -7,18 +7,19 @@ import bmesh
 
 from kit import Model, _object, g2b
 
-LO, HI = -20, 36
+LO = -20
+VILLAGE, FIELD = 24, 16  # tiles across: core/Village.kt SIZE and core/Campaign.kt FIELD
 
 
-def _tiles(m, village, rnd):
+def _tiles(m, village, rnd, n, hi):
     """One mesh of square tiles, a material each: the village plot checkered, a dirt path round
     it, and grass in two shades everywhere else."""
     mats = ["turf", "turf_dark", "plot", "plot_dark", "path"]
     bm = bmesh.new()
-    for x in range(LO, HI):
-        for z in range(LO, HI):
-            inside = 0 <= x < 16 and 0 <= z < 16
-            edge = village and (x in (-1, 16) and -1 <= z <= 16 or z in (-1, 16) and -1 <= x <= 16)
+    for x in range(LO, hi):
+        for z in range(LO, hi):
+            inside = 0 <= x < n and 0 <= z < n
+            edge = village and (x in (-1, n) and -1 <= z <= n or z in (-1, n) and -1 <= x <= n)
             if village and inside:
                 k = 2 if (x + z) % 2 == 0 else 3
             elif edge:
@@ -60,12 +61,14 @@ def tree(m, x, z, rnd):
 def ground(village, seed):
     rnd = random.Random(seed)
     m = Model("ground" if village else "field")
-    _tiles(m, village, rnd)
+    n = VILLAGE if village else FIELD
+    HI = n + 20
+    _tiles(m, village, rnd, n, HI)
     # A skirt of earth under the edge, so the square reads as a raised board.
     m.box("soil", ((LO + HI) / 2, -0.3, (LO + HI) / 2), (HI - LO, 0.58, HI - LO), bevel=0.0)
-    for _ in range(140):
+    for _ in range(140 if not village else 200):
         x, z = rnd.uniform(LO + 1, HI - 1), rnd.uniform(LO + 1, HI - 1)
-        if -2 < x < 18 and -2 < z < 18:
+        if -2 < x < n + 2 and -2 < z < n + 2:
             continue
         if rnd.random() < 0.5:
             c = rnd.choice(["flower", "flower_red", "white"])
@@ -76,7 +79,7 @@ def ground(village, seed):
     placed = 0
     while placed < 150:
         x, z = rnd.uniform(LO + 1, HI - 1), rnd.uniform(LO + 1, HI - 1)
-        d = max(-x, x - 16, -z, z - 16)
+        d = max(-x, x - n, -z, z - n)
         if d < 2.6 or rnd.random() > min(1.0, (d - 1.5) / 5):
             continue
         tree(m, x, z, rnd)

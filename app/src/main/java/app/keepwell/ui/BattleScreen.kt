@@ -81,7 +81,7 @@ private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
 fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: ModelLoader) {
     val b = f.battle
     val defence = f.target == null
-    val cam = rememberIsoCam(centre = 8f, half = if (defence) 13f else 11f, minHalf = 6f, maxHalf = 18f)
+    val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f + 1f)
     val nodes = remember { HashMap<Int, ModelNode>() }
     val tracks = remember { HashMap<Int, Track>() }
     val flashes = remember { ArrayList<Flash>() }

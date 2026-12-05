@@ -62,7 +62,7 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
     val s = vm.state
     // The village sits in the open band between the header and the stakes, so the camera looks a
     // little past the middle of the plot, towards the near corner.
-    val cam = rememberIsoCam(centre = 10.5f, half = 10f)
+    val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.SIZE / 2f + 1f)
     Box(Modifier.fillMaxSize()) {
         World {
             VillageScene(

@@ -116,7 +116,7 @@ object Playthrough {
 
     /** Deploys the whole army on the west side at once. */
     fun attackWest(t: Target, army: Map<Troop, Int>, levels: Map<Troop, Int>, seed: Long): BattleResult {
-        val b = Battle(t.sites, t.posts, army, levels, seed = seed)
+        val b = Battle(t.sites, t.posts, army, levels, seed = seed, field = Campaign.FIELD)
         var i = 0
         for ((troop, n) in army) repeat(n) {
             b.deploy(troop, -1f, 8f + ((i % 7) - 3) * 0.8f)

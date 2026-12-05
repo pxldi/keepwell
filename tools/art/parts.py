@@ -7,14 +7,19 @@ flat walls with a few large stones, thick roofs.
 import math
 import random
 
-PAD = 0.08  # height of the pad every building stands on
+PAD = 0.02  # height of the worn ground patch every building stands on
+
+# The patch colour for what the old pads were made of: trodden grass, dug earth, raider mud.
+PATCH = {"cobble": "patch", "marble": "patch", "dirt": "patch_dirt", "bog_dark": "patch_rot", "rot_dark": "patch_rot"}
 
 
-def pad(m, tiles, mat="cobble", edge="stone_dark"):
-    """The slab that fills a building's footprint, less a margin, so the tiles it covers show."""
-    s = tiles - 0.12
-    m.box(edge, (0, PAD / 2 - 0.01, 0), (s, PAD - 0.02, s), bevel=0.03)
-    m.box(mat, (0, PAD / 2 + 0.005, 0), (s - 0.08, PAD - 0.01, s - 0.08), bevel=0.03)
+def pad(m, tiles, mat="cobble", edge=None):
+    """Trodden ground a little darker than the grass, filling the footprint less a hair, so the tiles a
+    building covers show without a raised slab joining it to its neighbours. It is named .patch:
+    the build leaves it lit, so it takes shadows like the ground."""
+    s = tiles - 0.1
+    ob = m.box(PATCH.get(mat, mat), (0, PAD / 2, 0), (s, PAD, s), bevel=0.0)
+    ob.name = f"{m.name}.patch"
 
 
 def door(m, x, y, z, w=0.28, h=0.42, facing="z", wood="door", frame="beam", step=True):

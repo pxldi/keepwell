@@ -61,14 +61,14 @@ def house(level):
         window(m, w / 2 + 0.01, 0.5, 0.0, facing="x")
         chimney(m, -0.4, eave + 0.1, -0.28, 0.62)
         with m.at(0, PAD, 0):
-            barrel(m, 0.76, 0.6)
+            barrel(m, 0.7, 0.6)
     else:
         # Two floors: stone below, a jettied timber floor above, a tile roof with a gold finial.
         w, d = 1.36, 1.08
         stone_walls(m, w, d, PAD, 0.38, seed=13)
-        timber_walls(m, w + 0.1, d + 0.1, PAD + 0.38, eave - PAD - 0.38)
-        m.prism("plaster_shade", (0, eave, 0), w + 0.08, d + 0.1, rh - 0.05, bevel=0.0)
-        tile_roof(m, (0, eave, 0), w + 0.1, d + 0.1, rh)
+        timber_walls(m, w + 0.08, d + 0.08, PAD + 0.38, eave - PAD - 0.38)
+        m.prism("plaster_shade", (0, eave, 0), w + 0.06, d + 0.08, rh - 0.05, bevel=0.0)
+        tile_roof(m, (0, eave, 0), w + 0.06, d + 0.06, rh)
         door(m, 0.3, PAD, d / 2 + 0.03, h=0.34, step=False)
         window(m, -0.3, 0.3, d / 2 + 0.01, w=0.18, h=0.16, shutters=None)
         window(m, -0.3, 0.64, d / 2 + 0.06, box_flowers=True)
@@ -77,8 +77,8 @@ def house(level):
         chimney(m, -0.42, 1.0, -0.3, 0.5)
         finial(m, 0.6, eave + rh + 0.05, 0)
         with m.at(0, PAD, 0):
-            barrel(m, 0.78, 0.62)
-            crate(m, 0.78, 0.2, rot=20)
+            barrel(m, 0.68, 0.62)
+            crate(m, 0.7, 0.2, rot=20)
     m.join()
     return m
 
@@ -106,14 +106,14 @@ def hall(level):
             for x in (-0.5, 0.5):
                 m.cyl("stone_dark", (x, 0, d / 2 + 0.36), 0.08, 0.22, n=10, r_top=0.12, bevel=0.025)
                 m.ball("fire", (x, 0.28, d / 2 + 0.36), 0.08, squash=(1, 1.5, 1), detail=1)
-            barrel(m, w / 2 + 0.22, 0.62)
+            barrel(m, w / 2 + 0.1, 0.62)
     elif level == 2:
         # A manor: a stone ground floor, a timber floor above, a tile roof and a porch over the door.
         stone_walls(m, w, d, PAD, 0.34, seed=22)
         timber_walls(m, w + 0.1, d + 0.1, PAD + 0.34, eave - PAD - 0.34, posts=3)
         m.prism("plaster_shade", (0, eave, 0), w + 0.08, d + 0.1, rh - 0.04, bevel=0.0)
         tile_roof(m, (0, eave, 0), w + 0.1, d + 0.1, rh, overhang=0.15)
-        with m.at(0, 0, d / 2 + 0.3):
+        with m.at(0, 0, d / 2 + 0.22):
             for x in (-0.36, 0.36):
                 m.box("beam", (x, PAD + 0.28, 0.12), (0.09, 0.56, 0.09), bevel=0.025)
             tile_roof(m, (0, PAD + 0.56, -0.02), 0.82, 0.5, 0.22, overhang=0.08, rows=1)
@@ -133,7 +133,7 @@ def hall(level):
         m.prism("stone", (0, eave, 0), w - 0.02, d, rh - 0.04, bevel=0.0)
         tile_roof(m, (0, eave, 0), w, d, rh, kind="slate", overhang=0.15)
         for x in (-1, 1):
-            round_tower(m, x * w / 2, d / 2, 0.3, 0.95, base=PAD, cap="slate", cap_h=0.5)
+            round_tower(m, x * (w / 2 - 0.13), d / 2, 0.3, 0.95, base=PAD, cap="slate", cap_h=0.5)
         m.box("stone_dark", (0, PAD + 0.3, d / 2 + 0.03), (0.62, 0.6, 0.08), bevel=0.025)
         m.cyl("stone_dark", (0, PAD + 0.6, d / 2 - 0.01), 0.31, 0.08, n=14, rot=(90, 0, 0), bevel=0.015)
         m.box("window", (0, PAD + 0.28, d / 2 + 0.06), (0.44, 0.56, 0.04), bevel=0.0)
@@ -158,7 +158,7 @@ def farm(level):
     t = tier(level)
     eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t] - 0.04
     with m.at(0, PAD, 0):
-        rows = [(x, -0.78, 0.78) for x in (-0.72, -0.48, -0.24)] + [(x, 0.1, 0.78) for x in (0.02, 0.26, 0.5, 0.74)]
+        rows = [(x, -0.68, 0.68) for x in (-0.66, -0.43, -0.2)] + [(x, 0.14, 0.68) for x in (0.04, 0.26, 0.47, 0.68)]
         for x, z0, z1 in rows:
             m.box("dirt_dark", (x, 0.02, (z0 + z1) / 2), (0.18, 0.04, z1 - z0 + 0.06), bevel=0.02)
             n = round((z1 - z0) / 0.22) + 1
@@ -167,10 +167,10 @@ def farm(level):
                 h = rnd.uniform(0.9, 1.1) * (0.8 + 0.1 * level)
                 m.ball("wheat_dark", (x, 0.1, z), 0.08, squash=(1, 0.9, 1), detail=1)
                 m.ball("wheat", (x + rnd.uniform(-0.02, 0.02), 0.2 * h, z), 0.085, squash=(0.9, 1.5 * h, 0.9), detail=1)
-        fence(m, -0.88, 0.88, 0.88, 0.88, posts=6)
-        fence(m, 0.88, 0.88, 0.88, 0.0, posts=4)
+        fence(m, -0.79, 0.79, 0.79, 0.79, posts=6)
+        fence(m, 0.79, 0.79, 0.79, 0.04, posts=4)
         if level == 3:
-            fence(m, -0.88, 0.88, -0.88, -0.88, posts=7)
+            fence(m, -0.79, 0.79, -0.79, -0.72, posts=7)
         if level >= 2:
             with m.at(-0.1, 0, 0.45):
                 m.cyl("darkwood", (0, 0, 0), 0.035, 0.66, n=8, bevel=0.0)
@@ -178,8 +178,8 @@ def farm(level):
                 m.box("moss_dark", (0, 0.44, 0), (0.2, 0.22, 0.12), bevel=0.04)
                 m.ball("wicker", (0, 0.68, 0), 0.09, detail=1)
                 m.cone("thatch_dark", (0, 0.74, 0), 0.15, 0.12, n=10)
-        sack(m, 0.62, -0.02)
-    with m.at(0.42, 0, -0.44):
+        sack(m, 0.58, 0.0)
+    with m.at(0.33, 0, -0.34):
         footing = 0.12 if level >= 2 else 0.0
         if footing:
             for sx in (-1, 1):
@@ -204,12 +204,12 @@ def lumber(level):
     with m.at(0, PAD, 0):
         post = "stone_dark" if level == 3 else "darkwood"
         for x in (-0.62, 0.62):
-            for z in (-0.78, -0.08):
+            for z in (-0.66, 0.0):
                 if level == 3:
                     m.box(post, (x, 0.07, z), (0.16, 0.14, 0.16), bevel=0.03)
                 m.box("darkwood", (x, (eave - PAD) / 2, z), (0.1, eave - PAD, 0.1), bevel=0.025)
-        m.box("darkwood", (0, eave - PAD - 0.05, -0.08), (1.34, 0.1, 0.1), bevel=0.025)
-        log_pile(m, 0.0, -0.43, length=1.1, along="x", rows=rows, r=0.075)
+        m.box("darkwood", (0, eave - PAD - 0.05, 0.0), (1.34, 0.1, 0.1), bevel=0.025)
+        log_pile(m, 0.0, -0.33, length=1.1, along="x", rows=rows, r=0.075)
         m.cyl("trunk", (0.45, 0, 0.45), 0.16, 0.22, n=12, bevel=0.035)
         m.cyl("wood", (0.45, 0.22, 0.45), 0.13, 0.02, n=12, bevel=0.0)
         m.box("darkwood", (0.42, 0.36, 0.47), (0.06, 0.34, 0.06), rot=(22, 30, 0), bevel=0.015)
@@ -225,9 +225,9 @@ def lumber(level):
         if level == 3:
             m.cyl("trunk", (0.72, 0, -0.02), 0.13, 0.14, n=10, bevel=0.035)
             m.cyl("wood", (0.72, 0.14, -0.02), 0.1, 0.02, n=10, bevel=0.0)
-            banner(m, 0.68, eave - PAD - 0.1, -0.08, facing="x", h=0.3, w=0.16)
-    m.prism("wood", (0, eave, -0.43), 1.44, 0.9, rh, overhang=0.14, thick=0.1, bevel=0.035)
-    m.cyl("darkwood", (-0.72, eave + rh, -0.43), 0.07, 1.44, n=10, rot=(0, 0, 90), bevel=0.02)
+            banner(m, 0.68, eave - PAD - 0.1, 0.0, facing="x", h=0.3, w=0.16)
+    m.prism("wood", (0, eave, -0.33), 1.44, 0.84, rh, overhang=0.1, thick=0.1, bevel=0.035)
+    m.cyl("darkwood", (-0.72, eave + rh, -0.33), 0.07, 1.44, n=10, rot=(0, 0, 90), bevel=0.02)
     m.join()
     return m
 
@@ -236,11 +236,11 @@ def quarry(level):
     """A rock face at the back with cut steps and stacked blocks; a crane from level 2, a cart at 3."""
     m = Model(f"quarry_{level}")
     pad(m, 2, mat="dirt", edge="dirt_dark")
-    s, v = {1: (0.8, 0.8), 2: (0.9, 1.0), 3: (0.98, 1.18)}[level]  # rock width and height by level
+    s, v = {1: (0.76, 0.88), 2: (0.84, 1.07), 3: (0.9, 1.22)}[level]  # rock width and height by level
     with m.at(0, PAD, 0):
         # The rock face is the quarry's height: it grows with the level like a roof does.
-        for i, (x, z, r, sq) in enumerate([(-0.38, -0.42, 0.52, 1.75), (0.28, -0.52, 0.44, 1.5),
-                                           (-0.66, 0.18, 0.34, 0.85)]):
+        for i, (x, z, r, sq) in enumerate([(-0.34, -0.34, 0.52, 1.75), (0.26, -0.42, 0.44, 1.5),
+                                           (-0.56, 0.18, 0.34, 0.85)]):
             m.rock("rock" if i % 2 else "rock_dark", (x, r * v * sq * 0.55, z), r * s, squash=(1, sq * v / s, 1),
                    seed=40 + i)
         m.box("stone", (-0.12, 0.42 * v, -0.06), (0.52, 0.08, 0.36), bevel=0.025)
@@ -284,18 +284,18 @@ def library(level):
     tile_roof(m, (0, eave, 0), w, d, rh, kind="purple")
     if level >= 2:
         th = {2: 0.8, 3: 1.0}[level]
-        round_tower(m, -0.56, -0.44, 0.3, th, base=PAD, wall="marble", band="marble_dark", cap="purple", cap_h=0.46)
+        round_tower(m, -0.46, -0.36, 0.27, th, base=PAD, wall="marble", band="marble_dark", cap="purple", cap_h=0.46)
     wh = {1: 0.28, 2: 0.32, 3: 0.38}[level]
     for x in (-0.3, 0.3):
         arch_window(m, x, PAD + 0.12 + wh / 2 + 0.04, d / 2 + 0.01, h=wh)
     arch_window(m, w / 2 + 0.01, PAD + 0.12 + wh / 2 + 0.04, 0.15, facing="x", h=wh)
-    door(m, w / 2 + 0.03, PAD, -0.3, facing="x", w=0.26, h=0.4)
-    with m.at(0.15, PAD, d / 2 + 0.3):
+    door(m, w / 2 + 0.03, PAD, -0.3, facing="x", w=0.26, h=0.4, step=False)
+    with m.at(0.15, PAD, d / 2 + 0.18):
         m.cyl("darkwood", (0, 0, 0), 0.04, 0.3, n=8, bevel=0.0)
         m.box("darkwood", (0, 0.32, 0), (0.24, 0.06, 0.18), rot=(-25, 0, 0), bevel=0.015)
         m.box("white", (0, 0.36, 0), (0.26, 0.04, 0.19), rot=(-25, 0, 0), bevel=0.012)
     for i, c in enumerate(["book", "moss_dark", "tile_dark"][:level]):
-        m.box(c, (-0.45, PAD + 0.04 + i * 0.075, d / 2 + 0.26), (0.2, 0.07, 0.15), rot=(0, i * 17, 0), bevel=0.018)
+        m.box(c, (-0.45, PAD + 0.04 + i * 0.075, d / 2 + 0.17), (0.2, 0.07, 0.15), rot=(0, i * 17, 0), bevel=0.018)
     if level == 3:
         banner(m, w / 2 + 0.03, 0.78, 0.42, facing="x", cloth="book", h=0.34, w=0.18)
         m.box("gold_dark", (0, eave - 0.04, d / 2 + 0.02), (w + 0.04, 0.07, 0.06), bevel=0.02)
@@ -311,7 +311,7 @@ def barracks(level):
     t = tier(level, 2)
     eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t]
     w, d = 1.1, 0.92
-    with m.at(-0.24, 0, -0.28):
+    with m.at(-0.15, 0, -0.19):
         foot = 0.14 if level == 2 else 0.06
         m.box("stone_dark", (0, PAD + foot / 2, 0), (w + 0.08, foot, d + 0.08), bevel=0.03)
         timber_walls(m, w, d, PAD + foot, eave - PAD - foot, wall="clay", beam="darkwood")
@@ -320,7 +320,7 @@ def barracks(level):
         door(m, 0.2, PAD + foot - 0.04, d / 2 + 0.05, w=0.3, h=0.42, step=False)
         window(m, -0.24, eave - 0.3, d / 2 + 0.01)
         window(m, w / 2 + 0.01, eave - 0.3, 0.0, facing="x")
-    with m.at(0.52, PAD, 0.34):
+    with m.at(0.46, PAD, 0.34):
         stack = 0.42 if level == 2 else 0.26
         m.ball("clay_dark", (0, 0.18, 0), 0.34, squash=(1, 1.1, 1))
         m.cyl("stone_dark", (0, 0, 0), 0.37, 0.1, n=16, bevel=0.025)
@@ -334,9 +334,9 @@ def barracks(level):
             m.cyl("wicker" if y % 2 else "wicker_dark", (0, 0.08 + y * 0.09, 0), 0.12 - abs(y - 1.5) * 0.02, 0.08, n=10,
                   bevel=0.02)
         m.ball("wicker", (0, 0.52, 0), 0.09, detail=1)
-    m.rock("clay", (0.02, PAD + 0.08, 0.74), 0.13, squash=(1.2, 0.6, 1), seed=62)
+    m.rock("clay", (0.02, PAD + 0.08, 0.7), 0.13, squash=(1.2, 0.6, 1), seed=62)
     if level == 2:
-        banner(m, w / 2 - 0.24 + 0.03, eave - 0.06, -0.28, facing="x", h=0.34, w=0.18)
+        banner(m, w / 2 - 0.15 + 0.03, eave - 0.06, -0.19, facing="x", h=0.34, w=0.18)
     m.join()
     return m
 
@@ -345,7 +345,7 @@ def tower(level):
     """A watch tower on one tile under a slate-blue cap: a timber shaft, then stone, then stone with gold."""
     m = Model(f"tower_{level}")
     pad(m, 1)
-    floor = {1: 0.56, 2: 0.72, 3: 0.9}[level]
+    floor = {1: 0.5, 2: 0.68, 3: 0.86}[level]
     if level == 1:
         for sx in (-1, 1):
             for sz in (-1, 1):
@@ -357,23 +357,23 @@ def tower(level):
         m.cyl("stone_dark", (0, PAD, 0), 0.33, 0.14, n=14, bevel=0.03)
         m.cyl(wall, (0, PAD, 0), 0.29, floor - PAD, n=14, r_top=0.25, bevel=0.03)
         m.cyl("stone_dark", (0, PAD + (floor - PAD) * 0.55, 0), 0.28, 0.07, n=14, bevel=0.015)
-        door(m, 0.0, PAD + 0.1, 0.27, w=0.18, h=0.28, step=False)
-    m.cyl("wood", (0, floor, 0), 0.4, 0.08, n=10, bevel=0.025)
+        door(m, 0.0, PAD + 0.1, 0.22, w=0.18, h=0.28, step=False)
+    m.cyl("wood", (0, floor, 0), 0.33, 0.08, n=10, bevel=0.025)
     for i in range(6):
         a = i / 6 * 2 * math.pi + math.pi / 6
-        m.box("darkwood", (math.cos(a) * 0.28, floor - 0.06, math.sin(a) * 0.28), (0.07, 0.14, 0.07), bevel=0.02)
-    m.cyl("darkwood", (0, floor + 0.08, 0), 0.4, 0.14, n=10, bevel=0.025)
+        m.box("darkwood", (math.cos(a) * 0.24, floor - 0.06, math.sin(a) * 0.24), (0.07, 0.14, 0.07), bevel=0.02)
+    m.cyl("darkwood", (0, floor + 0.08, 0), 0.33, 0.14, n=10, bevel=0.025)
     m.ball("amber", (0, floor + 0.2, 0), 0.09, detail=1)
     for i in range(4):
         a = i / 4 * 2 * math.pi + math.pi / 4
-        m.box("darkwood", (math.cos(a) * 0.33, floor + 0.24, math.sin(a) * 0.33), (0.07, 0.32, 0.07), bevel=0.02)
-    m.cyl("slate_dark", (0, floor + 0.38, 0), 0.47, 0.06, n=10, bevel=0.02)
-    m.cone("slate", (0, floor + 0.42, 0), 0.47, 0.28, n=10)
+        m.box("darkwood", (math.cos(a) * 0.27, floor + 0.24, math.sin(a) * 0.27), (0.07, 0.32, 0.07), bevel=0.02)
+    m.cyl("slate_dark", (0, floor + 0.38, 0), 0.35, 0.06, n=10, bevel=0.02)
+    m.cone("slate", (0, floor + 0.42, 0), 0.35, 0.28, n=10)
     if level == 3:
         finial(m, 0, floor + 0.68, 0)
         banner(m, 0.0, floor - 0.12, 0.27, h=0.3, w=0.16)
     else:
-        flag(m, 0, 0, floor + 0.66, 0.2)
+        flag(m, -0.05, 0, floor + 0.66, 0.2)
     m.join()
     return m
 
@@ -416,21 +416,21 @@ def watermill():
     """A mill house with a thatch roof, a big wheel in a stone channel of blue water, and flour sacks."""
     m = Model("watermill")
     pad(m, 2)
-    w, d = 1.0, 1.0
-    with m.at(-0.32, 0, 0):
+    w, d = 0.94, 0.96
+    with m.at(-0.22, 0, 0):
         stone_walls(m, w, d, PAD, 0.26, seed=81)
         timber_walls(m, w, d, PAD + 0.26, EAVE - PAD - 0.26)
         m.prism("plaster_shade", (0, EAVE, 0), w - 0.02, d, 0.54, bevel=0.0)
         thatch_roof(m, (0, EAVE, 0), w, d, 0.58)
         door(m, -0.15, PAD, d / 2 + 0.03, h=0.38)
         window(m, 0.22, 0.56, d / 2 + 0.01)
-    with m.at(0.62, PAD, 0):
-        m.box("stone_dark", (0, 0.07, 0), (0.5, 0.14, 1.82), bevel=0.03)
-        m.box("water", (0, 0.12, 0), (0.36, 0.04, 1.82), bevel=0.0)
+    with m.at(0.58, PAD, 0):
+        m.box("stone_dark", (0, 0.07, 0), (0.46, 0.14, 1.64), bevel=0.03)
+        m.box("water", (0, 0.12, 0), (0.32, 0.04, 1.64), bevel=0.0)
         for z in (-0.55, 0.15, 0.6):
             m.box("water_light", (0, 0.145, z), (0.2, 0.02, 0.07), bevel=0.0)
     # The wheel: two rims, spokes and paddles, on an axle into the house.
-    with m.at(0.62, 0.62, 0.0):
+    with m.at(0.58, 0.62, 0.0):
         m.cyl("darkwood", (-0.3, 0, 0), 0.06, 0.4, n=10, rot=(0, 0, 90), bevel=0.015)
         for side in (-0.08, 0.08):
             for i in range(16):
@@ -480,8 +480,8 @@ def wonder():
         a = i / 4 * 2 * math.pi
         m.box("gold", (math.cos(a) * 0.1, base + 1.33, math.sin(a) * 0.1), (0.05, 0.2, 0.05),
               rot=(0, -math.degrees(a), 16), bevel=0.012)
-    m.box("marble", (0, PAD + 0.06, 1.33), (0.7, 0.12, 0.22), bevel=0.025)
-    for x, z in [(-1.12, 1.12), (1.12, 1.12), (1.12, -1.12)]:
+    m.box("marble", (0, PAD + 0.06, 1.2), (0.7, 0.12, 0.2), bevel=0.025)
+    for x, z in [(-0.92, 0.92), (0.92, 0.92), (0.92, -0.92)]:
         m.cyl("marble_dark", (x, base, z), 0.09, 0.1, n=10, bevel=0.025)
         flag(m, x, z, base + 0.1, 0.9)
     m.join()

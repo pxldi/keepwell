@@ -66,8 +66,8 @@ CAP = 1.6  # the main mass of a building at its highest level ends here
 STEP = 0.2  # each level below the highest is this much lower
 SPAN = 0.25  # a level's main mass ends no further than this below its cap, so levels visibly grow
 ACCENT = 0.3  # flags, finials and chimney tops may rise this far over the cap
-ACCENT_AREA = 0.35  # how much surface counts as accents rather than the main mass
-EAVES = 0.15  # how far anything may reach past the footprint edge
+ACCENT_AREA = 0.09  # per square tile of footprint: how much surface counts as accents, not main mass
+MARGIN = 0.15  # grass kept inside the footprint edge: nothing but the ground patch reaches past it
 INK_BUILDING, INK_UNIT = 0.03, 0.018
 
 
@@ -91,23 +91,24 @@ def check(name):
     tiles = TILES.get(kind)
     if tiles is None:
         return []
-    half = tiles / 2 + EAVES
+    half = tiles / 2 - MARGIN
     cap = cap_of(name)
-    top, wide, faces = 0.0, 0.0, []
+    top, wide, far, faces = 0.0, 0.0, None, []
     for ob in bpy.context.scene.objects:
-        if ob.type != "MESH":
+        if ob.type != "MESH" or ob.name.endswith(".patch"):
             continue
         mw = ob.matrix_world
         for v in ob.data.vertices:
             p = mw @ v.co
             top = max(top, p.z)
-            wide = max(wide, abs(p.x), abs(p.y))
+            if max(abs(p.x), abs(p.y)) > wide:
+                wide, far = max(abs(p.x), abs(p.y)), (p.x, p.z, -p.y)
         faces += [((mw @ f.center).z, f.area) for f in ob.data.polygons]
     # The main mass ends where the surface above it grows past what accents may have.
     mass, above = 0.0, 0.0
     for z, area in sorted(faces, reverse=True):
         above += area
-        if above > ACCENT_AREA:
+        if above > max(0.2, ACCENT_AREA * tiles * tiles):
             mass = z
             break
     bad = []
@@ -118,7 +119,7 @@ def check(name):
     if level and mass < cap - SPAN:
         bad.append(f"main mass ends at {mass:.2f}, more than {SPAN} under the level's cap {cap:.2f}")
     if wide > half + 1e-3:
-        bad.append(f"reaches {wide:.2f} from the centre, allowed {half:.2f} on {tiles} tiles")
+        bad.append(f"reaches {wide:.2f} from the centre at x,y,z {far[0]:.2f},{far[1]:.2f},{far[2]:.2f}, allowed {half:.2f} on {tiles} tiles")
     return bad
 
 
@@ -129,6 +130,9 @@ def main(argv):
         i = args.index("--preview")
         preview = Path(args[i + 1])
         del args[i:i + 2]
+    only_check = "--check" in args
+    if only_check:
+        args.remove("--check")
     out = Path(args[0])
     names = args[1:] or list(MODELS)
     out.mkdir(parents=True, exist_ok=True)
@@ -140,11 +144,16 @@ def main(argv):
             kit.reset()
             MODELS[name]()
             restyle(mirror, swaps)
+            if name in FIT:
+                fit(name)
             bad = check(name)
             if bad:
                 broken.append(f"{look}: " + "; ".join(bad))
-            # The ground's board stays lit, so it takes the buildings' shadows; its trees and stones are cel.
-            board = (f"{name}.board",) if name in ("ground", "field") else ()
+            if only_check:
+                continue
+            # The ground's board and a building's patch stay lit, so they take shadows; the rest is cel.
+            import bpy
+            board = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith((".board", ".patch")))
             kit.cel(upright=name in ANIMATED, skip=board)
             kit.ink(INK_UNIT if name in ANIMATED else INK_BUILDING, skip=board)
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
@@ -154,6 +163,28 @@ def main(argv):
             print("built", look)
     if broken:
         raise SystemExit("models break docs/ART.md:\n  " + "\n  ".join(broken))
+
+
+# Raider sites and rubble were drawn before the grass margin; they are narrowed to fit it in the
+# build. Village buildings are drawn to fit and fail the check instead.
+FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "stonetower", "mill", "fordtower",
+       "keep", "chapel", "castle", "rubble_1", "rubble_2", "rubble_3"}
+
+
+def fit(name):
+    """Narrows a model about its centre until nothing but its patch reaches past the margin."""
+    import bpy
+    from mathutils import Matrix
+    tiles = TILES[kind_of(name)[0]]
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.endswith(".patch")]
+    wide = max(max(abs((o.matrix_world @ v.co).x), abs((o.matrix_world @ v.co).y)) for o in meshes for v in o.data.vertices)
+    k = (tiles / 2 - MARGIN) / wide
+    if k >= 1:
+        return
+    for o in meshes:
+        o.data.transform(o.matrix_world)
+        o.matrix_world = Matrix.Identity(4)
+        o.data.transform(Matrix.Diagonal((k, k, 1, 1)))
 
 
 def restyle(mirror, swaps):
