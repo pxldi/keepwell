@@ -88,6 +88,8 @@ data class Level(
     val space: Int = 0,
     /** A tower's shot. */
     val damage: Int = 0,
+    /** A mortar's shot lands on every raider on foot within this many tiles of where it falls. */
+    val splash: Float = 0f,
     /** Active days needed before the hall can reach this level. */
     val activeDays: Int = 0,
     /** How long the builders take, in minutes of real time. Focus makes them faster. */
@@ -108,17 +110,19 @@ enum class Kind(
     val blurb: String,
 ) {
     Hall(
-        "Hearth", 3, listOf(1, 1, 1, 1), listOf(1, 2, 3, 4),
+        "Hearth", 3, listOf(1, 1, 1, 1, 1), listOf(1, 2, 3, 4, 5),
         listOf(
             Level(Stock(), 500),
             Level(Stock(food = 80, timber = 110, stone = 60, lore = 25, work = 25), 700, activeDays = 6, minutes = 240),
             Level(Stock(food = 130, timber = 130, stone = 110, lore = 60, work = 30), 900, activeDays = 18, minutes = 480),
             Level(Stock(food = 180, timber = 180, stone = 160, lore = 140, iron = 25, work = 45), 1100, activeDays = 45, minutes = 720),
+            // Blaze, the second content drop. The first Hearth level that needs a relic (docs/CONTENT.md).
+            Level(Stock(food = 260, timber = 260, stone = 260, lore = 200, iron = 40, relics = 1, work = 60), 1300, activeDays = 72, minutes = 960),
         ),
         "The heart of the village. Each level of the hearth opens more buildings and higher levels.",
     ),
     House(
-        "House", 2, listOf(1, 2, 3, 4), listOf(1, 2, 3, 4),
+        "House", 2, listOf(1, 2, 3, 4, 4), listOf(1, 2, 3, 4, 4),
         listOf(
             Level(Stock(timber = 40, work = 10), 120, minutes = 10),
             Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, minutes = 60),
@@ -128,7 +132,7 @@ enum class Kind(
         "Home to a builder: each house gives the village one more. Each level up makes every builder a little faster.",
     ),
     Camp(
-        "Army camp", 3, listOf(1, 2, 3, 4), listOf(1, 2, 3, 3),
+        "Army camp", 3, listOf(1, 2, 3, 4, 4), listOf(1, 2, 3, 3, 3),
         listOf(
             Level(Stock(timber = 60, work = 10), 160, space = 6, minutes = 10),
             Level(Stock(food = 50, timber = 90, stone = 40, work = 15), 220, space = 8, minutes = 60),
@@ -137,43 +141,47 @@ enum class Kind(
         "Holds the army. Troops you train wait here until you send them out.",
     ),
     Farm(
-        "Farm", 2, listOf(1, 2, 3, 3), listOf(1, 2, 3, 3),
+        "Farm", 2, listOf(1, 2, 3, 3, 3), listOf(1, 2, 3, 3, 4),
         listOf(
             Level(Stock(timber = 30, work = 10), 100, yields = Stock(food = 12), minutes = 5),
             Level(Stock(timber = 70, stone = 30, work = 15), 130, yields = Stock(food = 20), minutes = 45),
             Level(Stock(timber = 120, stone = 80, lore = 20, work = 25), 160, yields = Stock(food = 30), minutes = 150),
+            Level(Stock(timber = 180, stone = 160, lore = 40, iron = 20, work = 35), 190, yields = Stock(food = 42), minutes = 480),
         ),
         "Yields food on every day you show up.",
     ),
     Lumber(
-        "Lumber camp", 2, listOf(1, 2, 3, 3), listOf(1, 2, 3, 3),
+        "Lumber camp", 2, listOf(1, 2, 3, 3, 3), listOf(1, 2, 3, 3, 4),
         listOf(
             Level(Stock(food = 20, timber = 20, work = 10), 100, yields = Stock(timber = 18), minutes = 5),
             Level(Stock(food = 40, timber = 60, stone = 20, work = 15), 130, yields = Stock(timber = 30), minutes = 45),
             Level(Stock(food = 80, timber = 100, stone = 60, lore = 20, work = 25), 160, yields = Stock(timber = 45), minutes = 150),
+            Level(Stock(food = 120, timber = 140, stone = 120, lore = 40, iron = 20, work = 35), 190, yields = Stock(timber = 62), minutes = 480),
         ),
         "Yields timber on every day you show up.",
     ),
     Quarry(
-        "Quarry", 2, listOf(1, 1, 2, 2), listOf(1, 2, 3, 3),
+        "Quarry", 2, listOf(1, 1, 2, 2, 2), listOf(1, 2, 3, 3, 4),
         listOf(
             Level(Stock(timber = 50, work = 10), 120, yields = Stock(stone = 12), minutes = 10),
             Level(Stock(timber = 90, food = 40, work = 15), 150, yields = Stock(stone = 20), minutes = 60),
             Level(Stock(timber = 150, food = 80, lore = 20, iron = 5, work = 25), 180, yields = Stock(stone = 32), minutes = 180),
+            Level(Stock(timber = 220, food = 120, lore = 40, iron = 25, work = 35), 210, yields = Stock(stone = 45), minutes = 480),
         ),
         "Yields stone on every day you show up.",
     ),
     Library(
-        "Library", 2, listOf(1, 1, 1, 1), listOf(1, 2, 3, 3),
+        "Library", 2, listOf(1, 1, 1, 1, 1), listOf(1, 2, 3, 3, 4),
         listOf(
             Level(Stock(timber = 60, stone = 20, work = 15), 110, yields = Stock(lore = 5), minutes = 15),
             Level(Stock(timber = 100, stone = 60, work = 20), 140, yields = Stock(lore = 8), minutes = 60),
             Level(Stock(timber = 160, stone = 120, iron = 5, work = 30), 170, yields = Stock(lore = 12), minutes = 180),
+            Level(Stock(timber = 240, stone = 200, iron = 30, work = 40), 200, yields = Stock(lore = 18), minutes = 480),
         ),
         "Yields lore on every day you show up. Lore pays for the hearth and the forge.",
     ),
     Barracks(
-        "Workshop", 2, listOf(1, 1, 1, 1), listOf(1, 2, 2, 2),
+        "Workshop", 2, listOf(1, 1, 1, 1, 1), listOf(1, 2, 2, 2, 2),
         listOf(
             Level(Stock(timber = 60, work = 10), 150, minutes = 10),
             Level(Stock(timber = 120, stone = 80, iron = 10, work = 20), 200, minutes = 90),
@@ -181,7 +189,7 @@ enum class Kind(
         "Wakes clay brutes and wicker archers. Level 2 wakes moss colossi.",
     ),
     Tower(
-        "Tower", 1, listOf(1, 2, 4, 5), listOf(1, 2, 3, 4),
+        "Tower", 1, listOf(1, 2, 4, 5, 6), listOf(1, 2, 3, 4, 4),
         listOf(
             Level(Stock(timber = 50, stone = 30, work = 10), 150, damage = 10, minutes = 15),
             Level(Stock(timber = 40, stone = 90, iron = 5, work = 15), 200, damage = 14, minutes = 60),
@@ -190,8 +198,13 @@ enum class Kind(
         ),
         "Shoots raiders when you defend.",
     ),
+    Mortar(
+        "Ember mortar", 2, listOf(0, 0, 0, 0, 1), listOf(0, 0, 0, 0, 1),
+        listOf(Level(Stock(stone = 300, lore = 60, iron = 30, work = 40), 400, damage = 26, splash = 1.2f, minutes = 720)),
+        "Lobs embers far over the walls. Each one burns every raider on foot where it lands, but it cannot hit close by.",
+    ),
     Forge(
-        "Forge", 2, listOf(0, 1, 1, 1), listOf(0, 1, 2, 2),
+        "Forge", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 2, 2),
         listOf(
             Level(Stock(timber = 100, stone = 100, iron = 10, work = 20), 180, minutes = 90),
             Level(Stock(stone = 200, iron = 30, work = 30), 220, minutes = 180),
@@ -199,7 +212,7 @@ enum class Kind(
         "Turns iron into better troops.",
     ),
     Watermill(
-        "Watermill", 2, listOf(0, 1, 1, 1), listOf(0, 1, 1, 1),
+        "Watermill", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 1, 1, 1),
         listOf(Level(Stock(timber = 120, stone = 60, relics = 1, work = 20), 160, minutes = 120)),
         "Farms yield half again as much food. Needs a relic.",
     ),
@@ -207,17 +220,17 @@ enum class Kind(
     // Goal buildings come with a habit's goal, not from the build list ([Goals]). Their cost is in
     // embers and is only paid when a timed habit serves the goal; otherwise they level by days kept.
     BellTower(
-        "Bell tower", 2, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        "Bell tower", 2, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
         listOf(Level(Stock(), 160), Level(Stock(embers = 12), 200), Level(Stock(embers = 30), 240)),
         "Rings when you keep a sleep and waking habit. Builders work faster for an hour after it rings.",
     ),
     TrainingYard(
-        "Training yard", 2, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        "Training yard", 2, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
         listOf(Level(Stock(), 150), Level(Stock(embers = 12), 190), Level(Stock(embers = 30), 230)),
         "Where exercise shows. Your troops have more health.",
     ),
     Scriptorium(
-        "Scriptorium", 2, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        "Scriptorium", 2, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
         listOf(
             Level(Stock(), 140, yields = Stock(lore = 4)),
             Level(Stock(embers = 12), 170, yields = Stock(lore = 7)),
@@ -226,7 +239,7 @@ enum class Kind(
         "Where study and reading show. Copies lore on every day you show up.",
     ),
     StandingStone(
-        "Standing stone", 1, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        "Standing stone", 1, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
         listOf(Level(Stock(), 200), Level(Stock(embers = 12), 260), Level(Stock(embers = 30), 320)),
         "Stands for any other goal. Everything the village yields grows a little.",
     ),
@@ -271,10 +284,10 @@ object Walls {
     )
 
     /** How many tiles of wall each Hearth level allows. */
-    val COUNTS = listOf(16, 36, 60, 80)
+    val COUNTS = listOf(16, 36, 60, 80, 100)
 
     /** The best wall level each Hearth level allows. */
-    val MAX_LEVEL = listOf(1, 2, 3, 4)
+    val MAX_LEVEL = listOf(1, 2, 3, 4, 4)
 
     fun max(s: GameState) = COUNTS[(Village.hearth(s) - 1).coerceIn(0, COUNTS.lastIndex)]
 
@@ -359,6 +372,7 @@ enum class Troop(val label: String, val plural: String, val unit: UnitKind, val 
     Archer("wicker archer", "wicker archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, 1),
     Rider("moss colossus", "moss colossi", UnitKind.Rider, Stock(food = 25, iron = 2), 2, 2),
     Wisp("lantern wisp", "lantern wisps", UnitKind.Wisp, Stock(food = 20, lore = 8), 2, 2, hearth = 4),
+    Ram("stone ram", "stone rams", UnitKind.Ram, Stock(food = 30, stone = 20, iron = 2), 3, 2, hearth = 5),
 }
 
 /**
@@ -391,6 +405,8 @@ enum class UnitKind(
     val heals: Int = 0,
     /** Every [Battle.BROOD_EVERY] seconds it calls up this many [Spiderling]s round it. */
     val brood: Int = 0,
+    /** Goes for the nearest wall first and hits walls [Battle.RAM_WALL] times as hard. */
+    val rams: Boolean = false,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
@@ -407,6 +423,7 @@ enum class UnitKind(
     Wisp("Lantern wisp", "lantern wisps", 110, 0, 1.6f, 1.0f, 1.4f, flies = true, heals = 10),
     Spiderling("Bog spiderling", "bog spiderlings", 40, 5, 0.4f, 0.8f, 2.0f, girth = 0.18f),
     MireMother("the Mire Mother", "Mire Mothers", 1100, 22, 2.4f, 1.5f, 0.7f, ranged = true, web = 3f, girth = 0.6f, boss = true, brood = 2),
+    Ram("Stone ram", "stone rams", 480, 16, 0.6f, 1.5f, 1.1f, girth = 0.35f, rams = true),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */
@@ -419,7 +436,7 @@ object Village {
     const val SIZE = 32
 
     /** How many tiles across the fog leaves open at each Hearth level. Later levels add to the list, up to [SIZE]. */
-    val OPEN = listOf(20, 22, 24, 24)
+    val OPEN = listOf(20, 22, 24, 24, 24)
 
     fun open(level: Int) = OPEN[(level - 1).coerceIn(0, OPEN.lastIndex)]
 
@@ -585,6 +602,7 @@ object Village {
             total += Stock(food = food / 2)
         }
         for (id in s.taken) Campaign.target(id)?.let { total += it.tribute }
+        total += Outposts.tribute(s)
         return total + total.share(Goals.boost(s))
     }
 }

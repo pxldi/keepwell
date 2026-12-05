@@ -99,7 +99,7 @@ fun BattleSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onMap: () -> 
             Note("${Nudges.scoutLine(s)} Or let them leave at midnight.", Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         }
         // The scout report, so the owner can place towers and pick troops for who is coming.
-        Note(Campaign.scoutLine(Campaign.waves(Village.hearth(s))), Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
+        Note(Campaign.scoutLine(Campaign.waves(Village.hearth(s))) + if (s.watch.wisp) " A wisp from the night watch joins you." else "", Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         Note(
             "Whatever breaks in a defence is repaired at once, win or lose. Troops sent into an attack are spent.",
             Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,

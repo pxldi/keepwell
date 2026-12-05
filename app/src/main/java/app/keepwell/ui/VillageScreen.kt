@@ -180,6 +180,14 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     modifier = Modifier.semantics { role = Role.Button; contentDescription = "Fight the raiders at the fog edge" },
                 )
             }
+            vm.outpostRaid?.let { t ->
+                Spacer(Modifier.height(10.dp))
+                EventTray(
+                    KwIcon.Battle, "Outpost", t.name.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it },
+                    expanded = true, onToggle = vm::defendOutpost,
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Drive the raiders from the outpost at ${t.name}" },
+                )
+            }
             vm.suggestion?.let { g ->
                 val h = s.habits.firstOrNull { it.id == g.habitId } ?: return@let
                 Spacer(Modifier.height(10.dp))

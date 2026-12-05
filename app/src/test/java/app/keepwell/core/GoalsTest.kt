@@ -99,6 +99,17 @@ class GoalsTest {
         assertNull(Goals.blockedHearth(s.copy(buildings = s.buildings.map { if (it.kind == Kind.Hall) hall else it }), 3))
     }
 
+    @Test fun theHearthAsksNoMoreThanAGoalBuildingsCap() {
+        val active = (0L..60L).map { today.minusDays(it) }.toSet()
+        val base = keep(with(read), "read", Goals.DAYS[2]).copy(activeDays = active)
+        assertEquals("the scriptorium stops at its cap", Goals.BASE_CAP, Goals.level(base, Goal.Study))
+        val hall = base.buildings.first { it.kind == Kind.Hall }.copy(level = 3)
+        val s = base.copy(buildings = base.buildings.map { if (it.kind == Kind.Hall) hall else it })
+        assertNull("declining the harder habit does not block Flame", Goals.blockedHearth(s, 4))
+        val raised = s.copy(goals = s.goals + (Goal.Study to s.goals.getValue(Goal.Study).copy(raised = 1)))
+        assertEquals("Needs the scriptorium at level 3", Goals.blockedHearth(raised, 4))
+    }
+
     @Test fun theScriptoriumCopiesLore() {
         val s = with(read)
         assertEquals(Village.dailyYield(Start.village()).lore + 4, Village.dailyYield(s).lore)

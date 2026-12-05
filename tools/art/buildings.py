@@ -78,7 +78,7 @@ def house(level):
 
 
 # The Hearth's ring by level: radius of the ring's centre line, stones round it, courses of stone.
-RING = {1: (0.5, 9, 1), 2: (0.68, 12, 2), 3: (0.86, 12, 2), 4: (1.0, 12, 3)}
+RING = {1: (0.5, 9, 1), 2: (0.68, 12, 2), 3: (0.86, 12, 2), 4: (1.0, 12, 3), 5: (1.0, 12, 4)}
 
 
 def flame_mark(m, y):
@@ -94,16 +94,24 @@ def hall(level):
     """The Hearth: a fire on a ring of hearth stones, as on the app icon. The ring grows wider and
     taller with the level, rough stones at Spark, a double course at Kindling, dressed stone with a
     gold band at Ember, and at Flame a wider ring three courses high with eight gold-capped posts,
-    which build.py turns to granite. The flame is not part of the model: the game draws it and it
-    grows and turns from amber to gold to white, then pale blue, with the level (docs/ART.md,
-    docs/CONTENT.md)."""
+    which build.py turns to granite. Blaze (5) packs four thinner courses into the same height, raises
+    the fire on a marble dais, sets violet braziers on taller posts, adds a marble gateway on the
+    face the camera sees and hangs a second banner. The flame is not part of the model: the game draws it
+    and it grows and turns from amber to gold to white, pale blue, then violet, with the level
+    (docs/ART.md, docs/CONTENT.md)."""
     rnd = random.Random(30 + level)
     m = Model(f"hall_{level}")
     pad(m, 3)
     r, n, courses = RING[level]
     # The fire bed: dark ash with embers, and logs laid across it.
-    bed = PAD + (0.08 if level >= 3 else 0.0)
-    m.cyl("soil", (0, PAD, 0), r - 0.06, bed - PAD + 0.05, n=16, bevel=0.02)
+    bed = PAD + (0.22 if level >= 5 else 0.08 if level >= 3 else 0.0)
+    if level >= 5:
+        # A marble dais in two steps lifts the fire bed, so Blaze reads as grander without the flame.
+        m.cyl("marble_dark", (0, PAD, 0), r - 0.1, 0.12, n=24, bevel=0.02)
+        m.cyl("marble", (0, PAD + 0.12, 0), 0.58, 0.1, n=20, bevel=0.02)
+        m.cyl("soil", (0, bed, 0), 0.46, 0.03, n=16, bevel=0.01)
+    else:
+        m.cyl("soil", (0, PAD, 0), r - 0.06, bed - PAD + 0.05, n=16, bevel=0.02)
     m.cyl("ember", (0, bed + 0.03, 0), 0.26, 0.04, n=12, bevel=0.0)
     logs = 2 if level == 1 else 3
     for i in range(logs):
@@ -128,13 +136,15 @@ def hall(level):
         # Dressed stone: a plinth step, cut blocks in courses, a gold band and gold caps on four posts.
         m.cyl("stone_dark", (0, PAD, 0), r + 0.26, 0.08, n=16, bevel=0.03)
         y = PAD + 0.08
+        # Blaze's four courses are thinner so the ring stays under HEARTH_TOP.
+        ch = 0.12 if level >= 5 else 0.15
         for c in range(courses):
             k = 12
             for i in range(k):
                 a = (i + 0.5 * (c % 2)) / k * 2 * math.pi
-                m.box("stone" if (i + c) % 4 else "stone_dark", (math.cos(a) * r, y + 0.075, math.sin(a) * r),
-                      (0.17, 0.14, 2 * math.pi * r / k * 0.95), rot=(0, -math.degrees(a), 0), bevel=0.035, seg=1)
-            y += 0.15
+                m.box("stone" if (i + c) % 4 else "stone_dark", (math.cos(a) * r, y + ch / 2, math.sin(a) * r),
+                      (0.17, ch - 0.01, 2 * math.pi * r / k * 0.95), rot=(0, -math.degrees(a), 0), bevel=0.03, seg=1)
+            y += ch
         # The gold band: a coping of gold blocks round the rim.
         k = 16
         for i in range(k):
@@ -146,8 +156,30 @@ def hall(level):
         for i in range(posts):
             a = (i + 0.5) / posts * 2 * math.pi
             x, z = math.cos(a) * (r + 0.27), math.sin(a) * (r + 0.27)
-            m.box("stone", (x, PAD + 0.2, z), (0.16, 0.4, 0.16), bevel=0.03)
-            m.ball("gold", (x, PAD + 0.46, z), 0.08, detail=1)
+            if level >= 5:
+                # Blaze lights taller posts: a gold bowl on each with a small violet fire.
+                m.box("stone", (x, PAD + 0.25, z), (0.16, 0.5, 0.16), bevel=0.03)
+                m.cyl("gold_dark", (x, PAD + 0.5, z), 0.07, 0.08, n=10, r_top=0.11, bevel=0.015)
+                m.ball("blaze", (x, PAD + 0.6, z), 0.075, squash=(1, 0.8, 1), detail=1)
+                m.cone("blaze_white", (x, PAD + 0.6, z), 0.04, 0.11, n=8)
+            else:
+                m.box("stone", (x, PAD + 0.2, z), (0.16, 0.4, 0.16), bevel=0.03)
+                m.ball("gold", (x, PAD + 0.46, z), 0.08, detail=1)
+        if level >= 5:
+            # A marble gateway on the corner the camera faces, between two posts.
+            a = math.pi / 4
+            cx, cz, tx, tz = math.cos(a) * (r + 0.12), math.sin(a) * (r + 0.12), -math.sin(a), math.cos(a)
+            for side in (-1, 1):
+                px, pz = cx + tx * 0.27 * side, cz + tz * 0.27 * side
+                m.box("marble_dark", (px, PAD + 0.03, pz), (0.2, 0.06, 0.2), rot=(0, -math.degrees(a), 0), bevel=0.02, seg=1)
+                m.box("marble", (px, PAD + 0.33, pz), (0.13, 0.6, 0.13), rot=(0, -math.degrees(a), 0), bevel=0.03, seg=1)
+            m.box("marble", (cx, PAD + 0.67, cz), (0.17, 0.08, 0.72), rot=(0, -math.degrees(a), 0), bevel=0.025, seg=1)
+            m.box("gold", (cx, PAD + 0.68, cz), (0.19, 0.1, 0.12), rot=(0, -math.degrees(a), 0), bevel=0.02, seg=1)
+        # Inside the stone band one banner more per level: Blaze hangs two on the faces the camera sees.
+        for i in range(level - 3):
+            a = math.pi / 2 * (1 - i)
+            facing = "z" if i == 0 else "x"
+            banner(m, math.cos(a) * (r + 0.1), top - 0.02, math.sin(a) * (r + 0.1), facing=facing, h=0.32, w=0.2)
     if level == 2:
         # A short pile of firewood beside the ring.
         log_pile(m, r + 0.45, r * 0.2 + 0.35, length=0.34, along="z", rows=(2, 1), r=0.05)
@@ -157,10 +189,12 @@ def hall(level):
 
 
 def farm(level):
-    """A wheat field and a granary that grows with the farm; level 3 fences the field all round."""
+    """A wheat field and a granary that grows with the farm; level 3 fences the field all round.
+    Level 4 opens the stone band: a slate roof and one banner (the build turns timber to stone)."""
     m = Model(f"farm_{level}")
     pad(m, 2, mat="dirt", edge="dirt_dark")
     rnd = random.Random(31)
+    band, level = level, min(level, 3)
     t = tier(level)
     eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t] - 0.04
     with m.at(0, PAD, 0):
@@ -192,7 +226,11 @@ def farm(level):
                 for sz in (-1, 1):
                     m.box("stone_dark", (sx * 0.3, PAD + 0.06, sz * 0.26), (0.14, 0.12, 0.14), bevel=0.03)
         plank_walls(m, 0.78, 0.68, PAD + footing, eave - PAD - footing)
-        thatch_roof(m, (0, eave, 0), 0.78, 0.68, rh, overhang=0.12)
+        if band >= 4:
+            tile_roof(m, (0, eave, 0), 0.78, 0.68, rh, kind="slate", overhang=0.12)
+            banner(m, 0.4, eave - 0.1, 0.05, facing="x", h=0.3, w=0.16)
+        else:
+            thatch_roof(m, (0, eave, 0), 0.78, 0.68, rh, overhang=0.12)
         door(m, 0.0, PAD + footing + 0.02, 0.36, w=0.26, h=min(0.36, eave - PAD - footing - 0.1), step=False)
         if level == 3:
             finial(m, 0, eave + rh + 0.04, 0)
@@ -201,9 +239,11 @@ def farm(level):
 
 
 def lumber(level):
-    """An open shed over a log stack that grows, a chopping block, and a sawhorse from level 2."""
+    """An open shed over a log stack that grows, a chopping block, and a sawhorse from level 2.
+    Level 4 opens the stone band: stone posts under a slate roof. The logs stay wood."""
     m = Model(f"lumber_{level}")
     pad(m, 2, mat="dirt", edge="dirt_dark")
+    band, level = level, min(level, 3)
     t = tier(level)
     eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t]
     rows = {1: (4, 3, 2), 2: (5, 4, 3, 2), 3: (5, 4, 3, 2, 1)}[level]
@@ -217,7 +257,7 @@ def lumber(level):
         m.box("darkwood", (0, eave - PAD - 0.05, 0.0), (1.34, 0.1, 0.1), bevel=0.025)
         log_pile(m, 0.0, -0.33, length=1.1, along="x", rows=rows, r=0.075)
         m.cyl("trunk", (0.45, 0, 0.45), 0.16, 0.22, n=12, bevel=0.035)
-        m.cyl("wood", (0.45, 0.22, 0.45), 0.13, 0.02, n=12, bevel=0.0)
+        m.cyl("cutwood", (0.45, 0.22, 0.45), 0.13, 0.02, n=12, bevel=0.0)
         m.box("darkwood", (0.42, 0.36, 0.47), (0.06, 0.34, 0.06), rot=(22, 30, 0), bevel=0.015)
         m.box("steel", (0.45, 0.25, 0.43), (0.16, 0.1, 0.05), rot=(22, 30, 0), bevel=0.015)
         if level >= 2:
@@ -230,18 +270,21 @@ def lumber(level):
                 m.cyl("trunk", (-0.32, 0.41, 0), 0.075, 0.64, n=10, rot=(0, 0, 90), bevel=0.02)
         if level == 3:
             m.cyl("trunk", (0.72, 0, -0.02), 0.13, 0.14, n=10, bevel=0.035)
-            m.cyl("wood", (0.72, 0.14, -0.02), 0.1, 0.02, n=10, bevel=0.0)
+            m.cyl("cutwood", (0.72, 0.14, -0.02), 0.1, 0.02, n=10, bevel=0.0)
             banner(m, 0.68, eave - PAD - 0.1, 0.0, facing="x", h=0.3, w=0.16)
-    m.prism("wood", (0, eave, -0.33), 1.44, 0.84, rh, overhang=0.1, thick=0.1, bevel=0.035)
-    m.cyl("darkwood", (-0.72, eave + rh, -0.33), 0.07, 1.44, n=10, rot=(0, 0, 90), bevel=0.02)
+    roof, ridge = ("slate", "slate_dark") if band >= 4 else ("wood", "darkwood")
+    m.prism(roof, (0, eave, -0.33), 1.44, 0.84, rh, overhang=0.1, thick=0.1, bevel=0.035)
+    m.cyl(ridge, (-0.72, eave + rh, -0.33), 0.07, 1.44, n=10, rot=(0, 0, 90), bevel=0.02)
     m.join()
     return m
 
 
 def quarry(level):
-    """A rock face at the back with cut steps and stacked blocks; a crane from level 2, a cart at 3."""
+    """A rock face at the back with cut steps and stacked blocks; a crane from level 2, a cart at 3.
+    Level 4 opens the stone band: dressed blocks and one banner on the crane."""
     m = Model(f"quarry_{level}")
     pad(m, 2, mat="dirt", edge="dirt_dark")
+    band, level = level, min(level, 3)
     s, v = {1: (0.76, 0.88), 2: (0.84, 1.07), 3: (0.9, 1.22)}[level]  # rock width and height by level
     with m.at(0, PAD, 0):
         # The rock face is the quarry's height: it grows with the level like a roof does.
@@ -257,7 +300,7 @@ def quarry(level):
         if level == 3:
             blocks += [(0.54, 0.27, 0.62), (0.54, 0.45, 0.49)]
         for i, (x, y, z) in enumerate(blocks):
-            m.box("stone" if i % 2 else "cobble", (x, y, z), (0.21, 0.17, 0.23), bevel=0.03)
+            m.box(("marble" if band >= 4 else "stone") if i % 2 else "cobble", (x, y, z), (0.21, 0.17, 0.23), bevel=0.03)
         if level >= 2:
             ch = {2: 0.95, 3: 1.2}[level]
             with m.at(0.52, 0, -0.32):
@@ -267,6 +310,8 @@ def quarry(level):
                 m.cyl("cloth", (0, ch - 0.54, 0.54), 0.03, 0.46, n=6, bevel=0.0)
                 m.box("stone", (0, ch - 0.62, 0.54), (0.18, 0.15, 0.18), bevel=0.03)
                 m.cyl("wood", (-0.1, 0.36, 0), 0.09, 0.2, n=10, rot=(0, 0, 90), bevel=0.025)
+                if band >= 4:
+                    banner(m, 0.0, ch - 0.12, 0.05, h=0.3, w=0.16)
         if level == 3:
             with m.at(-0.3, 0, 0.56):
                 m.box("wood", (0, 0.24, 0), (0.44, 0.16, 0.32), bevel=0.03)
@@ -279,9 +324,11 @@ def quarry(level):
 
 
 def library(level):
-    """A stone hall of learning under a violet roof; a reading tower from level 2, gold trim at 3."""
+    """A stone hall of learning under a violet roof; a reading tower from level 2, gold trim at 3.
+    Level 4 opens the stone band: the build turns its stone to granite, and the tower flies a banner."""
     m = Model(f"library_{level}")
     pad(m, 2)
+    band, level = level, min(level, 3)
     t = tier(level)
     eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t] - 0.02
     w, d = 1.35, 1.1
@@ -304,6 +351,8 @@ def library(level):
         m.box(c, (-0.45, PAD + 0.04 + i * 0.075, d / 2 + 0.17), (0.2, 0.07, 0.15), rot=(0, i * 17, 0), bevel=0.018)
     if level == 3:
         banner(m, w / 2 + 0.03, 0.78, 0.42, facing="x", cloth="book", h=0.34, w=0.18)
+    if band >= 4:
+        banner(m, -0.46, PAD + 0.62, -0.08, cloth="moss", h=0.28, w=0.16)
         m.box("gold_dark", (0, eave - 0.04, d / 2 + 0.02), (w + 0.04, 0.07, 0.06), bevel=0.02)
     m.join()
     return m
@@ -636,5 +685,67 @@ def camp(level):
         crate(m, 0.7, 1.12, y=PAD, rot=15)
     elif level == 2:
         barrel(m, 1.08, 1.05, y=PAD)
+    m.join()
+    return m
+
+
+def mortar():
+    """The ember mortar, two tiles, built in the stone band it opens in: a round granite drum, a fat
+    iron mortar tilted at the sky with embers glowing in its mouth, a stack of ember shot beside it
+    and one moss banner. It has one level, so it stands at the full cap like a raider site."""
+    m = Model("mortar")
+    pad(m, 2)
+    with m.at(0, PAD, 0):
+        m.cyl("stone_dark", (0, 0, 0), 0.66, 0.14, n=16, bevel=0.04)
+        m.cyl("stone", (0, 0.14, 0), 0.6, 0.36, n=16, r_top=0.56, bevel=0.05)
+        m.cyl("stone_dark", (0, 0.5, 0), 0.6, 0.08, n=16, bevel=0.025)
+        # Four big quoins round the drum, not a field of stones.
+        for i in range(4):
+            a = i / 4 * 2 * math.pi + math.pi / 4
+            m.box("stone_dark", (math.cos(a) * 0.55, 0.3, math.sin(a) * 0.55), (0.16, 0.24, 0.16), rot=(0, -math.degrees(a), 0), bevel=0.03)
+        # The cradle and the barrel, tipped 40 degrees towards the +x, +z corner the camera sees.
+        tilt = (40, 45, 0)
+        ax = (math.sin(math.radians(40)) * math.sqrt(0.5), math.cos(math.radians(40)), math.sin(math.radians(40)) * math.sqrt(0.5))
+        with m.at(0, 0.58, 0):
+            for sx in (-1, 1):
+                m.box("iron", (sx * 0.2, 0.12, -sx * 0.2), (0.08, 0.3, 0.3), rot=(0, 45, 0), bevel=0.02)
+            m.cyl("iron", (-0.08, 0.0, -0.08), 0.24, 0.6, n=14, rot=tilt, r_top=0.29, bevel=0.04)
+            m.cyl("gold_dark", tuple(-0.08 + 0.25 * a if i != 1 else 0.25 * a for i, a in enumerate(ax)), 0.27, 0.07, n=14, rot=tilt, bevel=0.015)
+            mouth = tuple((-0.08 if i != 1 else 0.0) + 0.6 * a for i, a in enumerate(ax))
+            m.cyl("smoke_dark", mouth, 0.3, 0.06, n=14, rot=tilt, bevel=0.02)
+            m.ball("ember", mouth, 0.2, squash=(1, 0.45, 1), rot=tilt, detail=2)
+            m.ball("fire", tuple(c + 0.06 * a for c, a in zip(mouth, ax)), 0.1, squash=(1, 0.8, 1), detail=1)
+        # Ember shot stacked by the drum, ready to load.
+        for (x, y, z) in [(-0.5, 0.06, 0.5), (-0.36, 0.06, 0.56), (-0.44, 0.17, 0.52)]:
+            m.ball("clay_dark", (x, y + 0.0, z), 0.075, detail=1)
+            m.ball("ember", (x + 0.02, y + 0.03, z + 0.05), 0.03, detail=1)
+        banner(m, -0.36, 0.95, -0.5, h=0.34, w=0.18)
+        m.cyl("darkwood", (-0.36, 0.0, -0.53), 0.035, 1.1, n=8, bevel=0.0)
+    m.join()
+    return m
+
+
+def outpost():
+    """A built-up campaign place: a granite watch house under a slate roof, a round lookout at its
+    corner with the tower's slate-blue cap, the village's moss banners and an amber lantern. Three
+    tiles, like the places it stands on, in the stone band of Blaze."""
+    m = Model("outpost")
+    pad(m, 3)
+    w, d, eave = 1.7, 1.3, 0.82
+    stone_walls(m, w, d, PAD, eave - PAD, seed=61, mats=("granite", "granite_dark"), course=0.17, size=0.3)
+    m.prism("granite", (0, eave, 0), w - 0.02, d, 0.58, bevel=0.0)
+    tile_roof(m, (0, eave, 0), w, d, 0.62, kind="slate", overhang=0.15)
+    door(m, -0.3, PAD, d / 2 + 0.03, w=0.32, h=0.44)
+    window(m, 0.38, 0.5, d / 2 + 0.01, h=0.22)
+    window(m, w / 2 + 0.01, 0.5, 0.0, facing="x", h=0.22)
+    for x in (-0.66, 0.05):
+        banner(m, x, 0.72, d / 2 + 0.04, h=0.36, w=0.2)
+    round_tower(m, w / 2 - 0.14, d / 2 - 0.1, 0.3, 1.1, base=PAD, wall="granite", band="granite_dark", cap="slate", cap_h=0.42)
+    with m.at(-0.55, PAD, d / 2 + 0.42):
+        m.cyl("granite_dark", (0, 0, 0), 0.09, 0.3, n=8, bevel=0.02)
+        m.ball("amber", (0, 0.4, 0), 0.08, detail=1)
+        m.cyl("iron", (0, 0.32, 0), 0.1, 0.04, n=8, bevel=0.0)
+    crate(m, 0.62, d / 2 + 0.3)
+    barrel(m, 0.85, d / 2 + 0.05)
     m.join()
     return m

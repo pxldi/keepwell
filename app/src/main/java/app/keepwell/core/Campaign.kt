@@ -349,6 +349,12 @@ object Campaign {
             Wave(16f, n(5, UnitKind.Guard) + n(4, UnitKind.Bowman) + n(3, UnitKind.Bats), level = 3),
             Wave(32f, n(2, UnitKind.Knight) + n(4, UnitKind.Guard) + n(3, UnitKind.Spider) + n(3, UnitKind.Bowman), level = 3),
         ),
+        // Blaze: bigger packs on foot, which the ember mortar is for.
+        listOf(
+            Wave(1f, n(8, UnitKind.Wolf) + n(4, UnitKind.Spider) + n(3, UnitKind.Bats), level = 3),
+            Wave(16f, n(6, UnitKind.Guard) + n(5, UnitKind.Bowman) + n(3, UnitKind.Bats), level = 3),
+            Wave(32f, n(3, UnitKind.Knight) + n(5, UnitKind.Guard) + n(4, UnitKind.Spider) + n(4, UnitKind.Bowman), level = 3),
+        ),
     )
 
     /** How many of each raider [waves] bring, biggest group first, so a player can plan the defence. */
@@ -372,17 +378,24 @@ object Campaign {
     /** Campaign targets are laid out on a square field of this many tiles. */
     const val FIELD = 16
 
+    /** The ember mortar reaches further than a tower, fires slowly and cannot hit anyone this close. */
+    const val MORTAR_RANGE = 7.5f
+    const val MORTAR_COOLDOWN = 4f
+    const val MORTAR_BLIND = 2f
+
     /** A defence of [s]: its buildings and ready troops against the waves of its Hearth level, out of the fog. */
     fun defence(s: GameState, seed: Long): Battle {
         val level = Village.hearth(s)
-        return Battle(villageSites(s), villagePosts(s), waves = waves(level), seed = seed, field = Village.SIZE, ring = Village.openStart(level), toughness = Goals.toughness(s))
+        return Battle(villageSites(s), villagePosts(s) + NightWatch.posts(s), waves = waves(level), seed = seed, field = Village.SIZE, ring = Village.openStart(level), toughness = Goals.toughness(s))
     }
 
     /** Your buildings as battle sites. The hall is the one that must stand. */
     fun villageSites(s: GameState): List<Site> = s.buildings.map { b ->
         Site(
             model = Models.building(b), x = b.cx, z = b.cz, size = b.kind.size, hp = b.spec.hp,
-            main = b.kind == Kind.Hall, damage = b.spec.damage, range = 5.5f, label = b.kind.label,
+            main = b.kind == Kind.Hall, damage = b.spec.damage, label = b.kind.label,
+            range = if (b.spec.splash > 0f) MORTAR_RANGE else 5.5f, cooldown = if (b.spec.splash > 0f) MORTAR_COOLDOWN else 1.3f,
+            splash = b.spec.splash, blind = if (b.spec.splash > 0f) MORTAR_BLIND else 0f,
         )
     } + s.walls.map { w -> Site(Models.wall(w.level), w.x + 0.5f, w.z + 0.5f, 1, Walls.LEVELS[w.level - 1].hp, label = "Wall", wall = true) }
 
@@ -461,6 +474,7 @@ object Models {
         UnitKind.Wisp -> "lantern_wisp"
         UnitKind.Spiderling -> "bog_spiderling"
         UnitKind.MireMother -> "mire_mother"
+        UnitKind.Ram -> "stone_ram"
     }
 
     /** How tall a unit's model stands, in tiles; its health bar floats above. */
@@ -479,5 +493,6 @@ object Models {
         UnitKind.Wisp -> 0.95f
         UnitKind.Spiderling -> 0.2f
         UnitKind.MireMother -> 0.75f
+        UnitKind.Ram -> 0.6f
     }
 }

@@ -105,6 +105,10 @@ data class GameState(
     val troopLevels: Map<Troop, Int> = emptyMap(),
     /** Campaign targets that are yours. */
     val taken: Set<String> = emptySet(),
+    /** Places of [taken] built up into outposts, which pay their tribute twice. */
+    val outposts: Set<String> = emptySet(),
+    /** The last time raiders came for an outpost, and whether they were driven off. */
+    val retake: Retake = Retake(),
     /** Best stars per target. */
     val stars: Map<String, Int> = emptyMap(),
     /** What the trader sold on the last day anyone traded. */
@@ -115,6 +119,8 @@ data class GameState(
     val bellAt: Long? = null,
     /** Raiders gathered at the fog edge because nothing was done by noon. */
     val nudge: Nudge = Nudge(),
+    /** The night watch of the last kept bedtime habit, and its free wisp for the next defence. */
+    val watch: Watch = Watch(),
     /** The last day a defence was held; it pays once a day. */
     val defendedOn: LocalDate? = null,
     val banners: Int = 0,
@@ -218,7 +224,7 @@ object Actions {
         val reward = Stock.of(habit.yields, Rules.habitReward(habit, day))
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val kept = markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
-        return Goals.kept(kept, habit, day, now)
+        return NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day)
     }
 
     /** Pressing "just 2 minutes" pays before any work is done: starting is the hard part. */
@@ -389,7 +395,8 @@ object Actions {
     }
 
     /** A held defence pays once a day. Nothing breaks and no troop is spent, win or lose. */
-    fun settleDefence(s: GameState, day: LocalDate, held: Boolean): GameState {
+    fun settleDefence(before: GameState, day: LocalDate, held: Boolean): GameState {
+        val s = NightWatch.spend(before)
         if (!held || s.defendedOn == day) return s
         return s.copy(store = s.store + Campaign.defenceReward(Village.hearth(s)), defendedOn = day, banners = s.banners + 1)
     }

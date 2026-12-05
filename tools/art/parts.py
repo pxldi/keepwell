@@ -217,10 +217,10 @@ def log_pile(m, x, z, length=0.45, along="x", rows=(3, 2, 1), r=0.065):
             o = (i - (k - 1) / 2) * r * 2.05
             if along == "x":
                 m.cyl("trunk", (x - length / 2, y, z + o), r, length, n=8, rot=(0, 0, 90), bevel=0.015)
-                m.cyl("wood", (x + length / 2 - 0.004, y, z + o), r * 0.75, 0.02, n=8, rot=(0, 0, 90), bevel=0.0)
+                m.cyl("cutwood", (x + length / 2 - 0.004, y, z + o), r * 0.75, 0.02, n=8, rot=(0, 0, 90), bevel=0.0)
             else:
                 m.cyl("trunk", (x + o, y, z - length / 2), r, length, n=8, rot=(90, 0, 0), bevel=0.015)
-                m.cyl("wood", (x + o, y, z + length / 2 - 0.004), r * 0.75, 0.02, n=8, rot=(90, 0, 0), bevel=0.0)
+                m.cyl("cutwood", (x + o, y, z + length / 2 - 0.004), r * 0.75, 0.02, n=8, rot=(90, 0, 0), bevel=0.0)
         y += r * 1.75
 
 

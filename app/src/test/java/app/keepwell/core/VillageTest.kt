@@ -21,9 +21,9 @@ class VillageTest {
     private fun built(s: GameState, k: Kind, x: Int, z: Int) = Actions.advance(Actions.build(s, k, x, z, t0)!!, later)
 
     @Test fun everyTableByHearthLevelReachesTheTopLevel() {
-        // A table that stops short would quietly reuse its last row, so Hearth 4 must be written out.
+        // A table that stops short would quietly reuse its last row, so Hearth 5 must be written out.
         val top = Kind.Hall.levels.size
-        assertEquals(4, top)
+        assertEquals(5, top)
         for (k in Kind.entries) {
             assertEquals("$k counts", top, k.counts.size)
             assertEquals("$k max levels", top, k.maxLevel.size)

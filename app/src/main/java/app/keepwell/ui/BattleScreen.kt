@@ -185,7 +185,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
 /** The field, its structures (rubble where they fell) and the first [count] fighters as actors. */
 private fun battleScene(b: Battle, razed: Map<Int, Boolean>, count: Int, defence: Boolean): Scene {
     val g = SceneBuilder()
-    g.model("ground", if (defence) "ground" else "field", 0f, 0f, 0f)
+    g.model("ground", if (defence && b.field == Village.SIZE) "ground" else "field", 0f, 0f, 0f)
     for (s in b.structures) if (!s.site.wall) {
         val down = razed[s.id] == true
         val name = if (down) "rubble_${s.site.size}" else Models.look(s.site.model, s.id)
@@ -412,6 +412,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
         ) {
             KwIconImage(if (t == null) KwIcon.Defend else if (won) KwIcon.Victory else KwIcon.Defeat, 92.dp)
             val title = when {
+                t == null && f.outpost != null -> if (f.held) "The outpost held" else if (f.stopped) "Called off" else "The raiders hold on"
                 t == null -> if (f.held) "The hall held" else if (f.stopped) "Called off" else "The hall fell"
                 r.stars > 0 && t.repeatable -> "Raided"
                 r.stars > 0 -> "Victory"
@@ -434,6 +435,8 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     }
                     "$what · ${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s"
                 } else when {
+                    f.outpost != null && f.held -> "${f.outpost.name} is safe. The more of it stood, the more they left behind."
+                    f.outpost != null -> "${f.outpost.name} is still yours. Try again today, or let them leave at midnight."
                     f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
                     f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
                     f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."

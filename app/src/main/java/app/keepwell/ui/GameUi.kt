@@ -74,6 +74,10 @@ interface GameUi {
     /** True while raiders wait at the fog edge for the owner to choose. */
     val raiders: Boolean
     fun fightRaiders()
+    /** The taken place whose outpost raiders try to take back today, or null. */
+    val outpostRaid: Target?
+    fun defendOutpost()
+    fun buildOutpost(id: String)
     fun settleFight()
     fun closeFight()
 

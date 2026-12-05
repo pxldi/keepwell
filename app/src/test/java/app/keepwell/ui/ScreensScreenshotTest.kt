@@ -130,6 +130,9 @@ private class FakeGame(
     override fun acceptGrowth(next: Habit) {}
     override fun declineGrowth() {}
     override fun fightRaiders() {}
+    override val outpostRaid: Target? = null
+    override fun defendOutpost() {}
+    override fun buildOutpost(id: String) {}
     override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
     override val startSecondsLeft: Int? = null
     override fun checkHabit(id: String) {}

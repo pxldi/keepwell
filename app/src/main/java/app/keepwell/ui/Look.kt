@@ -118,6 +118,8 @@ val Kind.icon: KwIcon
         Kind.Library -> KwIcon.Lore
         Kind.Barracks -> KwIcon.Yard
         Kind.Tower -> KwIcon.Defend
+        // The kit has no mortar icon yet; it shares the tower's, as both shoot raiders.
+        Kind.Mortar -> KwIcon.Defend
         Kind.Forge -> KwIcon.Work
         Kind.Watermill -> KwIcon.Menhir
         Kind.BellTower -> KwIcon.Belltower
