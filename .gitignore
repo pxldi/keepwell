@@ -7,3 +7,4 @@ local.properties
 .impeccable/review/
 *.apk
 __pycache__/
+/reference/
