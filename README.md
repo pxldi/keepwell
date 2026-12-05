@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="Keepwell icon: a pixel-art stone keep with blue towers"></p>
+<p align="center"><img src="docs/icon.png" width="128" alt="Keepwell icon: a bronze lantern with a three-tongue flame on a teal night"></p>
 
 <h1 align="center">Keepwell</h1>
 
@@ -46,7 +46,7 @@ Keepwell needs Android 13 or newer and OpenGL ES 3.0. Release builds contain onl
 
 ## Build
 
-You need JDK 21 and the Android SDK (platform 37, build tools 37.0.0).
+You need JDK 21, the Android SDK (platform 37, build tools 37.0.0) and the Godot 4.7.2 editor, as `godot` on the PATH or in `GODOT`. The build stages `godot/` and the models into `app/build/godot/project` and exports them as one pack.
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -64,17 +64,20 @@ blender -b --factory-startup --python tools/art/build.py -- app/src/main/assets/
 
 Add `--preview <dir>` to also render each model, and each clip of a unit, from the game's camera.
 
-The launcher icon is rendered from the level 3 hearth with Blender:
+The app does not ship the GLBs as they are: Godot imports them into its pack. Any new GLB in that folder reaches the game by its name with no change to `godot/`.
+
+The launcher icon, the splash lantern and the store art come from the lantern model. `icon.py` renders it from the game's camera into a folder, and `store.py` outlines those renders and writes the launcher foregrounds, the splash bitmaps, `docs/store/` and `docs/icon.png`.
 
 ```bash
-blender -b -P tools/icon/keepwell_icon.py -- icon.png 432
+blender -b --factory-startup --python tools/art/icon.py -- <render-dir>
+python3 tools/art/store.py <render-dir>
 ```
 
 Debug builds have shortcuts behind a long press on the Hearth title: more resources, an extra active day, and a jump to Hearth 2 or 3.
 
 ## Stack
 
-Kotlin, Jetpack Compose and Material 3. 3D runs on [SceneView](https://github.com/SceneView/sceneview-android) over Google's [Filament](https://github.com/google/filament), with an orthographic camera at a fixed isometric angle. The models carry their cel shading and ink outlines in their colours ([docs/ART.md](docs/ART.md)). The game rules, the battle simulation and the campaign are plain Kotlin in `app/src/main/java/app/keepwell/core/` with unit tests. A scripted playthrough in the tests checks that a plain player reaches every age and takes every target.
+Kotlin, Jetpack Compose and Material 3. 3D runs on an embedded [Godot](https://godotengine.org) 4.7 engine behind the Compose UI (`godot/`, built into the app by the `godotPack` Gradle task), with an orthographic camera at a fixed isometric angle. The models carry their cel shading and ink outlines in their colours ([docs/ART.md](docs/ART.md)). The game rules, the battle simulation and the campaign are plain Kotlin in `app/src/main/java/app/keepwell/core/` with unit tests. A scripted playthrough in the tests checks that a plain player reaches every age and takes every target.
 
 ## Contributing
 

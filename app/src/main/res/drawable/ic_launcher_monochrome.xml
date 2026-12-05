@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The themed-icon lantern, drawn by hand from the corner like the coloured one: ring, pyramid roof
+     with its front hip, top collar, the two side posts and the front corner post, the three-tongue
+     flame behind the front post, bottom collar and base plate. Gaps keep the parts apart at small
+     sizes. The face bars are left out, so the flame stays readable. Everything sits inside the
+     66 dp safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9"
+        android:scaleY="0.9"
+        android:translateY="-0.6">
+        <!-- Ring and knob -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,19.8a5.4,5.4 0,1 1,-0.01 0z M54,23a2.2,2.2 0,1 0,0.01 0z M52.2,29.8h3.6v2.8h-3.6z" />
+        <!-- Roof from its corner, with a gap down the front hip -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,32 L70.5,42.6 L54,50.6 L37.5,42.6 Z M53.5,34 L54.5,34 L54.5,49.8 L53.5,49.8 Z" />
+        <!-- Top collar, posts, bottom collar and base plate -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M37,44.2 L54,52.4 L71,44.2 L71,48.2 L54,56.4 L37,48.2 Z M37.2,47.6 h4.4 v26 h-4.4 z M66.4,47.6 h4.4 v26 h-4.4 z M51.8,55.6 h4.4 v26 h-4.4 z M37,73 L54,81.2 L71,73 L71,77 L54,85.2 L37,77 Z M35.5,78.3 L54,87.2 L72.5,78.3 L72.5,80.3 L54,89.2 L35.5,80.3 Z" />
+    </group>
+    <!-- The flame, clipped round the front post with a gap on each side -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9"
+        android:scaleY="0.9"
+        android:translateY="-0.6">
+        <clip-path android:pathData="M30,50 H50.6 V76 H30 Z M57.4,50 H78 V76 H57.4 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M54.0,71.8 L58.3,71.5 L61.8,69.8 L63.9,66.7 L64.5,63.6 L63.7,60.9 L61.8,57.2 L60.5,60.6 L58.5,62.6 L57.2,60.6 L55.7,57.9 L54.0,54.8 L52.3,57.9 L50.8,60.6 L49.5,62.6 L47.5,60.6 L46.2,57.2 L44.3,60.9 L43.5,63.6 L44.1,66.7 L46.2,69.8 L49.7,71.5 Z" />
+    </group>
+</vector>

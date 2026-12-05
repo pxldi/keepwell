@@ -9,7 +9,6 @@ from kit import Model, _object, g2b
 
 LO = -20
 VILLAGE, FIELD = 32, 16  # tiles across: core/Village.kt SIZE and core/Campaign.kt FIELD
-FOG = (20, 22, 24)  # open tiles across at each Hearth level: core/Village.kt OPEN
 
 
 def _tiles(m, village, rnd, n, hi):
@@ -95,39 +94,6 @@ def ground(village, seed):
                 m.ball("water_light", (x + rnd.uniform(-0.4, 0.4), 0.03, z), 0.08, squash=(1.6, 0.3, 1), detail=1)
     board = m.parts[:2]
     m.join(f"{m.name}.board", board)
-    m.join(f"{m.name}.props", [p for p in m.parts if p.name != f"{m.name}.board"])
-
-
-def fog(open_):
-    """The blight fog round the open ground: a grey blanket over every tile of the plot outside the
-    open square, a bank of puffs along its inner edge, and a few puffs drifting further out."""
-    rnd = random.Random(open_)
-    m = Model(f"fog_{open_}")
-    n = VILLAGE
-    lo, hi = (n - open_) / 2, (n + open_) / 2
-    out = -1.2, n + 1.2  # past the plot's edge, over its dirt border
-    for x0, x1, z0, z1 in ((out[0], out[1], out[0], lo), (out[0], out[1], hi, out[1]), (out[0], lo, lo, hi), (hi, out[1], lo, hi)):
-        m.box("mist", ((x0 + x1) / 2, 0.03, (z0 + z1) / 2), (x1 - x0, 0.06, z1 - z0), bevel=0.0)
-
-    def puff(x, z, r, detail):
-        # Round enough that the ink does not show facets, so a puff reads as cloud and not as stone.
-        m.ball("mist_light", (x, r * 0.3, z), r, squash=(1, 0.7, 1), detail=detail)
-
-    # The bank: big overlapping puffs about a tile apart along each side, just outside the open square.
-    steps = int(open_ / 1.1)
-    for i in range(steps + 1):
-        t = lo + open_ * i / steps
-        for x, z, dx, dz in ((t, lo, 0, -1), (t, hi, 0, 1), (lo, t, -1, 0), (hi, t, 1, 0)):
-            d = rnd.uniform(0.5, 0.8)
-            puff(x + dx * d + rnd.uniform(-0.15, 0.15), z + dz * d + rnd.uniform(-0.15, 0.15), rnd.uniform(0.6, 0.8), 2)
-    # Drifting puffs over the rest of the blanket.
-    for _ in range(int((n * n - open_ * open_) / 14)):
-        x, z = rnd.uniform(out[0], out[1]), rnd.uniform(out[0], out[1])
-        if lo - 0.8 < x < hi + 0.8 and lo - 0.8 < z < hi + 0.8:
-            continue
-        puff(x, z, rnd.uniform(0.35, 0.55), 2)
-    # The blanket is lit like the grass, so it keeps its grey under the cel bands and takes shadows.
-    m.join(f"{m.name}.board", m.parts[:4])
     m.join(f"{m.name}.props", [p for p in m.parts if p.name != f"{m.name}.board"])
 
 

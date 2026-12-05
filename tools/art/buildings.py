@@ -3,9 +3,10 @@ grows with its level up to one cap shared by every building whatever its footpri
 part is thick enough to survive its ink outline. The village flies moss and gold; its glow is the amber of the hearth.
 """
 import math
+import sys
 import random
 
-from kit import Model
+from kit import Model, islands
 from parts import (PAD, _rolls, arch_window, banner, barrel, chimney, crate, door, fence, flag, log_pile, pad, plank_walls,
                    roof, round_tower, sack, stone_walls, thatch_roof, tile_roof, timber_walls, torch, window)
 
@@ -17,13 +18,6 @@ ROOF_BY_TIER = {1: 0.48, 2: 0.55, 3: 0.62}  # roof height over the wall top
 def tier(level, top=3):
     """Where a level sits on the shared height scale: the highest level of any building is tier 3."""
     return level + 3 - top
-
-
-def crest(m, x, y, z):
-    """The town hall's gold crest: a sun disc standing on the ridge."""
-    m.cyl("gold_dark", (x, y + 0.13, z - 0.04), 0.17, 0.08, n=16, rot=(90, 0, 0), bevel=0.02)
-    m.cyl("gold", (x, y + 0.13, z - 0.02), 0.12, 0.08, n=16, rot=(90, 0, 0), bevel=0.02)
-    m.box("gold_dark", (x, y + 0.02, z), (0.1, 0.12, 0.1), bevel=0.02)
 
 
 def finial(m, x, y, z):
@@ -83,89 +77,82 @@ def house(level):
     return m
 
 
-# The hearth's fire by level, outer flame and inner flame: amber, then gold, then white (docs/CONTENT.md).
-# Their glow is lower than other fire, so the colour still shows instead of washing out to white.
-HEARTH_FIRE = {1: ("hearth_amber", "hearth_gold", 0.11), 2: ("hearth_gold", "hearth_white", 0.13), 3: ("hearth_white", "hearth_white", 0.15)}
+# The Hearth's ring by level: radius of the ring's centre line, stones round it, courses of stone.
+RING = {1: (0.5, 9, 1), 2: (0.68, 12, 2), 3: (0.86, 12, 2), 4: (1.0, 12, 3)}
 
 
-def hearth_fire(m, x, z, level):
-    """A stone fire bowl on the ground with the hearth's flame in it, which grows and whitens with the level."""
-    outer, inner, r = HEARTH_FIRE[level]
-    m.cyl("stone_dark", (x, 0, z), 0.09, 0.22, n=10, r_top=0.13, bevel=0.025)
-    m.ball(outer, (x, 0.22 + r * 0.7, z), r, squash=(1, 1.5, 1), detail=2)
-    m.ball(inner, (x, 0.22 + r * 1.6, z), r * 0.5, squash=(1, 1.7, 1), detail=1)
+def flame_mark(m, y):
+    """An empty named flame where the game lights the Hearth's fire (godot/fire.gd)."""
+    import bpy
+    from kit import g2b
+    ob = bpy.data.objects.new("flame", None)
+    ob.location = g2b(0, y, 0)
+    bpy.context.scene.collection.objects.link(ob)
 
 
 def hall(level):
-    """The hearth, three tiles wide: a longhouse, a manor with a porch, a stone hall with towers.
-    Two fire bowls stand at the front of every level; their flame shows the level."""
+    """The Hearth: a fire on a ring of hearth stones, as on the app icon. The ring grows wider and
+    taller with the level, rough stones at Spark, a double course at Kindling, dressed stone with a
+    gold band at Ember, and at Flame a wider ring three courses high with eight gold-capped posts,
+    which build.py turns to granite. The flame is not part of the model: the game draws it and it
+    grows and turns from amber to gold to white, then pale blue, with the level (docs/ART.md,
+    docs/CONTENT.md)."""
+    rnd = random.Random(30 + level)
     m = Model(f"hall_{level}")
     pad(m, 3)
-    w, d = 2.1, 1.55
-    t = tier(level)
-    eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t] + 0.03
-    if level == 1:
-        # A longhouse: stone footing, plank walls, a long thatch roof, braziers at the doors.
-        m.box("stone_dark", (0, PAD + 0.07, 0), (w + 0.08, 0.14, d + 0.08), bevel=0.04)
-        plank_walls(m, w, d, PAD + 0.14, eave - PAD - 0.14)
-        m.prism("wood", (0, eave, 0), w - 0.04, d, rh - 0.04, bevel=0.0)
-        thatch_roof(m, (0, eave, 0), w, d, rh, bands=2)
-        door(m, -0.18, PAD, d / 2 + 0.05, w=0.28, h=0.4, step=False)
-        door(m, 0.18, PAD, d / 2 + 0.05, w=0.28, h=0.4, step=False)
-        for x in (-0.66, 0.66):
-            banner(m, x, eave - 0.06, d / 2 + 0.04, h=0.3)
-        for z in (-0.4, 0.4):
-            window(m, w / 2 + 0.01, 0.42, z, facing="x", h=0.2)
-        with m.at(0, PAD, 0):
-            for x in (-0.5, 0.5):
-                hearth_fire(m, x, d / 2 + 0.36, 1)
-            barrel(m, w / 2 + 0.1, 0.62)
-    elif level == 2:
-        # A manor: a stone ground floor, a timber floor above, a tile roof and a porch over the door.
-        stone_walls(m, w, d, PAD, 0.34, seed=22)
-        timber_walls(m, w + 0.1, d + 0.1, PAD + 0.34, eave - PAD - 0.34, posts=3)
-        m.prism("plaster_shade", (0, eave, 0), w + 0.08, d + 0.1, rh - 0.04, bevel=0.0)
-        tile_roof(m, (0, eave, 0), w + 0.1, d + 0.1, rh, overhang=0.15)
-        with m.at(0, 0, d / 2 + 0.22):
-            for x in (-0.36, 0.36):
-                m.box("beam", (x, PAD + 0.28, 0.12), (0.09, 0.56, 0.09), bevel=0.025)
-            tile_roof(m, (0, PAD + 0.56, -0.02), 0.82, 0.5, 0.22, overhang=0.08, rows=1)
-        door(m, 0.0, PAD, d / 2 + 0.03, w=0.32, h=0.42)
-        for x in (-0.66, 0.66):
-            window(m, x, 0.28, d / 2 + 0.01, w=0.18, h=0.16, shutters=None)
-            window(m, x, 0.56, d / 2 + 0.06, box_flowers=True, h=0.2)
-        for z in (-0.4, 0.4):
-            window(m, w / 2 + 0.06, 0.56, z, facing="x", h=0.2)
-        banner(m, w / 2 + 0.06, 0.62, 0.0, facing="x", h=0.3, w=0.18)
-        chimney(m, 0.7, 0.95, -0.4, 0.36)
-        with m.at(0, PAD, 0):
-            for x in (-0.66, 0.66):
-                hearth_fire(m, x, d / 2 + 0.36, 2)
+    r, n, courses = RING[level]
+    # The fire bed: dark ash with embers, and logs laid across it.
+    bed = PAD + (0.08 if level >= 3 else 0.0)
+    m.cyl("soil", (0, PAD, 0), r - 0.06, bed - PAD + 0.05, n=16, bevel=0.02)
+    m.cyl("ember", (0, bed + 0.03, 0), 0.26, 0.04, n=12, bevel=0.0)
+    logs = 2 if level == 1 else 3
+    for i in range(logs):
+        yaw = i * 180 / logs + 20
+        # Two halves from the middle out, so the log is centred whichever way the turn goes.
+        for half in (0, 180):
+            m.cyl("trunk", (0, bed + 0.1, 0), 0.06 + 0.01 * level, 0.3 + 0.04 * level, n=8, rot=(90, yaw + half, 0), bevel=0.0)
+    if level < 3:
+        # Rough round stones, each a little different, packed round the bed.
+        y = PAD
+        for c in range(courses):
+            k = n + c
+            size = 0.15 + 0.04 * level - 0.02 * c
+            for i in range(k):
+                a = (i + 0.5 * c) / k * 2 * math.pi + rnd.uniform(-0.05, 0.05)
+                rr = r - 0.03 * c
+                m.rock("stone" if (i + c) % 3 else "stone_dark", (math.cos(a) * rr, y + size * 0.55, math.sin(a) * rr),
+                       size, squash=(1.15, 0.8, 1.0), seed=rnd.randrange(999), rot=(0, -math.degrees(a), 0))
+            y += size * 1.05
+        top = y
     else:
-        # A stone hall: dressed stone, a slate roof trimmed in gold, two squat towers at the front.
-        stone_walls(m, w, d, PAD, eave - PAD, seed=24, mats=("stone", "stone_dark"), course=0.17, size=0.3)
-        m.box("gold_dark", (0, eave - 0.04, d / 2 + 0.02), (w + 0.04, 0.07, 0.06), bevel=0.02)
-        m.box("gold_dark", (w / 2 + 0.02, eave - 0.04, 0), (0.06, 0.07, d + 0.04), bevel=0.02)
-        m.prism("stone", (0, eave, 0), w - 0.02, d, rh - 0.04, bevel=0.0)
-        tile_roof(m, (0, eave, 0), w, d, rh, kind="slate", overhang=0.15)
-        for x in (-1, 1):
-            round_tower(m, x * (w / 2 - 0.13), d / 2, 0.3, 0.95, base=PAD, cap="slate", cap_h=0.5)
-        m.box("stone_dark", (0, PAD + 0.3, d / 2 + 0.03), (0.62, 0.6, 0.08), bevel=0.025)
-        m.cyl("stone_dark", (0, PAD + 0.6, d / 2 - 0.01), 0.31, 0.08, n=14, rot=(90, 0, 0), bevel=0.015)
-        m.box("window", (0, PAD + 0.28, d / 2 + 0.06), (0.44, 0.56, 0.04), bevel=0.0)
-        for x in (-0.12, 0.0, 0.12):
-            m.box("iron", (x, PAD + 0.28, d / 2 + 0.09), (0.05, 0.56, 0.04), bevel=0.01)
-        m.box("iron", (0, PAD + 0.36, d / 2 + 0.09), (0.42, 0.05, 0.04), bevel=0.01)
-        for x in (-0.52, 0.52):
-            banner(m, x, 0.78, d / 2 + 0.04, h=0.5, w=0.24)
-        banner(m, w / 2 + 0.04, 0.78, 0.0, facing="x", h=0.5, w=0.24)
-        for z in (-0.45, 0.45):
-            arch_window(m, w / 2 + 0.02, 0.45, z, facing="x")
-        with m.at(0, PAD, 0):
-            for x in (-0.42, 0.42):
-                hearth_fire(m, x, d / 2 + 0.36, 3)
-    crest(m, 0, eave + rh, 0)
+        # Dressed stone: a plinth step, cut blocks in courses, a gold band and gold caps on four posts.
+        m.cyl("stone_dark", (0, PAD, 0), r + 0.26, 0.08, n=16, bevel=0.03)
+        y = PAD + 0.08
+        for c in range(courses):
+            k = 12
+            for i in range(k):
+                a = (i + 0.5 * (c % 2)) / k * 2 * math.pi
+                m.box("stone" if (i + c) % 4 else "stone_dark", (math.cos(a) * r, y + 0.075, math.sin(a) * r),
+                      (0.17, 0.14, 2 * math.pi * r / k * 0.95), rot=(0, -math.degrees(a), 0), bevel=0.035, seg=1)
+            y += 0.15
+        # The gold band: a coping of gold blocks round the rim.
+        k = 16
+        for i in range(k):
+            a = (i + 0.5) / k * 2 * math.pi
+            m.box("gold" if i % 2 else "gold_dark", (math.cos(a) * r, y + 0.035, math.sin(a) * r),
+                  (0.2, 0.07, 2 * math.pi * r / k * 0.97), rot=(0, -math.degrees(a), 0), bevel=0.02, seg=1)
+        top = y + 0.07
+        posts = 8 if level >= 4 else 4
+        for i in range(posts):
+            a = (i + 0.5) / posts * 2 * math.pi
+            x, z = math.cos(a) * (r + 0.27), math.sin(a) * (r + 0.27)
+            m.box("stone", (x, PAD + 0.2, z), (0.16, 0.4, 0.16), bevel=0.03)
+            m.ball("gold", (x, PAD + 0.46, z), 0.08, detail=1)
+    if level == 2:
+        # A short pile of firewood beside the ring.
+        log_pile(m, r + 0.45, r * 0.2 + 0.35, length=0.34, along="z", rows=(2, 1), r=0.05)
     m.join()
+    flame_mark(m, bed + 0.12)
     return m
 
 
@@ -467,6 +454,113 @@ def watermill():
         sack(m, -0.12, 0.74)
         sack(m, 0.1, 0.76)
         sack(m, -0.02, 0.64, y=0.13)
+    m.join()
+    return m
+
+
+# The heraldic flame of the Hearth and the flame icon, as an outline in units of its half-width
+# (u) and height (v): a tall middle tongue and a shorter one on each side.
+_TONGUES_RIGHT = [(0.0, 0.0), (0.4, 0.02), (0.72, 0.12), (0.92, 0.3), (0.97, 0.48), (0.9, 0.64),
+                  (0.72, 0.86), (0.6, 0.66), (0.42, 0.54), (0.3, 0.66), (0.16, 0.82), (0.0, 1.0)]
+TONGUES = _TONGUES_RIGHT[:-1] + [(-u, v) for u, v in reversed(_TONGUES_RIGHT[1:])]
+
+
+def _slab(m, mat, pts, at, depth, rot):
+    """A flat plate cut to the outline pts (x, y pairs), depth thick, placed like any part."""
+    import bmesh
+    from kit import _place, g2b
+    bm = bmesh.new()
+    face = bm.faces.new([bm.verts.new(g2b(x, y, 0)) for x, y in pts])
+    top = bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]
+    bmesh.ops.translate(bm, vec=g2b(0, 0, depth), verts=[v for v in top if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _place(bm, m._o(at), rot)
+    return m._add("flame", bm, mat, smooth_angle=1)
+
+
+def lantern_flame(m, y, w, h, facing=45, tilt=30):
+    """The heraldic three-tongue flame standing at height y, w wide and h tall: an ink rim, amber,
+    gold and a white core, layered towards the viewer. It is flat and turned to face the game
+    camera (game angle facing, looking down by tilt), so it reads like the flame icon."""
+    def shape(sx, sy, lift=0.0):
+        return [(u * w / 2 * sx, lift + v * h * sy) for u, v in TONGUES]
+    rot = (-tilt, 90 - facing, 0)
+    layers = [("ink", shape(1.1, 1.06, -0.012), -0.012), ("hearth_amber", shape(1, 1), 0.0),
+              ("hearth_gold", shape(0.68, 0.74, 0.012), 0.012), ("hearth_white", shape(0.36, 0.44, 0.02), 0.024)]
+    for mat, pts, dz in layers:
+        _slab(m, mat, pts, (0, y, 0), 0.01, rot)
+        m.parts[-1].location += _toward(facing, tilt) * dz  # each layer a little nearer the camera
+
+
+def _toward(facing, tilt):
+    """A unit vector in Blender axes from the lantern towards the camera."""
+    from kit import g2b
+    f, t = math.radians(facing), math.radians(tilt)
+    return g2b(math.cos(t) * math.cos(f), math.sin(t), math.cos(t) * math.sin(f))
+
+
+def lantern():
+    """A square bronze lantern with the hearth's flame inside: the app icon, and a prop for the
+    Hearth. From the bottom: base plate, bottom collar, the glass box, top collar, a lipped pyramid
+    roof, a knob and the hanging ring. Four corner posts and one thin bar per face run from collar to
+    collar and sink into both, and every metal part is fused into one solid, which the build checks.
+    A corner post faces the camera, so two faces show equally and the roof reads from its corner."""
+    m = Model("lantern")
+    F = 0  # game angle of a face normal; the camera looks from 45, at the corner post
+    half, post, bar = 0.2, 0.065, 0.026  # glass half-width, post and bar thickness
+    yb, y0, y1 = 0.05, 0.13, 0.72  # top of the base plate, bottom and top of the glass
+    collar = 0.085
+
+    def polar(deg, r):
+        a = math.radians(deg)
+        return r * math.cos(a), r * math.sin(a)
+
+    sq = (0, -F, 0)  # turns a box so its faces point at F + 90k
+    metal = [
+        m.box("bronze_dark", (0, yb / 2, 0), (2 * half + 0.13, yb, 2 * half + 0.13), rot=sq, bevel=0.015),
+        m.box("brass", (0, y0 - collar / 2 + 0.005, 0), (2 * half + 0.1, collar, 2 * half + 0.1), rot=sq, bevel=0.02),
+        m.box("brass", (0, y1 + collar / 2 - 0.005, 0), (2 * half + 0.1, collar, 2 * half + 0.1), rot=sq, bevel=0.02),
+    ]
+    sink = post  # how far each post and bar runs into each collar
+    h = y1 - y0 + 2 * sink
+    for k in range(4):
+        x, z = polar(F + 45 + 90 * k, half * math.sqrt(2))
+        metal.append(m.box("smoke_dark", (x, (y0 + y1) / 2, z), (post, h, post), rot=sq, bevel=0.012))
+        x, z = polar(F + 90 * k, half)
+        metal.append(m.box("smoke_dark", (x, (y0 + y1) / 2, z), (bar, h, bar), rot=sq, bevel=0.008))
+    ytop = y1 + collar - 0.005
+    metal.append(m.box("bronze_dark", (0, ytop + 0.015, 0), (2 * half + 0.1, 0.035, 2 * half + 0.1), rot=sq, bevel=0.012))
+    roof_h = 0.3
+    metal.append(m.cone("bronze_dark", (0, ytop + 0.025, 0), (half + 0.0) * math.sqrt(2), roof_h, n=4, rot=(0, -(F + 45), 0)))
+    # Brass ribs down the four hips, so the pyramid reads as one from the front.
+    rc = half * math.sqrt(2)
+    for k in range(4):
+        x, z = polar(F + 45 + 90 * k, rc)
+        # The ends stop short of the corner and the apex: four struts meeting in one point
+        # leave the exact boolean with a degenerate case it drops geometry on.
+        lo, hi = 0.04, 0.86
+        metal.append(m.strut("brass", (x * (1 - lo), ytop + 0.025 + roof_h * lo, z * (1 - lo)),
+                             (x * (1 - hi), ytop + 0.025 + roof_h * hi, z * (1 - hi)), 0.032))
+    yk = ytop + 0.025 + roof_h - 0.01
+    metal.append(m.ball("brass", (0, yk, 0), 0.05, detail=2))
+    ring_r, tube = 0.068, 0.028
+    metal.append(m.ring("brass", (0, yk + 0.05 + ring_r + tube - 0.035, 0), ring_r, tube, rot=(0, 45, 0)))
+    frame = m.fuse(metal, "frame")
+    n = islands(frame)
+    print(f"lantern frame islands: {n}")
+    if n > 1:
+        sys.exit(f"lantern frame falls into {n} pieces; every metal part must overlap the next")
+
+    # Dark panes on the two back faces, so the flame is the brightest thing inside.
+    for k in (2, 3):
+        a = F + 90 * k
+        x, z = polar(a, half - 0.01)
+        m.box("leather_dark", (x, (y0 + y1) / 2, z), (2 * half - 0.02, y1 - y0, 0.015), rot=(0, -(a + 90), 0), bevel=0.0)
+    # A dark floor inside the glass, so the bottom collar shows only as a ledge round the posts.
+    m.box("leather_dark", (0, y0 + 0.01, 0), (2 * half - 0.01, 0.012, 2 * half - 0.01), rot=sq, bevel=0.0)
+    # The flame stands in the middle of the box, where it can be widest. Looking down, the top
+    # collar's front corner hides its very tip, which leaves the three tongues showing.
+    lantern_flame(m, y0 + 0.01, 0.54, y1 - y0 - 0.12)
     m.join()
     return m
 

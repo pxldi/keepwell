@@ -27,8 +27,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
 import android.content.pm.PackageManager
-import com.google.android.filament.Engine
-import io.github.sceneview.loaders.ModelLoader
 import app.keepwell.core.Village
 
 /**
@@ -37,7 +35,7 @@ import app.keepwell.core.Village
  * Nothing earned is taken away.
  */
 @Composable
-fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, modifier: Modifier = Modifier) {
+fun FocusScreen(vm: GameViewModel, insets: PaddingValues, modifier: Modifier = Modifier) {
     val left = vm.focusSecondsLeft
     val running = left != null
     val total = vm.focusMinutes * 60
@@ -52,8 +50,8 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
     }
 
     Box(modifier.fillMaxSize()) {
-    World {
-        VillageScene(engine, modelLoader, vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = app.keepwell.core.Village.SIZE / 2f + 1f, half = 9f, reach = app.keepwell.core.Village.OPEN.last() / 2f))
+    World(see = true) {
+        VillageScene(vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = app.keepwell.core.Village.SIZE / 2f + 1f, half = 9f, reach = app.keepwell.core.Village.OPEN.last() / 2f))
     }
     Scrims()
     Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {

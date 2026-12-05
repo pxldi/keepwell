@@ -1,10 +1,12 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import javax.inject.Inject
 
 // AGP 9 compiles Kotlin itself, so only the Compose compiler plugin is applied here.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -15,7 +17,6 @@ android {
     defaultConfig {
         applicationId = "app.keepwell"
         // 29 keeps older phones in; shader effects switch on from 33 (RuntimeShader).
-        // SceneView ships Java 21 bytecode, hence the JVM 21 target below.
         minSdk = 33
         targetSdk = 36
         versionCode = 2
@@ -36,14 +37,22 @@ android {
 
     buildTypes {
         release {
-            // Filament ships a native library per ABI; phones that run GLES 3 are arm64.
+            // Godot ships a native library per ABI; phones that run GLES 3 are arm64.
             ndk { abiFilters += "arm64-v8a" }
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
+
+    // Godot's native library is 71 MB stored and 24 MB compressed, so it ships compressed and is
+    // unpacked once at install.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
+    // The models reach the app inside Godot's pack (godotPack below), so the GLBs are not shipped a
+    // second time as plain assets.
+    androidResources { ignoreAssetsPatterns += "<dir>models" }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -51,10 +60,48 @@ android {
     }
     // BuildConfig.DEBUG decides whether a first run gets the demo world.
     buildFeatures { compose = true; buildConfig = true }
+    // The UI kit's screenshot tests render through Robolectric, which needs the merged resources.
+    testOptions { unitTests.isIncludeAndroidResources = true }
 
     kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
     }
+}
+
+// godot/ is exported as one pack into the app's assets; the embedded engine loads it with --main-pack.
+// The models stay where tools/art writes them (src/main/assets/models) and are staged into a copy of
+// the project with it, so a new GLB needs no change on the Godot side. The export needs a Godot
+// editor of the same version as the library: GODOT, or godot on the PATH.
+abstract class GodotPack : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Internal abstract val projectDir: DirectoryProperty
+    @get:OutputDirectory abstract val outDir: DirectoryProperty
+    @get:Inject abstract val exec: ExecOperations
+
+    @TaskAction fun export() {
+        val out = outDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val godot = System.getenv("GODOT") ?: "godot"
+        val dir = projectDir.get().asFile.path
+        exec.exec { commandLine(godot, "--headless", "--path", dir, "--import") }
+        exec.exec { commandLine(godot, "--headless", "--path", dir, "--export-pack", "Android", File(out, "keepwell.pck").path) }
+    }
+}
+
+val godotDir = rootProject.layout.projectDirectory.dir("godot")
+val godotStage = tasks.register<Sync>("godotStage") {
+    from(godotDir) { exclude(".godot/**", "*.pck", "models/**", "dev/**") }
+    from(layout.projectDirectory.dir("src/main/assets/models")) { into("models") }
+    into(layout.buildDirectory.dir("godot/project"))
+    // Godot's import cache, so only new or changed models are imported again.
+    preserve { include(".godot/**", "**/*.import") }
+}
+val godotPack = tasks.register<GodotPack>("godotPack") {
+    projectDir = layout.buildDirectory.dir("godot/project")
+    sources.from(godotStage)
+    outDir = layout.buildDirectory.dir("generated/godot")
+}
+androidComponents {
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(godotPack, GodotPack::outDir) }
 }
 
 dependencies {
@@ -70,9 +117,20 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
-    implementation(libs.sceneview)
+    implementation(libs.godot)
+    implementation(libs.androidx.fragment)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.haze)
     implementation(libs.haze.glass)
     testImplementation(libs.junit)
+    implementation(libs.compose.ui.text.google.fonts)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
+
+// Goldens live next to the tests so a pull request shows every changed pixel.
+roborazzi { outputDir.set(file("src/test/screenshots")) }

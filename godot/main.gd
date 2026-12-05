@@ -1,0 +1,349 @@
+extends Node3D
+## Draws the scene the app sends through the Keepwell plugin: models and boxes by key, posed
+## actors, the hearth fire and the cloud fog. The app owns the game, the camera and every touch,
+## so this script only renders. Run on a desktop without the plugin, it shows dev/fixture.json.
+
+const Clouds := preload("res://clouds.gd")
+const Fire := preload("res://fire.gd")
+
+## Clip names by the number the app sends in a pose.
+const CLIPS := ["Idle", "Walk", "Attack"]
+## Floats per actor in a pose array: id, x, y, z, yaw, tilt, visible, clip, time.
+const POSE := 9
+
+var bridge: Object
+var have := -1
+var items := {}
+var actors := {}
+var scenes := {}
+var meshes := {}
+var colours := {}
+var fixed := {}
+var cel := ShaderMaterial.new()
+var world: Node3D
+var cam: Camera3D
+var clouds: Node3D
+var sky: ShaderMaterial
+var reported := false
+
+
+func _ready() -> void:
+	if Engine.has_singleton("Keepwell"):
+		bridge = Engine.get_singleton("Keepwell")
+	_stage()
+	if bridge == null:
+		_fixture()
+
+
+func _stage() -> void:
+	cel.shader = load("res://cel.gdshader")
+	var env := Environment.new()
+	# The radial background on canvas layer -1 shows wherever no ground is drawn.
+	env.background_mode = Environment.BG_CANVAS
+	env.background_canvas_max_layer = -1
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.16
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var layer := CanvasLayer.new()
+	layer.layer = -1
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky = ShaderMaterial.new()
+	sky.shader = load("res://sky.gdshader")
+	rect.material = sky
+	layer.add_child(rect)
+	add_child(layer)
+
+	# The sun of the baked cel bands, from the upper left (tools/art/kit.py). It lights the
+	# ground and the building patches and casts every shadow.
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.38
+	sun.shadow_enabled = true
+	sun.shadow_opacity = 0.55
+	sun.shadow_blur = 1.5
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 110.0
+	add_child(sun)
+	sun.look_at_from_position(Vector3.ZERO, Vector3(0.45, -1.0, -0.75), Vector3.UP)
+
+	cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	add_child(cam)
+	cam.current = true
+
+	world = Node3D.new()
+	add_child(world)
+	clouds = Clouds.new()
+	add_child(clouds)
+
+
+func _process(delta: float) -> void:
+	if bridge != null:
+		var v: int = bridge.sceneVersion()
+		if v != have:
+			have = v
+			var s = JSON.parse_string(bridge.scene())
+			if s is Dictionary:
+				apply_scene(s)
+		apply_camera(bridge.camera())
+		apply_poses(bridge.poses())
+	_springs(delta)
+	if bridge != null and not reported and not items.is_empty():
+		reported = true
+		# Tells the app once the first real scene is on screen, for the time to first frame.
+		await RenderingServer.frame_post_draw
+		bridge.firstFrame()
+
+
+## Camera floats: target x, target z, yaw, pitch, half height, distance, and the rectangle of the
+## window the view fills as left, top, width, height in fractions of the window.
+func apply_camera(c: PackedFloat32Array) -> void:
+	if c.size() < 10:
+		return
+	var yaw := deg_to_rad(c[2])
+	var pitch := deg_to_rad(c[3])
+	var back := Vector3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
+	var target := Vector3(c[0], 0.0, c[1])
+	var h: float = max(c[9], 0.01)
+	var size := 2.0 * c[4] / h
+	cam.size = size
+	cam.near = 0.5
+	cam.far = c[5] * 3.0
+	cam.look_at_from_position(target + back * c[5], target, Vector3.UP)
+	var vp := get_viewport().get_visible_rect().size
+	var cx := c[6] + c[8] / 2.0
+	var cy := c[7] + h / 2.0
+	# A view may fill less than the window (the army's parade), so the camera is scaled to its
+	# rectangle and shifted until the target sits at that rectangle's centre.
+	cam.v_offset = -(0.5 - cy) * size
+	cam.h_offset = -(cx - 0.5) * size * vp.x / max(vp.y, 1.0)
+
+
+func apply_scene(s: Dictionary) -> void:
+	var seen := {}
+	for it in s.get("items", []):
+		var key := str(it["k"])
+		seen[key] = true
+		var sig := _sig(it)
+		var e = items.get(key)
+		if e == null or e.sig != sig:
+			if e != null:
+				e.node.queue_free()
+			var n := _make(it)
+			if n == null:
+				items.erase(key)
+				continue
+			world.add_child(n)
+			e = {"node": n, "sig": sig, "drop": -1.0, "vel": 0.0, "sy": 1.0}
+			# A building drops in with a bounce when it first shows or changes level.
+			if it.get("d", false):
+				e.drop = 0.6
+			items[key] = e
+		_place(e, it)
+	for key in items.keys():
+		if not seen.has(key):
+			items[key].node.queue_free()
+			items.erase(key)
+
+	var want := {}
+	for a in s.get("actors", []):
+		var id := int(a["i"])
+		want[id] = true
+		var old = actors.get(id)
+		if old != null and old.model == a["m"]:
+			continue
+		if old != null:
+			old.node.queue_free()
+		var n := _instance(a["m"])
+		if n == null:
+			continue
+		n.visible = false
+		world.add_child(n)
+		var player := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if player != null:
+			player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		actors[id] = {"node": n, "model": a["m"], "player": player, "clip": ""}
+	for id in actors.keys():
+		if not want.has(id):
+			actors[id].node.queue_free()
+			actors.erase(id)
+
+	var fog = s.get("fog")
+	if fog is Dictionary:
+		clouds.show_open(float(fog["open"]), float(fog["size"]))
+	else:
+		clouds.clear()
+
+	var bg = s.get("bg")
+	if bg is Array and bg.size() == 4:
+		sky.set_shader_parameter("inner", Color(bg[0]))
+		sky.set_shader_parameter("middle", Color(bg[1]))
+		sky.set_shader_parameter("outer", Color(bg[2]))
+		sky.set_shader_parameter("radius", float(bg[3]))
+
+
+func apply_poses(p: PackedFloat32Array) -> void:
+	for j in p.size() / POSE:
+		var o := j * POSE
+		var a = actors.get(int(p[o]))
+		if a == null:
+			continue
+		var n: Node3D = a.node
+		n.visible = p[o + 6] > 0.5
+		n.position = Vector3(p[o + 1], p[o + 2], p[o + 3])
+		n.rotation_degrees = Vector3(p[o + 5], p[o + 4], 0.0)
+		var clip := int(p[o + 7])
+		var player: AnimationPlayer = a.player
+		if player == null or clip < 0 or clip >= CLIPS.size():
+			continue
+		var name: String = CLIPS[clip]
+		if not player.has_animation(name):
+			name = "Idle"
+			if not player.has_animation(name):
+				continue
+		if a.clip != name:
+			a.clip = name
+			player.play(name)
+		var length := player.get_animation(name).length
+		var t := p[o + 8]
+		# An attack arrives as a fraction of its clip, so the blow lands on the battle's tick.
+		t = t * length if clip == 2 else fposmod(t, max(length, 0.001))
+		player.seek(t, true)
+
+
+func _sig(it: Dictionary) -> String:
+	if it.has("m"):
+		return "%s|%d" % [it["m"], int(it.get("f", 0))]
+	return "box|%s|%s" % [str(it["b"]), str(it["c"])]
+
+
+func _make(it: Dictionary) -> Node3D:
+	if it.has("m"):
+		var n := _instance(it["m"])
+		if n != null and int(it.get("f", 0)) > 0:
+			var fire := Fire.new()
+			fire.level = int(it["f"])
+			var mark := n.find_child("flame*", true, false) as Node3D
+			(mark if mark != null else n).add_child(fire)
+		return n
+	var b: Array = it["b"]
+	var mi := MeshInstance3D.new()
+	mi.mesh = _box(Vector3(b[0], b[1], b[2]))
+	mi.material_override = _colour(str(it["c"]))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _place(e: Dictionary, it: Dictionary) -> void:
+	var n: Node3D = e.node
+	var p: Array = it.get("p", [0, 0, 0])
+	n.position = Vector3(p[0], p[1], p[2])
+	n.rotation_degrees = Vector3(float(it.get("rx", 0.0)), float(it.get("r", 0.0)), 0.0)
+	var sc: Array = it.get("s", [1, 1, 1])
+	e.sy = float(sc[1])
+	n.scale = Vector3(sc[0], sc[1] * (e.drop if e.drop > 0.0 else 1.0), sc[2])
+
+
+## The drop bounce: a spring from 0.6 to full height with the Filament scene's damping ratio 0.42
+## and stiffness 400, so buildings land the way they did.
+func _springs(dt: float) -> void:
+	dt = min(dt, 0.05)
+	for e in items.values():
+		if e.drop <= 0.0:
+			continue
+		var acc: float = -400.0 * (e.drop - 1.0) - 2.0 * 0.42 * 20.0 * e.vel
+		e.vel += acc * dt
+		e.drop += e.vel * dt
+		if abs(e.drop - 1.0) < 0.002 and abs(e.vel) < 0.01:
+			e.drop = -1.0
+		var n: Node3D = e.node
+		n.scale.y = e.sy * (e.drop if e.drop > 0.0 else 1.0)
+
+
+func _instance(model: String) -> Node3D:
+	var ps: PackedScene = scenes.get(model)
+	if ps == null:
+		var path := "res://models/%s.glb" % model
+		if not ResourceLoader.exists(path):
+			push_warning("no model " + model)
+			return null
+		ps = load(path)
+		scenes[model] = ps
+	var n := ps.instantiate() as Node3D
+	_fix(n)
+	return n
+
+
+## The models are cel-baked: their light is in the vertex colours and their ink hull is flat, so
+## only the ground and the building patches are lit. Godot's glTF import does not flag every file
+## the same way, so each material is set once by its name.
+func _fix(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh != null:
+		var mesh: Mesh = n.mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as BaseMaterial3D
+			if m == null:
+				continue
+			if m.resource_name == "cel":
+				mesh.surface_set_material(i, cel)
+			elif not fixed.has(m):
+				fixed[m] = true
+				_fix_material(m)
+	for c in n.get_children():
+		_fix(c)
+
+
+func _fix_material(m: BaseMaterial3D) -> void:
+	if m.resource_name == "ink":
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = false
+	elif m.emission_enabled:
+		# Glow is flat: the base colour lifted by half its emission.
+		var c := m.albedo_color.srgb_to_linear()
+		var g := m.emission.srgb_to_linear() * m.emission_energy_multiplier
+		m.albedo_color = Color(min(c.r + g.r * 0.5, 1.0), min(c.g + g.g * 0.5, 1.0), min(c.b + g.b * 0.5, 1.0)).linear_to_srgb()
+		m.emission_enabled = false
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = false
+	else:
+		# The ground and the patches: lit by the sun and the sky, without a shine.
+		m.vertex_color_use_as_albedo = false
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var key := str(size)
+	if not meshes.has(key):
+		var b := BoxMesh.new()
+		b.size = size
+		meshes[key] = b
+	return meshes[key]
+
+
+func _colour(hex: String) -> StandardMaterial3D:
+	if not colours.has(hex):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(hex)
+		colours[hex] = m
+	return colours[hex]
+
+
+func _fixture() -> void:
+	var path: String = ProjectSettings.get_setting("keepwell/fixture", "res://dev/fixture.json")
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var s = JSON.parse_string(f.get_as_text())
+	if not (s is Dictionary):
+		return
+	apply_scene(s)
+	apply_camera(PackedFloat32Array(s.get("camera", [])))

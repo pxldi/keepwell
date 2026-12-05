@@ -30,13 +30,16 @@ STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose":
               "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame"}
 MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(min(n, BAND)))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
+# The Hearth is a ring with the game's fire in it (godot/fire.gd), so Flame gets its own grander ring;
+# the stone band still turns it to granite.
+MODELS["hall_4"] = lambda: buildings.hall(4)
 # Goal buildings (core/Goals.kt), named as core's Models.model names them: the kind in lower case.
 GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "scriptorium": habits.scriptorium,
          "standingstone": habits.standing_stone}
 LEVELS.update({kind: 3 for kind in GOALS})
 MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in GOALS.items() for n in range(1, 4)})
 MODELS.update({
-    "watermill": buildings.watermill,
+    "watermill": buildings.watermill, "lantern": buildings.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
     "watchtower": sites.watchtower, "storehouse": sites.storehouse, "stonetower": sites.stonetower,
     "mill": sites.mill, "fordtower": sites.fordtower, "keep": sites.keep, "chapel": sites.chapel,
@@ -61,8 +64,6 @@ def banded(name):
         level = int(name.split("_")[1])
     return STONE_BAND if level and level > BAND else {}
 
-
-MODELS.update({f"fog_{n}": (lambda n=n: terrain.fog(n)) for n in terrain.FOG})
 # Models a village or a camp shows more than once get other looks, so a row of them does not
 # repeat: _b is mirrored across the x = z diagonal, which keeps the door and the dressing on the
 # faces the camera sees; _c swaps colours (and mirrors when asked). Swaps keep each kind's
@@ -100,6 +101,9 @@ ACCENT = 0.3  # flags, finials and chimney tops may rise this far over the cap
 ACCENT_AREA = 0.09  # per square tile of footprint: how much surface counts as accents, not main mass
 MARGIN = 0.15  # grass kept inside the footprint edge: nothing but the ground patch reaches past it
 INK_BUILDING, INK_UNIT = 0.03, 0.018
+# The Hearth is a ring of stones round a fire the game draws, so it keeps no cap of its own: the
+# ring stays under this height at every level and the flame rises over it (docs/ART.md, Height).
+HEARTH_TOP = 0.75
 
 
 def kind_of(name):
@@ -143,6 +147,12 @@ def check(name):
             mass = z
             break
     bad = []
+    if kind == "hall":
+        if top > HEARTH_TOP + 1e-3:
+            bad.append(f"ring top {top:.2f} over {HEARTH_TOP:.2f}")
+        if wide > half + 1e-3:
+            bad.append(f"reaches {wide:.2f} from the centre, allowed {half:.2f} on {tiles} tiles")
+        return bad
     if top > cap + ACCENT + 1e-3:
         bad.append(f"top {top:.2f} over {cap + ACCENT:.2f}")
     if mass > cap + 1e-3:
