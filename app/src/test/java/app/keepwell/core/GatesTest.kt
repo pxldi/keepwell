@@ -20,10 +20,10 @@ class GatesTest {
         assertTrue(g.met(kept(0, 1, 4), today))
     }
 
-    @Test fun theCityOfVarnEndsTheFirstCampaignAndIsGated() {
+    @Test fun theLastPlaceOfEachCampaignIsGated() {
         assertTrue(Gates.last(varn))
         assertEquals(Gates.LAST_PLACE, Gates.forTarget(varn))
-        for (t in Campaign.TARGETS - varn) assertNull("${t.id} is not gated", Gates.forTarget(t))
+        assertEquals(setOf("varn", "nest"), Campaign.TARGETS.filter { Gates.forTarget(it) != null }.map { it.id }.toSet())
     }
 
     @Test fun nineOfFourteenIsNotEnoughTenIs() {
