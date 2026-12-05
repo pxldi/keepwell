@@ -83,7 +83,35 @@ The owner can start a defence at any time. Raiders come in three waves sized by 
 - **2-minute start:** pressing start pays before any work is done.
 
 ### Pacing
-`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next age, and attacking once its camps are full. It raids the bandit camp first while the next age, or the Wonder once both relics are in, is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches the Town age on day 9, the Keep age on day 19, and has built the Wonder and taken the City of Varn on day 72. Every target falls to its age's army and none falls to three wardens.
+`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next age, and attacking once its camps are full. It raids the bandit camp first while the next age, or the Wonder once both relics are in, is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches the Town age on day 9, the Keep age on day 19, and has built the Wonder and taken the City of Varn on day 72. The Wonder is going (see below), so the test will track the climb instead of an end. Every target falls to its age's army and none falls to three wardens.
+
+### Long-term direction (decided 2026-12-05, not built yet)
+The game has no end, so it keeps paying for routines for as long as the owner keeps them.
+
+**Progression like Clash of Clans.** The Wonder goes. The climb goes on:
+- more ages with more town hall levels;
+- higher building levels;
+- new buildings and new troops;
+- bosses;
+- more campaigns;
+- outposts built on taken places;
+- village expansions that open more ground.
+
+New content comes in drops every few weeks, once the core below is solid. Nothing built is ever reset.
+
+**Timed habits and events.** A habit can have a target time and a window, for example wake at 7:00 with a window of 6:45 to 7:15. It can be ticked only inside the window. After the window it is closed for the day. While the window is open, something happens in the village. The first event is a trader who sells goods found nowhere else. More events of this kind follow. An owner who sets up a timed routine needs those goods for some steps of the climb, so the routine is part of the progression. An owner with no timed habits never meets these steps and climbs the normal way.
+
+**Habits grow.** After about three good weeks on a habit, the game suggests raising the bar: 1 page becomes 5, wake at 7:00 becomes 6:45. Saying yes unlocks something. Saying no costs nothing.
+
+**Consistency gates.** Ages already wait for active days. More steps work the same way, for example a campaign place that opens only after 10 of the last 14 days were kept.
+
+**A real challenge.** Defences scale with the village, so raids get harder as it grows. Campaign places need a planned army, not just a full camp. Each campaign ends in a boss.
+
+**Goals own buildings.** Habits keep paying resources as now. A goal also gets a building of its own: a bell tower for sleep that rings at the wake time, a training yard for exercise, the library for study. The building levels with how well its habits are kept, so each routine stands in the village.
+
+**Nudges.** The game may push but never punishes. For example, if nothing is done by noon, raiders gather at the edge of the map. The owner chooses whether to fight them, and ignoring them costs nothing.
+
+Build order for the core: timed habits with the trader, then goal buildings, habit growth, consistency gates, harder defences and campaign bosses, then nudges. Content drops come after.
 
 ### Not in v1
 Gods and myth powers. App blocking and app limits (they need Accessibility or Usage Access). Other players, leagues and cloud sync.
@@ -121,7 +149,8 @@ Battery: the village, the parade ground and battles render every frame while on 
 1. **First version (this release):** village, three ages, eleven buildings, three troops, forge research, seven targets, defence, habits, tasks, reminders, focus.
 2. **Art pass:** modelled buildings, units and sites; walk and attack animations; cel shading and ink outlines in place of the pixel shader.
 3. **Next:** a Glance widget for today's habits, backup and export to a file, sound, a light scheme.
-4. **Later:** more campaign maps, seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.
+4. **Later:** the long-term direction above, then content drops every few weeks. Also seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.
 
 ## 6. Open decisions
-- Whether the Wonder ends the game or opens a second map.
+- How strong a nudge may be before it feels like punishment.
+- What each timed event gives, and which steps of the climb need it.
