@@ -114,6 +114,7 @@ private fun App(vm: GameViewModel) {
     }
     BackHandler(enabled = screen != Screen.Village && vm.fight == null) { screen = Screen.Village }
     BackHandler(enabled = vm.placing != null) { vm.placing = null }
+    BackHandler(enabled = vm.wallDraft != null) { vm.wallDraft = null }
 
     val home = { screen = Screen.Village }
     val focus = { overlays.today = false; screen = Screen.Focus }

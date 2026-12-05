@@ -462,7 +462,11 @@ fun ResultCard(vm: GameUi, f: Fight) {
                     Spacer(Modifier.height(8.dp))
                     TapRow(null) {
                         KwIconImage(KwIcon.Info, 36.dp)
-                        RowText("Try other troops", "Held by ${defenders(t)}. Moss colossi go for towers first. Wicker archers shoot from range.", Modifier.weight(1f))
+                        RowText(
+                            "What the scouts say",
+                            "Held by ${defenders(t)}. " + t.advice.ifEmpty { "Train more troops, or other ones, and try again." },
+                            Modifier.weight(1f),
+                        )
                     }
                 }
                 if (t != null && spent.isNotEmpty()) {

@@ -2,17 +2,24 @@ package app.keepwell.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -20,6 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Habit
 import app.keepwell.core.Rules
@@ -27,13 +35,16 @@ import app.keepwell.core.Schedule
 import app.keepwell.core.Step
 import app.keepwell.core.Task
 import app.keepwell.ui.kit.Amount
+import app.keepwell.ui.kit.BoxShadow
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.CssRadial
-import app.keepwell.ui.kit.EmberPill
 import app.keepwell.ui.kit.HeaderNote
 import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.KwRadius
+import app.keepwell.ui.kit.KwShadow
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SealState
@@ -81,7 +92,7 @@ fun StartBanner(vm: GameUi, onAddTask: () -> Unit) {
     val task = vm.nowTask
     val left = vm.startSecondsLeft
     val step = task?.nextStep?.text
-    EmberPill(
+    StartPill(
         kicker = when {
             task == null -> "Nothing waiting"
             left == null -> "Begin · +${Rules.START_BONUS} work"
@@ -98,6 +109,46 @@ fun StartBanner(vm: GameUi, onAddTask: () -> Unit) {
         },
         modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
     )
+}
+
+/**
+ * The kit's EmberPill, kept to one line: its title wraps, and a long step name then clips inside
+ * the 58 dp pill. Here the kicker and the title each end in an ellipsis instead.
+ */
+@Composable
+private fun StartPill(kicker: String, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .height(58.dp)
+            .kwFrame(
+                Corners(KwRadius.Card), KwBrush.vertical(KwColors.EmberPillHi, KwColors.EmberLo),
+                rings = KwShadow.TileRings.let { listOf(Ring(2.5.dp, KwColors.BronzeHi), it[1]) },
+                shadows = listOf(BoxShadow(y = 0.dp, blur = 18.dp, color = Color(0x73FF8A1F))) + KwShadow.Gloss,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(16.dp).drawBehind {
+                val p = Path().apply {
+                    moveTo(size.width * 0.3f, size.height * 0.175f)
+                    lineTo(size.width * 0.8f, size.height * 0.5f)
+                    lineTo(size.width * 0.3f, size.height * 0.825f)
+                    close()
+                }
+                drawPath(p, Color.White)
+            },
+        )
+        Column {
+            BasicText(kicker, style = Kw.type.caption.copy(color = Color(0xFFFFE1B0)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(
+                title, style = Kw.type.title.copy(color = Color.White, shadow = Shadow(Color(0x4D000000), Offset(0f, 4f), 4f)),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 /** A new task to add from the start banner. */
