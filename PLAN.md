@@ -167,7 +167,9 @@ Battery: the village, the parade ground and battles render every frame while on 
 2. **Art pass:** modelled buildings, units and sites; walk and attack animations; cel shading and ink outlines in place of the pixel shader.
 3. **Next:** a Glance widget for today's habits, backup and export to a file, sound, a light scheme.
 4. **Later:** the long-term direction above, then content drops every few weeks. Also seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.
+5. **After the review of 2026-12-05:** `docs/REVIEW.md` lists what is thin in the game and where the habit rules reward ticking over keeping; `docs/ROADMAP.md` plans the fixes in four phases (honest rules, the daily loop and routines, army depth, a weekly chronicle).
 
 ## 6. Open decisions
 - How strong a nudge may be before it feels like punishment.
 - What each timed event gives, and which steps of the climb need it.
+- The five decisions at the end of `docs/ROADMAP.md`: habit slots, storage limits, the Keeper's threshold, troop training time and the order of work.
