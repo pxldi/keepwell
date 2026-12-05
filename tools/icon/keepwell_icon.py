@@ -5,7 +5,7 @@
 The output is the adaptive icon's foreground layer: transparent background, the hall inside the
 central 66/108 safe zone. It renders at a quarter of [size] and scales up without smoothing, so the
 icon has the same pixel look as the game. --mono renders a white silhouette for the themed icon.
-The model comes from app/src/main/assets/models/hall_3.glb, which tools/make_models.py writes.
+The model comes from app/src/main/assets/models/hall_3.glb, which tools/art/build.py writes.
 """
 import math
 import os

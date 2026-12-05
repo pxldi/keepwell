@@ -149,12 +149,12 @@ enum class Kind(
         "Yields lore on every day you show up. Lore pays for ages and the forge.",
     ),
     Barracks(
-        "Barracks", 2, listOf(1, 1, 1), listOf(1, 2, 2),
+        "Workshop", 2, listOf(1, 1, 1), listOf(1, 2, 2),
         listOf(
             Level(Stock(timber = 60, work = 10), 150, minutes = 10),
             Level(Stock(timber = 120, stone = 80, iron = 10, work = 20), 200, minutes = 90),
         ),
-        "Trains wardens and archers. Level 2 trains riders.",
+        "Wakes clay brutes and wicker archers. Level 2 wakes moss colossi.",
     ),
     Tower(
         "Tower", 1, listOf(1, 2, 4), listOf(1, 2, 3),
@@ -204,12 +204,12 @@ data class Building(val id: Int, val kind: Kind, val level: Int, val x: Int, val
     val spec: Level get() = kind.levels[level - 1]
 }
 
-/** A troop the barracks trains. The serial names are part of the save format. */
+/** A troop the workshop wakes. The serial names are part of the save format. */
 @Serializable
 enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int) {
-    Warden("warden", "wardens", UnitKind.Warden, Stock(food = 12), 1, 1),
-    Archer("archer", "archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, 1),
-    Rider("rider", "riders", UnitKind.Rider, Stock(food = 25, iron = 2), 2, 2),
+    Warden("clay brute", "clay brutes", UnitKind.Warden, Stock(food = 12), 1, 1),
+    Archer("wicker archer", "wicker archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, 1),
+    Rider("moss colossus", "moss colossi", UnitKind.Rider, Stock(food = 25, iron = 2), 2, 2),
 }
 
 /**
@@ -218,6 +218,7 @@ enum class Troop(val label: String, val plural: String, val unit: UnitKind, val 
  */
 enum class UnitKind(
     val label: String,
+    val plural: String,
     val hp: Int,
     val damage: Int,
     val range: Float,
@@ -226,14 +227,14 @@ enum class UnitKind(
     val ranged: Boolean = false,
     val prefersDefence: Boolean = false,
 ) {
-    Warden("Warden", 120, 9, 0.6f, 1.0f, 1.3f),
-    Archer("Archer", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
-    Rider("Rider", 220, 16, 0.7f, 1.2f, 2.6f, prefersDefence = true),
-    Wolf("Wolf", 60, 9, 0.5f, 0.8f, 2.2f),
-    Bandit("Bandit", 100, 12, 0.6f, 1.0f, 1.3f),
-    Bowman("Bowman", 56, 10, 3.6f, 1.2f, 1.2f, ranged = true),
-    Guard("Guard", 180, 14, 0.6f, 1.0f, 1.1f),
-    Knight("Knight", 320, 22, 0.7f, 1.2f, 1.5f),
+    Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
+    Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
+    Rider("Moss colossus", "moss colossi", 220, 16, 0.7f, 1.2f, 2.6f, prefersDefence = true),
+    Wolf("Fog wolf", "fog wolves", 60, 9, 0.5f, 0.8f, 2.2f),
+    Bandit("Rot imp", "rot imps", 100, 12, 0.6f, 1.0f, 1.3f),
+    Bowman("Bog slinger", "bog slingers", 56, 10, 3.6f, 1.2f, 1.2f, ranged = true),
+    Guard("Mire troll", "mire trolls", 180, 14, 0.6f, 1.0f, 1.1f),
+    Knight("Blight king", "Blight kings", 320, 22, 0.7f, 1.2f, 1.5f),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */

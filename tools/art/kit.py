@@ -1,0 +1,293 @@
+"""Shared building blocks for Keepwell's models. Runs inside Blender.
+
+Coordinates are the game's: x to the right, y up, z towards the viewer, one unit per tile. The
+camera looks from +x/+z, so doors and faces worth seeing point that way. Every shape is bevelled
+and smooth-shaded with sharp corners kept, which gives the chunky toy look.
+"""
+import math
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+# Every colour in the game. Names say what they are made of, not where they are used.
+PALETTE = {
+    # Building materials.
+    "plaster": "#f1e2bd", "plaster_shade": "#d9c59a", "wood": "#a8703e", "darkwood": "#6b4428", "beam": "#5a3820",
+    "thatch": "#e2b356", "thatch_dark": "#b98a3a", "tile": "#d4573c", "tile_dark": "#a63f2c",
+    "slate": "#4f6c9a", "slate_dark": "#3b5480", "stone": "#c4bfae", "stone_dark": "#9a9583", "cobble": "#a9a596",
+    "rock": "#8f8c80", "rock_dark": "#6e6b61", "window": "#2b3440", "glass": "#ffd977", "door": "#7a4a26",
+    "iron": "#7c8790", "steel": "#c9d3db", "gold": "#f4c542", "gold_dark": "#c8962a", "brass": "#d9a441",
+    # Living things.
+    "skin": "#f2b98f", "skin_dark": "#d99a70", "hair": "#6b3f22", "beard": "#8a5a32", "eye": "#24201c",
+    "wolf": "#8d8f96", "wolf_dark": "#5f626b", "wolf_belly": "#c9c6bc", "tongue": "#d9566a",
+    # Cloth. The village wears moss and gold; every enemy wears crimson.
+    "moss": "#9cc43a", "moss_dark": "#6f9a26", "crimson": "#c0392b", "crimson_dark": "#8e2a20",
+    "leather": "#8a5a32", "leather_dark": "#5e3b20", "cloth": "#ece3c8", "hood": "#4d6e2c", "bandit": "#6b5a48",
+    # Ground and plants.
+    "grass": "#6db33f", "grass_dark": "#5a9c34", "grass_light": "#82c44e", "dirt": "#b48a55", "dirt_dark": "#93693c",
+    "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5a963a", "plot_dark": "#548e37", "path": "#9a7a4c",
+    "soil": "#7a5232", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
+    "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",
+    "flower": "#ffe066", "flower_red": "#f2706a", "fire": "#ff9a3a", "ember": "#ffd27a", "book": "#7a3a8a",
+    "white": "#f7f3ea", "black": "#2a2622", "purple": "#7d4fb0", "purple_dark": "#5c3888", "marble": "#ece6d6", "marble_dark": "#c9c1ab",
+    # Hearth constructs: what the village makes and wakes with an amber glow.
+    "clay": "#c97a4a", "clay_dark": "#9a5636", "clay_light": "#e09a68", "wicker": "#d6ad62", "wicker_dark": "#9c7438",
+    "amber": "#ffb43a", "granite": "#a9a69a", "granite_dark": "#7f7c72",
+    # Rot and fog: the raiders and everything they hold.
+    "rot": "#5b416f", "rot_dark": "#3c2a4c", "rot_light": "#8a68a6", "blight": "#ff4fb4", "fog": "#b3a6c4",
+    "fog_dark": "#8d7fa3", "bone": "#e9e1cc", "bog": "#5d6b3c", "bog_dark": "#3f4a28", "fungus": "#c24f7c",
+    "fungus_spot": "#f3d9e6", "mire": "#6f7f6a", "mire_dark": "#4d5a4a",
+}
+# Glowing materials: windows at dusk, fire, magic.
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "amber": 2.5, "blight": 2.5}
+
+
+def linear(hexstr):
+    h = hexstr.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c] + [1.0]
+
+
+_materials = {}
+
+
+def material(name):
+    if name in _materials and _materials[name].name in bpy.data.materials:
+        return _materials[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = linear(PALETTE[name])
+    p.inputs["Roughness"].default_value = 0.85
+    p.inputs["Metallic"].default_value = 0.0
+    if name in EMISSIVE:
+        p.inputs["Emission Color"].default_value = linear(PALETTE[name])
+        p.inputs["Emission Strength"].default_value = EMISSIVE[name]
+    _materials[name] = m
+    return m
+
+
+def g2b(x, y, z):
+    """Game coordinates to Blender's Z-up ones; the glTF exporter turns them back."""
+    return Vector((x, -z, y))
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    _materials.clear()
+
+
+def _object(name, bm, mat, smooth_angle=40.0):
+    me = bpy.data.meshes.new(name)
+    # Smooth shading with sharp edges past the angle: bevels catch the light, corners stay crisp.
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(smooth_angle):
+            e.smooth = False
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(material(mat))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def _bevel(bm, width, segments):
+    if width > 0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=width, segments=segments, profile=0.5, affect="EDGES",
+                        clamp_overlap=True)
+
+
+def _place(bm, at, rot, scale=(1, 1, 1)):
+    """rot is (pitch, yaw, roll) in degrees: pitch tips +y towards +z, yaw turns about y."""
+    rx, ry, rz = (math.radians(a) for a in rot)
+    # Game axes in Blender: x -> x, y(up) -> z, z -> -y.
+    m = (Matrix.Translation(g2b(*at)) @ Matrix.Rotation(ry, 4, "Z") @ Matrix.Rotation(rx, 4, "X")
+         @ Matrix.Rotation(rz, 4, "Y") @ Matrix.Diagonal((scale[0], scale[2], scale[1], 1)))
+    bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+
+
+class Model:
+    """A model under construction: a list of Blender objects in game coordinates."""
+
+    def __init__(self, name):
+        self.name = name
+        self.parts = []
+        # Added to every position, so a group of parts can be built around its own centre.
+        self.offset = (0.0, 0.0, 0.0)
+
+    def at(self, x, y, z):
+        """with m.at(x, y, z): builds the parts inside around that point."""
+        import contextlib
+
+        @contextlib.contextmanager
+        def moved():
+            old = self.offset
+            self.offset = (old[0] + x, old[1] + y, old[2] + z)
+            try:
+                yield
+            finally:
+                self.offset = old
+        return moved()
+
+    def _o(self, at):
+        return (at[0] + self.offset[0], at[1] + self.offset[1], at[2] + self.offset[2])
+
+    def _add(self, name, bm, mat, smooth_angle=40.0):
+        ob = _object(f"{self.name}.{name}", bm, mat, smooth_angle)
+        self.parts.append(ob)
+        return ob
+
+    def box(self, mat, at, size, rot=(0, 0, 0), bevel=0.04, seg=2):
+        """A box centred on at; size is (width x, height y, depth z)."""
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(size[0], size[2], size[1]), verts=bm.verts)
+        _bevel(bm, min(bevel, min(size) * 0.45), seg)
+        _place(bm, self._o(at), rot)
+        return self._add("box", bm, mat)
+
+    def cyl(self, mat, at, r, h, n=12, rot=(0, 0, 0), bevel=0.03, seg=2, r_top=None):
+        """A cylinder (or frustum with r_top) standing on at."""
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=n, radius1=r,
+                              radius2=r if r_top is None else r_top, depth=h)
+        bmesh.ops.translate(bm, vec=(0, 0, h / 2), verts=bm.verts)
+        if bevel:
+            rim = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(50)]
+            bmesh.ops.bevel(bm, geom=rim, offset=min(bevel, r * 0.4), segments=seg, profile=0.5, affect="EDGES",
+                            clamp_overlap=True)
+        _place(bm, self._o(at), rot)
+        return self._add("cyl", bm, mat, smooth_angle=50)
+
+    def cone(self, mat, at, r, h, n=12, rot=(0, 0, 0)):
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=n, radius1=r, radius2=0.0, depth=h)
+        bmesh.ops.translate(bm, vec=(0, 0, h / 2), verts=bm.verts)
+        _place(bm, self._o(at), rot)
+        return self._add("cone", bm, mat, smooth_angle=50)
+
+    def ball(self, mat, at, r, squash=(1, 1, 1), rot=(0, 0, 0), detail=2, smooth=True):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=r)
+        _place(bm, self._o(at), rot, squash)
+        return self._add("ball", bm, mat, smooth_angle=89 if smooth else 1)
+
+    def rock(self, mat, at, r, squash=(1, 0.7, 1), seed=0, rot=(0, 0, 0)):
+        """A faceted stone: a low icosphere pushed about, flat-shaded."""
+        import random
+        rnd = random.Random(seed)
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
+        for v in bm.verts:
+            v.co *= 1 + rnd.uniform(-0.18, 0.18)
+        _place(bm, self._o(at), (rot[0], rot[1] + rnd.uniform(0, 360), rot[2]), squash)
+        return self._add("rock", bm, mat, smooth_angle=1)
+
+    def prism(self, mat, at, width, depth, height, rot=(0, 0, 0), overhang=0.0, thick=0.0, bevel=0.03, ridge=0.0):
+        """A gable: ridge along x, slopes down to z = +-depth/2. With thick, a slab roof of that thickness."""
+        bm = bmesh.new()
+        w, d, h = width / 2, depth / 2 + overhang, height
+        top = h * (d / (depth / 2)) if overhang else h
+        base_y = -(top - h)  # eaves dip below the wall top when the roof overhangs
+        if thick:
+            # Two slabs meeting at the ridge, so the roof has an edge you can see.
+            pts_out = [(-d, base_y), (0, h + ridge), (d, base_y)]
+            pts_in = [(-d + thick, base_y), (0, h + ridge - thick * 1.4), (d - thick, base_y)]
+            prof = pts_out + pts_in[::-1]
+        else:
+            prof = [(-d, 0), (0, h), (d, 0)]
+        verts_l = [bm.verts.new(g2b(-w, y, z)) for z, y in prof]
+        verts_r = [bm.verts.new(g2b(w, y, z)) for z, y in prof]
+        bm.faces.new(verts_l[::-1])
+        bm.faces.new(verts_r)
+        n = len(prof)
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((verts_l[i], verts_l[j], verts_r[j], verts_r[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        _bevel(bm, bevel, 1)
+        _place(bm, self._o(at), rot)
+        return self._add("prism", bm, mat, smooth_angle=30)
+
+    def pyramid(self, mat, at, width, depth, height, rot=(0, 0, 0), n=4):
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=n, radius1=1.0, radius2=0.0, depth=height)
+        bmesh.ops.translate(bm, vec=(0, 0, height / 2), verts=bm.verts)
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 4, 3, "Z"), verts=bm.verts)
+        s = math.sqrt(2) / 2
+        bmesh.ops.scale(bm, vec=(width * s, depth * s, 1), verts=bm.verts)
+        _place(bm, self._o(at), rot)
+        return self._add("pyramid", bm, mat, smooth_angle=30)
+
+    def poly(self, mat, at, points, height, rot=(0, 0, 0), bevel=0.02):
+        """An extruded flat shape; points are (x, z) pairs in the game plane."""
+        bm = bmesh.new()
+        lo = [bm.verts.new(g2b(x, 0, z)) for x, z in points]
+        hi = [bm.verts.new(g2b(x, height, z)) for x, z in points]
+        bm.faces.new(lo)
+        bm.faces.new(hi[::-1])
+        n = len(points)
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        _bevel(bm, bevel, 1)
+        _place(bm, self._o(at), rot)
+        return self._add("poly", bm, mat)
+
+    def stone_ring(self, at, w, d, h, course=0.16, size=0.26, seed=1, mats=("stone", "stone_dark")):
+        """A wall base built from separate rounded stones in courses, around a w x d rectangle."""
+        import random
+        rnd = random.Random(seed)
+        x0, y0, z0 = at
+        y = course / 2
+        row = 0
+        while y < h:
+            for side in range(4):
+                length = w if side % 2 == 0 else d
+                # Odd courses have one stone more, so the joints do not line up.
+                k = int(length / size) + 1 + row % 2
+                for i in range(k):
+                    t = -length / 2 + (i + 0.5) * length / k
+                    sw = length / k * 0.96
+                    jitter = rnd.uniform(-0.01, 0.01)
+                    if side == 0:
+                        p, s = (x0 + t, y0 + y, z0 + d / 2), (sw, course * 0.94, 0.12)
+                    elif side == 1:
+                        p, s = (x0 + w / 2, y0 + y, z0 + t), (0.12, course * 0.94, sw)
+                    elif side == 2:
+                        p, s = (x0 + t, y0 + y, z0 - d / 2), (sw, course * 0.94, 0.12)
+                    else:
+                        p, s = (x0 - w / 2, y0 + y, z0 + t), (0.12, course * 0.94, sw)
+                    self.box(rnd.choice(mats), (p[0], p[1] + jitter, p[2]), s, bevel=0.03, seg=1)
+            y += course
+            row += 1
+
+    def join(self, name=None, parts=None):
+        """Joins parts (all by default) into one object with one primitive per material."""
+        parts = parts or self.parts
+        joined = {id(p) for p in parts}
+        keep = [p for p in self.parts if id(p) not in joined]
+        bpy.ops.object.select_all(action="DESELECT")
+        for p in parts:
+            p.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        if len(parts) > 1:
+            bpy.ops.object.join()
+        ob = bpy.context.view_layer.objects.active
+        ob.name = name or self.name
+        self.parts = keep + [ob]
+        return ob
+
+
+def export(path, animations=False):
+    bpy.ops.export_scene.gltf(
+        filepath=str(path), export_format="GLB", export_apply=True, export_yup=True,
+        export_animations=animations, export_animation_mode="ACTIONS", export_force_sampling=True,
+        export_optimize_animation_size=True, export_def_bones=False, export_materials="EXPORT",
+        export_image_format="NONE", export_normals=True, export_texcoords=False, export_cameras=False,
+        export_lights=False, export_extras=False, use_selection=False,
+    )

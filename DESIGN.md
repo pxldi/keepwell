@@ -171,7 +171,7 @@ The Keep-age hall, rendered in Blender from the game's own model at the game's c
 ### Do:
 - Keep the world visible on every main screen.
 - Show a cost as glyphs and numbers, coral where the store is short.
-- Say why something is blocked in one short line ("Build a barracks first").
+- Say why something is blocked in one short line ("Build a workshop first").
 - Keep one solid moss action per screen.
 
 ### Don't:

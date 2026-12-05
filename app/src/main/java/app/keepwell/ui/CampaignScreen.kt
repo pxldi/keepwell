@@ -154,8 +154,7 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
 private fun defenders(t: Target): String {
     val counts = t.posts.groupingBy { it.kind }.eachCount()
     val units = counts.entries.joinToString(", ") { (k, n) ->
-        val name = k.label.lowercase()
-        "$n " + if (n == 1) name else when (name) { "wolf" -> "wolves"; "bowman" -> "bowmen"; else -> name + "s" }
+        "$n " + if (n == 1) k.label.lowercase() else k.plural
     }
     val towers = t.sites.count { it.damage > 0 }
     return if (towers == 0) units else "$units and ${if (towers == 1) "a tower" else "$towers towers"}"

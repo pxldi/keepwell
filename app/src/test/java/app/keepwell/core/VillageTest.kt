@@ -134,13 +134,13 @@ class VillageTest {
     }
 
     @Test fun trainingNeedsBarracksAndRoom() {
-        assertEquals("Build a barracks first", Actions.blockedTrain(start, Troop.Warden))
+        assertEquals("Build a workshop first", Actions.blockedTrain(start, Troop.Warden))
         val s = built(start, Kind.Barracks, 0, 0)
         // Four wardens fill the four places there are before any house.
         assertEquals("No room. Build or upgrade a house", Actions.blockedTrain(s, Troop.Warden))
         val house = built(s, Kind.House, 3, 0)
         assertNotNull(Actions.train(house, Troop.Archer))
-        assertEquals("Needs barracks level 2", Actions.blockedTrain(house, Troop.Rider))
+        assertEquals("Needs workshop level 2", Actions.blockedTrain(house, Troop.Rider))
     }
 
     @Test fun aRaidPaysItsShareAndTheRelicOnlyOnTaking() {

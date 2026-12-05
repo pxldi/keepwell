@@ -339,7 +339,7 @@ private fun effect(s: GameState, b: Building): String? {
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
         b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
-        b.kind == Kind.Barracks -> if (b.level >= 2) "Trains wardens, archers and riders." else "Trains wardens and archers."
+        b.kind == Kind.Barracks -> if (b.level >= 2) "Wakes clay brutes, wicker archers and moss colossi." else "Wakes clay brutes and wicker archers."
         else -> null
     }
 }
