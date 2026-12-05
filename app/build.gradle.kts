@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -51,6 +52,8 @@ android {
     }
     // BuildConfig.DEBUG decides whether a first run gets the demo world.
     buildFeatures { compose = true; buildConfig = true }
+    // The UI kit's screenshot tests render through Robolectric, which needs the merged resources.
+    testOptions { unitTests.isIncludeAndroidResources = true }
 
     kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
@@ -75,4 +78,14 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.glass)
     testImplementation(libs.junit)
+    implementation(libs.compose.ui.text.google.fonts)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
+
+// Goldens live next to the tests so a pull request shows every changed pixel.
+roborazzi { outputDir.set(file("src/test/screenshots")) }
