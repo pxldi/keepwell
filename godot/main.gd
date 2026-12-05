@@ -25,11 +25,14 @@ var cam: Camera3D
 var clouds: Node3D
 var sky: ShaderMaterial
 var reported := false
+## Imported materials by what they draw, so every model shares one ink and one material per colour.
+var shared := {}
 
 
 func _ready() -> void:
 	if Engine.has_singleton("Keepwell"):
 		bridge = Engine.get_singleton("Keepwell")
+		bridge.mark("ready")
 	_stage()
 	if bridge == null:
 		_fixture()
@@ -89,10 +92,20 @@ func _process(delta: float) -> void:
 	if bridge != null:
 		var v: int = bridge.sceneVersion()
 		if v != have:
-			have = v
 			var s = JSON.parse_string(bridge.scene())
-			if s is Dictionary:
-				apply_scene(s)
+			if not (s is Dictionary):
+				have = v
+			else:
+				# The clouds and the sky go up at once, so their shaders compile while the models
+				# load on other threads. The scene itself waits until every model it needs is in.
+				_backdrop(s)
+				if _loaded(s):
+					apply_scene(s)
+					# Set after the scene is in: a script error inside apply_scene leaves this
+					# version unapplied, so the next frame tries again instead of keeping half a scene.
+					have = v
+					if not reported and not items.is_empty():
+						bridge.mark("loaded")
 		apply_camera(bridge.camera())
 		apply_poses(bridge.poses())
 	_springs(delta)
@@ -176,6 +189,15 @@ func apply_scene(s: Dictionary) -> void:
 			actors[id].node.queue_free()
 			actors.erase(id)
 
+	_backdrop(s)
+	if OS.is_debug_build():
+		var wrong := _verify(s)
+		if not wrong.is_empty() and bridge != null:
+			bridge.problem("%s; godot holds %s" % ["; ".join(wrong), ",".join(items.keys())])
+
+
+## The cloud fog and the ground gradient behind the scene.
+func _backdrop(s: Dictionary) -> void:
 	var fog = s.get("fog")
 	if fog is Dictionary:
 		clouds.show_open(float(fog["open"]), float(fog["size"]))
@@ -188,6 +210,57 @@ func apply_scene(s: Dictionary) -> void:
 		sky.set_shader_parameter("middle", Color(bg[1]))
 		sky.set_shader_parameter("outer", Color(bg[2]))
 		sky.set_shader_parameter("radius", float(bg[3]))
+
+
+## Starts a threaded load of every model [s] needs that is not loaded yet, and says whether all are
+## in. Loading on other threads keeps the frames coming, so shaders compile meanwhile.
+func _loaded(s: Dictionary) -> bool:
+	var ready := true
+	var names := []
+	for it in s.get("items", []):
+		if it.has("m"):
+			names.append(str(it["m"]))
+	for a in s.get("actors", []):
+		names.append(str(a["m"]))
+	for model in names:
+		if scenes.has(model):
+			continue
+		var path := "res://models/%s.glb" % model
+		match ResourceLoader.load_threaded_get_status(path):
+			ResourceLoader.THREAD_LOAD_LOADED:
+				scenes[model] = ResourceLoader.load_threaded_get(path)
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				ready = false
+			_:
+				if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
+					ready = false
+	return ready
+
+
+## Checks in debug builds that every item of [s] has a live node in the tree with the item's model,
+## and that nothing else is left. A miss here is a scene the app sent that is not on screen.
+func _verify(s: Dictionary) -> PackedStringArray:
+	var wrong := PackedStringArray()
+	var keys := {}
+	for it in s.get("items", []):
+		var key := str(it["k"])
+		if keys.has(key):
+			wrong.append("item %s appears twice" % key)
+		keys[key] = true
+		var e = items.get(key)
+		if e == null:
+			if not it.has("m") or ResourceLoader.exists("res://models/%s.glb" % it["m"]):
+				wrong.append("item %s has no node" % key)
+		elif not is_instance_valid(e.node) or not e.node.is_inside_tree() or e.node.is_queued_for_deletion():
+			wrong.append("item %s has a dead node" % key)
+		elif e.sig != _sig(it):
+			wrong.append("item %s shows %s, not %s" % [key, e.sig, _sig(it)])
+		elif not (e.node as Node3D).visible:
+			wrong.append("item %s is hidden" % key)
+	for key in items:
+		if not keys.has(key):
+			wrong.append("node %s stayed after its item went" % key)
+	return wrong
 
 
 func apply_poses(p: PackedFloat32Array) -> void:
@@ -271,6 +344,7 @@ func _springs(dt: float) -> void:
 func _instance(model: String) -> Node3D:
 	var ps: PackedScene = scenes.get(model)
 	if ps == null:
+		# Only a model the scene did not wait for (_loaded) gets here, and it loads now.
 		var path := "res://models/%s.glb" % model
 		if not ResourceLoader.exists(path):
 			push_warning("no model " + model)
@@ -288,17 +362,37 @@ func _instance(model: String) -> Node3D:
 func _fix(n: Node) -> void:
 	if n is MeshInstance3D and n.mesh != null:
 		var mesh: Mesh = n.mesh
+		var lit := true
 		for i in mesh.get_surface_count():
 			var m := mesh.surface_get_material(i) as BaseMaterial3D
 			if m == null:
+				lit = false
 				continue
 			if m.resource_name == "cel":
 				mesh.surface_set_material(i, cel)
-			elif not fixed.has(m):
-				fixed[m] = true
-				_fix_material(m)
+				lit = false
+				continue
+			if not fixed.has(m):
+				fixed[m] = _share(m)
+			var f: BaseMaterial3D = fixed[m]
+			mesh.surface_set_material(i, f)
+			if f.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				lit = false
+		# The ground and the patches are flat, so their own shadow falls only on themselves. Not
+		# casting it saves a shadow shader on the first frame.
+		if lit:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children():
 		_fix(c)
+
+
+## The one material every model uses for what [m] draws: ink, a glow or a lit colour.
+func _share(m: BaseMaterial3D) -> BaseMaterial3D:
+	_fix_material(m)
+	var key := "%s|%s|%d" % [m.resource_name if m.resource_name == "ink" else "", m.albedo_color.to_html(), m.shading_mode]
+	if not shared.has(key):
+		shared[key] = m
+	return shared[key]
 
 
 func _fix_material(m: BaseMaterial3D) -> void:
@@ -313,6 +407,9 @@ func _fix_material(m: BaseMaterial3D) -> void:
 		m.emission_enabled = false
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = false
+		# Glowing parts are closed shapes, so culling their backs draws the same and lets them
+		# share the ink's shader instead of compiling one of their own.
+		m.cull_mode = BaseMaterial3D.CULL_BACK
 	else:
 		# The ground and the patches: lit by the sun and the sky, without a shine.
 		m.vertex_color_use_as_albedo = false

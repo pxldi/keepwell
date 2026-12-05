@@ -23,8 +23,22 @@ class Bridge(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot fun poses(): FloatArray = Feed.poses()
 
-    /** Godot has drawn the first frame with a scene in it. */
+    /** Logs a step of the engine's start, for the time to first frame. */
+    @UsedByGodot fun mark(step: String) {
+        Log.i("Keepwell", "mark $step ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms")
+    }
+
+    /**
+     * A debug build's Godot found that what it draws differs from the scene it was sent. Logged
+     * with the layers, so a scene that went missing can be traced from `adb logcat -s Keepwell`.
+     */
+    @UsedByGodot fun problem(text: String) {
+        Log.e("Keepwell", "scene check failed: $text; feed ${Feed.describe()}")
+    }
+
+    /** Godot has drawn the first frame with a scene in it, so the splash can go. */
     @UsedByGodot fun firstFrame() {
+        Stage.drawn = true
         Log.i("Keepwell", "first frame ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms after process start")
     }
 }

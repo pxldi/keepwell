@@ -5,6 +5,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import android.widget.FrameLayout
 import androidx.compose.ui.platform.ComposeView
+import app.keepwell.stage.Feed
 import app.keepwell.stage.Stage
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
@@ -31,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,18 +78,25 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import app.keepwell.focus.Focus
 import kotlinx.coroutines.launch
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 
 class MainActivity : FragmentActivity() {
     private val vm: GameViewModel by viewModels()
+
+    /** The app has composed its screens, so any 3D view they show has opened its layer. */
+    @Volatile private var shown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Godot draws under the Compose UI, which is transparent wherever a scene should show.
         val stage = FragmentContainerView(this).apply { id = R.id.stage }
-        val ui = ComposeView(this).apply { setContent { KeepwellTheme { App(vm) } } }
+        val ui = ComposeView(this).apply { setContent { KeepwellTheme { App(vm, onShown = { shown = true }) } } }
         setContentView(FrameLayout(this).apply { addView(stage); addView(ui) })
         if (savedInstanceState == null) supportFragmentManager.beginTransaction().replace(stage.id, Stage()).commitNow()
+        holdSplash()
         lifecycle.addObserver(
             LifecycleEventObserver { _, e ->
                 when (e) {
@@ -105,6 +114,29 @@ class MainActivity : FragmentActivity() {
         // there stops the activity with the screen on, which ends the session early.
         lifecycleScope.launch { snapshotFlow { vm.focusSecondsLeft != null }.collect { setShowWhenLocked(it) } }
     }
+
+    /**
+     * Keeps the lantern splash up until Godot has drawn the village, so the launch goes from the
+     * splash straight to the village. The window skips its draws until then. A tab without a 3D
+     * view (the app may come back on one) has nothing to wait for, and a stuck engine lets the app
+     * show after [SPLASH_LIMIT_MS] anyway.
+     */
+    private fun holdSplash() {
+        val content = findViewById<View>(android.R.id.content)
+        val until = SystemClock.uptimeMillis() + SPLASH_LIMIT_MS
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val ready = Stage.drawn || (shown && Feed.isEmpty())
+                if (!ready && SystemClock.uptimeMillis() < until) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
+    }
+
+    private companion object {
+        const val SPLASH_LIMIT_MS = 20_000L
+    }
 }
 
 private enum class Tab(val label: String, val glyph: GlyphKind) {
@@ -112,10 +144,11 @@ private enum class Tab(val label: String, val glyph: GlyphKind) {
 }
 
 @Composable
-private fun App(vm: GameViewModel) {
+private fun App(vm: GameViewModel, onShown: () -> Unit) {
     // The save loads in a few milliseconds; until then the window background shows and no
     // screen can act on an empty state.
     if (!vm.loaded) return
+    SideEffect(onShown)
     var tab by rememberSaveable { mutableStateOf(Tab.Village) }
     val snackbar = remember { SnackbarHostState() }
     val haze = rememberHazeState()
