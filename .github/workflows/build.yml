@@ -47,28 +47,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/godot"
           echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
 
-      # The music is licensed and lives in the private keepwell-audio repo. The KEEPWELL_AUDIO_KEY
-      # deploy key reads it. Without the secret (a fork's pull request, say) the app builds silent.
-      - name: Look for the music key
-        id: music
-        env:
-          KEY: ${{ secrets.KEEPWELL_AUDIO_KEY }}
-        run: |
-          if [ -n "$KEY" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No KEEPWELL_AUDIO_KEY secret: the app builds without music."
-          fi
-
-      - name: Check out the music
-        if: steps.music.outputs.present == 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: pxldi/keepwell-audio
-          ssh-key: ${{ secrets.KEEPWELL_AUDIO_KEY }}
-          path: keepwell-audio
-          persist-credentials: false
-
+      # No music here: the debug APK below is a public artifact, and the licensed ELV tracks must not
+      # leave the private keepwell-audio repo except inside a release. release.yml fetches them.
       - name: Cache Gradle
         uses: actions/cache@v4
         with:
@@ -84,7 +64,7 @@ jobs:
         run: |
           TASKS=":app:assembleDebug :app:testDebugUnitTest"
           if [ "${{ github.event_name }}" != "pull_request" ]; then TASKS="$TASKS :app:assembleRelease"; fi
-          ./gradlew $TASKS --no-daemon --max-workers=2 -Pkeepwell.audioDir=keepwell-audio
+          ./gradlew $TASKS --no-daemon --max-workers=2
 
       - name: Upload debug APK
         if: github.event_name != 'pull_request'
