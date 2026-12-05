@@ -106,8 +106,15 @@ fun campaignScene(s: GameState, map: Int, picked: String): Scene {
     for (t in open) {
         val at = board.spot(t.id)
         val taken = Campaign.taken(s, t) || (t.repeatable && (s.stars[t.id] ?: 0) > 0)
-        items += Item("lm.${t.id}", listOf(at.x, at.y, at.z), m = "lm_${t.id}" + if (taken) "_taken" else "", r = at.yaw,
-            s = listOf(at.scale, at.scale, at.scale))
+        items += Item("lm.${t.id}", listOf(at.x, at.y, at.z), m = "lm_${t.id}", r = at.yaw, s = listOf(at.scale, at.scale, at.scale))
+        CampaignMap.FLAGS[t.id]?.takeIf { taken }?.let { f ->
+            // The flag's spot on the landmark, turned and scaled with it as Godot turns the item.
+            val a = Math.toRadians(at.yaw.toDouble())
+            val x = (f[0] * cos(a) + f[2] * sin(a)).toFloat() * at.scale
+            val z = (-f[0] * sin(a) + f[2] * cos(a)).toFloat() * at.scale
+            val k = at.scale * f[3]
+            items += Item("lm.${t.id}.flag", listOf(at.x + x, at.y + f[1] * at.scale, at.z + z), m = "lm_flag", r = at.yaw, s = listOf(k, k, k))
+        }
     }
     board.spots[picked]?.takeIf { open.any { it.id == picked } }?.let { at ->
         items += Item("ring", listOf(at.x, at.y + 0.02f, at.z), m = "lm_ring")
@@ -178,6 +185,20 @@ object CampaignMap {
     )
 
     fun board(map: Int) = if (map == 2) MARSH else VALE
+
+    /**
+     * Where a taken place's banner (lm_flag) stands on its landmark: x, y, z in the landmark's own
+     * units and the banner's height, as each builder in tools/art/landmarks.py plants it.
+     */
+    val FLAGS: Map<String, FloatArray> = mapOf(
+        "den" to floatArrayOf(0.15f, 1.15f, -0.4f, 1f), "mill" to floatArrayOf(-0.85f, 1.55f, 0f, 1f),
+        "camp" to floatArrayOf(0.5f, 1.4f, -0.2f, 1f), "ford" to floatArrayOf(0.42f, 2.12f, 0.42f, 1f),
+        "hill" to floatArrayOf(0f, 2.7f, -0.1f, 0.8f), "abbey" to floatArrayOf(0.52f, 2.1f, -0.8f, 0.8f),
+        "varn" to floatArrayOf(-1f, 2f, 1f, 0.8f), "reeds" to floatArrayOf(-0.35f, 0.9f, -0.45f, 1f),
+        "bogcamp" to floatArrayOf(-0.45f, 1.05f, -0.3f, 1f), "farmstead" to floatArrayOf(0.4f, 1.32f, 0f, 1f),
+        "causeway" to floatArrayOf(0.55f, 1.6f, -0.25f, 0.9f), "chapel" to floatArrayOf(0.3f, 1.15f, -0.3f, 0.9f),
+        "stilts" to floatArrayOf(-0.55f, 1.6f, -0.2f, 1f), "nest" to floatArrayOf(0.2f, 1.35f, -0.5f, 1f),
+    )
 
     // A perspective camera from the south, as in the mockup: 41.5 degrees down from 69 units away
     // with a vertical field of view of 46.4 degrees (a 28 mm lens on a 24 mm sensor).

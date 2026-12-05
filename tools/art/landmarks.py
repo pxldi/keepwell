@@ -1,6 +1,7 @@
 """One landmark per campaign place, for the campaign maps (campaign.py). Each is a single
 building whose shape says what the place is, so it reads at map size. A taken place carries a moss
-and gold banner on the building itself, in a second model, <name>_taken.
+and gold banner on the building itself: the game plants lm_flag where each builder below puts its
+banner when taken (CampaignMap.FLAGS in ui/CampaignScene.kt), so no landmark needs a second model.
 
 The Vale (campaign 1):
 
@@ -111,13 +112,13 @@ def mill(m, taken):
             for i in range(16):
                 a = (i + 0.5) / 16 * 2 * math.pi
                 m.box("wood", (side, math.sin(a) * 0.6, math.cos(a) * 0.6), (0.07, 0.1, 0.25),
-                      rot=(90 - math.degrees(a), 0, 0), bevel=0.015)
+                      rot=(90 - math.degrees(a), 0, 0), bevel=0.015, seg=1)
         for i in range(8):
             a = i / 8 * 2 * math.pi
             m.box("darkwood", (0.23, math.sin(a) * 0.32, math.cos(a) * 0.32), (0.07, 0.07, 0.62),
-                  rot=(-math.degrees(a), 0, 0), bevel=0.015)
+                  rot=(-math.degrees(a), 0, 0), bevel=0.015, seg=1)
             m.box("wood", (0.23, math.sin(a) * 0.64, math.cos(a) * 0.64), (0.3, 0.08, 0.18),
-                  rot=(-math.degrees(a), 0, 0), bevel=0.02)
+                  rot=(-math.degrees(a), 0, 0), bevel=0.02, seg=1)
     m.box("darkwood", (0.95, 1.32, -0.35), (0.25, 0.12, 0.9), bevel=0.02)
     m.ball("fungus", (-0.6, 1.4, 0.45), 0.09, squash=(1, 0.6, 1), detail=1)
     if taken:
@@ -407,6 +408,13 @@ def landmark(name, taken=False):
     m.join()
 
 
+def flag():
+    """The banner a taken place flies, standing at the origin."""
+    m = Model("lm_flag")
+    banner(m, (0, 0, 0), 1.0)
+    m.join()
+
+
 def ring():
     """The gold ring the map draws round the picked place."""
     m = Model("lm_ring")
@@ -414,5 +422,5 @@ def ring():
     for k in range(n):
         a = k * 2 * math.pi / n
         m.box("gold", (math.cos(a) * 2.6, 0.06, math.sin(a) * 2.6), (0.16, 0.1, 2 * math.pi * 2.6 / n + 0.02),
-              rot=(0, -math.degrees(a), 0), bevel=0.02)
+              rot=(0, -math.degrees(a), 0), bevel=0.0)
     m.join()

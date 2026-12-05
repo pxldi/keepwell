@@ -17,10 +17,15 @@ class CampaignMapTest {
     }
 
     @Test fun everyPlaceAndMapHasItsModels() {
-        val names = Campaign.TARGETS.flatMap { listOf("lm_${it.id}", "lm_${it.id}_taken") } + "lm_ring" +
+        val names = Campaign.TARGETS.map { "lm_${it.id}" } + listOf("lm_ring", "lm_flag", "map_puff") +
+            listOf("leaf_a", "leaf_b", "leaf_c", "pine_a", "pine_b").map { "map_tree_$it" } +
             listOf(CampaignMap.VALE, CampaignMap.MARSH).flatMap { b -> listOf("ground", "trees", "clouds").map { "${b.name}_$it" } }
         val missing = names.filterNot { File(dir, "$it.glb").exists() }
         assertTrue("missing: $missing", missing.isEmpty())
+    }
+
+    @Test fun everyPlaceHasAFlagSpot() {
+        for (t in Campaign.TARGETS) assertTrue("${t.id} has no flag spot", t.id in CampaignMap.FLAGS)
     }
 
     /** The camera looks at its target, so a point there lands in the middle of the view. */

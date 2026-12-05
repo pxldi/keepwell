@@ -55,12 +55,12 @@ MODELS.update({
     "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
-# The campaign maps: a landmark per place, plain and taken, the ring round the picked one, and per
-# map its land, its woods and its cloud. The first place of each map is open from the start, so it
-# gets no cloud.
+# The campaign maps: a landmark per place, the banner of a taken one, the ring round the picked
+# one, the trees and the puff of cloud the maps are planted with, and per map its land, the places
+# of its woods and its cloud. The first place of each map is open from the start, so it gets no cloud.
 MODELS.update({f"lm_{n}": (lambda n=n: landmarks.landmark(n, False)) for n in landmarks.NAMES})
-MODELS.update({f"lm_{n}_taken": (lambda n=n: landmarks.landmark(n, True)) for n in landmarks.NAMES})
-MODELS["lm_ring"] = landmarks.ring
+MODELS.update({"lm_flag": landmarks.flag, "lm_ring": landmarks.ring, "map_puff": campaign.puff})
+MODELS.update({f"map_tree_{k}": (lambda k=k: campaign.map_tree(k)) for k in campaign.TREES})
 for _map, _first in (("vale", "den"), ("marsh", "reeds")):
     MODELS.update({
         f"{_map}_ground": (lambda m=_map: campaign.ground(m)),
@@ -213,7 +213,9 @@ def main(argv):
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
             kit.cel(upright=name in ANIMATED, skip=board)
-            kit.ink(INK_UNIT if name in ANIMATED else INK_BUILDING, skip=board)
+            # Map trees are planted 1.6 times their size, so their ink is drawn thinner to match.
+            ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith("map_tree_") else 1)
+            kit.ink(ink, skip=board)
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
             if preview:
                 import preview as pv

@@ -3,8 +3,10 @@ place (landmarks.py) and a bank of cloud over every place not yet open. godot/ma
 ui/CampaignScene.kt holds the same place positions for the taps, from print_places.
 
 Each map is three models: <map>_ground (the land and the water, lit, with its colours in a colour
-attribute), <map>_trees (cel and ink like every model) and <map>_clouds (one mesh of puffs per
-place, named cloud_<place>, which the game hides when that place opens).
+attribute), <map>_trees (the bridge, and an empty per tree) and <map>_clouds (an empty per place,
+named cloud_<place>, with an empty per puff under it, which the game hides when that place
+opens). Godot draws the trees and puffs from the small shared models map_tree_<kind> and
+map_puff, so no map carries a baked forest.
 
 The Vale is campaign 1 and the Drowned Marsh campaign 2. They are two maps, not one long one,
 because the campaign screen already shows one campaign at a time and the marsh has its own land.
@@ -18,10 +20,9 @@ from mathutils import Vector, noise
 
 import kit
 from kit import Model, g2b
-from terrain import tree
 
 X0, X1, Z0, Z1 = -30, 30, -46, 62
-STEP = 0.4
+STEP = 0.5
 WATER = -0.2
 
 
@@ -283,11 +284,50 @@ def near_feature(mp, x, z):
     return False
 
 
+# The tree models the woods are planted from: three leafy and two pines, each a little different.
+TREES = {"leaf_a": (True, 1), "leaf_b": (True, 2), "leaf_c": (True, 3), "pine_a": (False, 4), "pine_b": (False, 5)}
+# Trees on the map stand this much larger than in the village.
+TREE_SCALE = 1.6
+
+
+def map_tree(kind):
+    """One tree for the woods, at size 1. Godot plants it at every tree_<kind>_<n> of a map's
+    <map>_trees model, so the forest costs one small model per kind."""
+    leafy, seed = TREES[kind]
+    rnd = random.Random(seed)
+    m = Model(f"map_tree_{kind}")
+    lean = (rnd.uniform(-5, 5), 0, rnd.uniform(-5, 5))
+    if leafy:
+        h = 0.45
+        m.cyl("trunk", (0, 0, 0), 0.09, h + 0.2, n=7, rot=lean, r_top=0.07, bevel=0.02)
+        for i in range(3):
+            a = rnd.uniform(0, 2 * math.pi)
+            r = rnd.uniform(0.32, 0.42)
+            off = 0.0 if i == 0 else 0.22
+            m.ball("leaf" if i != 1 else "leaf_dark",
+                   (math.cos(a) * off, h + 0.35 + (0.18 if i == 0 else 0), math.sin(a) * off), r,
+                   squash=(1, 0.9, 1), detail=1)
+    else:
+        m.cyl("trunk", (0, 0, 0), 0.07, 0.3, n=6, bevel=0.015)
+        for i, (y, r, h) in enumerate(((0.2, 0.42, 0.55), (0.52, 0.33, 0.5), (0.82, 0.22, 0.42))):
+            m.cone("pine" if i % 2 == 0 else "pine_dark", (0, y, 0), r, h, n=8, rot=lean)
+    m.join()
+
+
+def _empty(name, at, scale, parent=None):
+    ob = bpy.data.objects.new(name, None)
+    ob.location = at
+    ob.scale = scale
+    ob.parent = parent
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
 def trees(name):
-    """Woods everywhere the map has no road, water or place, with the bridge in the same model."""
+    """Where the woods stand, everywhere the map has no road, water or place, as empties named
+    tree_<kind>_<n> that Godot plants a map_tree_<kind> at, and the bridge."""
     mp = MAPS[name]
     rnd = random.Random(7)
-    m = Model(f"{name}_trees")
     n = 0
     for _ in range(9000):
         x, z = rnd.uniform(X0 + 1, X1 - 1), rnd.uniform(Z0 + 4, Z1 - 1)
@@ -296,23 +336,25 @@ def trees(name):
         y = height(mp, x, z)
         if y > 7.5:
             continue
-        sub = Model("t")
-        tree(sub, 0, 0, rnd)
-        for ob in sub.parts:
-            ob.scale = (1.6, 1.6, 1.6)
-            ob.location = g2b(x, y - 0.05, z)
+        # The same draws terrain.tree makes, so the woods stand where they stood when each tree
+        # was its own mesh.
+        s = rnd.uniform(0.8, 1.25)
+        rnd.uniform(-5, 5)
+        rnd.uniform(-5, 5)
+        leafy = rnd.random() < 0.45
+        if leafy:
+            for _ in range(6):
+                rnd.uniform(0, 1)
+        kind = ("leaf_" + "abc"[n % 3]) if leafy else ("pine_" + "ab"[n % 2])
+        k = TREE_SCALE * s
+        _empty(f"tree_{kind}_{n}", g2b(x, y - 0.05, z), (k, k, k))
         n += 1
         if n >= 420:
             break
     bridge(name)
-    # One mesh for the whole wood, so Godot draws it in a few calls instead of one per tree.
-    bpy.ops.object.select_all(action="DESELECT")
-    obs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    for o in obs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = obs[0]
-    bpy.ops.object.join()
-    bpy.context.view_layer.objects.active.name = f"{name}_trees"
+    m = Model(f"{name}_trees")
+    m.parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    m.join(f"{name}_bridge")
 
 
 def region(mp, x, z):
@@ -352,22 +394,28 @@ def clouds(name, always_open):
                 rr = r * rnd.uniform(0.55, 0.85)
                 groups.setdefault(k, []).append((px + math.cos(a) * d, y0 + rr * 0.3, pz + math.sin(a) * d, rr))
         z += step
-    mat = kit.material("cloud")
+    # Each place's cloud is an empty at its middle with an empty per puff under it; Godot draws
+    # map_puff at every puff, and lifts and hides the place's empty when the place opens.
     for k, puffs in groups.items():
-        bm = bmesh.new()
-        for (cx, cy, cz, rr) in puffs:
-            ret = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-            from mathutils import Matrix
-            m = Matrix.Translation(g2b(cx, cy, cz)) @ Matrix.Diagonal((rr, rr, rr * 0.62, 1))
-            bmesh.ops.transform(bm, matrix=m, verts=ret["verts"])
-        for f in bm.faces:
-            f.smooth = True
-        me = bpy.data.meshes.new(f"cloud_{k}")
-        bm.to_mesh(me)
-        bm.free()
-        me.materials.append(mat)
-        ob = bpy.data.objects.new(f"cloud_{k}", me)
-        bpy.context.scene.collection.objects.link(ob)
+        mx = sum(p[0] for p in puffs) / len(puffs)
+        mz = sum(p[2] for p in puffs) / len(puffs)
+        root = _empty(f"cloud_{k}", g2b(mx, 0, mz), (1, 1, 1))
+        for j, (cx, cy, cz, rr) in enumerate(puffs):
+            _empty(f"puff_{k}_{j}", g2b(cx - mx, cy, cz - mz), (rr, rr, rr * 0.62), root)
+
+
+def puff():
+    """The one puff every cloud is drawn from."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    for f in bm.faces:
+        f.smooth = True
+    me = bpy.data.meshes.new("cloud_puff")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(kit.material("cloud"))
+    ob = bpy.data.objects.new("cloud_puff", me)
+    bpy.context.scene.collection.objects.link(ob)
 
 
 def print_places(name):
