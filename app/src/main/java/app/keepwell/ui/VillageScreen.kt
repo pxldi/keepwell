@@ -184,7 +184,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 val h = s.habits.firstOrNull { it.id == g.habitId } ?: return@let
                 Spacer(Modifier.height(10.dp))
                 EventTray(
-                    KwIcon.Reward, "Ready for more", h.name,
+                    KwIcon.Reward, "Ready for more", h.name.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it },
                     expanded = true, onToggle = { overlays.growth = true },
                     modifier = Modifier.semantics { role = Role.Button; contentDescription = "Open the harder version of ${h.name}" },
                 )
@@ -724,9 +724,16 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
                 },
                 Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
             )
+        } else if (next != null) {
+            // Below the last level but at the cap: a harder version of its habit lifts the cap.
+            SectionLabel("Level ${b.level + 1}")
+            TapRow(null) {
+                KwIconImage(KwIcon.Lock, 34.dp)
+                RowText("Capped at level ${b.level}", Village.blockedUpgrade(s, b), Modifier.weight(1f))
+            }
         }
-        if (g in Goals.live(s)) {
-            val hearth = Village.hearth(s) + 1
+        val hearth = Village.hearth(s) + 1
+        if (g in Goals.live(s) && hearth <= Kind.Hall.levels.size) {
             val need = Goals.FOR_HEARTH.getOrElse(hearth - 1) { 3 }
             if (need > 0) {
                 Spacer(Modifier.height(10.dp))
@@ -799,7 +806,9 @@ fun TraderSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
                     KwIconImage(KwIcon.Embers, 44.dp)
                     BasicText("Pay in ${r.label}", style = Kw.type.title.copy(color = KwColors.Ink))
                     ActButton("Buy 1", { vm.buyEmbers(1, price) }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = can, costIcon = r.icon, cost = "$n")
-                    if (left > 1) ActButton("Buy $left", { vm.buyEmbers(left, price) }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = can, costIcon = r.icon, cost = "${n * left}")
+                    // As many as are left and the store covers, so the price shown is the price paid.
+                    val most = minOf(left, s.store[r] / n)
+                    if (most > 1) ActButton("Buy $most", { vm.buyEmbers(most, price) }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = can, costIcon = r.icon, cost = "${n * most}")
                 }
             }
         }

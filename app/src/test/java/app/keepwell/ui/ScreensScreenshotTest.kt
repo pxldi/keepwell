@@ -18,6 +18,7 @@ import app.keepwell.core.FocusSession
 import app.keepwell.core.GameState
 import app.keepwell.core.Habit
 import app.keepwell.core.Goal
+import app.keepwell.core.GoalDays
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Window
@@ -101,6 +102,8 @@ private val Timed: GameState = Actions.saveHabit(Village3, Wake).let { s ->
         habits = listOf(s.habits.last()) + s.habits.dropLast(1),
         buildings = s.buildings.map { if (it.kind == Kind.BellTower) it.copy(level = 2) else it },
         store = s.store.copy(embers = 18),
+        // One harder version taken, so the bell tower may grow past the base cap.
+        goals = s.goals + (Goal.Sleep to (s.goals[Goal.Sleep] ?: GoalDays()).copy(raised = 1)),
     )
 }
 
@@ -256,6 +259,13 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "growth" to {
         val vm = FakeGame(suggestion = Stretch)
         Village(vm, Overlays().apply { growth = true }) { GrowthSheet(vm, true, {}, {}) }
+    },
+    "belltower_capped" to {
+        val s = Timed.copy(goals = Timed.goals + (Goal.Sleep to (Timed.goals[Goal.Sleep] ?: GoalDays()).copy(raised = 0)))
+        val vm = FakeGame(s)
+        val bell = s.buildings.first { it.kind == Kind.BellTower }
+        vm.selected = bell.id
+        Village(vm) { SelectionSheet(vm, bell.id, true, {}, {}) }
     },
     "build" to {
         val vm = FakeGame(WithSite)
