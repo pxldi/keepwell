@@ -275,6 +275,13 @@ A drawn map: grass, a river, pines, hills and roads. `PlaceMarker` plaques name 
 ### Army
 A full screen with the troop list (Train) and a Forge tab (level, health, Research). Each blocked action says why in one line.
 
+### First-run tour
+A new game opens on the welcome (mockup `welcome-coc`): the Hearth's flame in its medallion, the
+wordmark, one line, a grid of first habits and the ember "Light the hearth". After it, each step is
+a `CoachMark` on dark oak in the middle of the village, or at the top while a sheet is open, and a
+`CoachPointer` rings the real control to use. Nothing is blocked: the player does every step with
+the game's own controls. Every coach mark has Skip step and End tour.
+
 ### Launcher Icon
 A bronze lantern with a three-tongue flame on a teal night, rendered in Blender from the game's lantern model at the game's camera angle. README.md describes the pipeline.
 

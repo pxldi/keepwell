@@ -251,8 +251,18 @@ enum class Kind(
  * level. [left] is build time still to go, in milliseconds.
  */
 @Serializable
-data class Construction(val id: Int, val kind: Kind, val level: Int, val x: Int, val z: Int, val left: Long, val upgrade: Boolean = false) {
-    val total: Long get() = kind.levels[level - 1].minutes * 60_000L
+data class Construction(
+    val id: Int,
+    val kind: Kind,
+    val level: Int,
+    val x: Int,
+    val z: Int,
+    val left: Long,
+    val upgrade: Boolean = false,
+    /** Build time in milliseconds when it differs from the level's, as for the tour's quick first build. */
+    val length: Long? = null,
+) {
+    val total: Long get() = length ?: (kind.levels[level - 1].minutes * 60_000L)
     val progress: Float get() = if (total <= 0L) 1f else (1f - left.toFloat() / total).coerceIn(0f, 1f)
 }
 

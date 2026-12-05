@@ -84,6 +84,16 @@ The owner can start a defence at any time. Raiders come in three waves from a ta
 - **No smallest version:** a day counts only when the habit itself is done. Habits used to carry a smaller version that also counted; the owner removed it on 2026-12-05. Days kept that way in old saves stay kept.
 - **2-minute start:** pressing start pays before any work is done.
 
+### First run (`core/Onboarding.kt`)
+A new game starts a short tour that teaches by doing: welcome and a first habit picked from five
+starters (the real editor, a goal preset), keeping it for today, a first workshop, two clay brutes
+trained and the Wolf den taken, then a word on the Hearth's next level and tomorrow. Every step can
+be skipped. The step is saved, so a restart resumes it; a save from before the tour never shows it.
+While the tour runs, and only then, the rules bend three ways: the village starts with two clay
+brutes instead of four (leaving the tour before its fight gives the two back), the first workshop
+is built in 15 seconds, and raiders do not gather at noon. Debug builds start the same way; the
+debug menu has Replay tour (a new village) and Samples (three habits and a task).
+
 ### Pacing
 `PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It trains the army each place's scouts advise, and attacks a place only once every camp its level allows stands at its best level. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 47. Every target falls to an army of its level and none falls to three wardens.
 

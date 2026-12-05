@@ -88,7 +88,15 @@ interface GameUi {
     fun startFocus()
     fun leaveFocus()
 
+    // The first-run tour.
+    /** On to the tour's next step: the player tapped Next or Skip. */
+    fun tourNext()
+    /** Leaves the tour for good. */
+    fun tourEnd()
+
     // Debug builds only.
+    fun debugSamples()
+    fun debugReplayTour()
     fun debugGrant()
     fun debugAddDay()
     fun debugJump(age: Int)

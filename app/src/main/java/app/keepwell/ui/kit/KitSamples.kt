@@ -213,6 +213,7 @@ object KitSamples {
                 LabeledProgressBar(0.86f, "12 of 14 in the camps", fill = KwFill.Work, height = 24.dp)
             }
         },
+        KitSample("coach_mark", 360.dp, Backdrop.Village) { CoachSample() },
     )
 
     fun named(name: String) = all.first { it.name == name }
@@ -247,3 +248,4 @@ fun KitSampleFrame(sample: KitSample) {
 @Preview(name = "Place markers") @Composable private fun PreviewPlaceMarkers() = KitSampleFrame(KitSamples.named("place_markers"))
 @Preview(name = "Stat tiles") @Composable private fun PreviewStatTiles() = KitSampleFrame(KitSamples.named("stat_tiles"))
 @Preview(name = "Progress bars") @Composable private fun PreviewProgressBars() = KitSampleFrame(KitSamples.named("progress_bars"))
+@Preview(name = "Coach mark") @Composable private fun PreviewCoachMark() = KitSampleFrame(KitSamples.named("coach_mark"))

@@ -66,6 +66,8 @@ without Play services. `KwTheme` defaults to `KwFonts.Fallback` (serif only); sc
 | `StarRating` | `KwControls.kt` | optional raised middle star for results |
 | `PlaceMarker` | `KwControls.kt` | campaign plaques: Taken, Again, Next |
 | `FieldLabel`, `FieldWell` | `KwControls.kt` | editor labels and the input well |
+| `CoachMark`, `StepDots` | `KwCoach.kt` | a tour step on oak: kicker, title, body, quiet actions and one ember action; dots for the steps |
+| `CoachPointer`, `Modifier.coachTarget` | `KwCoach.kt` | ember ring and bobbing gold arrow at a control tagged by name; it takes no touches |
 
 `KitSamples.kt` holds one sample per component. It feeds the `@Preview`s, the screenshot tests
 and the contact sheet.
