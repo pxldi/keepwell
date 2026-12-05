@@ -36,6 +36,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for svg in sorted(SRC.glob('*.svg')):
             gold = GOLD / f'kw_icon_{svg.stem}.png'
+            if (ROOT / f'app/src/main/res/drawable-xxhdpi/kw_icon_{svg.stem}.webp').exists():
+                continue  # a 3D bitmap, not converted from this SVG
             if not gold.exists():
                 print(f'{svg.stem}: no golden')
                 continue

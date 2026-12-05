@@ -6,7 +6,8 @@
 Safe to rerun whenever the icons change. With a directory (for example the mockups' icons/), it
 first copies its SVGs into tools/ui/icons, so the repo keeps the sources of what it ships. Then
 each tools/ui/icons/<name>.svg becomes res/drawable/kw_icon_<name>.xml, drawables whose SVG is
-gone are deleted, and the KwIcon enum is rewritten to match. Never edit a generated drawable. The icons use a small part of SVG: paths, circles,
+gone are deleted, and the KwIcon enum is rewritten to match. Never edit a generated drawable. Names that
+tools/ui/icons3d.py installed as WebP bitmaps are skipped. The icons use a small part of SVG: paths, circles,
 ellipses, rects, <g> for shared paint, rotate() transforms, opacity, one dash pattern and linear
 linear and radial gradients, in objectBoundingBox or user units. VectorDrawable has no bounding-box units and no dashes, so
 the script measures each shape's exact bounds to place its gradient in viewport units, and cuts
@@ -457,16 +458,22 @@ def main():
             for p in src.glob('*.svg'):
                 shutil.copyfile(p, ICONS / p.name)
     svgs = sorted(ICONS.glob('*.svg'))
+    # Names with a 3D render (tools/ui/icons3d.py) are bitmaps; a vector of the same name would
+    # clash with them, so those SVGs are skipped but keep their place in the enum.
+    bitmaps = {p.stem[len('kw_icon_'):] for p in (DRAWABLE.parent / 'drawable-xxhdpi').glob('kw_icon_*.webp')}
     keep = set()
     for p in svgs:
-        out = DRAWABLE / f'kw_icon_{p.stem.replace("-", "_")}.xml'
+        name = p.stem.replace('-', '_')
+        if name in bitmaps:
+            continue
+        out = DRAWABLE / f'kw_icon_{name}.xml'
         out.write_text(convert(p))
         keep.add(out.name)
     for stale in DRAWABLE.glob('kw_icon_*.xml'):
         if stale.name not in keep:
             stale.unlink()
-    ENUM.write_text(enum_source([p.stem for p in svgs]))
-    print(f'{len(svgs)} icons converted into {DRAWABLE.relative_to(ROOT)}')
+    ENUM.write_text(enum_source(sorted({p.stem for p in svgs} | bitmaps)))
+    print(f'{len(keep)} icons converted into {DRAWABLE.relative_to(ROOT)}, {len(bitmaps)} left as 3D bitmaps')
 
 
 if __name__ == '__main__':

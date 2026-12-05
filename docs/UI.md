@@ -79,15 +79,27 @@ and the contact sheet.
 
 ## Icons
 
-The SVG sources are in `tools/ui/icons`. `tools/ui/svg2vd.py` converts them into
-`res/drawable/kw_icon_*.xml` and rewrites `KwIcon.kt`. It keeps linear and radial gradients
-(bounding-box units are moved to viewport units), fill and stroke opacity, rotations and dashed
-strokes. Rerun it when the icons change, and never edit a generated drawable:
+`KwIcon` names every icon. Behind a name is either a vector drawable or a bitmap, and
+`KwIcon.painter()` returns a Painter for both, so components never care which. `KwIconImage` also
+takes any Painter.
 
+- UI glyphs stay vector: close, back, forward, plus, info, settings, edit, lock, notify, day,
+  focus, today. Their SVG sources are in `tools/ui/icons`.
+- Things in the world (resources, items, units, buildings) are 3D renders. `tools/ui/icons3d.py`
+  takes the 256 px PNGs (kept in `tools/ui/icons3d`), writes `kw_icon_<name>.webp` into the
+  density buckets for a 48 dp base (192 px at xxxhdpi), and deletes the vector of that name.
+- Any world icon without a render yet stays a vector converted from its SVG.
+
+`tools/ui/svg2vd.py` converts the SVGs into `res/drawable/kw_icon_*.xml` and rewrites `KwIcon.kt`,
+skipping names that have a WebP. It keeps linear and radial gradients (bounding-box units are
+moved to viewport units), fill and stroke opacity, rotations and dashed strokes. Rerun both when
+the art changes, bitmaps first, and never edit a generated drawable:
+
+    python3 tools/ui/icons3d.py .impeccable/mocks/hand/icons3d
     python3 tools/ui/svg2vd.py .impeccable/mocks/hand/icons
 
-`KitIconTest` renders every drawable; `python3 tools/ui/icon_diff.py sheet.png` compares them
-with the SVGs rendered by rsvg-convert.
+`KitIconTest` renders every icon; `python3 tools/ui/icon_diff.py sheet.png` compares the vector
+ones with the SVGs rendered by rsvg-convert.
 
 ## Screenshot tests
 
