@@ -76,6 +76,8 @@ private val Desk = Task(
 private val Village3: GameState = Actions.checkHabit(Base, "food", Today).copy(
     tasks = listOf(Desk, Task("tax", "Do the tax return", listOf(Step("Find last year's forms"), Step("Fill in page one")))),
     walls = listOf(Wall(2, 2), Wall(3, 2), Wall(4, 2)),
+    // The playthrough spends its army on its last attack, so the camps are filled here.
+    army = mapOf(Troop.Warden to 8, Troop.Archer to 5),
 )
 
 private class FakeGame(
