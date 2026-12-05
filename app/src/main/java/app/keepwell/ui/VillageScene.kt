@@ -25,25 +25,23 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
+import app.keepwell.core.Camps
 import app.keepwell.core.Construction
 import app.keepwell.core.GameState
 import app.keepwell.core.Ground
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
 import app.keepwell.core.Paths
-import app.keepwell.core.Troop
+import app.keepwell.core.Prop
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
 import app.keepwell.stage.Fog
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * The village in 3D. Ready troops stroll around the hall; [placing] shows a ghost and its
+ * The village in 3D. Ready troops wander their army camps ([Camps.pose]); [placing] shows a ghost and its
  * footprint, green where it fits and red where it does not. [selected] gets a footprint frame.
  */
 @Composable
@@ -58,25 +56,24 @@ fun VillageScene(
     wallDraft: List<Pair<Int, Int>> = emptyList(),
     wallFits: Boolean = true,
     selectedWall: Pair<Int, Int>? = null,
+    /** Things that stand in the village for a while, such as the trader's cart. */
+    props: List<Prop> = emptyList(),
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }
-    val hx = hall?.cx ?: (Village.SIZE / 2f)
-    val hz = hall?.cz ?: (Village.SIZE / 2f)
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props)
     }
     val walkers = scene.actors.size
     IsoStage(
         cam, scene, modifier,
         onFrame = { nanos, poses ->
             val t = nanos / 1e9f
-            for (i in 0 until walkers) stroll(poses, i, t, hx, hz)
+            for (i in 0 until walkers) stroll(poses, Camps.pose(s, i, t), i, t)
         },
         onTap = onTap,
         overlay = { size ->
-            for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, c, s.focus != null, placing?.moving == c.id) }
+            for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
             overlay(size)
         },
     )
@@ -91,6 +88,7 @@ fun villageScene(
     wallDraft: List<Pair<Int, Int>> = emptyList(),
     wallFits: Boolean = true,
     selectedWall: Pair<Int, Int>? = null,
+    props: List<Prop> = emptyList(),
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
@@ -116,6 +114,7 @@ fun villageScene(
         if (placing?.moving == c.id) continue
         site(g, c)
     }
+    for (p in props) g.model("prop:${p.model}:${p.x}:${p.z}", p.model, p.x, 0f, p.z, rotY = p.turn)
     val posts = s.walls.associate { (it.x to it.z) to Models.wall(it.level) }
     wallPieces(g, "wall", posts)
     if (wallDraft.isNotEmpty()) {
@@ -134,19 +133,21 @@ fun villageScene(
         s.buildings.firstOrNull { it.id == id }?.let { g.footprint("selframe", it.x, it.z, it.kind.size, SelectFrame) }
             ?: s.sites.firstOrNull { it.id == id }?.let { g.footprint("selframe", it.x, it.z, it.kind.size, SelectFrame) }
     }
-    val troops = Troop.entries.flatMap { t -> List(Village.ready(s, t)) { t } }.take(MAX_WALKERS)
+    val troops = Camps.troops(s).take(MAX_WALKERS)
     val fog = Village.open(Village.hearth(s)).takeIf { it < Village.SIZE }?.let { Fog(it, Village.SIZE) }
     return Scene(g.items, troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) }, fog)
 }
 
-private const val MAX_WALKERS = 14
+private const val MAX_WALKERS = 18
 
 /**
  * How tall each building stands, in tiles. docs/ART.md caps every building's highest level at 1.6
  * and each level below it 0.2 lower, so this is that cap less a little. Taps and labels use it.
  */
 fun heightOf(kind: Kind, level: Int): Float =
-    if (kind == Kind.Hall) hearthFlame(level) else 1.5f - 0.2f * (kind.levels.size - level.coerceIn(1, kind.levels.size))
+    // From level 4 on, buildings keep the level 3 height and change material (docs/CONTENT.md).
+    if (kind == Kind.Hall) hearthFlame(level)
+    else 1.5f - 0.2f * (minOf(kind.levels.size, 3) - level.coerceIn(1, kind.levels.size)).coerceAtLeast(0)
 
 /** The Hearth is a low ring, but its flame (godot/fire.gd) stands this tall, and a tap on it counts. */
 private fun hearthFlame(level: Int) = minOf(0.75f + 0.4f * (level - 1), 2.2f) * 0.8f
@@ -231,7 +232,7 @@ fun shortTime(ms: Long): String {
 
 /** The time left and a progress bar, floating over a building site. */
 @Composable
-private fun SiteChip(cam: IsoCam, size: IntSize, c: Construction, focusing: Boolean, hidden: Boolean) {
+private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, focusing: Boolean, hidden: Boolean) {
     if (hidden || size.width == 0) return
     val top = minOf(heightOf(c.kind, c.level), 2.6f) + 0.35f
     Column(
@@ -249,7 +250,7 @@ private fun SiteChip(cam: IsoCam, size: IntSize, c: Construction, focusing: Bool
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            shortTime(Actions.timeLeft(c, focusing)) + if (focusing) " ×${Village.FOCUS_BUILD_SPEED}" else "",
+            shortTime(Actions.timeLeft(s, c, focusing)) + if (focusing) " ×${Village.FOCUS_BUILD_SPEED}" else "",
             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
             color = if (focusing) Glass.Moss else Glass.Ink,
         )
@@ -280,30 +281,12 @@ fun wallPieces(g: SceneBuilder, key: String, posts: Map<Pair<Int, Int>, String>,
     }
 }
 
-/**
- * Walks troop [i] along a slow loop around the hall, with rests. Each troop has its own loop, so
- * the yard looks busy without any two walking in step. Buildings are not avoided: the loops are
- * wide enough to pass between them most of the time.
- */
-private fun stroll(poses: Poses, i: Int, t: Float, hx: Float, hz: Float) {
-    val r = 2.6f + (i % 4) * 0.9f
-    val speed = 0.08f + (i % 3) * 0.025f
-    val phase = i * 1.7f
-    // Walk for 6 seconds, stand for 3.
-    val cycle = 9f
-    val c = (t + i * 2.3f) % cycle
-    val walked = ((t + i * 2.3f) / cycle).toInt() * 6f + minOf(c, 6f)
-    val a = phase + walked * speed * (if (i % 2 == 0) 1 else -1)
-    val x = hx + cos(a) * r
-    val z = hz + sin(a) * r * 0.8f
-    val nx = hx + cos(a + 0.01f * (if (i % 2 == 0) 1 else -1)) * r
-    val nz = hz + sin(a + 0.01f * (if (i % 2 == 0) 1 else -1)) * r * 0.8f
-    val moving = c < 6f
-    val yaw = Math.toDegrees(atan2((nx - x).toDouble(), (nz - z).toDouble())).toFloat()
+/** Poses troop [i] where [Camps.pose] says, with its walk or idle clip. */
+private fun stroll(poses: Poses, p: Camps.Pose, i: Int, t: Float) {
     // Walk clips are made for 1.3 tiles a second; a stroll is slower, so its steps are too.
     poses.add(
-        i, x.coerceIn(0.3f, Village.SIZE - 0.3f), 0f, z.coerceIn(0.3f, Village.SIZE - 0.3f), yaw,
-        clip = if (moving) Poses.WALK else Poses.IDLE,
-        time = if (moving) walked * speed * r * 0.9f / 1.3f + i * 0.37f else t + i * 0.61f,
+        i, p.x.coerceIn(0.3f, Village.SIZE - 0.3f), 0f, p.z.coerceIn(0.3f, Village.SIZE - 0.3f), Math.toDegrees(p.facing.toDouble()).toFloat(),
+        clip = if (p.moving) Poses.WALK else Poses.IDLE,
+        time = if (p.moving) p.walked / 1.3f + i * 0.37f else t + i * 0.61f,
     )
 }

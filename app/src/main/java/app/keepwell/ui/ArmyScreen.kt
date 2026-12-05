@@ -137,7 +137,7 @@ private fun TroopCard(vm: GameViewModel, t: Troop) {
     val level = Village.troopLevel(s, t)
     val mult = Village.LEVEL_MULT[level - 1]
     val trainBlock = Actions.blockedTrain(s, t)
-    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks
+    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks || Village.hearth(s) < t.hearth
     Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -157,7 +157,8 @@ private fun TroopCard(vm: GameViewModel, t: Troop) {
         Spacer(Modifier.height(6.dp))
         val u = t.unit
         Text(
-            "${(u.hp * mult).roundToInt()} health · ${(u.damage * mult).roundToInt()} damage · ${role(t)}",
+            if (u.heals > 0) "${(u.hp * mult).roundToInt()} health · mends ${(u.heals * mult).roundToInt()} a second · ${role(t)}"
+            else "${(u.hp * mult).roundToInt()} health · ${(u.damage * mult).roundToInt()} damage · ${role(t)}",
             style = MaterialTheme.typography.bodySmall, color = Glass.Ink.copy(alpha = 0.8f),
         )
         Spacer(Modifier.height(12.dp))
@@ -187,13 +188,14 @@ private fun Research(vm: GameViewModel, t: Troop) {
         return
     }
     val cost = Village.RESEARCH[level - 1]
+    val gate = Village.researchGate(s, t, level)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Forge: level ${level + 1}", style = MaterialTheme.typography.labelLarge, color = Glass.Ink)
-            if (forge < level) Text("Needs forge level $level", style = MaterialTheme.typography.bodySmall, color = Glass.Cap)
+            if (gate != null) Text(gate, style = MaterialTheme.typography.bodySmall, color = Glass.Cap)
             else CostLine(cost, s.store, Modifier.padding(top = 4.dp))
         }
-        Pill("Research", GlyphKind.Up, solid = false, enabled = forge >= level) { vm.research(t) }
+        Pill("Research", GlyphKind.Up, solid = false, enabled = gate == null) { vm.research(t) }
     }
 }
 
@@ -201,4 +203,5 @@ private fun role(t: Troop) = when (t) {
     Troop.Warden -> "fights up close"
     Troop.Archer -> "shoots from range"
     Troop.Rider -> "fast, goes for towers"
+    Troop.Wisp -> "flies, mends the troops near it"
 }

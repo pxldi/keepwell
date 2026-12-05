@@ -44,7 +44,10 @@ import app.keepwell.core.Schedule
 import app.keepwell.core.Step
 import app.keepwell.core.Task
 import java.time.DayOfWeek
+import app.keepwell.core.Window
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
 /** What the corner of a stake shows: the state at a glance, without reading the meta line. */
@@ -65,17 +68,19 @@ fun Stakes(vm: GameViewModel, onEdit: (Draft) -> Unit) {
     ) {
         vm.state.habits.forEach { h ->
             val done = today in h.doneOn
+            val closed = !done && h.window != null && !h.window.contains(vm.timeOfDay)
             Stake(
                 title = h.name,
                 meta = if (done) "done today" else "+${Rules.habitReward(h, today)} ${h.yields.label}",
                 glyph = h.yields.glyph to h.yields.colour,
                 mark = if (done) Mark.Done else Mark.Open,
                 sunk = done,
-                onClick = { if (!done) { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
+                faded = closed,
+                onClick = { if (!done) { if (!closed) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
                 clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
                 onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
                 longClickLabel = "Edit ${h.name}",
-                sub = if (done) null else habitMeta(h, today),
+                sub = if (done) null else habitMeta(h, today, vm.timeOfDay),
             )
         }
         open.forEachIndexed { i, t ->
@@ -108,8 +113,18 @@ fun Stakes(vm: GameViewModel, onEdit: (Draft) -> Unit) {
     }
 }
 
-private fun habitMeta(h: Habit, today: LocalDate): String? = when (val s = h.schedule) {
-    Schedule.Daily -> h.smallestVersion?.let { "or just $it" }
+/** "07:15", the way the habit editor shows times. */
+fun clockText(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern("HH:mm"))
+
+/** Where a timed habit's window stands at [at]: before it, open, or closed for the day. */
+private fun windowLine(w: Window, at: LocalTime): String = when {
+    at.isBefore(w.opens) -> "opens ${clockText(w.opens)}"
+    w.contains(at) -> "open until ${clockText(w.closes)}"
+    else -> "closed today"
+}
+
+private fun habitMeta(h: Habit, today: LocalDate, at: LocalTime): String? = h.window?.let { windowLine(it, at) } ?: when (val s = h.schedule) {
+    Schedule.Daily -> null
     is Schedule.TimesPerWeek -> {
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         "${h.doneOn.count { !it.isBefore(monday) }} of ${s.times} this week"
