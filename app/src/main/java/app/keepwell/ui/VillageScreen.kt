@@ -125,7 +125,8 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
                 }
                 // The scout report, so the owner can place towers and pick troops for who is coming.
                 Text(
-                    app.keepwell.core.Campaign.scoutLine(app.keepwell.core.Campaign.waves(app.keepwell.core.Village.hearth(s))),
+                    app.keepwell.core.Campaign.scoutLine(app.keepwell.core.Campaign.waves(app.keepwell.core.Village.hearth(s))) +
+                        if (s.watch.wisp) " A wisp from the night watch joins you." else "",
                     style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp),
                 )

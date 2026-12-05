@@ -169,7 +169,7 @@ models.
 
 ### Drop 1: Flame (Hearth 4)
 
-Shipped except the night watch. The plain player takes Varn on about day 44, raises the Hearth to
+Shipped. The plain player takes Varn on about day 44, raises the Hearth to
 Flame the next day and needs about three weeks for the marsh (see `PlaythroughTest`). Flame also
 opens troop level 4 at the forge, which the marsh's last places need.
 
@@ -192,7 +192,10 @@ goes into the many small upgrades.
   spider who calls up small spiders. (Done. It opens at Flame once Varn has fallen; she calls two
   spiderlings every 8 seconds, at most 12 a battle.)
 - New timed event: **night watch**. A bedtime habit ("in bed by 23:00") brings wisps that guard the
-  village, and the next defence starts with a free wisp. (Not done: it belongs to the habits work.)
+  village, and the next defence starts with a free wisp. (Done. A timed habit whose target time is
+  20:00 or later is a bedtime habit. Kept in its window, it sets three wisps round the Hearth until
+  7:00 and leaves one free wisp for the next fight at home, the noon raiders included. The wisp
+  fights at the forge's wisp level and is used up whether the fight is held or lost.)
 
 ### Drop 2: Blaze (Hearth 5)
 
