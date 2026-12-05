@@ -59,7 +59,7 @@ object KitSamples {
                 SectionLabel("Habits, 1 of 4 kept")
                 HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", SealState.Kept, noop)
                 Spacer(Modifier.height(6.dp))
-                HabitRow("Walk", "Smallest: to the door and back", KwIcon.Timber, "+15", SealState.Open, noop)
+                HabitRow("Walk", "Every day, 2 days running", KwIcon.Timber, "+15", SealState.Open, noop)
             }
         },
         KitSample("sheet_with_back_and_foot", 390.dp, Backdrop.Village) {
@@ -134,7 +134,7 @@ object KitSamples {
         KitSample("habit_rows", 360.dp, Backdrop.Sheet) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", SealState.Kept, noop)
-                HabitRow("Walk", "Smallest: to the door and back", KwIcon.Timber, "+15", SealState.Open, noop)
+                HabitRow("Walk", "Every day, 2 days running", KwIcon.Timber, "+15", SealState.Open, noop)
                 ListRow(noop, live = true) {
                     WaxSeal(SealState.Now, size = 40.dp)
                     RowText("Wake by 7:00", "Open 6:45 to 7:15, 12 min left", Modifier.weight(1f), large = true)
