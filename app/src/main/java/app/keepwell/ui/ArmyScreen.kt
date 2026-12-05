@@ -1,102 +1,202 @@
 package app.keepwell.ui
 
-import app.keepwell.stage.Actor
-import app.keepwell.stage.Item
-import app.keepwell.stage.Poses
-import app.keepwell.stage.Scene
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
 import app.keepwell.core.GameState
 import app.keepwell.core.IsoView
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
+import app.keepwell.core.Res
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
-import app.keepwell.core.describe
+import app.keepwell.stage.Actor
+import app.keepwell.stage.Item
+import app.keepwell.stage.Poses
+import app.keepwell.stage.Scene
+import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.Corners
+import app.keepwell.ui.kit.CssRadial
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.KwFill
+import app.keepwell.ui.kit.KwIconImage
+import app.keepwell.ui.kit.LabeledProgressBar
+import app.keepwell.ui.kit.LockBadge
+import app.keepwell.ui.kit.Ring
+import app.keepwell.ui.kit.RowText
+import app.keepwell.ui.kit.SectionLabel
+import app.keepwell.ui.kit.SheetTab
+import app.keepwell.ui.kit.SheetTabs
+import app.keepwell.ui.kit.StepButton
+import app.keepwell.ui.kit.kwFrame
 import kotlin.math.roundToInt
 
 /**
- * The army on parade: every troop in camp stands in ranks.
- * Below, each troop can be trained and, with a forge, researched.
+ * The army on parade: every troop in camp stands in ranks. Below, a sheet trains each troop and,
+ * with a forge, raises its level.
  */
 @Composable
-fun ArmyScreen(vm: GameViewModel, insets: PaddingValues) {
-    val s = vm.state
+fun ArmyScreen(vm: GameUi, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
-            val tall = insets.calculateTopPadding() + 340.dp
-            Box(Modifier.fillMaxWidth().height(tall)) { Parade(s) }
-            // The parade ground fades out at the bottom, so it has no hard edge against the ground:
-            // the ground gradient covers the scene below it and fades in over its lower part.
+            val tall = 420.dp
+            Box(Modifier.fillMaxWidth().height(tall)) { Parade(vm.state) }
+            // The parade ground fades into the backdrop at the bottom, so it has no hard edge.
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
-                        val h = tall.toPx()
-                        drawRect(GroundGradient)
-                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = h), blendMode = BlendMode.DstIn)
+                        drawRect(Backdrop)
+                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = tall.toPx()), blendMode = BlendMode.DstIn)
                     },
             )
         }
-        Scrims(top = 150.dp, bottom = 0.dp)
-        Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
-            Column(Modifier.padding(start = 24.dp, top = 10.dp, end = 24.dp)) {
-                Text("Army", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
-                val ready = Troop.entries.sumOf { Village.ready(s, it) }
-                Text(
-                    "$ready ready · ${Village.used(s)} of ${Village.space(s)} space used",
-                    style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
-                )
-            }
-            Spacer(Modifier.height(240.dp))
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        Mist(bottom = 0.dp)
+        ArmyHud(vm, onClose)
+    }
+}
+
+/** The storage bars and the army sheet, without the parade. */
+@Composable
+fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
+    var tab by remember { mutableIntStateOf(0) }
+    val s = vm.state
+    Box(Modifier.fillMaxSize()) {
+        StoreBars(s, listOf(Res.Food, Res.Timber, Res.Iron), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp))
+        Box(Modifier.align(Alignment.BottomCenter)) {
+            SheetBody(
+                onClose, "Army",
+                bottomBar = {
+                    SheetTabs(
+                        listOf(SheetTab("${Village.used(s)}/${Village.space(s)}", "Troops"), SheetTab("Lv ${Village.level(s, Kind.Forge)}", "Forge")),
+                        tab, { tab = it },
+                    )
+                },
             ) {
-                for (t in Troop.entries) TroopCard(vm, t)
-                Text(
-                    "Troops you send into an attack are spent, win or lose. Those you keep back stay in camp.",
-                    style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                )
+                if (tab == 0) Troops(vm) else Forge(vm)
             }
         }
     }
 }
 
 @Composable
+private fun ColumnScope.Troops(vm: GameUi) {
+    val s = vm.state
+    Spacer(Modifier.height(12.dp))
+    LabeledProgressBar(
+        Village.used(s).toFloat() / Village.space(s).coerceAtLeast(1),
+        "${Village.used(s)} of ${Village.space(s)} in the camps", fill = KwFill.Work, height = 24.dp,
+    )
+    Spacer(Modifier.height(6.dp))
+    for (t in Troop.entries) {
+        TroopRow(vm, t)
+        Spacer(Modifier.height(6.dp))
+    }
+    Note(
+        "Troops you send into an attack are spent, win or lose. Those you keep back stay in camp.",
+        Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true,
+    )
+}
+
+/** A troop's portrait. The kit has no troop portraits yet, so the army helmet stands in. */
+@Composable
+fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolean = false) {
+    Box(
+        Modifier.size(size).alpha(if (locked) 0.6f else 1f)
+            .kwFrame(Corners(12.dp), CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.SelectedHi, 1f to Color(0xFFE8CF9C))), rings = listOf(Ring(1.dp, KwColors.RowLine))),
+        contentAlignment = Alignment.Center,
+    ) { KwIconImage(t.icon, size * 0.72f, dull = locked) }
+}
+
+@Composable
+private fun TroopRow(vm: GameUi, t: Troop) {
+    val s = vm.state
+    val trainBlock = Actions.blockedTrain(s, t)
+    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks
+    TapRow(null, faded = needsBarracks, vertical = 6.dp) {
+        Portrait(t, locked = needsBarracks)
+        Column(Modifier.weight(1f)) {
+            // Level and health are on the Forge tab; here the role is what helps pick a troop.
+            RowText(t.label.capitalised(), role(t).capitalised())
+            if (needsBarracks) Warning(trainBlock ?: "", Modifier.padding(top = 2.dp))
+            else Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                CostRow(t.cost, s.store, iconSize = 15.dp)
+                BasicText(" each · ${t.space} space", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
+            }
+            if (!needsBarracks && trainBlock != null) Warning(trainBlock, Modifier.padding(top = 2.dp))
+        }
+        if (needsBarracks) LockBadge(null, size = 30.dp)
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
+            StepButton(true, { vm.train(t) }, Modifier.semantics { role = Role.Button; contentDescription = "Train a ${t.label}" })
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Forge(vm: GameUi) {
+    val s = vm.state
+    val forge = Village.level(s, Kind.Forge)
+    SectionLabel(if (forge == 0) "No forge yet" else "Forge level $forge")
+    if (forge == 0) Note("Build a forge to raise your troops' level.", Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(4.dp))
+    for (t in Troop.entries) {
+        val level = Village.troopLevel(s, t)
+        TapRow(null, vertical = 6.dp) {
+            Portrait(t, 48.dp)
+            Column(Modifier.weight(1f)) {
+                RowText(t.label.capitalised(), "Level $level · ${(t.unit.hp * Village.LEVEL_MULT[level - 1]).roundToInt()} health")
+                when {
+                    level >= Village.LEVEL_MULT.size -> Note("Highest level reached", small = true)
+                    forge < level -> Warning("Needs forge level $level")
+                    else -> CostRow(Village.RESEARCH[level - 1], s.store, Modifier.padding(top = 2.dp), iconSize = 15.dp)
+                }
+            }
+            if (level < Village.LEVEL_MULT.size) {
+                ActButton("Research", { vm.research(t) }, enabled = forge >= level, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
 private fun Parade(s: GameState) {
     // The ranks stand around (8, 8); the camera looks at them from the near corner.
-    val cam = androidx.compose.runtime.remember { IsoCam(IsoView(targetX = 8f, targetZ = 8.0f, halfHeight = 3.7f), 2f, 6f, 4f..12f) }
+    val cam = remember { IsoCam(IsoView(targetX = 8f, targetZ = 8.0f, halfHeight = 3.7f), 2f, 6f, 4f..12f) }
     val spots = paradeSpots(s)
-    val scene = androidx.compose.runtime.remember(spots.map { it.troop }) {
+    val scene = remember(spots.map { it.troop }) {
         Scene(
             items = listOf(Item("field", listOf(0f, 0f, 0f), m = "field")),
             actors = spots.mapIndexed { i, p -> Actor(i, Models.unit(p.troop.unit)) },
@@ -129,72 +229,6 @@ private fun paradeSpots(s: GameState): List<Spot> {
         rank++
     }
     return out
-}
-
-@Composable
-private fun TroopCard(vm: GameViewModel, t: Troop) {
-    val s = vm.state
-    val level = Village.troopLevel(s, t)
-    val mult = Village.LEVEL_MULT[level - 1]
-    val trainBlock = Actions.blockedTrain(s, t)
-    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks
-    Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(t.plural.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
-                    Spacer(Modifier.width(8.dp))
-                    Text("level $level", style = MaterialTheme.typography.labelMedium, color = Glass.Label)
-                }
-                val have = s.army[t] ?: 0
-                Text(
-                    if (have == 0) "None yet" else "$have ready",
-                    style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
-                )
-            }
-            Text("${t.space} space", style = MaterialTheme.typography.labelMedium, color = Glass.Muted)
-        }
-        Spacer(Modifier.height(6.dp))
-        val u = t.unit
-        Text(
-            "${(u.hp * mult).roundToInt()} health · ${(u.damage * mult).roundToInt()} damage · ${role(t)}",
-            style = MaterialTheme.typography.bodySmall, color = Glass.Ink.copy(alpha = 0.8f),
-        )
-        Spacer(Modifier.height(12.dp))
-        if (needsBarracks) {
-            Text(trainBlock ?: "", style = MaterialTheme.typography.bodyMedium, color = Glass.Cap)
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CostLine(t.cost, s.store, Modifier.weight(1f))
-                Pill("Train", GlyphKind.Plus, solid = trainBlock == null, enabled = true) { vm.train(t) }
-            }
-            if (trainBlock != null) Text(trainBlock, style = MaterialTheme.typography.bodySmall, color = Glass.Cap, modifier = Modifier.padding(top = 6.dp))
-        }
-        Research(vm, t)
-    }
-}
-
-/** The forge row: shown once there is a forge, or as a hint while there is none. */
-@Composable
-private fun Research(vm: GameViewModel, t: Troop) {
-    val s = vm.state
-    val level = Village.troopLevel(s, t)
-    val forge = Village.level(s, Kind.Forge)
-    if (forge == 0 && level == 1) return
-    Spacer(Modifier.height(12.dp))
-    if (level >= Village.LEVEL_MULT.size) {
-        Text("Highest level reached", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
-        return
-    }
-    val cost = Village.RESEARCH[level - 1]
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Forge: level ${level + 1}", style = MaterialTheme.typography.labelLarge, color = Glass.Ink)
-            if (forge < level) Text("Needs forge level $level", style = MaterialTheme.typography.bodySmall, color = Glass.Cap)
-            else CostLine(cost, s.store, Modifier.padding(top = 4.dp))
-        }
-        Pill("Research", GlyphKind.Up, solid = false, enabled = forge >= level) { vm.research(t) }
-    }
 }
 
 private fun role(t: Troop) = when (t) {
