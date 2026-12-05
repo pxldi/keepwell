@@ -5,6 +5,7 @@ camera looks from +x/+z, so doors and faces worth seeing point that way. Every s
 and smooth-shaded with sharp corners kept, which gives the chunky toy look.
 """
 import math
+import sys
 
 import bmesh
 import bpy
@@ -290,6 +291,41 @@ class Model:
             y += course
             row += 1
 
+    def strut(self, mat, a, b, w, bevel=0.01):
+        """A square bar of width w from point a to point b, both in game coordinates."""
+        a, b = g2b(*self._o(a)), g2b(*self._o(b))
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(w, w, (b - a).length), verts=bm.verts)
+        _bevel(bm, min(bevel, w * 0.45), 2)
+        m = Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        return self._add("strut", bm, mat)
+
+    def fuse(self, parts, name):
+        """Unites overlapping parts into one solid mesh with exact booleans, so parts that only touch
+        by overlap become one connected surface. Each face keeps its part's material."""
+        def box(obs):
+            pts = [o.matrix_world @ Vector(c) for o in obs for c in o.bound_box]
+            return [min(p[i] for p in pts) for i in range(3)] + [max(p[i] for p in pts) for i in range(3)]
+
+        expect = box(parts)
+        base = parts[0]
+        for p in parts[1:]:
+            mod = base.modifiers.new("fuse", "BOOLEAN")
+            mod.operation, mod.solver, mod.object = "UNION", "EXACT", p
+            mod.material_mode = "TRANSFER"
+            bpy.context.view_layer.objects.active = base
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            self.parts.remove(p)
+            bpy.data.objects.remove(p)
+        base.name = f"{self.name}.{name}"
+        # A failed exact boolean can drop whole parts without an error; the bounds show it.
+        got = box([base])
+        if max(abs(x - y) for x, y in zip(got, expect)) > 1e-3:
+            sys.exit(f"fusing {base.name} lost geometry: bounds {got} instead of {expect}")
+        return base
+
     def join(self, name=None, parts=None):
         """Joins parts (all but the ground patch by default) into one object with one primitive per
         material. The patch stays apart because it is lit and the rest is cel."""
@@ -306,6 +342,30 @@ class Model:
         ob.name = name or self.name
         self.parts = keep + [ob]
         return ob
+
+
+def islands(ob):
+    """How many separate pieces a mesh falls into, after welding vertices that sit on each other."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.verts.index_update()
+    seen, count = set(), 0
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        count += 1
+        stack = [v]
+        seen.add(v.index)
+        while stack:
+            u = stack.pop()
+            for e in u.link_edges:
+                o = e.other_vert(u)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+    bm.free()
+    return count
 
 
 def _cel_material():

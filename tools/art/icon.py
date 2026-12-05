@@ -10,7 +10,11 @@ scales the masters down, which keeps the small sizes sharp. Writes into <render-
   icon_2048.png   the lantern inside the adaptive icon's mask; also the splash framing
   store_2048.png  a larger lantern for the Play Store icon
   hero_2048.png   a tight render for the feature graphic
+
+With --check it writes check_<yaw>.png instead: 512 px close-ups with the lantern turned 0, 120
+and 240 degrees, for looking at every joint of the frame.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -26,7 +30,7 @@ import preview  # noqa: E402
 MASTER = 2048
 # Framing -> share of the canvas the lantern's farthest vertex may reach from the centre. The icon
 # mask's edge is at 36/108 (0.333); store.py's outline adds about 0.012 round the model.
-JOBS = [("icon", 0.29), ("store", 0.40), ("hero", 0.46)]
+JOBS = [("icon", 0.315), ("store", 0.40), ("hero", 0.46)]
 
 
 def build():
@@ -34,7 +38,9 @@ def build():
     buildings.lantern()
     # Harder bands than the game's, so the bronze shows lit and shaded faces at icon size.
     kit.cel(bands=(1.08, 0.74, 0.5))
-    kit.ink(0.04)
+    # Thin: store.py draws the thick outer outline, and a wide hull pokes through the collars at
+    # the post joints.
+    kit.ink(0.012)
 
 
 def frame(reach):
@@ -51,13 +57,30 @@ def frame(reach):
     cam.data.ortho_scale = r / reach
 
 
+def check(out):
+    sc = bpy.context.scene
+    sc.render.resolution_x = sc.render.resolution_y = 512
+    meshes = [o for o in sc.objects if o.type == "MESH"]
+    for yaw in (0, 120, 240):
+        for o in meshes:
+            o.rotation_euler = (0, 0, math.radians(yaw))
+        frame(0.47)
+        sc.render.filepath = str(out / f"check_{yaw}.png")
+        bpy.ops.render.render(write_still=True)
+        print("rendered check", yaw)
+
+
 def main():
-    out = Path(sys.argv[sys.argv.index("--") + 1])
+    args = sys.argv[sys.argv.index("--") + 1:]
+    out = Path(args[0])
     out.mkdir(parents=True, exist_ok=True)
     build()
     preview._setup(1.0)
     sc = bpy.context.scene
     sc.render.image_settings.color_mode = "RGBA"
+    if "--check" in args:
+        check(out)
+        return
     sc.render.resolution_x = sc.render.resolution_y = MASTER
     for name, reach in JOBS:
         frame(reach)
