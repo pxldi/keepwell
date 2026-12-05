@@ -18,6 +18,8 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Gates
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
+import app.keepwell.core.Growth
+import app.keepwell.core.Suggestion
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Playthrough
@@ -168,6 +170,28 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A harder version of a habit the game suggests today, if any. */
+    val suggestion: Suggestion? get() = Growth.first(state, today)
+
+    /** The habit whose harder version the owner is writing in the editor, after saying yes to one the game could not name. */
+    var growing: String? = null
+
+    fun acceptGrowth(next: Habit) {
+        val id = growing ?: suggestion?.habitId ?: return
+        growing = null
+        val before = state
+        update(Growth.accept(state, id, today, next))
+        val goal = next.goal
+        message = "${next.name.trim()}: +${Growth.EMBERS} embers" +
+            if (goal != null && Goals.cap(state, goal) > Goals.cap(before, goal)) ". The ${goal.kind.label.lowercase()} can grow a level higher." else ""
+    }
+
+    fun declineGrowth() {
+        val id = suggestion?.habitId ?: return
+        update(Growth.decline(state, id, today))
+        message = "Kept as it is. Nothing lost."
+    }
+
     fun buyEmbers(n: Int, price: Stock = Trader.EMBER_PRICE) {
         val at = LocalTime.now()
         Trader.blockedEmbers(state, today, at, price)?.let { message = it; return }
@@ -208,6 +232,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun newId(): String = UUID.randomUUID().toString()
 
     fun saveHabit(habit: Habit) {
+        if (growing == habit.id) { acceptGrowth(habit); return }
         val added = state.habits.none { it.id == habit.id }
         val before = state
         update(Actions.saveHabit(state, habit))

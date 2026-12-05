@@ -44,6 +44,7 @@ import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.BuildingCard
 import app.keepwell.ui.SiteCard
 import app.keepwell.ui.TraderSheet
+import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.WallCard
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.GameViewModel
@@ -171,7 +172,7 @@ private fun App(vm: GameViewModel) {
                 }
             }
         }
-        GlassSheet(visible = overlays.editing != null, onDismiss = { overlays.editing = null }) {
+        GlassSheet(visible = overlays.editing != null, onDismiss = { overlays.editing = null; vm.growing = null }) {
             lastDraft?.let { d ->
                 EditorContent(
                     start = d,
@@ -190,6 +191,9 @@ private fun App(vm: GameViewModel) {
         }
         GlassSheet(visible = overlays.building, onDismiss = { overlays.building = false }) {
             BuildSheet(vm, onClose = { overlays.building = false })
+        }
+        GlassSheet(visible = overlays.growth, onDismiss = { overlays.growth = false }) {
+            GrowthSheet(vm, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
         }
         GlassSheet(visible = overlays.trading, onDismiss = { overlays.trading = false }) {
             TraderSheet(vm)

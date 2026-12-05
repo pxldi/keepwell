@@ -57,6 +57,10 @@ data class Habit(
     val window: Window? = null,
     /** What it works towards; a goal gives the village a building of its own. */
     val goal: Goal? = null,
+    /** How many times the owner took a harder version ([Growth]). */
+    val grown: Int = 0,
+    /** The last day the owner answered a harder-version suggestion, yes or no. */
+    val askedOn: LocalDate? = null,
 )
 
 @Serializable
@@ -392,7 +396,7 @@ object Actions {
         val old = s.habits.firstOrNull { it.id == habit.id }
             ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted())))
         // The editor never carries history: the days already done stay with the habit.
-        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted())
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn)
         return Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it }))
     }
 
