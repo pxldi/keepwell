@@ -74,7 +74,7 @@ Debug builds have shortcuts behind a long press on the age title: more resources
 
 ## Stack
 
-Kotlin, Jetpack Compose and Material 3. 3D runs on [SceneView](https://github.com/SceneView/sceneview-android) over Google's [Filament](https://github.com/google/filament), with an orthographic camera at a fixed isometric angle and a pixel shader over the scene. The game rules, the battle simulation and the campaign are plain Kotlin in `app/src/main/java/app/keepwell/core/` with unit tests. A scripted playthrough in the tests checks that a plain player reaches every age and takes every target.
+Kotlin, Jetpack Compose and Material 3. 3D runs on [SceneView](https://github.com/SceneView/sceneview-android) over Google's [Filament](https://github.com/google/filament), with an orthographic camera at a fixed isometric angle. The models carry their cel shading and ink outlines in their colours ([docs/ART.md](docs/ART.md)). The game rules, the battle simulation and the campaign are plain Kotlin in `app/src/main/java/app/keepwell/core/` with unit tests. A scripted playthrough in the tests checks that a plain player reaches every age and takes every target.
 
 ## Contributing
 

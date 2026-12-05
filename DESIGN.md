@@ -1,6 +1,6 @@
 ---
 name: Keepwell
-description: A habit game where your days build a pixel-art village in 3D and your army takes the lands around it.
+description: A habit game where your days build a cel-shaded village in 3D and your army takes the lands around it.
 colors:
   moss: "#b8d534"
   moss-dark: "#6f9a1d"
@@ -97,7 +97,7 @@ components:
 
 ## Overview
 
-Keepwell is a small world first and an app second. Every main screen is a full-bleed 3D scene (the village, the parade ground, the battlefield) or a drawn map, and the controls float over it as frosted glass. The scene is rendered by Filament through an orthographic camera at a fixed isometric angle and then turned into pixel art by a shader, so the generated models read as hand-placed sprites.
+Keepwell is a small world first and an app second. Every main screen is a full-bleed 3D scene (the village, the parade ground, the battlefield) or a drawn map, and the controls float over it as frosted glass. The scene is rendered by Filament through an orthographic camera at a fixed isometric angle. The models are cel-shaded with dark ink outlines baked in, and every building stands about 1.5 tiles tall whatever its footprint, so nothing hides the village behind it. [docs/ART.md](docs/ART.md) has the modelling rules.
 
 The mood is a sunny strategy board seen from above: bright grass, warm roofs, small figures that move. The panes stay dark green and quiet so the world keeps the colour.
 
@@ -152,10 +152,10 @@ Tapping a building in the Build sheet puts a ghost of it on the first free spot 
 A building under way stands in a timber scaffold (#c8925a) with a timber footprint frame. A new building rises from a fifth of its height to full height as the work goes on; an upgrade keeps its old model. A small dark chip over the site shows the time left and a moss progress bar. While a focus session runs the time is moss and carries "×5". The site's card shows the same bar, the time left now and with focus, and a Focus button.
 
 ### Battle
-Full-screen scene with a top bar (target, share destroyed, time left, stars) and a bottom bar (troop chips with how many are left, Call them back or Leave, Speed). Hit bars, arrows and blows are drawn on a pixelated overlay. Before the first drop, the zones where you may not deploy show as soft circles around enemy buildings. The result card shows stars, what was brought home and which troops were spent.
+Full-screen scene with a top bar (target, share destroyed, time left, stars) and a bottom bar (troop chips with how many are left, Call them back or Leave, Speed). Hit bars, arrows and blows are drawn on an overlay. Before the first drop, the zones where you may not deploy show as soft circles around enemy buildings. The result card shows stars, what was brought home and which troops were spent.
 
 ### Campaign Map
-A drawn map with the same pixel shader: grass with darker patches, a river, pines, grey hills, dashed roads to places not yet open. Markers are round: moss with a flag for taken places, coral with crossed blades for open ones, grey under fog for the rest. The card below names the selected place, what holds it, its spoils and tribute, and the Attack button.
+A drawn map: grass with darker patches, a river, pines, grey hills, dashed roads to places not yet open. Markers are round: moss with a flag for taken places, coral with crossed blades for open ones, grey under fog for the rest. The card below names the selected place, what holds it, its spoils and tribute, and the Attack button.
 
 ### Army
 A parade ground at the top with every troop in camp standing in ranks. Below, a card per troop with its level, stats, cost and Train button, and a forge row once a forge exists.
@@ -182,5 +182,4 @@ The Keep-age hall, rendered in Blender from the game's own model at the game's c
 
 ### Gaps (planned, not built)
 - Modelled assets and walk and attack animations ([PLAN.md](PLAN.md), art pass).
-- Less pixelation on the village once the models carry more detail.
 - A bundled display font.

@@ -229,7 +229,7 @@ private fun Overlay(
     started: Boolean,
     alpha: () -> Float,
 ) {
-    Canvas(Modifier.fillMaxSize().pixelated(rim = false)) {
+    Canvas(Modifier.fillMaxSize()) {
         @Suppress("UNUSED_EXPRESSION") tick
         val a = if (b.ended) 1f else alpha()
         fun at(x: Float, y: Float, z: Float) = cam.screen(x, y, z, size)
@@ -248,7 +248,7 @@ private fun Overlay(
         }
         val unit = size.height / (cam.view.halfHeight * 2f)
         for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
-            bar(at(s.x, 1.9f + s.site.size * 0.3f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, Glass.Cap)
+            bar(at(s.x, 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, Glass.Cap)
         }
         for (f in b.fighters) if (f.alive && f.hp < f.maxHp) {
             val tr = tracks[f.id]

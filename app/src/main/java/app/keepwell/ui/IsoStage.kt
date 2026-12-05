@@ -65,7 +65,7 @@ fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, m
     remember { IsoCam(IsoView(targetX = centre, targetZ = centre, halfHeight = half), minHalf, maxHalf, (centre - 9f)..(centre + 9f)) }
 
 /**
- * A pixelated isometric scene with a fixed-angle orthographic camera. One finger pans, two pinch,
+ * An isometric scene with a fixed-angle orthographic camera. One finger pans, two pinch,
  * and a tap reports the tile under it. SceneView would take every touch itself, so a transparent
  * layer on top owns them. [overlay] draws over the scene in screen space and gets the size.
  */
@@ -91,7 +91,7 @@ fun IsoStage(
     var size by remember { mutableStateOf(IntSize.Zero) }
     Box(modifier.fillMaxSize().onSizeChanged { size = it }) {
         SceneView(
-            modifier = Modifier.fillMaxSize().pixelated(),
+            modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
             materialLoader = materials,

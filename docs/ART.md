@@ -1,0 +1,97 @@
+# Art direction
+
+Every model in Keepwell is built in Blender from code (`tools/art/`). This page sets the rules
+those scripts follow. `tools/art/build.py` checks the measurable ones and fails the build when a
+model breaks them.
+
+## The look
+
+Cel shading with ink outlines. Each face takes one of three light bands from the game's sun
+(lit, half, shade), and shade is a little cooler. A dark ink rim (#2b2230) runs round every shape:
+0.03 wide on buildings, 0.018 on troops and raiders. The light is baked into the model's colours,
+so models do not receive shadows; they still cast them on the ground.
+
+Ink makes every edge visible. A part that the pixel pass used to hide now shows as a black
+outline, so a model must hold up as a drawing. A small part gets a thinner rim, at most a third of
+its smallest size, so eyes and buttons keep their colour. Glowing parts get no rim.
+
+## The grid
+
+One tile is one unit. A building covers a whole square of tiles: 1×1, 2×2, 3×3.
+
+- Every building and raider site stands on a **pad** (loose rocks and rubble lie on the grass) that fills its footprint less 0.06 on each side, about
+  0.08 high. The pad shows where the tiles are.
+- The main mass covers 60 to 80 % of the footprint. Props (barrels, crates, fences) stay on the
+  pad. Nothing hangs over the footprint edge except roof eaves, by at most 0.15.
+- Walls, posts and doors line up with the tile grid: edges at whole or half tiles where the size
+  allows.
+
+## Height
+
+Every building has the same height, whatever its footprint. A bigger building is wider, never
+taller. The camera looks down at 35°, so a building of height h hides about 1.4 h of ground behind
+it along the view, about 1.5 tiles on each axis for a house. The town hall hides no more than a
+house does.
+
+| Line | Height |
+|---|---|
+| Wall top (eave) | 0.75 to 0.85 |
+| Roof ridge, top of the main mass | 1.35 to 1.6 |
+| Cap for the main mass | 1.6 |
+| Cap for thin accents (flag, finial, chimney top) | 1.9 |
+
+The town hall, the wonder, the keep and the castle follow the same caps. A tower is as tall as a
+house; it reads as a tower by its narrow shape and its lookout, not by height.
+
+## Shapes
+
+- **Few, large shapes.** A building is a pad, one or two wall masses, a roof and three to six
+  details that say what it is. Repeated small things (wheat, columns, stones) are the only reason to
+  go past a few dozen parts.
+- **No part thinner than twice the ink width:** 0.06 on buildings, 0.04 on a troop's limbs and
+  weapons. A thinner part turns into a black line. Bowstrings, cords and reeds on troops are at
+  least 0.02 across.
+- **Flat walls.** A wall is one coloured mass. Stone shows as four to eight large quoins at the
+  corners and a footing course, not as hundreds of separate stones. Plank and tile courses are
+  two or three raised bands, not ten.
+- **Thick roofs** with a clear overhang (0.12 to 0.15) and a ridge cap. One roof colour and its dark
+  edge.
+- **Chunky bevels:** 0.04 to 0.06 on main masses, so the cel bands catch a highlight on every edge.
+- Doors face +z and windows +z or +x, the faces the camera sees.
+- One glowing pane per window. Glow (windows, fire, kiln, crystals) is the only thing that is not
+  cel-banded.
+
+## Recognition
+
+Each building kind owns one colour or shape that no other kind uses, so it reads at phone size.
+
+| Building | Signature |
+|---|---|
+| Town hall | moss banners and the gold crest on the ridge |
+| House | warm thatch (level 1), red tile (levels 2 and 3) |
+| Farm | the gold wheat field |
+| Lumber camp | stacked logs, cut ends pale |
+| Quarry | grey cut blocks and the rock face |
+| Library | the violet roof |
+| Workshop | clay orange walls and the amber kiln |
+| Tower | the slate-blue cap on a narrow shaft |
+| Forge | the smoke-grey roof and the ember chimney |
+| Watermill | the wheel and its blue water |
+| Wonder | the gold dome on marble |
+
+**Levels** change material and trim, never height or footprint: level 1 is timber and thatch,
+level 2 adds a stone footing and tile, level 3 dressed stone, slate and gold trim.
+
+## The village and the raiders
+
+The village is plumb and square: straight walls, level roofs, moss and gold cloth, amber glow.
+
+Raider sites follow the same grid, height and thickness rules, in the rot palette: rot-purple
+cloth and roofs, bog-green wood, fog grey. Their glow is blight magenta. Their shapes lean
+5 to 10° and their roofs sag, so a raider camp reads as wrong next to the village.
+
+## Troops and raiders
+
+Troops are hearth constructs (clay, wicker, moss on stone) and glow amber. Raiders are rot and
+fog and glow magenta. Their light bands follow height on the body (tops lit, undersides in shade),
+because they turn while a building does not.

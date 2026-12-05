@@ -160,8 +160,8 @@ def _bow(m, x, y, z, length=0.3):
         dx, dz = x2 - x1, z2 - z1
         seg = math.hypot(dx, dz)
         yaw = math.degrees(math.atan2(dx, dz))
-        m.cyl("darkwood", (x1, y1, z1), 0.014, seg + 0.006, rot=(90, yaw, 0), bevel=0.0, n=6)
-    m.cyl("cloth", (pts[0][0], y, pts[0][2]), 0.004, length, rot=(90, 0, 0), bevel=0.0, n=4)
+        m.cyl("darkwood", (x1, y1, z1), 0.02, seg + 0.008, rot=(90, yaw, 0), bevel=0.0, n=6)
+    m.cyl("cloth", (pts[0][0], y, pts[0][2]), 0.01, length, rot=(90, 0, 0), bevel=0.0, n=6)
     m.box("leather", (x, y, z), (0.03, 0.05, 0.05), bevel=0.01)
 
 
@@ -188,7 +188,7 @@ def wicker_archer():
         m.box("moss_dark", (0, ch + 0.04, -0.085), (0.16, 0.16, 0.03), rot=(-8, 0, 0), bevel=0.012)
         m.cyl("leather", (-0.04, ch - 0.01, -0.11), 0.03, 0.2, rot=(-14, 0, 20), bevel=0.008)
         for k, dx in enumerate((-0.03, -0.045, -0.06)):
-            m.cyl("wood", (dx - 0.02, ch + 0.17, -0.14 - 0.008 * k), 0.006, 0.05, rot=(-14, 0, 20), bevel=0.0, n=5)
+            m.cyl("wood", (dx - 0.02, ch + 0.17, -0.14 - 0.008 * k), 0.012, 0.05, rot=(-14, 0, 20), bevel=0.0, n=6)
             m.cone("moss", (dx - 0.035, ch + 0.21, -0.15 - 0.008 * k), 0.016, 0.03, rot=(-14, 0, 20))
     with fig.on("head"):
         m.ball("amber", (0, hd + 0.075, 0.005), 0.05)
@@ -389,7 +389,7 @@ def bog_slinger():
             m.ball("blight", (sx * 0.05, ch + 0.155, 0.088), 0.017)
         for k, (x, z, lean) in enumerate(((0.0, -0.02, 0), (0.05, -0.04, 18), (-0.05, -0.03, -18), (0.02, 0.03, 8),
                                           (-0.03, 0.02, -10))):
-            m.cyl("bog_dark", (x, ch + 0.15, z), 0.008, 0.11 - 0.012 * k, rot=(-10, 0, lean), bevel=0.0, n=5)
+            m.cyl("bog_dark", (x, ch + 0.15, z), 0.014, 0.11 - 0.012 * k, rot=(-10, 0, lean), bevel=0.0, n=6)
         m.cyl("darkwood", (0.012, ch + 0.25, -0.04), 0.016, 0.045, rot=(-10, 0, 0), bevel=0.006, n=8)
         m.cyl("darkwood", (-0.05, ch + 0.23, -0.05), 0.014, 0.04, rot=(-10, 0, -18), bevel=0.006, n=8)
     for side, sx in (("l", 1), ("r", -1)):
@@ -409,7 +409,7 @@ def bog_slinger():
             m.box("bog_dark", (hx, 0.015, 0.025), (0.07, 0.03, 0.1), bevel=0.012)
     with fig.on("hand_r"):
         x, y = -B.shoulder_w, j["hand_r"][1]
-        m.cyl("leather", (x, y - 0.1, 0), 0.006, 0.1, bevel=0.0, n=4)
+        m.cyl("leather", (x, y - 0.1, 0), 0.012, 0.1, bevel=0.0, n=6)
         m.ball("leather_dark", (x, y - 0.11, 0), 0.026, squash=(1, 0.7, 1))
         m.ball("soil", (x, y - 0.1, 0), 0.022)
 
