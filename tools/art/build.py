@@ -36,7 +36,7 @@ GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "
 LEVELS.update({kind: 3 for kind in GOALS})
 MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in GOALS.items() for n in range(1, 4)})
 MODELS.update({
-    "watermill": buildings.watermill,
+    "watermill": buildings.watermill, "lantern": buildings.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
     "watchtower": sites.watchtower, "storehouse": sites.storehouse, "stonetower": sites.stonetower,
     "mill": sites.mill, "fordtower": sites.fordtower, "keep": sites.keep, "chapel": sites.chapel,

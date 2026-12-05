@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Bottle-glass green behind the first frame, so launch does not flash white. -->
+    <!-- Bottle-glass green behind the first frame, so launch does not flash white.
+         The splash attributes are the platform ones (API 31+, and minSdk is 33), so the splash needs
+         no call in the activity. -->
     <style name="Theme.Keepwell" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/glass_deep</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_lantern</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_wordmark</item>
     </style>
 </resources>
