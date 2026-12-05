@@ -17,10 +17,11 @@ object Paths {
         else -> b.x + (b.kind.size - 1) / 2 to b.z + b.kind.size
     }
 
-    /** Every tile a building or a building site stands on. */
+    /** Every tile a building, a building site or a wall stands on. */
     fun blocked(s: GameState): Set<Pair<Int, Int>> = buildSet {
         for (b in s.buildings) addAll(square(b.x, b.z, b.kind.size))
         for (c in s.sites) if (!c.upgrade) addAll(square(c.x, c.z, c.kind.size))
+        for (w in s.walls) add(w.x to w.z)
     }
 
     private fun square(x: Int, z: Int, n: Int) = (x until x + n).flatMap { i -> (z until z + n).map { i to it } }

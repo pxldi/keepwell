@@ -103,6 +103,14 @@ Raider sites follow the same grid, height and thickness rules, in the rot palett
 cloth and roofs, bog-green wood, fog grey. Their glow is blight magenta. Their shapes lean
 5 to 10° and their roofs sag, so a raider camp reads as wrong next to the village.
 
+## Walls
+
+A wall tile is a post at the tile's centre; link pieces join it to the posts on the next tiles in
++x and +z (`tools/art/walls.py`). Walls stay low, under 0.6, so they read as lines on the grass and
+never hide a building. Level 1 is a timber palisade, level 2 stone with a dark coping, level 3
+dressed stone with gold caps. Raider walls are leaning bog-wood stakes. The light is baked in, so
+the x and z links are separate models.
+
 ## Troops and raiders
 
 Troops are hearth constructs (clay, wicker, moss on stone) and glow amber. Raiders are rot and

@@ -147,10 +147,14 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
             overlay = { size -> Overlay(b, cam, size, tracks, flashes, tick, started, ::alpha) },
         ) {
             Model(modelLoader, if (defence) "ground" else "field", Float3(0f))
-            for (s in b.structures) key(s.id, razed[s.id] == true) {
+            for (s in b.structures) if (!s.site.wall) key(s.id, razed[s.id] == true) {
                 val name = if (razed[s.id] == true) "rubble_${s.site.size}" else Models.look(s.site.model, s.id)
                 Model(modelLoader, name, Float3(s.x, 0f, s.z))
             }
+            // A broken wall tile is gone, and so are its links.
+            val posts = b.structures.filter { it.site.wall && razed[it.id] != true }
+                .associate { (kotlin.math.floor(it.x).toInt() to kotlin.math.floor(it.z).toInt()) to it.site.model }
+            WallPieces(modelLoader, posts)
             for (i in 0 until count) {
                 val fi = b.fighters[i]
                 key(fi.id) {
@@ -235,7 +239,7 @@ private fun Overlay(
         fun at(x: Float, y: Float, z: Float) = cam.screen(x, y, z, size)
         // Where troops may not land, until the owner has sent some in.
         if (!b.isDefence && !b.ended) {
-            for (s in b.structures) if (s.alive) {
+            for (s in b.structures) if (s.alive && !s.site.wall) {
                 val r = s.radius + Battle.DEPLOY_CLEARANCE
                 val path = Path()
                 for (i in 0..24) {
@@ -248,7 +252,7 @@ private fun Overlay(
         }
         val unit = size.height / (cam.view.halfHeight * 2f)
         for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
-            bar(at(s.x, 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, Glass.Cap)
+            bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, Glass.Cap)
         }
         for (f in b.fighters) if (f.alive && f.hp < f.maxHp) {
             val tr = tracks[f.id]

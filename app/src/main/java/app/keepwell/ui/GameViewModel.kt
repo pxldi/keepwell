@@ -28,6 +28,8 @@ import app.keepwell.core.Target
 import app.keepwell.core.Task
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
+import app.keepwell.core.Wall
+import app.keepwell.core.Walls
 import app.keepwell.core.describe
 import app.keepwell.data.StateStore
 import app.keepwell.focus.Focus
@@ -45,6 +47,11 @@ import kotlinx.coroutines.withContext
 
 /** A building on its way to a spot: a new one from the build sheet, or one being moved. */
 data class Placement(val kind: Kind, val x: Int, val z: Int, val moving: Int? = null)
+
+/** A line of wall being laid: the first tap sets [start], later taps move [end]. */
+data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>? = null) {
+    val tiles: List<Pair<Int, Int>> get() = if (start == null || end == null) emptyList() else Walls.line(start, end)
+}
 
 /** A battle on screen. [target] is null for a defence of the village. */
 class Fight(val battle: Battle, val target: Target?) {
@@ -192,6 +199,46 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The building whose card is open. */
     var selected by mutableStateOf<Int?>(null)
+
+    /** The wall line being laid, while the owner is laying wall. */
+    var wallDraft by mutableStateOf<WallDraft?>(null)
+
+    /** The wall tile whose card is open. */
+    var selectedWall by mutableStateOf<Pair<Int, Int>?>(null)
+
+    fun beginWalls() {
+        if (state.walls.size >= Walls.max(state)) { message = "You have all ${Walls.max(state)} walls of this age"; return }
+        if (!state.store.covers(Walls.LEVELS[0].cost)) { message = short(Walls.LEVELS[0].cost); return }
+        selected = null
+        wallDraft = WallDraft()
+    }
+
+    fun aimWall(x: Int, z: Int) {
+        val d = wallDraft ?: return
+        wallDraft = if (d.start == null) WallDraft(x to z, x to z) else d.copy(end = x to z)
+    }
+
+    /** Lays the drafted line and starts the next one where it ended, so a wall can turn corners. */
+    fun confirmWalls() {
+        val d = wallDraft ?: return
+        Walls.blockedLine(state, d.tiles)?.let { message = it; return }
+        update(Actions.buildWalls(state, d.tiles) ?: return)
+        message = "${d.tiles.size} tiles of wall laid"
+        wallDraft = WallDraft(d.end, d.end)
+    }
+
+    fun upgradeWalls(walls: List<Wall>) {
+        Walls.blockedUpgrade(state, walls)?.let { message = it; return }
+        val cost = Walls.upgradeCost(walls)
+        if (!state.store.covers(cost)) { message = short(cost); return }
+        update(Actions.upgradeWalls(state, walls) ?: return)
+        message = if (walls.size == 1) "Wall upgraded" else "${walls.size} tiles of wall upgraded"
+    }
+
+    fun removeWall(x: Int, z: Int) {
+        update(Actions.removeWall(state, x, z))
+        selectedWall = null
+    }
 
     fun beginBuild(kind: Kind) {
         Village.blockedBuild(state, kind)?.let { message = it; return }

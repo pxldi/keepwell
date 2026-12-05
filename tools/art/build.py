@@ -15,6 +15,7 @@ import kit  # noqa: E402
 import sites  # noqa: E402
 import terrain  # noqa: E402
 import units  # noqa: E402
+import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
 LEVELS = {"hall": 3, "house": 3, "farm": 3, "lumber": 3, "quarry": 3, "library": 3, "barracks": 2, "tower": 3,
@@ -33,6 +34,7 @@ MODELS.update({
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_king": units.blight_king,
 })
+MODELS.update(walls.models())
 # Models a village or a camp shows more than once get other looks, so a row of them does not
 # repeat: _b is mirrored across the x = z diagonal, which keeps the door and the dressing on the
 # faces the camera sees; _c swaps colours (and mirrors when asked). Swaps keep each kind's

@@ -85,6 +85,8 @@ data class GameState(
     val sites: List<Construction> = emptyList(),
     /** When [sites] last moved on, in epoch milliseconds. */
     val clock: Long = 0,
+    /** Wall tiles round the village. */
+    val walls: List<Wall> = emptyList(),
 )
 
 /**
@@ -242,6 +244,24 @@ object Actions {
 
     /** Milliseconds until [c] is done if nobody focuses, or if a session runs the whole time. */
     fun timeLeft(c: Construction, focusing: Boolean): Long = if (focusing) (c.left + Village.FOCUS_BUILD_SPEED - 1) / Village.FOCUS_BUILD_SPEED else c.left
+
+    /** Lays wall on every free tile of [tiles] at once; walls need no builders. Null when any tile is blocked. */
+    fun buildWalls(s: GameState, tiles: List<Pair<Int, Int>>): GameState? {
+        if (Walls.blockedLine(s, tiles) != null) return null
+        val new = tiles.distinct().filter { (x, z) -> Walls.at(s, x, z) == null }.map { (x, z) -> Wall(x, z) }
+        return s.copy(store = s.store - Walls.cost(s, tiles), walls = s.walls + new)
+    }
+
+    /** Raises each of [walls] one level at once. Null when one cannot go up or the store is short. */
+    fun upgradeWalls(s: GameState, walls: List<Wall>): GameState? {
+        val cost = Walls.upgradeCost(walls)
+        if (Walls.blockedUpgrade(s, walls) != null || !s.store.covers(cost)) return null
+        val up = walls.map { it.x to it.z }.toSet()
+        return s.copy(store = s.store - cost, walls = s.walls.map { if (it.x to it.z in up) it.copy(level = it.level + 1) else it })
+    }
+
+    /** Takes a wall tile down. Nothing is paid back. */
+    fun removeWall(s: GameState, x: Int, z: Int): GameState = s.copy(walls = s.walls.filterNot { it.x == x && it.z == z })
 
     /** Moves a building, or the site of a new one. An upgrade under way moves with its building. */
     fun move(s: GameState, id: Int, x: Int, z: Int): GameState? {
