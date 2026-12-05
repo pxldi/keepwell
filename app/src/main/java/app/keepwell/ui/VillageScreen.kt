@@ -527,13 +527,16 @@ fun TraderSheet(vm: GameViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
             )
         }
-        CostLine(Trader.EMBER_PRICE, s.store)
     }
-    Spacer(Modifier.height(10.dp))
-    val canEmbers = Trader.blockedEmbers(s, day, at) == null
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("Buy 1", GlyphKind.Plus, Modifier.weight(1f), solid = false, enabled = canEmbers) { vm.buyEmbers(1) }
-        Pill("Buy all", GlyphKind.Plus, Modifier.weight(1f), enabled = canEmbers && left > 1) { vm.buyEmbers(left) }
+    // One row per price, so the owner pays in food or in work.
+    for (price in Trader.EMBER_PRICES) {
+        Spacer(Modifier.height(10.dp))
+        val can = Trader.blockedEmbers(s, day, at, price) == null
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CostLine(price, s.store)
+            Pill("Buy 1", GlyphKind.Plus, Modifier.weight(1f), solid = false, enabled = can) { vm.buyEmbers(1, price) }
+            Pill("Buy all", GlyphKind.Plus, Modifier.weight(1f), enabled = can && left > 1) { vm.buyEmbers(left, price) }
+        }
     }
     Spacer(Modifier.height(20.dp))
     val o = Trader.offer(day)

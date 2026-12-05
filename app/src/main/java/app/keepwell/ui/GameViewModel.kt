@@ -167,11 +167,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun buyEmbers(n: Int) {
+    fun buyEmbers(n: Int, price: Stock = Trader.EMBER_PRICE) {
         val at = LocalTime.now()
-        Trader.blockedEmbers(state, today, at)?.let { message = it; return }
+        Trader.blockedEmbers(state, today, at, price)?.let { message = it; return }
         val before = state.store.embers
-        update(Trader.buyEmbers(state, today, at, n) ?: return)
+        update(Trader.buyEmbers(state, today, at, n, price) ?: return)
         message = "+${state.store.embers - before} embers"
     }
 
