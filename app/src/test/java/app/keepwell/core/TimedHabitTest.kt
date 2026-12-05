@@ -163,6 +163,20 @@ class TimedHabitTest {
         assertEquals(2, Trader.buyEmbers(poor, today, t(7, 0), n = 3)!!.store.embers)
     }
 
+    @Test fun embersCanBePaidForInWork() {
+        val kept = Actions.checkHabit(state(wake), "wake", today, t(7, 0)).copy(store = Stock(work = 100))
+        assertNotNull("no food, but work", Trader.blockedEmbers(kept, today, t(7, 0)))
+        val bought = Trader.buyEmbers(kept, today, t(7, 0), n = 2, price = Trader.EMBER_WORK)!!
+        assertEquals(Stock(work = 100) - Trader.EMBER_WORK * 2 + Stock(embers = 2), bought.store)
+        val mixed = Trader.buyEmbers(bought.copy(store = bought.store + Stock(food = 50)), today, t(7, 0), n = 9)!!
+        assertEquals("both prices draw on the same day's embers", Trader.EMBERS_PER_HABIT, mixed.store.embers)
+    }
+
+    @Test fun onlyTheTradersPricesAreAccepted() {
+        val kept = Actions.checkHabit(state(wake), "wake", today, t(7, 0))
+        assertNull(Trader.buyEmbers(kept, today, t(7, 0), price = Stock(food = 1)))
+    }
+
     @Test fun theOfferRotatesByDay() {
         val week = (0L until Offer.entries.size).map { Trader.offer(today.plusDays(it)) }.toSet()
         assertEquals(Offer.entries.toSet(), week)
