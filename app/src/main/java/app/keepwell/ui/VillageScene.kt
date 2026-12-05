@@ -1,6 +1,8 @@
 package app.keepwell.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -10,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
@@ -39,6 +38,8 @@ import app.keepwell.stage.Fog
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwColors
 
 /**
  * The village in 3D. Ready troops wander their army camps ([Camps.pose]); [placing] shows a ghost and its
@@ -245,18 +246,18 @@ private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, 
                 }
             }
             .clip(RoundedCornerShape(8.dp))
-            .background(Glass.Deep.copy(alpha = 0.78f))
+            .background(KwColors.GlassDeep)
+            .border(1.dp, KwColors.GlassRing, RoundedCornerShape(8.dp))
             .padding(horizontal = 7.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
+        BasicText(
             shortTime(Actions.timeLeft(s, c, focusing)) + if (focusing) " ×${Village.FOCUS_BUILD_SPEED}" else "",
-            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-            color = if (focusing) Glass.Moss else Glass.Ink,
+            style = Kw.type.label.copy(color = if (focusing) KwColors.GoldHi else KwColors.LightCream),
         )
         Spacer(Modifier.height(3.dp))
         Box(Modifier.width(46.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.Black.copy(alpha = 0.5f))) {
-            Box(Modifier.fillMaxWidth(c.progress).height(4.dp).background(Glass.Moss))
+            Box(Modifier.fillMaxWidth(c.progress).height(4.dp).background(KwColors.EmberHi))
         }
     }
 }

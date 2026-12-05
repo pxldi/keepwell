@@ -5,7 +5,7 @@ headers and tab bars, crimson and gold enamel buttons, a HUD of storage bars and
 the village. The reference is the mockup set in `.impeccable/mocks/hand` (`screens.py`,
 `campaign_ui.py`, `fantasy4.py`). One CSS px there is one dp here, at 390 dp wide.
 
-Code: `app/src/main/java/app/keepwell/ui/kit/`. No screen uses the kit yet. It takes plain values
+Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. It takes plain values
 (strings, numbers, icons, callbacks), never game state, so a screen maps its state onto it.
 
 ## Screen rules
