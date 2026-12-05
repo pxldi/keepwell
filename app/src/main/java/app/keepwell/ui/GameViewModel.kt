@@ -64,18 +64,18 @@ class Fight(val battle: Battle, val target: Target?) {
 }
 
 /** The game for the UI. State loads from [StateStore] once and is saved after every change. */
-class GameViewModel(app: Application) : AndroidViewModel(app) {
+class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     private val store = StateStore(app.filesDir)
     private val saves = Channel<GameState>(Channel.CONFLATED)
 
     /** Read per use, so a session that runs past midnight counts the new day. */
-    val today: LocalDate get() = LocalDate.now()
+    override val today: LocalDate get() = LocalDate.now()
 
     /** False until the save is read. The UI shows nothing and takes no actions before then. */
     var loaded by mutableStateOf(false)
         private set
 
-    var state by mutableStateOf(GameState())
+    override var state by mutableStateOf(GameState())
         private set
 
     init {
@@ -114,13 +114,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     // Habits and tasks.
 
     /** Seconds left on the 2-minute start, or null when no start is running. */
-    var startSecondsLeft by mutableStateOf<Int?>(null)
+    override var startSecondsLeft by mutableStateOf<Int?>(null)
         private set
     private var startJob: Job? = null
 
-    val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
+    override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
 
-    fun checkHabit(id: String) {
+    override fun checkHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         if (today in habit.doneOn) return
         val reward = Rules.habitReward(habit, today)
@@ -129,7 +129,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = "${habit.name}: +$reward ${habit.yields.label}"
     }
 
-    fun startNow() {
+    override fun startNow() {
         if (startSecondsLeft != null || nowTask == null) return
         update(Actions.startTask(state, today))
         startSecondsLeft = 120
@@ -142,7 +142,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = "Started. +${Rules.START_BONUS} work for starting"
     }
 
-    fun finishStep() {
+    override fun finishStep() {
         val task = nowTask ?: return
         val step = task.nextStep?.text ?: return
         update(Actions.completeStep(state, task.id, today))
@@ -150,21 +150,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = "“$step” done: +${Rules.STEP_REWARD} work"
     }
 
-    fun newId(): String = UUID.randomUUID().toString()
+    override fun newId(): String = UUID.randomUUID().toString()
 
-    fun saveHabit(habit: Habit) {
+    override fun saveHabit(habit: Habit) {
         val added = state.habits.none { it.id == habit.id }
         update(Actions.saveHabit(state, habit))
         message = if (added) "${habit.name.trim()} added. It brings ${habit.yields.label}." else "Saved"
     }
 
-    fun deleteHabit(id: String) {
+    override fun deleteHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         update(Actions.deleteHabit(state, id))
         message = "${habit.name} deleted. What it brought in stays."
     }
 
-    fun saveTask(task: Task) {
+    override fun saveTask(task: Task) {
         val added = state.tasks.none { it.id == task.id }
         val next = Actions.saveTask(state, task)
         if (next == state) return
@@ -174,14 +174,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = if (added) "${task.name.trim()} added. Long-press a stake to change it." else "Saved"
     }
 
-    fun deleteTask(id: String) {
+    override fun deleteTask(id: String) {
         val task = state.tasks.firstOrNull { it.id == id } ?: return
         if (id == nowTask?.id) stopStart()
         update(Actions.deleteTask(state, id))
         message = "${task.name} deleted"
     }
 
-    fun pinTask(id: String) {
+    override fun pinTask(id: String) {
         if (startSecondsLeft != null) { message = "Finish the running step first"; return }
         update(Actions.pinTask(state, id))
     }
@@ -193,31 +193,31 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // The village.
 
-    var placing by mutableStateOf<Placement?>(null)
+    override var placing by mutableStateOf<Placement?>(null)
 
     /** The building whose card is open. */
-    var selected by mutableStateOf<Int?>(null)
+    override var selected by mutableStateOf<Int?>(null)
 
     /** The wall line being laid, while the owner is laying wall. */
-    var wallDraft by mutableStateOf<WallDraft?>(null)
+    override var wallDraft by mutableStateOf<WallDraft?>(null)
 
     /** The wall tile whose card is open. */
-    var selectedWall by mutableStateOf<Pair<Int, Int>?>(null)
+    override var selectedWall by mutableStateOf<Pair<Int, Int>?>(null)
 
-    fun beginWalls() {
+    override fun beginWalls() {
         if (state.walls.size >= Walls.max(state)) { message = "You have all ${Walls.max(state)} tiles of wall this Hearth level allows"; return }
         if (!state.store.covers(Walls.LEVELS[0].cost)) { message = short(Walls.LEVELS[0].cost); return }
         selected = null
         wallDraft = WallDraft()
     }
 
-    fun aimWall(x: Int, z: Int) {
+    override fun aimWall(x: Int, z: Int) {
         val d = wallDraft ?: return
         wallDraft = if (d.start == null) WallDraft(x to z, x to z) else d.copy(end = x to z)
     }
 
     /** Lays the drafted line and starts the next one where it ended, so a wall can turn corners. */
-    fun confirmWalls() {
+    override fun confirmWalls() {
         val d = wallDraft ?: return
         Walls.blockedLine(state, d.tiles)?.let { message = it; return }
         update(Actions.buildWalls(state, d.tiles) ?: return)
@@ -225,7 +225,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         wallDraft = WallDraft(d.end, d.end)
     }
 
-    fun upgradeWalls(walls: List<Wall>) {
+    override fun upgradeWalls(walls: List<Wall>) {
         Walls.blockedUpgrade(state, walls)?.let { message = it; return }
         val cost = Walls.upgradeCost(walls)
         if (!state.store.covers(cost)) { message = short(cost); return }
@@ -233,12 +233,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = if (walls.size == 1) "Wall upgraded" else "${walls.size} tiles of wall upgraded"
     }
 
-    fun removeWall(x: Int, z: Int) {
+    override fun removeWall(x: Int, z: Int) {
         update(Actions.removeWall(state, x, z))
         selectedWall = null
     }
 
-    fun beginBuild(kind: Kind) {
+    override fun beginBuild(kind: Kind) {
         Village.blockedBuild(state, kind)?.let { message = it; return }
         val cost = kind.levels[0].cost
         if (!state.store.covers(cost)) { message = short(cost); return }
@@ -246,7 +246,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         placing = Placement(kind, spot.first, spot.second)
     }
 
-    fun beginMove(id: Int) {
+    override fun beginMove(id: Int) {
         val b = state.buildings.firstOrNull { it.id == id }
         val c = state.sites.firstOrNull { it.id == id && !it.upgrade }
         selected = null
@@ -258,7 +258,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Moves the ghost so its footprint is centred on the tapped tile. */
-    fun aim(tileX: Int, tileZ: Int) {
+    override fun aim(tileX: Int, tileZ: Int) {
         val p = placing ?: return
         val off = (p.kind.size - 1) / 2
         val level = Village.hearth(state)
@@ -267,9 +267,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         placing = p.copy(x = x, z = z)
     }
 
-    val placeFits: Boolean get() = placing?.let { Village.fits(state, it.kind.size, it.x, it.z, except = it.moving) } ?: false
+    override val placeFits: Boolean get() = placing?.let { Village.fits(state, it.kind.size, it.x, it.z, except = it.moving) } ?: false
 
-    fun confirmPlace() {
+    override fun confirmPlace() {
         val p = placing ?: return
         if (p.moving != null) {
             Actions.move(state, p.moving, p.x, p.z)?.let { update(it); placing = null } ?: run { message = "Something is in the way" }
@@ -285,7 +285,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         } else message = "${p.kind.label} built"
     }
 
-    fun upgrade(id: Int) {
+    override fun upgrade(id: Int) {
         val b = state.buildings.firstOrNull { it.id == id } ?: return
         Village.blockedUpgrade(state, b)?.let { message = it; return }
         val cost = b.kind.levels[b.level].cost
@@ -331,12 +331,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun train(t: Troop) {
+    override fun train(t: Troop) {
         Actions.blockedTrain(state, t)?.let { message = it; return }
         update(Actions.train(state, t) ?: return)
     }
 
-    fun research(t: Troop) {
+    override fun research(t: Troop) {
         Actions.blockedResearch(state, t)?.let { message = it; return }
         update(Actions.research(state, t) ?: return)
         message = "${t.plural.replaceFirstChar { it.uppercase() }} reach level ${Village.troopLevel(state, t)}"
@@ -350,24 +350,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // Battles.
 
-    var fight by mutableStateOf<Fight?>(null)
+    override var fight by mutableStateOf<Fight?>(null)
         private set
 
-    fun attack(t: Target) {
+    override fun attack(t: Target) {
         if (fight != null) return
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
         fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD), t)
     }
 
-    fun defend() {
+    override fun defend() {
         if (fight != null) return
         val b = Campaign.defence(state, seed = System.nanoTime())
         fight = Fight(b, null)
     }
 
     /** The battle on screen ended. Pays out once. */
-    fun settleFight() {
+    override fun settleFight() {
         val f = fight ?: return
         if (f.result != null) return
         val r = f.battle.result()
@@ -386,27 +386,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         f.result = r
     }
 
-    fun closeFight() {
+    override fun closeFight() {
         fight = null
     }
 
     // Focus.
 
     /** The length picked on the Focus screen for the next session. */
-    var focusPlanned by mutableIntStateOf(25)
+    override var focusPlanned by mutableIntStateOf(25)
 
     /** The wall clock, refreshed every second while a session runs, so the countdown recomposes. */
     private var now by mutableLongStateOf(System.currentTimeMillis())
 
     /** Seconds left in the running session, or null when none runs. */
-    val focusSecondsLeft: Int? get() = state.focus?.secondsLeft(now)
+    override val focusSecondsLeft: Int? get() = state.focus?.secondsLeft(now)
 
     /** Minutes of the running session; [focusPlanned] is only the next session's choice. */
-    val focusMinutes: Int get() = state.focus?.minutes ?: focusPlanned
+    override val focusMinutes: Int get() = state.focus?.minutes ?: focusPlanned
 
     private var focusJob: Job? = null
 
-    fun startFocus() {
+    override fun startFocus() {
         if (!loaded || state.focus != null) return
         tick()
         update(Actions.startFocus(state, focusPlanned, System.currentTimeMillis()))
@@ -414,7 +414,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The "Leave early" button. */
-    fun leaveFocus() = settleFocus(left = true)
+    override fun leaveFocus() = settleFocus(left = true)
 
     fun onAppStart() {
         if (!loaded) return
@@ -463,19 +463,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // Debug builds only: shortcuts for trying every screen without waiting days.
 
-    fun debugGrant() {
+    override fun debugGrant() {
         val finished = state.sites.size
         update(Actions.finishAll(state.copy(store = state.store + Stock(500, 500, 500, 300, 100, 1, 300)), System.currentTimeMillis()))
         message = "Granted a pile of everything" + if (finished > 0) " and finished $finished buildings" else ""
     }
 
-    fun debugAddDay() {
+    override fun debugAddDay() {
         val first = state.activeDays.minOrNull() ?: today
         update(state.copy(activeDays = state.activeDays + first.minusDays(1)))
         message = "${state.activeDays.size} active days"
     }
 
-    fun debugJump(age: Int) {
+    override fun debugJump(age: Int) {
         val reached = Actions.finishAll(Playthrough.villageAt(age), System.currentTimeMillis())
         // The scripted player has often just spent its army, so the camps are filled for testing.
         val s = Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)))
@@ -483,7 +483,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         message = "Jumped to ${Village.hearthTitle(age)}"
     }
 
-    val debug: Boolean get() = BuildConfig.DEBUG
+    override val debug: Boolean get() = BuildConfig.DEBUG
 
     private fun firstRun(): GameState {
         val start = Start.village()
