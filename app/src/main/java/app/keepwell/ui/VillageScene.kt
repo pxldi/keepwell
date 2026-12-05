@@ -34,6 +34,7 @@ import app.keepwell.core.Kind
 import app.keepwell.core.GameState
 import app.keepwell.core.Ground
 import app.keepwell.core.Models
+import app.keepwell.core.Paths
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import com.google.android.filament.Engine
@@ -82,6 +83,20 @@ fun VillageScene(
         },
     ) {
         Model(modelLoader, "ground", Float3(0f))
+        val paths = remember(s.buildings, s.sites) { Paths.tiles(s) }
+        val doors = remember(s.buildings) { s.buildings.map { Paths.door(it) to it } }
+        for ((x, z) in paths) key("path", x, z) {
+            Model(modelLoader, "path", Float3(x + 0.5f, 0.004f, z + 0.5f))
+            // A link runs to the next path tile in +x and +z; the one before draws the link in -x and -z.
+            if (x + 1 to z in paths) Model(modelLoader, "path_link", Float3(x + 1f, 0.004f, z + 0.5f))
+            if (x to z + 1 in paths) Model(modelLoader, "path_link", Float3(x + 0.5f, 0.004f, z + 1f), rotY = 90f)
+        }
+        // From each door tile on the network up to its building's door.
+        for ((tile, b) in doors) if (tile in paths) key("door", b.id) {
+            val (x, z) = tile
+            if (b.kind == Kind.Library) Model(modelLoader, "path_link", Float3(x.toFloat(), 0.004f, z + 0.5f))
+            else Model(modelLoader, "path_link", Float3(x + 0.5f, 0.004f, z.toFloat()), rotY = 90f)
+        }
         for (b in s.buildings) {
             if (placing?.moving == b.id) continue
             key(b.id) { BuildingNode(modelLoader, b) }
