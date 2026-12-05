@@ -110,9 +110,10 @@ The core comes before any drop. It is the base the drops build on.
    building and gates nothing. Effects by level 1, 2, 3: the bell rings when a sleep habit is kept
    and builders work 1.5, 2 or 2.5 times as fast for the next hour (not on top of focus); the
    training yard gives troops 5, 10 or 15 % more health; the scriptorium copies 4, 7 or 10 lore a
-   day; the standing stone adds 5, 8 or 12 % to every daily yield. A second playthrough with a
-   timed wake-up habit and a study goal reaches Hearth 2 on day 9 and Hearth 3 on day 19, as the
-   plain one does.
+   day; the standing stone adds 5, 8 or 12 % to every daily yield. The ember costs, day thresholds
+   and effect sizes are provisional; the owner will balance them later. A second playthrough with a
+   timed wake-up habit and a study goal, paying for embers in spare work first, reaches Hearth 2 on day 9
+   and Hearth 3 on day 19, as the plain one does.
 5. **Habit growth.** After about three good weeks on a habit, the game suggests a harder version: 1
    page becomes 5, wake 15 minutes earlier. Saying yes gives an ember bonus and raises the goal
    building's level cap. Saying no costs nothing.

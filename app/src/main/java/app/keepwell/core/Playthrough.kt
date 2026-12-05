@@ -70,13 +70,19 @@ object Playthrough {
         return s
     }
 
-    /** Buys the embers the next goal-building level still needs and spends them on it. */
+    /** Buys the embers the next goal-building level still needs, in spare work first, and spends them on it. */
     private fun tend(start: GameState, day: LocalDate, now: Long): GameState {
         val at = start.habits.firstNotNullOfOrNull { it.window?.at } ?: return start
         val need = Goal.entries.filter { Goals.timed(start, it) }.sumOf { g ->
             Goals.building(start, g)?.let { g.kind.levels.getOrNull(it.level)?.cost?.embers } ?: 0
         } - start.store.embers
-        var s = if (need > 0) Trader.buyEmbers(start, day, at, n = need) ?: start else start
+        // Work first, but only the work the next Hearth level does not need, as a player saving for it would; food for the rest.
+        val hall = start.buildings.first { it.kind == Kind.Hall }
+        val keep = hall.kind.levels.getOrNull(hall.level)?.cost?.work ?: 0
+        val spare = ((start.store.work - keep) / Trader.EMBER_WORK.work).coerceAtLeast(0)
+        var s = if (need > 0 && spare > 0) Trader.buyEmbers(start, day, at, n = minOf(need, spare), price = Trader.EMBER_WORK) ?: start else start
+        val rest = need - (s.store.embers - start.store.embers)
+        if (rest > 0) s = Trader.buyEmbers(s, day, at, n = rest) ?: s
         for (g in Goal.entries) {
             if (!Goals.timed(s, g)) continue
             val b = Goals.building(s, g) ?: continue
