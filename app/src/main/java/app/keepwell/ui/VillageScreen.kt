@@ -53,6 +53,7 @@ import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.describe
+import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
@@ -217,7 +218,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 else -> {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         val ready = Troop.entries.sumOf { Village.ready(s, it) }
-                        ResourceChip(KwIcon.Army, "Army $ready", Modifier.clickable(role = Role.Button, onClickLabel = "Open the army", onClick = onArmy))
+                        ResourceChip(KwIcon.Army, "Army $ready", Modifier.coachTarget("army").clickable(role = Role.Button, onClickLabel = "Open the army", onClick = onArmy))
                         Spacer(Modifier.weight(1f))
                         vm.focusSecondsLeft?.let { left ->
                             ResourceChip(KwIcon.Focus, "%d:%02d".format(left / 60, left % 60), Modifier.clickable(role = Role.Button, onClickLabel = "Open the focus session", onClick = onFocus))
@@ -234,15 +235,15 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         // The pip says today's defence still pays.
                         CornerTile(
                             "Battle", KwIcon.Battle, TileTone.Battle, { overlays.battle = true },
-                            Modifier.semantics { role = Role.Button },
+                            Modifier.coachTarget("battle").semantics { role = Role.Button },
                             pipIcon = if (s.defendedOn != vm.today) KwIcon.Flame else null,
                         )
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            TodayChip(vm) { overlays.todayTab = 0; overlays.today = true }
+                            Box(Modifier.coachTarget("today")) { TodayChip(vm) { overlays.todayTab = 0; overlays.today = true } }
                             Spacer(Modifier.height(10.dp))
                             StartBanner(vm, onAddTask = { overlays.editing = newTaskDraft(vm) })
                         }
-                        CornerTile("Build", KwIcon.Build, TileTone.Build, { overlays.building = true }, Modifier.semantics { role = Role.Button })
+                        CornerTile("Build", KwIcon.Build, TileTone.Build, { overlays.building = true }, Modifier.coachTarget("build").semantics { role = Role.Button })
                     }
                 }
             }
@@ -267,6 +268,12 @@ private fun Profile(vm: GameUi, modifier: Modifier) {
                 for ((label, act) in listOf("+ all" to vm::debugGrant, "+ day" to vm::debugAddDay, "H2" to { vm.debugJump(2) }, "H3" to { vm.debugJump(3) })) {
                     KwButton(label, act, tone = ButtonTone.Gold, size = ButtonSize.Small)
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Replay starts a new village at the tour's first step, as a fresh install does.
+                KwButton("Replay tour", { tools = false; vm.debugReplayTour() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton("Samples", vm::debugSamples, tone = ButtonTone.Gold, size = ButtonSize.Small)
             }
         }
     }
@@ -311,7 +318,7 @@ private fun PlacementBar(vm: GameUi) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KwButton("Cancel", { vm.placing = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
-            ActButton(if (p.moving != null) "Move here" else "Build here", vm::confirmPlace, Modifier.weight(1.3f), enabled = vm.placeFits)
+            ActButton(if (p.moving != null) "Move here" else "Build here", vm::confirmPlace, Modifier.weight(1.3f).coachTarget("place"), enabled = vm.placeFits)
         }
     }
 }
@@ -384,7 +391,9 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
             Spacer(Modifier.height(6.dp))
         }
     }
-    val kinds = Kind.entries.filter { it != Kind.Hall }
+    // The first-run tour puts the building it suggests at the top, lit.
+    val suggested = tourBuild(s)
+    val kinds = Kind.entries.filter { it != Kind.Hall }.sortedBy { if (it == suggested) 0 else 1 }
     val (open, shut) = kinds.partition { Village.blockedBuild(s, it) == null }
     if (open.isNotEmpty()) {
         SectionLabel("Ready to build")
@@ -392,7 +401,7 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
             BuildRow(
                 k, k.label, if (Village.count(s, k) == 0) k.blurb else "${Village.count(s, k)} of ${Village.maxCount(s, k)} built",
                 trailingTop = buildTime(k.levels[0].minutes), cost = k.levels[0].cost, store = s.store,
-                clickLabel = "Build ${k.label}",
+                clickLabel = "Build ${k.label}", live = k == suggested, modifier = Modifier.coachTarget("row:${k.name}"),
             ) { onClose(); vm.beginBuild(k) }
             Spacer(Modifier.height(6.dp))
         }
@@ -429,11 +438,13 @@ private fun BuildRow(
     progress: Float? = null,
     locked: Boolean = false,
     clickLabel: String,
+    live: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     TapRow(
-        onClick, clickLabel = clickLabel, faded = locked,
-        modifier = if (progress != null) Modifier.drawBehind {
+        onClick, clickLabel = clickLabel, faded = locked, live = live,
+        modifier = modifier then if (progress != null) Modifier.drawBehind {
             drawRoundRect(Color(0x59A7D65A), size = size.copy(width = size.width * progress.coerceIn(0f, 1f)), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
         } else Modifier,
     ) {

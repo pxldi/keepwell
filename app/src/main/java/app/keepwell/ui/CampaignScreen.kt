@@ -41,6 +41,7 @@ import app.keepwell.core.describe
 import app.keepwell.core.Target
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
+import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.BackButton
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.Corners
@@ -210,7 +211,7 @@ private fun PlaceCard(vm: GameUi, t: Target, onArmy: () -> Unit, modifier: Modif
             val ready = Troop.entries.sumOf { Village.ready(s, it) }
             val gate = Gates.blocked(s, t, vm.today)
             ActButton(
-                if (ready == 0) "Nobody is ready" else if (gate != null) "Not yet" else "Attack", { vm.attack(t) }, Modifier.fillMaxWidth(),
+                if (ready == 0) "Nobody is ready" else if (gate != null) "Not yet" else "Attack", { vm.attack(t) }, Modifier.fillMaxWidth().coachTarget("attack"),
                 enabled = ready > 0 && gate == null, size = ButtonSize.Large, icon = KwIcon.Battle,
             )
             (gate ?: if (ready == 0) "Train troops in the army first." else null)?.let { Note(it, Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted) }

@@ -131,6 +131,8 @@ data class GameState(
     val clock: Long = 0,
     /** Wall tiles round the village. */
     val walls: List<Wall> = emptyList(),
+    /** The first-run tour's step ([Onboarding]). Saves from before the tour have none and never show it. */
+    val tour: Tour = Tour.Done,
 )
 
 /**

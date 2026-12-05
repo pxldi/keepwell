@@ -1,6 +1,7 @@
 package app.keepwell.ui
 
 import androidx.compose.foundation.clickable
+import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.rowCard
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.ButtonTone
@@ -215,7 +216,7 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
     // that cannot wait.
     val live = habits.filter { it.window?.contains(at) == true && today !in it.doneOn }
     for (h in live) {
-        LiveHabit(vm, h, onEdit, onTrader)
+        Box(Modifier.coachTarget("habit:${h.id}")) { LiveHabit(vm, h, onEdit, onTrader) }
         Spacer(Modifier.height(10.dp))
     }
     SectionLabel("Habits · ${habits.count { today in it.doneOn }} of ${habits.size} kept")
@@ -229,6 +230,7 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
             longClickLabel = "Edit ${h.name}",
             faded = done || closed, vertical = 6.dp,
+            modifier = Modifier.coachTarget("habit:${h.id}"),
         ) {
             WaxSeal(if (done) SealState.Kept else SealState.Open)
             RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || closed) KwColors.InkFaint else KwColors.Ink)

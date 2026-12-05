@@ -60,6 +60,7 @@ import app.keepwell.core.Res
 import app.keepwell.core.Stock
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
+import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.CssRadial
@@ -164,7 +165,7 @@ fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier) {
             val shown by animateIntAsState(s.store[r], tween(700), label = r.name)
             StorageBar(
                 r.icon, compact(shown), storeFraction(s, r), r.fill,
-                Modifier.clearAndSetSemantics { contentDescription = "${s.store[r]} ${r.label}" },
+                Modifier.coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} ${r.label}" },
             )
         }
     }

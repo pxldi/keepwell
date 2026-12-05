@@ -14,7 +14,8 @@ data class Nudge(val day: LocalDate? = null, val held: Boolean = false)
 /**
  * A nudge that pushes but never punishes. If nothing is done by noon, raiders gather at the fog
  * edge. They take nothing: the owner chooses whether to fight them, and if nobody does they leave at
- * midnight. Holding them pays a little iron. An owner with no habits is never nudged.
+ * midnight. Holding them pays a little iron. An owner with no habits, or still on the first-run tour,
+ * is never nudged.
  */
 object Nudges {
     val NOON: LocalTime = LocalTime.NOON
@@ -24,7 +25,8 @@ object Nudges {
      * The app calls it before any action, so a first action after noon still finds them there.
      */
     fun observe(s: GameState, day: LocalDate, at: LocalTime): GameState = when {
-        s.habits.isEmpty() || at.isBefore(NOON) || day in s.activeDays || s.nudge.day == day -> s
+        // The first-run tour is no time for raiders.
+        s.habits.isEmpty() || Onboarding.active(s) || at.isBefore(NOON) || day in s.activeDays || s.nudge.day == day -> s
         else -> s.copy(nudge = Nudge(day))
     }
 

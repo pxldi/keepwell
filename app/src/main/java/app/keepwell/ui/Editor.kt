@@ -100,6 +100,8 @@ fun EditorSheet(
     onSaveTask: (Task) -> Unit,
     onDelete: (Draft) -> Unit,
     onClose: () -> Unit,
+    /** A word from the first-run tour over the fields, or null. */
+    tip: (@Composable () -> Unit)? = null,
 ) {
     var draft by remember(start) { mutableStateOf(start) }
     val d = draft
@@ -137,6 +139,10 @@ fun EditorSheet(
         },
     ) {
         CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(KwColors.Crimson, KwColors.Crimson.copy(alpha = 0.3f))) {
+            if (tip != null && d is Draft.HabitDraft) {
+                Spacer(Modifier.height(10.dp))
+                tip()
+            }
             if (d.isNew) {
                 Spacer(Modifier.height(10.dp))
                 SegmentedChoice(listOf("Habit", "Task"), if (d is Draft.HabitDraft) 0 else 1, { i ->
