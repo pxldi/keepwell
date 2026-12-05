@@ -1,0 +1,253 @@
+package app.keepwell.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import app.keepwell.core.Actions
+import app.keepwell.core.Campaign
+import app.keepwell.core.Construction
+import app.keepwell.core.FocusSession
+import app.keepwell.core.GameState
+import app.keepwell.core.Habit
+import app.keepwell.core.Kind
+import app.keepwell.core.Playthrough
+import app.keepwell.core.Step
+import app.keepwell.core.Target
+import app.keepwell.core.Task
+import app.keepwell.core.Troop
+import app.keepwell.core.Village
+import app.keepwell.core.Wall
+import app.keepwell.core.Battle
+import app.keepwell.ui.kit.KwTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * One golden per screen, in src/test/screenshots/screens, drawn from a fake game with a fixed
+ * village and date. The size matches the mockups in .impeccable/review/design (390 x 844 dp at 2x).
+ * Godot does not run here, so a flat sky-and-grass backdrop stands in for the 3D village.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+class ScreensScreenshotTest(private val name: String) {
+    @Test
+    fun screen() {
+        val case = Cases.getValue(name)
+        captureRoboImage("src/test/screenshots/screens/$name.png") { KwTheme { case() } }
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun screens(): List<Array<Any>> = Cases.keys.map { arrayOf<Any>(it) }
+    }
+}
+
+/** White cloud at the top fading into grass, roughly what the village scene shows behind the HUD. */
+private val Scene = Brush.verticalGradient(
+    0f to Color(0xFFE8EDEF), 0.14f to Color(0xFFD3DEE0), 0.3f to Color(0xFF7FA650), 0.7f to Color(0xFF4E7D32), 1f to Color(0xFF3B6526),
+)
+
+@Composable
+private fun OverScene(content: @Composable BoxScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(Scene), content = content)
+}
+
+private val Base: GameState = Playthrough.villageAt(3)
+private val Today: LocalDate = Base.activeDays.max().plusDays(1)
+private val Desk = Task(
+    "desk", "Tidy the desk",
+    listOf(Step("Clear the top", done = true), Step("Sort the papers"), Step("Wipe it down")),
+)
+private val Village3: GameState = Actions.checkHabit(Base, "food", Today).copy(
+    tasks = listOf(Desk, Task("tax", "Do the tax return", listOf(Step("Find last year's forms"), Step("Fill in page one")))),
+    walls = listOf(Wall(2, 2), Wall(3, 2), Wall(4, 2)),
+)
+
+private class FakeGame(
+    override var state: GameState = Village3,
+    override val focusSecondsLeft: Int? = null,
+    override val fight: Fight? = null,
+) : GameUi {
+    override val today: LocalDate = Today
+    override val debug = false
+    override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
+    override val startSecondsLeft: Int? = null
+    override fun checkHabit(id: String) {}
+    override fun startNow() {}
+    override fun finishStep() {}
+    override fun newId() = "new"
+    override fun saveHabit(habit: Habit) {}
+    override fun deleteHabit(id: String) {}
+    override fun saveTask(task: Task) {}
+    override fun deleteTask(id: String) {}
+    override fun pinTask(id: String) {}
+    override var placing: Placement? = null
+    override val placeFits = true
+    override var selected: Int? = null
+    override var wallDraft: WallDraft? = null
+    override var selectedWall: Pair<Int, Int>? = null
+    override fun beginWalls() {}
+    override fun aimWall(x: Int, z: Int) {}
+    override fun confirmWalls() {}
+    override fun upgradeWalls(walls: List<app.keepwell.core.Wall>) {}
+    override fun removeWall(x: Int, z: Int) {}
+    override fun beginBuild(kind: Kind) {}
+    override fun beginMove(id: Int) {}
+    override fun aim(tileX: Int, tileZ: Int) {}
+    override fun confirmPlace() {}
+    override fun upgrade(id: Int) {}
+    override fun train(t: Troop) {}
+    override fun research(t: Troop) {}
+    override fun attack(t: Target) {}
+    override fun defend() {}
+    override fun settleFight() {}
+    override fun closeFight() {}
+    override var focusPlanned = 25
+    override val focusMinutes: Int get() = state.focus?.minutes ?: focusPlanned
+    override fun startFocus() {}
+    override fun leaveFocus() {}
+    override fun debugGrant() {}
+    override fun debugAddDay() {}
+    override fun debugJump(age: Int) {}
+}
+
+/** The village HUD with [sheet] drawn over it, as the app stacks them. */
+@Composable
+private fun Village(vm: GameUi = FakeGame(), overlays: Overlays = Overlays(), sheet: @Composable () -> Unit = {}) {
+    OverScene {
+        Mist()
+        VillageHud(vm, overlays, {}, {})
+        sheet()
+    }
+}
+
+private fun farm(s: GameState) = s.buildings.first { it.kind == Kind.Farm }
+
+/** A new farm a third of the way up, so the site sheet has something to show. */
+private val WithSite: GameState = Village3.let { s ->
+    val level = Kind.Farm.levels[0]
+    s.copy(sites = s.sites + Construction(900, Kind.Farm, 1, 2, 12, left = level.minutes * 60_000L * 2 / 3))
+}
+
+private val Den: Target = Campaign.target("den")!!
+private val Mill: Target = Campaign.target("mill")!!
+
+private fun attack(t: Target, army: Map<Troop, Int>) = Fight(Battle(t.sites, t.posts, army, emptyMap(), seed = 7, field = Campaign.FIELD), t)
+
+private fun won(): Fight {
+    val army = mapOf(Troop.Warden to 14, Troop.Archer to 10)
+    return attack(Den, army).apply {
+        result = Playthrough.attackWest(Den, army, emptyMap(), seed = 7)
+        paid = Den.spoils
+    }
+}
+
+private fun lost(): Fight {
+    val army = mapOf(Troop.Warden to 2)
+    return attack(Mill, army).apply {
+        result = Playthrough.attackWest(Mill, army, emptyMap(), seed = 7)
+    }
+}
+
+private fun held(): Fight {
+    val b = Campaign.defence(Village3, seed = 7)
+    return Fight(b, null).apply {
+        result = b.run()
+        held = true
+        firstToday = true
+        paid = Campaign.defenceReward(Village.hearth(Village3))
+    }
+}
+
+private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
+    "village" to { Village() },
+    "village_placing" to {
+        val vm = FakeGame().apply { placing = Placement(Kind.Farm, 2, 12) }
+        Village(vm)
+    },
+    "village_message" to {
+        Village { Box(Modifier.fillMaxSize()) { Message("Cook: +12 food", Modifier.align(Alignment.TopCenter).padding(top = 200.dp)) } }
+    },
+    "today_habits" to {
+        val o = Overlays().apply { today = true }
+        Village(overlays = o) { TodaySheet(FakeGame(), true, 0, {}, {}, {}, {}) }
+    },
+    "today_tasks" to {
+        val o = Overlays().apply { today = true; todayTab = 1 }
+        Village(overlays = o) { TodaySheet(FakeGame(), true, 1, {}, {}, {}, {}) }
+    },
+    "today_focus" to {
+        val o = Overlays().apply { today = true; todayTab = 2 }
+        Village(overlays = o) { TodaySheet(FakeGame(), true, 2, {}, {}, {}, {}) }
+    },
+    "build" to {
+        val vm = FakeGame(WithSite)
+        Village(vm, Overlays().apply { building = true }) { BuildSheet(vm, true) {} }
+    },
+    "building" to {
+        val vm = FakeGame()
+        Village(vm) { SelectionSheet(vm, farm(vm.state).id, true, {}, {}) }
+    },
+    "site" to {
+        val vm = FakeGame(WithSite)
+        Village(vm) { SelectionSheet(vm, 900, true, {}, {}) }
+    },
+    "wall" to {
+        val vm = FakeGame()
+        Village(vm) { WallSheet(vm, 3 to 2, true) {} }
+    },
+    "battle" to {
+        val vm = FakeGame()
+        Village(vm, Overlays().apply { battle = true }) { BattleSheet(vm, true, {}, {}, {}) }
+    },
+    "campaign" to { CampaignScreen(FakeGame(), {}, {}) },
+    "army" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame()) {} } },
+    "focus" to { OverScene { Mist(); FocusHud(FakeGame()) {} } },
+    "focus_running" to {
+        val vm = FakeGame(Village3.copy(focus = FocusSession(25, 0)), focusSecondsLeft = 17 * 60 + 48)
+        OverScene { Mist(); FocusHud(vm) {} }
+    },
+    "editor_habit" to {
+        val h = Village3.habits.first().copy(remindAt = java.time.LocalTime.of(7, 30))
+        Village(overlays = Overlays().apply { editing = Draft.HabitDraft(h, false) }) {
+            EditorSheet(true, Draft.HabitDraft(h, false), { "new" }, {}, {}, {}, {})
+        }
+    },
+    "editor_task" to {
+        Village(overlays = Overlays().apply { editing = Draft.TaskDraft(Desk, false) }) {
+            EditorSheet(true, Draft.TaskDraft(Desk, false), { "new" }, {}, {}, {}, {})
+        }
+    },
+    "fight_attack" to {
+        val f = attack(Mill, mapOf(Troop.Warden to 8, Troop.Archer to 6))
+        OverScene {
+            Box(Modifier.align(Alignment.TopCenter)) { TopBar(f, f.battle, 0, defence = false) }
+            Box(Modifier.align(Alignment.BottomCenter)) { DeployBar(f.battle, 0, Troop.Warden, false, false, {}, {}, {}) }
+        }
+    },
+    "fight_defence" to {
+        val f = Fight(Campaign.defence(Village3, seed = 7), null)
+        OverScene {
+            Box(Modifier.align(Alignment.TopCenter)) { TopBar(f, f.battle, 0, defence = true) }
+            Box(Modifier.align(Alignment.BottomCenter)) { DefenceBar(f.battle, 0, false, {}, {}) }
+        }
+    },
+    "victory" to { ResultCard(FakeGame(), won()) },
+    "defeat" to { ResultCard(FakeGame(), lost()) },
+    "defence_held" to { ResultCard(FakeGame(), held()) },
+)
