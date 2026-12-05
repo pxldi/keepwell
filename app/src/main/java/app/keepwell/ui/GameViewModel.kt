@@ -18,6 +18,8 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Playthrough
+import app.keepwell.core.Prop
+import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
@@ -26,6 +28,7 @@ import app.keepwell.core.Step
 import app.keepwell.core.Stock
 import app.keepwell.core.Target
 import app.keepwell.core.Task
+import app.keepwell.core.Trader
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Wall
@@ -36,6 +39,7 @@ import app.keepwell.focus.Focus
 import app.keepwell.remind.Reminders
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +91,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
             keepBuilding()
+            keepTime()
             for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
         }
     }
@@ -120,13 +125,52 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
 
+    /** The time of day, refreshed every few seconds so windows open and close on screen. */
+    var timeOfDay by mutableStateOf(LocalTime.now())
+        private set
+
+    private fun keepTime() {
+        viewModelScope.launch {
+            while (true) {
+                timeOfDay = LocalTime.now()
+                delay(15_000)
+            }
+        }
+    }
+
+    /** The trader's cart and anything else the village shows that is not a building. */
+    val props: List<Prop> get() = Props.of(state, today, timeOfDay)
+
     fun checkHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         if (today in habit.doneOn) return
+        val at = LocalTime.now()
+        timeOfDay = at
+        val w = habit.window
+        if (w != null && !w.contains(at)) {
+            message = if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window."
+            return
+        }
         val reward = Rules.habitReward(habit, today)
-        update(Actions.checkHabit(state, id, today))
+        update(Actions.checkHabit(state, id, today, at))
         Reminders.dismiss(app, id)
-        message = "${habit.name}: +$reward ${habit.yields.label}"
+        message = "${habit.name}: +$reward ${habit.yields.label}" + if (w != null) ". The trader has embers for you." else ""
+    }
+
+    fun buyEmbers(n: Int) {
+        val at = LocalTime.now()
+        Trader.blockedEmbers(state, today, at)?.let { message = it; return }
+        val before = state.store.embers
+        update(Trader.buyEmbers(state, today, at, n) ?: return)
+        message = "+${state.store.embers - before} embers"
+    }
+
+    fun buyOffer() {
+        val at = LocalTime.now()
+        Trader.blockedOffer(state, today, at)?.let { message = it; return }
+        tick()
+        update(Trader.buyOffer(state, today, at, System.currentTimeMillis()) ?: return)
+        message = "${Trader.offer(today).label} bought"
     }
 
     fun startNow() {

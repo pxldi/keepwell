@@ -90,6 +90,7 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 | Tower | the slate-blue cap on a narrow shaft |
 | Forge | the smoke-grey roof and the ember chimney |
 | Watermill | the wheel and its blue water |
+| Trader's cart | the ember-orange cloth cover and a glowing lantern; it has no patch, because it only visits |
 
 **Levels** add height, material and trim, never footprint, and keep the signature colour. Level 1
 is timber and thatch, level 2 adds a stone footing and more detail, level 3 dressed stone and gold

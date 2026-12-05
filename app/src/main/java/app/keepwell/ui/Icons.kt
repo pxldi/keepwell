@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 
 /** Drawn icons in one 2px stroke on a 24-unit grid, so they share a weight with the stakes. */
 enum class GlyphKind {
-    Focus, Plus, Play, Close, Check, Village, Army, Campaign, Food, Timber, Stone, Lore, Iron, Relic, Work, Star, StarEmpty, Shield, Hammer, Move, Up,
+    Focus, Plus, Play, Close, Check, Village, Army, Campaign, Food, Timber, Stone, Lore, Iron, Relic, Work, Star, StarEmpty, Shield, Hammer, Move, Up, Ember,
 }
 
 @Composable
@@ -61,6 +61,10 @@ fun Glyph(kind: GlyphKind, color: Color, modifier: Modifier = Modifier, size: Dp
                 drawLine(color, Offset(12 * u, 6 * u), Offset(12 * u, 20 * u), 2 * u)
             }
             GlyphKind.Iron -> drawPath(path(u) { moveTo(3f, 17f); lineTo(6f, 9f); lineTo(18f, 9f); lineTo(21f, 17f); close() }, color)
+            GlyphKind.Ember -> {
+                drawPath(path(u) { moveTo(12f, 2f); cubicTo(16f, 7f, 19f, 10f, 19f, 15f); cubicTo(19f, 19f, 16f, 22f, 12f, 22f); cubicTo(8f, 22f, 5f, 19f, 5f, 15f); cubicTo(5f, 11f, 9f, 9f, 12f, 2f); close() }, color)
+                drawPath(path(u) { moveTo(12f, 12f); cubicTo(14f, 14f, 15f, 16f, 15f, 17.5f); cubicTo(15f, 19.2f, 13.6f, 20f, 12f, 20f); cubicTo(10.4f, 20f, 9f, 19.2f, 9f, 17.5f); cubicTo(9f, 16f, 10.5f, 14.5f, 12f, 12f); close() }, Glass.Deep)
+            }
             GlyphKind.Relic -> drawPath(path(u) { moveTo(12f, 2f); lineTo(19f, 9f); lineTo(12f, 22f); lineTo(5f, 9f); close() }, color)
             GlyphKind.Work, GlyphKind.Hammer -> {
                 drawLine(color, Offset(6 * u, 20 * u), Offset(15 * u, 9 * u), 2.6f * u, StrokeCap.Round)

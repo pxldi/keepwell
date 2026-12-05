@@ -55,6 +55,7 @@ import app.keepwell.core.Res
 import app.keepwell.core.Schedule
 import app.keepwell.core.Step
 import app.keepwell.core.Task
+import app.keepwell.core.Window
 
 /** What the editor sheet is working on. A new draft can switch between habit and task. */
 sealed interface Draft {
@@ -189,11 +190,13 @@ private fun HabitFields(h: Habit, onChange: (Habit) -> Unit) {
         help = "Still counts on a bad day.",
     ) { onChange(h.copy(smallestVersion = it.ifBlank { null })) }
     Spacer(Modifier.height(20.dp))
+    // A new window brings a reminder at its opening, unless the owner already chose a time.
+    WindowField(h.window) { w -> onChange(h.copy(window = w, remindAt = h.remindAt ?: w?.opens)) }
+    Spacer(Modifier.height(20.dp))
     ReminderField(h.remindAt) { onChange(h.copy(remindAt = it)) }
 }
 
 /** Off, or a time of day. The reminder only comes on days the habit is still open. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderField(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
     val context = LocalContext.current
@@ -211,7 +214,7 @@ private fun ReminderField(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                at?.let { "At " + it.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a")) } ?: "No reminder",
+                at?.let { "At " + format(it, h24) } ?: "No reminder",
                 style = MaterialTheme.typography.titleSmall, color = if (at != null) Glass.Ink else Glass.Muted,
             )
         }
@@ -225,41 +228,98 @@ private fun ReminderField(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
     Spacer(Modifier.height(6.dp))
     Text("Only on days it is still open.", style = MaterialTheme.typography.bodySmall, color = Glass.Muted)
     if (picking) {
-        val state = rememberTimePickerState(at?.hour ?: 8, at?.minute ?: 0, is24Hour = h24)
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            containerColor = Glass.Ground,
-            confirmButton = {
-                TextButton(onClick = {
-                    picking = false
-                    onChange(LocalTime.of(state.hour, state.minute))
-                    if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                        ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }) { Text("Set", color = Glass.Moss) }
-            },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel", color = Glass.Muted) } },
-            text = {
-                TimePicker(
-                    state,
-                    colors = TimePickerDefaults.colors(
-                        clockDialColor = Glass.Deep,
-                        clockDialSelectedContentColor = Glass.OnMoss,
-                        clockDialUnselectedContentColor = Glass.Ink,
-                        selectorColor = Glass.Moss,
-                        periodSelectorSelectedContainerColor = Glass.Slate,
-                        periodSelectorUnselectedContainerColor = Glass.Deep,
-                        periodSelectorSelectedContentColor = Glass.Ink,
-                        periodSelectorUnselectedContentColor = Glass.Muted,
-                        timeSelectorSelectedContainerColor = Glass.Slate,
-                        timeSelectorUnselectedContainerColor = Glass.Deep,
-                        timeSelectorSelectedContentColor = Glass.Ink,
-                        timeSelectorUnselectedContentColor = Glass.Muted,
-                    ),
-                )
-            },
-        )
+        TimeDialog(at ?: LocalTime.of(8, 0), h24, onDismiss = { picking = false }) {
+            picking = false
+            onChange(it)
+            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
+}
+
+/**
+ * Off, or a target time with a window round it. A timed habit can only be kept inside its window,
+ * and while the window is open the trader's cart stands by the Hearth.
+ */
+@Composable
+private fun WindowField(w: Window?, onChange: (Window?) -> Unit) {
+    val context = LocalContext.current
+    val h24 = DateFormat.is24HourFormat(context)
+    var picking by remember { mutableStateOf(false) }
+    Text("Time window", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp))
+                .background(if (w != null) Glass.Slate.copy(alpha = 0.8f) else Glass.Pane.copy(alpha = 0.07f))
+                .clickable(role = Role.Button, onClickLabel = "Pick a target time") { picking = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                w?.let { "At ${format(it.at, h24)}, ${format(it.opens, h24)} to ${format(it.closes, h24)}" } ?: "Any time of day",
+                style = MaterialTheme.typography.titleSmall, color = if (w != null) Glass.Ink else Glass.Muted,
+            )
+        }
+        if (w != null) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Remove the time window") { onChange(null) },
+                contentAlignment = Alignment.Center,
+            ) { Glyph(GlyphKind.Close, Glass.Muted, size = 18.dp) }
+        }
+    }
+    if (w != null) {
+        Spacer(Modifier.height(8.dp))
+        val widths = listOf(10, 15, 30)
+        Choices(options = widths.map { "± $it min" }, selected = widths.indexOf(w.early).coerceAtLeast(0), wideFirst = false) { i ->
+            onChange(w.copy(early = widths[i], late = widths[i]).fitted())
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        if (w != null) "Only counts inside the window, the smallest version too. The trader comes while it is open."
+        else "Set a time to keep it at. The trader comes while its window is open.",
+        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    )
+    if (picking) {
+        TimeDialog(w?.at ?: LocalTime.of(7, 0), h24, onDismiss = { picking = false }) {
+            picking = false
+            onChange((w ?: Window(it)).copy(at = it).fitted())
+        }
+    }
+}
+
+private fun format(t: LocalTime, h24: Boolean) = t.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a"))
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(start: LocalTime, h24: Boolean, onDismiss: () -> Unit, onSet: (LocalTime) -> Unit) {
+    val state = rememberTimePickerState(start.hour, start.minute, is24Hour = h24)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Glass.Ground,
+        confirmButton = { TextButton(onClick = { onSet(LocalTime.of(state.hour, state.minute)) }) { Text("Set", color = Glass.Moss) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Glass.Muted) } },
+        text = {
+            TimePicker(
+                state,
+                colors = TimePickerDefaults.colors(
+                    clockDialColor = Glass.Deep,
+                    clockDialSelectedContentColor = Glass.OnMoss,
+                    clockDialUnselectedContentColor = Glass.Ink,
+                    selectorColor = Glass.Moss,
+                    periodSelectorSelectedContainerColor = Glass.Slate,
+                    periodSelectorUnselectedContainerColor = Glass.Deep,
+                    periodSelectorSelectedContentColor = Glass.Ink,
+                    periodSelectorUnselectedContentColor = Glass.Muted,
+                    timeSelectorSelectedContainerColor = Glass.Slate,
+                    timeSelectorUnselectedContainerColor = Glass.Deep,
+                    timeSelectorSelectedContentColor = Glass.Ink,
+                    timeSelectorUnselectedContentColor = Glass.Muted,
+                ),
+            )
+        },
+    )
 }
 
 @Composable

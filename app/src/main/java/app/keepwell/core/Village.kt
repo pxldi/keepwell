@@ -2,10 +2,13 @@ package app.keepwell.core
 
 import kotlinx.serialization.Serializable
 
-/** A resource. Habits pay the first four; iron and relics only come from war; work comes from focus. */
+/**
+ * A resource. Habits pay the first four; iron and relics only come from war; work comes from focus;
+ * embers only from the trader, who comes with timed habits. The names are part of the save format.
+ */
 @Serializable
 enum class Res(val label: String) {
-    Food("food"), Timber("timber"), Stone("stone"), Lore("lore"), Iron("iron"), Relics("relics"), Work("work");
+    Food("food"), Timber("timber"), Stone("stone"), Lore("lore"), Iron("iron"), Relics("relics"), Work("work"), Embers("embers");
 
     companion object {
         /** What a habit can yield. */
@@ -23,6 +26,7 @@ data class Stock(
     val iron: Int = 0,
     val relics: Int = 0,
     val work: Int = 0,
+    val embers: Int = 0,
 ) {
     operator fun get(r: Res): Int = when (r) {
         Res.Food -> food
@@ -32,12 +36,20 @@ data class Stock(
         Res.Iron -> iron
         Res.Relics -> relics
         Res.Work -> work
+        Res.Embers -> embers
     }
 
-    operator fun plus(o: Stock) = Stock(food + o.food, timber + o.timber, stone + o.stone, lore + o.lore, iron + o.iron, relics + o.relics, work + o.work)
-    operator fun minus(o: Stock) = Stock(food - o.food, timber - o.timber, stone - o.stone, lore - o.lore, iron - o.iron, relics - o.relics, work - o.work)
+    operator fun plus(o: Stock) = Stock(
+        food + o.food, timber + o.timber, stone + o.stone, lore + o.lore, iron + o.iron, relics + o.relics, work + o.work, embers + o.embers,
+    )
+    operator fun minus(o: Stock) = Stock(
+        food - o.food, timber - o.timber, stone - o.stone, lore - o.lore, iron - o.iron, relics - o.relics, work - o.work, embers - o.embers,
+    )
 
-    /** Every amount scaled and rounded down. Relics are whole things and are left out. */
+    /** [n] times this amount. */
+    operator fun times(n: Int) = Stock(food * n, timber * n, stone * n, lore * n, iron * n, relics * n, work * n, embers * n)
+
+    /** Every amount scaled and rounded down. Relics and embers are whole things that only come one way, and are left out. */
     fun share(f: Float) = Stock(
         (food * f).toInt(), (timber * f).toInt(), (stone * f).toInt(), (lore * f).toInt(), (iron * f).toInt(), 0, (work * f).toInt(),
     )
@@ -58,6 +70,7 @@ data class Stock(
             Res.Iron -> Stock(iron = n)
             Res.Relics -> Stock(relics = n)
             Res.Work -> Stock(work = n)
+            Res.Embers -> Stock(embers = n)
         }
     }
 }

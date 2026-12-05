@@ -45,7 +45,7 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
-import app.keepwell.core.describe
+import app.keepwell.core.Trader
 import app.keepwell.core.describe
 import com.google.android.filament.Engine
 import io.github.sceneview.loaders.ModelLoader
@@ -57,6 +57,7 @@ import java.util.Locale
 class Overlays {
     var editing by mutableStateOf<Draft?>(null)
     var building by mutableStateOf(false)
+    var trading by mutableStateOf(false)
 }
 
 @Composable
@@ -73,6 +74,7 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
                 wallDraft = vm.wallDraft?.tiles.orEmpty(),
                 wallFits = vm.wallDraft?.tiles?.let { Walls.blockedLine(s, it) == null } ?: true,
                 selectedWall = vm.selectedWall,
+                props = vm.props,
                 onTap = { x, z, g ->
                     when {
                         vm.wallDraft != null -> vm.aimWall(x, z)
@@ -92,6 +94,14 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
             if (vm.wallDraft != null) WallBar(vm)
             else if (vm.placing != null) PlacementBar(vm)
             else {
+                if (Trader.here(s, vm.timeOfDay)) {
+                    val left = Trader.embersLeft(s, vm.today)
+                    Pill(
+                        "The trader's cart", GlyphKind.Ember, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
+                        sub = if (left > 0) "$left embers for sale" else "by the Hearth while your window is open",
+                    ) { overlays.trading = true }
+                    Spacer(Modifier.height(8.dp))
+                }
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Build", GlyphKind.Hammer, Modifier.weight(1f), solid = false) { overlays.building = true }
                     val paid = s.defendedOn == vm.today
@@ -137,7 +147,7 @@ private fun Header(vm: GameViewModel) {
             Text(dateLine(vm.today), style = MaterialTheme.typography.bodyMedium, color = Glass.Muted, modifier = Modifier.padding(bottom = 4.dp))
         }
         Spacer(Modifier.height(8.dp))
-        ResourceBar(s.store)
+        ResourceBar(s.store, embers = s.habits.any { it.window != null })
         if (tools) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -467,5 +477,52 @@ private fun nextEffect(b: Building): String? {
         n.damage > 0 -> "${n.damage} damage a shot"
         b.kind == Kind.Hall -> "Needs ${n.activeDays} active days"
         else -> null
+    }
+}
+
+/** The trader's cart: embers for an owner who kept a timed habit in its window, and one offer a day. */
+@Composable
+fun TraderSheet(vm: GameViewModel) {
+    val s = vm.state
+    val day = vm.today
+    val at = vm.timeOfDay
+    Text("The trader's cart", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text(
+        "He comes while a timed habit's window is open and sells what no one else has.",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
+    )
+    Spacer(Modifier.height(16.dp))
+    val left = Trader.embersLeft(s, day)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Glyph(GlyphKind.Ember, Res.Embers.colour, size = 22.dp)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Embers", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+            Text(
+                Trader.blockedEmbers(s, day, at) ?: "$left left today. Embers raise goal buildings.",
+                style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+            )
+        }
+        CostLine(Trader.EMBER_PRICE, s.store)
+    }
+    Spacer(Modifier.height(10.dp))
+    val canEmbers = Trader.blockedEmbers(s, day, at) == null
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Buy 1", GlyphKind.Plus, Modifier.weight(1f), solid = false, enabled = canEmbers) { vm.buyEmbers(1) }
+        Pill("Buy all", GlyphKind.Plus, Modifier.weight(1f), enabled = canEmbers && left > 1) { vm.buyEmbers(left) }
+    }
+    Spacer(Modifier.height(20.dp))
+    val o = Trader.offer(day)
+    val blocked = Trader.blockedOffer(s, day, at)
+    Text("Today only", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
+    Spacer(Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(o.label, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+            Text(blocked ?: o.blurb, style = MaterialTheme.typography.bodySmall, color = if (blocked != null) Glass.Label else Glass.Muted)
+            Spacer(Modifier.height(4.dp))
+            CostLine(o.cost, s.store)
+        }
+        Pill("Buy", GlyphKind.Check, solid = false, enabled = blocked == null, onClick = vm::buyOffer)
     }
 }

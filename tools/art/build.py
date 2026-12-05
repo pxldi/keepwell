@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import buildings  # noqa: E402
+import habits  # noqa: E402
 import kit  # noqa: E402
 import sites  # noqa: E402
 import terrain  # noqa: E402
@@ -34,6 +35,7 @@ MODELS.update({
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_king": units.blight_king,
 })
+MODELS.update({"trader_cart": habits.trader_cart})
 MODELS.update(walls.models())
 MODELS.update({f"fog_{n}": (lambda n=n: terrain.fog(n)) for n in terrain.FOG})
 # Models a village or a camp shows more than once get other looks, so a row of them does not
