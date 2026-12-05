@@ -42,7 +42,7 @@ new building.
 Buildings share one height scale, whatever their footprint. A bigger building is wider, never
 taller. A building grows with its level, and only its highest level reaches the cap. The camera
 looks down at 35°, so a building of height h hides about 1.4 h of ground behind it along the view,
-about 1.5 tiles on each axis for a house at the cap. The town hall hides no more than a house does.
+about 1.5 tiles on each axis for a house at the cap. The hearth hides no more than a house does.
 
 | Line | Height |
 |---|---|
@@ -79,7 +79,7 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 
 | Building | Signature |
 |---|---|
-| Town hall | moss banners and the gold crest on the ridge |
+| Hearth | moss banners and the gold crest on the ridge |
 | House | warm thatch (level 1), red tile (levels 2 and 3) |
 | Farm | the gold wheat field |
 | Lumber camp | stacked logs, cut ends pale |
@@ -89,7 +89,6 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 | Tower | the slate-blue cap on a narrow shaft |
 | Forge | the smoke-grey roof and the ember chimney |
 | Watermill | the wheel and its blue water |
-| Wonder | the gold dome on marble |
 
 **Levels** add height, material and trim, never footprint, and keep the signature colour. Level 1
 is timber and thatch, level 2 adds a stone footing and more detail, level 3 dressed stone and gold

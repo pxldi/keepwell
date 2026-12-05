@@ -8,10 +8,10 @@
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/pxldi/keepwell"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54"></a>
 </p>
 
-Keepwell turns habits, task steps and focus sessions into the resources of a small village. You build farms, houses, a library and towers, train troops and lead them against the bandits, forts and towns on the campaign map. The hall's level is your age: a hamlet becomes a town and the town becomes a keep.
+Keepwell turns habits, task steps and focus sessions into the resources of a small village. You build farms, houses, a library and towers, train troops and lead them against the bandits, forts and towns on the campaign map. The hearth's level sets what you can build, and each level has a name: Spark, Kindling, Ember.
 
 <p align="center">
-<img src="docs/screenshots/village.png" width="200" alt="A village in the Keep age, with the hall, houses, farms and a forge">
+<img src="docs/screenshots/village.png" width="200" alt="A village at Hearth 3, with the hall, houses, farms and a forge">
 <img src="docs/screenshots/battle.png" width="200" alt="Clay brutes and wicker archers attacking the ford tower">
 <img src="docs/screenshots/army.png" width="200" alt="The army on parade with training and forge research">
 <img src="docs/screenshots/campaign.png" width="200" alt="The campaign map with roads, a river and fog over places not yet reached">
@@ -20,7 +20,7 @@ Keepwell turns habits, task steps and focus sessions into the resources of a sma
 ## How it plays
 
 - **Habits bring in resources.** Each habit brings in food, timber, stone or lore when you tick it. Every habit can carry a smallest version ("1 page") that still counts on a bad day.
-- **Focus pays your builders.** Each minute of a focus session is one work, and finishing adds 20%. Every building needs work. Building takes real time, from 5 minutes for a farm to 12 hours for the Wonder, and builders work 5 times faster while a session runs. Locking the phone is fine; switching to another app ends the session early at half the work.
+- **Focus pays your builders.** Each minute of a focus session is one work, and finishing adds 20%. Every building needs work. Building takes real time, from 5 minutes for a farm to 8 hours for the hearth, and builders work 5 times faster while a session runs. Locking the phone is fine; switching to another app ends the session early at half the work.
 - **Starting pays.** The big button shows only the next step of your current task ("Open the envelope", not "Do taxes"). Pressing "just 2 minutes" pays work before you have done anything.
 - **Buildings yield on days you show up.** Farms, lumber camps, quarries and the library pay out on every active day.
 - **War is yours to start.** The campaign map has seven places, from a wolf den to the old capital. You pick a target, drop your troops on the field and watch them fight. Iron and relics only come from war, and a place you take sends tribute every active day.
@@ -34,7 +34,7 @@ No account, no ads, no tracking, no subscription and no paywall. Everything runs
 
 ## Status
 
-Keepwell is a first playable version. It has the village with three ages and eleven kinds of buildings, three kinds of troops with forge research, seven campaign targets, village defence, habits, tasks with steps, reminders and focus sessions. Progress is saved on the phone. The models are simple shapes made by a script, and a proper art pass is planned. [PLAN.md](PLAN.md) has the game design and the roadmap.
+Keepwell is a first playable version. It has the village with three Hearth levels and ten kinds of buildings, three kinds of troops with forge research, seven campaign targets, village defence, habits, tasks with steps, reminders and focus sessions. Progress is saved on the phone. The models are simple shapes made by a script, and a proper art pass is planned. [PLAN.md](PLAN.md) has the game design and the roadmap.
 
 Keepwell grew out of an earlier prototype called Wardian. Its saves do not carry over.
 
@@ -64,13 +64,13 @@ blender -b --factory-startup --python tools/art/build.py -- app/src/main/assets/
 
 Add `--preview <dir>` to also render each model, and each clip of a unit, from the game's camera.
 
-The launcher icon is rendered from the Keep-age hall with Blender:
+The launcher icon is rendered from the level 3 hearth with Blender:
 
 ```bash
 blender -b -P tools/icon/keepwell_icon.py -- icon.png 432
 ```
 
-Debug builds have shortcuts behind a long press on the age title: more resources, an extra active day, and a jump to the Town or Keep age.
+Debug builds have shortcuts behind a long press on the Hearth title: more resources, an extra active day, and a jump to Hearth 2 or 3.
 
 ## Stack
 

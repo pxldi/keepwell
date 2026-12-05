@@ -6,7 +6,7 @@ import java.time.LocalDate
  * A plain player who keeps four habits and holds one 25-minute session a day, builds whatever it
  * can afford, fills its camps and, once they are full, attacks the next target from the west.
  * Every troop it sends in is spent. The tests use it to
- * prove the game can be finished; debug builds use it to start at a later age.
+ * prove the campaign can be won; debug builds use it to start at a later Hearth level.
  */
 object Playthrough {
     val Habits = listOf(
@@ -18,7 +18,7 @@ object Playthrough {
 
     private val Order = listOf(
         Kind.Barracks, Kind.House, Kind.Farm, Kind.Lumber, Kind.Quarry, Kind.Library, Kind.Tower,
-        Kind.Forge, Kind.Watermill, Kind.Wonder,
+        Kind.Forge, Kind.Watermill,
     )
 
     /** One day of play. Returns the new state and a line for each battle. */
@@ -39,11 +39,10 @@ object Playthrough {
             s = Actions.advance(s, t)
         }
         s = fill(s, reserve(s))
-        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.age(s) }
-        // The camp is for iron: raid it first while the next age, or the Wonder once both relics are in, is short of iron.
+        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) }
+        // The camp is for iron: raid it first while the next Hearth level is short of iron.
         val hall = s.buildings.first { it.kind == Kind.Hall }
-        val ironNeed = hall.kind.levels.getOrNull(hall.level)?.cost?.iron
-            ?: if (s.buildings.none { it.kind == Kind.Wonder } && s.store.relics >= 2) Kind.Wonder.levels[0].cost.iron else 0
+        val ironNeed = hall.kind.levels.getOrNull(hall.level)?.cost?.iron ?: 0
         val camp = Campaign.target("camp")!!.takeIf { Campaign.open(s, it) && s.store.iron < ironNeed }
         val target = camp ?: next
         // One attack a day, and only with full camps: a half army is spent for nothing.
@@ -53,7 +52,7 @@ object Playthrough {
             log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}%")
             s = Actions.settleRaid(s, target.id, r)
         }
-        val b = Battle(Campaign.villageSites(s), Campaign.villagePosts(s), waves = Campaign.waves(Village.age(s)), seed = day.toEpochDay())
+        val b = Battle(Campaign.villageSites(s), Campaign.villagePosts(s), waves = Campaign.waves(Village.hearth(s)), seed = day.toEpochDay())
         b.run()
         s = Actions.settleDefence(s, day, b.holding)
         return s
@@ -68,7 +67,7 @@ object Playthrough {
             val hall = s.buildings.first { it.kind == Kind.Hall }
             val up = Actions.upgrade(s, hall.id, now)
             if (up != null) { s = up; changed = true; continue }
-            // Saving for the next age comes before anything else once the days allow it.
+            // Saving for the next Hearth level comes before anything else once the days allow it.
             val nextHall = hall.kind.levels.getOrNull(hall.level)
             val saving = nextHall != null && s.activeDays.size >= nextHall.activeDays
             for (k in Order) {
@@ -130,14 +129,14 @@ object Playthrough {
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
 
-    /** The village of this player on the first day it reaches [age]. */
+    /** The village of this player on the first day its Hearth reaches [age]. */
     fun villageAt(age: Int, from: LocalDate = LocalDate.of(2026, 1, 1)): GameState {
         var s = start()
         var d = from
-        while (Village.age(s) < age) {
+        while (Village.hearth(s) < age) {
             s = day(s, d)
             d = d.plusDays(1)
-            check(d.isBefore(from.plusDays(400))) { "never reached age $age" }
+            check(d.isBefore(from.plusDays(400))) { "never reached Hearth $age" }
         }
         return s
     }

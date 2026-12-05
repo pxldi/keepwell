@@ -25,6 +25,5 @@ class ModelsTest {
     @Test fun levelsMapToTheirOwnModels() {
         assertTrue(Models.model(Kind.House, 3) == "house_3")
         assertTrue(Models.model(Kind.Barracks, 5) == "barracks_2")
-        assertTrue(Models.model(Kind.Wonder, 1) == "wonder")
     }
 }

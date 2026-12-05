@@ -33,13 +33,13 @@ The paid apps in this niche (Monke: every feature behind a subscription, 3.0 on 
 
 v1 pillars:
 1. Habits build a village: each habit brings in one resource; focus minutes and finished steps pay work, which every building needs; buildings yield on active days.
-2. War the user starts: a campaign map of seven targets in three ages; deploy-and-watch battles; iron and relics only come from war; taken places pay tribute.
+2. War the user starts: a campaign map of seven targets over three Hearth levels; deploy-and-watch battles; iron and relics only come from war; taken places pay tribute.
 3. Defence the user starts: raiders attack the hall in three waves; whatever breaks is repaired at once, win or lose.
 4. Start-helpers: a 2-minute start, tasks split into steps, one "now" task at a time.
 
 Out of v1: gods and myth powers, app blocking (needs Accessibility), other players.
 
-Name: Keepwell (a keep, kept well). Resources: food, timber, stone, lore, iron, relics, work. Ages: Hamlet, Town, Keep.
+Name: Keepwell (a keep, kept well). Resources: food, timber, stone, lore, iron, relics, work. Hearth levels, each with a name: Spark, Kindling, Ember, then one more per content drop.
 
 ## Brand Commitments
 

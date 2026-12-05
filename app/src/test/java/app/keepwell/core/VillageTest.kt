@@ -51,8 +51,8 @@ class VillageTest {
         assertNull(Actions.upgrade(rich, hall.id, t0))
         val days = rich.copy(activeDays = (0L..2L).map { day.minusDays(it) }.toSet())
         val going = Actions.upgrade(days, hall.id, t0)!!
-        assertEquals("the age changes when the work is done", 1, Village.age(going))
-        assertEquals(2, Village.age(Actions.advance(going, later)))
+        assertEquals("the age changes when the work is done", 1, Village.hearth(going))
+        assertEquals(2, Village.hearth(Actions.advance(going, later)))
     }
 
     @Test fun theVillageYieldsOnceADay() {
@@ -95,7 +95,7 @@ class VillageTest {
         val id = farm.buildings.first { it.kind == Kind.Farm }.id
         // A farm goes past level 1 only in the Town age, so the hall goes first.
         val town = Actions.advance(Actions.upgrade(farm, 1, later)!!, later + 24 * 3_600_000L)
-        assertEquals(2, Village.age(town))
+        assertEquals(2, Village.hearth(town))
         val up = Actions.upgrade(town, id, later + 24 * 3_600_000L)!!
         assertEquals(1, up.buildings.first { it.id == id }.level)
         assertEquals(Village.dailyYield(town), Village.dailyYield(up))

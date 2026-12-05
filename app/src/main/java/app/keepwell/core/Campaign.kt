@@ -44,7 +44,7 @@ object Campaign {
     private fun walled(lo: Int, hi: Int, sites: List<Site>) = sites + ring(lo, hi, sites)
     private fun many(k: UnitKind, vararg at: Pair<Float, Float>) = at.map { Post(k, it.first, it.second) }
 
-    /** Defenders fight at the level of the target's age, and its buildings stand longer. */
+    /** Defenders fight at the target's level, and its buildings stand longer. */
     val TARGETS = listOf(
         Target(
             "den", "Wolf den", "Fog wolves raid the fields at night. Drive them off.", 1, null,
@@ -157,7 +157,7 @@ object Campaign {
 
     // Defence: raiders come for your own village.
 
-    /** Three waves, harder with each age. */
+    /** Three waves, harder with each Hearth level. */
     fun waves(age: Int): List<Wave> = when (age) {
         1 -> listOf(
             Wave(1f, List(3) { UnitKind.Wolf }),
@@ -176,7 +176,7 @@ object Campaign {
         )
     }
 
-    /** What holding a defence pays, once a day: iron by age, and a banner. */
+    /** What holding a defence pays, once a day: iron by Hearth level, and a banner. */
     fun defenceReward(age: Int) = Stock(iron = 4 * age, food = 20 * age)
 
     /** Campaign targets are laid out on a square field of this many tiles. */

@@ -82,8 +82,8 @@ data class Level(
 )
 
 /**
- * A kind of building. [size] is its square footprint in tiles. [counts] and [maxLevel] are per age
- * (index 0 is age I). The serial names are part of the save format.
+ * A kind of building. [size] is its square footprint in tiles. [counts] and [maxLevel] are per Hearth
+ * level (index 0 is level 1). The serial names are part of the save format.
  */
 @Serializable
 enum class Kind(
@@ -95,13 +95,13 @@ enum class Kind(
     val blurb: String,
 ) {
     Hall(
-        "Town hall", 3, listOf(1, 1, 1), listOf(1, 2, 3),
+        "Hearth", 3, listOf(1, 1, 1), listOf(1, 2, 3),
         listOf(
             Level(Stock(), 500),
             Level(Stock(food = 100, timber = 150, stone = 120, lore = 40, work = 30), 700, activeDays = 3, minutes = 240),
             Level(Stock(food = 300, timber = 300, stone = 260, lore = 150, iron = 40, work = 60), 900, activeDays = 10, minutes = 480),
         ),
-        "Its level is your age. Each age opens more buildings and higher levels.",
+        "The heart of the village. Each level of the hearth opens more buildings and higher levels.",
     ),
     House(
         "House", 2, listOf(2, 4, 6), listOf(1, 2, 3),
@@ -146,7 +146,7 @@ enum class Kind(
             Level(Stock(timber = 100, stone = 60, work = 20), 140, yields = Stock(lore = 8), minutes = 60),
             Level(Stock(timber = 160, stone = 120, iron = 5, work = 30), 170, yields = Stock(lore = 12), minutes = 180),
         ),
-        "Yields lore on every day you show up. Lore pays for ages and the forge.",
+        "Yields lore on every day you show up. Lore pays for the hearth and the forge.",
     ),
     Barracks(
         "Workshop", 2, listOf(1, 1, 1), listOf(1, 2, 2),
@@ -177,11 +177,6 @@ enum class Kind(
         "Watermill", 2, listOf(0, 1, 1), listOf(0, 1, 1),
         listOf(Level(Stock(timber = 120, stone = 60, relics = 1, work = 20), 160, minutes = 120)),
         "Farms yield half again as much food. Needs a relic.",
-    ),
-    Wonder(
-        "Wonder", 3, listOf(0, 0, 1), listOf(0, 0, 1),
-        listOf(Level(Stock(food = 400, timber = 400, stone = 500, lore = 400, iron = 100, relics = 2, work = 120), 1200, minutes = 720)),
-        "The work of a lifetime. Needs two relics.",
     ),
 }
 
@@ -222,15 +217,15 @@ object Walls {
         WallLevel("Dressed stone wall", Stock(stone = 20, iron = 1), 900),
     )
 
-    /** How many tiles of wall each age allows. */
+    /** How many tiles of wall each Hearth level allows. */
     val COUNTS = listOf(16, 36, 60)
 
-    /** The best wall level each age allows. */
+    /** The best wall level each Hearth level allows. */
     val MAX_LEVEL = listOf(1, 2, 3)
 
-    fun max(s: GameState) = COUNTS[Village.age(s) - 1]
+    fun max(s: GameState) = COUNTS[Village.hearth(s) - 1]
 
-    fun maxLevel(s: GameState) = MAX_LEVEL[Village.age(s) - 1]
+    fun maxLevel(s: GameState) = MAX_LEVEL[Village.hearth(s) - 1]
 
     fun at(s: GameState, x: Int, z: Int): Wall? = s.walls.firstOrNull { it.x == x && it.z == z }
 
@@ -264,7 +259,7 @@ object Walls {
             new.any { (x, z) -> !free(s, x, z) } -> "Something is in the way"
             s.walls.size + new.size > max(s) -> {
                 val left = max(s) - s.walls.size
-                if (left <= 0) "You have all ${max(s)} walls of this age" else "Only $left more tiles of wall this age"
+                if (left <= 0) "You have all ${max(s)} tiles of wall this Hearth level allows" else "Only $left more tiles of wall at this Hearth level"
             }
             !s.store.covers(cost(s, tiles)) -> "Not enough for ${new.size} tiles"
             else -> null
@@ -294,7 +289,7 @@ object Walls {
     fun blockedUpgrade(s: GameState, walls: List<Wall>): String? = when {
         walls.isEmpty() -> "No wall there"
         walls.any { it.level >= LEVELS.size } -> "Highest level"
-        walls.any { it.level >= maxLevel(s) } -> "Upgrade the town hall first"
+        walls.any { it.level >= maxLevel(s) } -> "Upgrade the hearth first"
         else -> null
     }
 
@@ -358,11 +353,16 @@ object Village {
     /** Forge research: iron and lore to reach troop level 2 and 3. */
     val RESEARCH = listOf(Stock(iron = 20, lore = 40), Stock(iron = 40, lore = 80))
 
-    val AGES = listOf("Hamlet", "Town", "Keep")
+    /** One name per Hearth level. Each content drop adds a level and its name. */
+    val HEARTH_NAMES = listOf("Spark", "Kindling", "Ember", "Flame", "Blaze", "Bonfire", "Beacon", "Pyre", "Furnace", "Hearthfire", "Sunfire", "Starfire")
 
-    fun age(s: GameState): Int = s.buildings.firstOrNull { it.kind == Kind.Hall }?.level ?: 1
+    /** The Hearth's level, which sets what the village may build. */
+    fun hearth(s: GameState): Int = s.buildings.firstOrNull { it.kind == Kind.Hall }?.level ?: 1
 
-    fun ageName(age: Int) = AGES[(age - 1).coerceIn(0, AGES.lastIndex)]
+    fun hearthName(level: Int) = HEARTH_NAMES[(level - 1).coerceIn(0, HEARTH_NAMES.lastIndex)]
+
+    /** "Hearth 3 · Ember". */
+    fun hearthTitle(level: Int) = "Hearth $level · ${hearthName(level)}"
 
     /** Buildings of [k], sites of new ones included. */
     fun count(s: GameState, k: Kind) = s.buildings.count { it.kind == k } + s.sites.count { it.kind == k && !it.upgrade }
@@ -370,16 +370,16 @@ object Village {
     /** Builders work this many times faster while a focus session runs. */
     const val FOCUS_BUILD_SPEED = 5
 
-    /** How many buildings can be under way at once: two in the first age, one more each age. */
-    fun builders(s: GameState): Int = age(s) + 1
+    /** How many buildings can be under way at once: two at Hearth 1, one more each level. */
+    fun builders(s: GameState): Int = hearth(s) + 1
 
     fun buildersFree(s: GameState): Int = builders(s) - s.sites.size
 
     private fun busy(s: GameState) = if (buildersFree(s) <= 0) "All ${builders(s)} builders are busy" else null
 
-    fun maxCount(s: GameState, k: Kind) = k.counts[age(s) - 1]
+    fun maxCount(s: GameState, k: Kind) = k.counts[hearth(s) - 1]
 
-    fun maxLevel(s: GameState, k: Kind) = k.maxLevel[age(s) - 1]
+    fun maxLevel(s: GameState, k: Kind) = k.maxLevel[hearth(s) - 1]
 
     fun level(s: GameState, k: Kind) = s.buildings.filter { it.kind == k }.maxOfOrNull { it.level } ?: 0
 
@@ -394,10 +394,10 @@ object Village {
     /** Why the next level of [k] cannot be built or reached, or null when it can. Costs are checked apart. */
     fun blockedBuild(s: GameState, k: Kind): String? = when {
         k.counts.all { it == 0 } -> "Not available"
-        maxCount(s, k) == 0 -> "Opens in the ${ageName(k.counts.indexOfFirst { it > 0 } + 1)} age"
+        maxCount(s, k) == 0 -> "Opens at ${hearthTitle(k.counts.indexOfFirst { it > 0 } + 1)}"
         count(s, k) >= maxCount(s, k) -> {
             val next = k.counts.indexOfFirst { it > count(s, k) }
-            if (next < 0) "You have all of them" else "More in the ${ageName(next + 1)} age"
+            if (next < 0) "You have all of them" else "More at ${hearthTitle(next + 1)}"
         }
         else -> busy(s)
     }
@@ -410,7 +410,7 @@ object Village {
             if (s.activeDays.size < need) return "Needs $need active days (you have ${s.activeDays.size})"
             return busy(s)
         }
-        if (b.level >= maxLevel(s, b.kind)) return "Upgrade the town hall first"
+        if (b.level >= maxLevel(s, b.kind)) return "Upgrade the hearth first"
         return busy(s)
     }
 

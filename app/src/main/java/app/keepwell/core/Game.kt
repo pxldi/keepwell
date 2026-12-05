@@ -320,7 +320,7 @@ object Actions {
     /** A held defence pays once a day. Nothing breaks and no troop is spent, win or lose. */
     fun settleDefence(s: GameState, day: LocalDate, held: Boolean): GameState {
         if (!held || s.defendedOn == day) return s
-        return s.copy(store = s.store + Campaign.defenceReward(Village.age(s)), defendedOn = day, banners = s.banners + 1)
+        return s.copy(store = s.store + Campaign.defenceReward(Village.hearth(s)), defendedOn = day, banners = s.banners + 1)
     }
 
     // Editing. None of these touch the village: a deleted habit keeps everything it already earned.
