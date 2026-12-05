@@ -31,6 +31,7 @@ import app.keepwell.core.Ground
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
 import app.keepwell.core.Paths
+import app.keepwell.core.Prop
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
 import app.keepwell.stage.Fog
@@ -56,11 +57,13 @@ fun VillageScene(
     wallDraft: List<Pair<Int, Int>> = emptyList(),
     wallFits: Boolean = true,
     selectedWall: Pair<Int, Int>? = null,
+    /** Things that stand in the village for a while, such as the trader's cart. */
+    props: List<Prop> = emptyList(),
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props)
     }
     val walkers = scene.actors.size
     IsoStage(
@@ -86,6 +89,7 @@ fun villageScene(
     wallDraft: List<Pair<Int, Int>> = emptyList(),
     wallFits: Boolean = true,
     selectedWall: Pair<Int, Int>? = null,
+    props: List<Prop> = emptyList(),
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
@@ -111,6 +115,7 @@ fun villageScene(
         if (placing?.moving == c.id) continue
         site(g, c)
     }
+    for (p in props) g.model("prop:${p.model}:${p.x}:${p.z}", p.model, p.x, 0f, p.z, rotY = p.turn)
     val posts = s.walls.associate { (it.x to it.z) to Models.wall(it.level) }
     wallPieces(g, "wall", posts)
     if (wallDraft.isNotEmpty()) {

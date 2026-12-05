@@ -17,8 +17,13 @@ import app.keepwell.core.Construction
 import app.keepwell.core.FocusSession
 import app.keepwell.core.GameState
 import app.keepwell.core.Habit
+import app.keepwell.core.Goal
 import app.keepwell.core.Kind
+import app.keepwell.core.Res
+import app.keepwell.core.Window
 import app.keepwell.core.Playthrough
+import app.keepwell.core.Prop
+import app.keepwell.core.Stock
 import app.keepwell.core.Step
 import app.keepwell.core.Target
 import app.keepwell.core.Task
@@ -34,6 +39,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * One golden per screen, in src/test/screenshots/screens, drawn from a fake game with a fixed
@@ -69,6 +75,8 @@ private fun OverScene(content: @Composable BoxScope.() -> Unit) {
 
 private val Base: GameState = Playthrough.villageAt(3)
 private val Today: LocalDate = Base.activeDays.max().plusDays(1)
+/** Inside the wake-up window of the timed habit some cases add, so its card and the trader show. */
+private val Morning: LocalTime = LocalTime.of(6, 48)
 private val Desk = Task(
     "desk", "Tidy the desk",
     listOf(Step("Clear the top", done = true), Step("Sort the papers"), Step("Wipe it down")),
@@ -80,6 +88,24 @@ private val Village3: GameState = Actions.checkHabit(Base, "food", Today).copy(
     army = mapOf(Troop.Warden to 8, Troop.Archer to 5),
 )
 
+/** A timed habit with the Sleep goal, kept on five of the last six days. */
+private val Wake = Habit(
+    "wake", "Wake by 7:00", yields = Res.Stone, window = Window(LocalTime.of(7, 0)), goal = Goal.Sleep,
+    doneOn = listOf(1L, 2L, 4L, 5L, 6L).map { Today.minusDays(it) }.toSet(),
+)
+
+/** The village with [Wake] added, which raises the bell tower, and a few embers saved. */
+private val Timed: GameState = Actions.saveHabit(Village3, Wake).let { s ->
+    s.copy(
+        habits = listOf(s.habits.last()) + s.habits.dropLast(1),
+        buildings = s.buildings.map { if (it.kind == Kind.BellTower) it.copy(level = 2) else it },
+        store = s.store.copy(embers = 18),
+    )
+}
+
+/** [Timed] after keeping [Wake] in its window, so the trader has embers for sale. */
+private val Kept: GameState = Actions.checkHabit(Timed, "wake", Today, LocalTime.of(6, 47))
+
 private class FakeGame(
     override var state: GameState = Village3,
     override val focusSecondsLeft: Int? = null,
@@ -87,6 +113,10 @@ private class FakeGame(
 ) : GameUi {
     override val today: LocalDate = Today
     override val debug = false
+    override val timeOfDay: LocalTime = Morning
+    override val props: List<Prop> = emptyList()
+    override fun buyEmbers(n: Int, price: Stock) {}
+    override fun buyOffer() {}
     override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
     override val startSecondsLeft: Int? = null
     override fun checkHabit(id: String) {}
@@ -197,6 +227,21 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         val o = Overlays().apply { today = true; todayTab = 2 }
         Village(overlays = o) { TodaySheet(FakeGame(), true, 2, {}, {}, {}, {}) }
     },
+    "today_timed" to {
+        val vm = FakeGame(Timed)
+        Village(vm, Overlays().apply { today = true }) { TodaySheet(vm, true, 0, {}, {}, {}, {}) }
+    },
+    "village_trader" to { Village(FakeGame(Kept)) },
+    "trader" to {
+        val vm = FakeGame(Kept)
+        Village(vm, Overlays().apply { trading = true }) { TraderSheet(vm, true) {} }
+    },
+    "belltower" to {
+        val vm = FakeGame(Timed)
+        val bell = Timed.buildings.first { it.kind == Kind.BellTower }
+        vm.selected = bell.id
+        Village(vm) { SelectionSheet(vm, bell.id, true, {}, {}) }
+    },
     "build" to {
         val vm = FakeGame(WithSite)
         Village(vm, Overlays().apply { building = true }) { BuildSheet(vm, true) {} }
@@ -228,6 +273,11 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         val h = Village3.habits.first().copy(remindAt = java.time.LocalTime.of(7, 30))
         Village(overlays = Overlays().apply { editing = Draft.HabitDraft(h, false) }) {
             EditorSheet(true, Draft.HabitDraft(h, false), { "new" }, {}, {}, {}, {})
+        }
+    },
+    "editor_timed" to {
+        Village(overlays = Overlays().apply { editing = Draft.HabitDraft(Wake, false) }) {
+            EditorSheet(true, Draft.HabitDraft(Wake, false), { "new" }, {}, {}, {}, {})
         }
     },
     "editor_task" to {

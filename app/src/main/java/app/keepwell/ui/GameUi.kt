@@ -3,11 +3,14 @@ package app.keepwell.ui
 import app.keepwell.core.GameState
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
+import app.keepwell.core.Prop
+import app.keepwell.core.Stock
 import app.keepwell.core.Target
 import app.keepwell.core.Task
 import app.keepwell.core.Troop
 import app.keepwell.core.Wall
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * What the screens read and call. [GameViewModel] is the only real one; screenshot tests pass a
@@ -17,6 +20,9 @@ interface GameUi {
     val state: GameState
     val today: LocalDate
     val debug: Boolean
+    /** The time of day, for timed habits' windows and the trader. */
+    val timeOfDay: LocalTime
+    val props: List<Prop>
 
     // Habits and tasks.
     val nowTask: Task?
@@ -30,6 +36,10 @@ interface GameUi {
     fun saveTask(task: Task)
     fun deleteTask(id: String)
     fun pinTask(id: String)
+
+    // The trader.
+    fun buyEmbers(n: Int, price: Stock)
+    fun buyOffer()
 
     // Building.
     var placing: Placement?

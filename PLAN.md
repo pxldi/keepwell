@@ -44,6 +44,7 @@ habit / task step / focus minute ──► resources and work ──► build, t
 | Focus session left early | half the minutes done |
 | Any focus time | builders work 5× faster while it runs |
 | Each active day | every building's yield, plus tribute from every place taken |
+| Timed habit kept in its window | 3 embers on sale at the trader's cart (5 food each) |
 
 Momentum loses one point per miss and never resets to zero. Nothing lowers your store except spending.
 
@@ -60,6 +61,7 @@ A 32 by 32 tile plot under the blight fog, which leaves 20 tiles across open at 
 | Tower | Shoots raiders in a defence |
 | Forge (Hearth 2) | Researches troop levels 2 and 3 with iron and lore |
 | Watermill (Hearth 2) | Farms yield half again as much; needs a relic |
+| Bell tower, training yard, scriptorium, standing stone | Come with a habit's goal (sleep, exercise, study, any other) and level with it (`core/Goals.kt`) |
 
 Buildings are placed by hand and can be moved for free, also while they are being built.
 

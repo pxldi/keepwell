@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.Goal
 import app.keepwell.core.Habit
 import app.keepwell.core.Res
 import app.keepwell.core.Schedule
@@ -75,6 +76,7 @@ import app.keepwell.ui.kit.WaxSeal
 import app.keepwell.ui.kit.kwFrame
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import app.keepwell.core.Window
 
 /** What the editor sheet is working on. A new draft can switch between habit and task. */
 sealed interface Draft {
@@ -194,12 +196,30 @@ private fun ColumnScope.HabitFields(h: Habit, onChange: (Habit) -> Unit) {
             )
         }
     }
+    FieldLabel("Goal")
+    // Four cards fit a row only with short names; a second tap on the chosen one clears it.
+    val short = mapOf(Goal.Sleep to "Sleep", Goal.Exercise to "Exercise", Goal.Study to "Study", Goal.Other to "Other")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (g in Goal.entries) {
+            ChoiceCard(
+                g.kind.icon, short.getValue(g), h.goal == g, { onChange(h.copy(goal = if (h.goal == g) null else g)) },
+                Modifier.weight(1f).semantics { role = Role.RadioButton },
+            )
+        }
+    }
+    Note(
+        h.goal?.let { "${it.label}: a ${it.kind.label.lowercase()} stands in the village and grows as you keep it. Tap it again for no goal." }
+            ?: "A goal gives the village a building that grows with it.",
+        Modifier.padding(top = 4.dp, start = 4.dp), small = true,
+    )
+    Spacer(Modifier.height(12.dp))
+    // A new window brings a reminder at its opening, unless the owner already chose a time.
+    WindowRow(h.window) { w -> onChange(h.copy(window = w, remindAt = h.remindAt ?: w?.opens)) }
     Spacer(Modifier.height(12.dp))
     ReminderRow(h.remindAt) { onChange(h.copy(remindAt = it)) }
 }
 
 /** Off, or a time of day. The reminder only comes on days the habit is still open. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderRow(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
     val context = LocalContext.current
@@ -209,50 +229,91 @@ private fun ReminderRow(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     TapRow({ picking = true }, clickLabel = "Pick a reminder time") {
         KwIconImage(KwIcon.Notify, 30.dp)
-        RowText(
-            "Remind me",
-            at?.let { "At " + it.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a")) + ", on days it is still open" } ?: "No reminder",
-            Modifier.weight(1f),
-        )
+        RowText("Remind me", at?.let { "At ${format(it, h24)}, on days it is still open" } ?: "No reminder", Modifier.weight(1f))
         KwToggle(at != null, { on -> if (on) picking = true else onChange(null) }, Modifier.semantics { role = Role.Switch; contentDescription = "Reminder" })
     }
     if (picking) {
-        val state = rememberTimePickerState(at?.hour ?: 8, at?.minute ?: 0, is24Hour = h24)
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            containerColor = KwColors.Parchment,
-            confirmButton = {
-                TextButton(onClick = {
-                    picking = false
-                    onChange(LocalTime.of(state.hour, state.minute))
-                    if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                        ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }) { Text("Set", color = KwColors.Crimson, style = Kw.type.button) }
-            },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel", color = KwColors.InkMuted, style = Kw.type.button) } },
-            text = {
-                TimePicker(
-                    state,
-                    colors = TimePickerDefaults.colors(
-                        clockDialColor = KwColors.ParchmentLo,
-                        clockDialSelectedContentColor = Color.White,
-                        clockDialUnselectedContentColor = KwColors.Ink,
-                        selectorColor = KwColors.Crimson,
-                        periodSelectorSelectedContainerColor = KwColors.SelectedLo,
-                        periodSelectorUnselectedContainerColor = KwColors.ParchmentHi,
-                        periodSelectorSelectedContentColor = KwColors.Ink,
-                        periodSelectorUnselectedContentColor = KwColors.InkMuted,
-                        periodSelectorBorderColor = KwColors.Bronze,
-                        timeSelectorSelectedContainerColor = KwColors.SelectedLo,
-                        timeSelectorUnselectedContainerColor = KwColors.ParchmentHi,
-                        timeSelectorSelectedContentColor = KwColors.Ink,
-                        timeSelectorUnselectedContentColor = KwColors.InkMuted,
-                    ),
-                )
-            },
+        TimeDialog(at ?: LocalTime.of(8, 0), h24, onDismiss = { picking = false }) {
+            picking = false
+            onChange(it)
+            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+}
+
+/**
+ * Off, or a target time with a window round it. A timed habit can only be kept inside its window,
+ * and while the window is open the trader's cart stands by the Hearth.
+ */
+@Composable
+private fun ColumnScope.WindowRow(w: Window?, onChange: (Window?) -> Unit) {
+    val h24 = DateFormat.is24HourFormat(LocalContext.current)
+    var picking by remember { mutableStateOf(false) }
+    TapRow({ picking = true }, clickLabel = "Pick a target time") {
+        KwIconImage(KwIcon.Timer, 30.dp)
+        RowText(
+            "Time window",
+            w?.let { "At ${format(it.at, h24)}, open ${format(it.opens, h24)} to ${format(it.closes, h24)}" } ?: "Any time of day",
+            Modifier.weight(1f),
+        )
+        KwToggle(w != null, { on -> if (on) picking = true else onChange(null) }, Modifier.semantics { role = Role.Switch; contentDescription = "Time window" })
+    }
+    if (w != null) {
+        val widths = listOf(10, 15, 30)
+        SegmentedChoice(
+            widths.map { "± $it min" }, widths.indexOf(w.early).coerceAtLeast(0),
+            { i -> onChange(w.copy(early = widths[i], late = widths[i]).fitted()) },
+            Modifier.padding(top = 8.dp),
         )
     }
+    Note(
+        if (w != null) "Only counts inside the window. The trader comes while it is open."
+        else "Set a time to keep it at. The trader comes while its window is open.",
+        Modifier.padding(top = 4.dp, start = 4.dp), small = true,
+    )
+    if (picking) {
+        TimeDialog(w?.at ?: LocalTime.of(7, 0), h24, onDismiss = { picking = false }) {
+            picking = false
+            onChange((w ?: Window(it)).copy(at = it).fitted())
+        }
+    }
+}
+
+private fun format(t: LocalTime, h24: Boolean) = t.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a"))
+
+/** Material's clock picker, in parchment and crimson. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(start: LocalTime, h24: Boolean, onDismiss: () -> Unit, onSet: (LocalTime) -> Unit) {
+    val state = rememberTimePickerState(start.hour, start.minute, is24Hour = h24)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = KwColors.Parchment,
+        confirmButton = { TextButton(onClick = { onSet(LocalTime.of(state.hour, state.minute)) }) { Text("Set", color = KwColors.Crimson, style = Kw.type.button) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = KwColors.InkMuted, style = Kw.type.button) } },
+        text = {
+            TimePicker(
+                state,
+                colors = TimePickerDefaults.colors(
+                    clockDialColor = KwColors.ParchmentLo,
+                    clockDialSelectedContentColor = Color.White,
+                    clockDialUnselectedContentColor = KwColors.Ink,
+                    selectorColor = KwColors.Crimson,
+                    periodSelectorSelectedContainerColor = KwColors.SelectedLo,
+                    periodSelectorUnselectedContainerColor = KwColors.ParchmentHi,
+                    periodSelectorSelectedContentColor = KwColors.Ink,
+                    periodSelectorUnselectedContentColor = KwColors.InkMuted,
+                    periodSelectorBorderColor = KwColors.Bronze,
+                    timeSelectorSelectedContainerColor = KwColors.SelectedLo,
+                    timeSelectorUnselectedContainerColor = KwColors.ParchmentHi,
+                    timeSelectorSelectedContentColor = KwColors.Ink,
+                    timeSelectorUnselectedContentColor = KwColors.InkMuted,
+                ),
+            )
+        },
+    )
 }
 
 @Composable

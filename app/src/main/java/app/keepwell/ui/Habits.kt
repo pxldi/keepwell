@@ -1,6 +1,12 @@
 package app.keepwell.ui
 
 import androidx.compose.foundation.clickable
+import app.keepwell.ui.kit.rowCard
+import app.keepwell.ui.kit.KwIconImage
+import app.keepwell.ui.kit.ButtonTone
+import app.keepwell.ui.kit.KwButton
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +40,8 @@ import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
 import app.keepwell.core.Step
 import app.keepwell.core.Task
+import app.keepwell.core.Trader
+import app.keepwell.core.Window
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.BoxShadow
 import app.keepwell.ui.kit.Corners
@@ -54,7 +62,10 @@ import app.keepwell.ui.kit.SheetTabs
 import app.keepwell.ui.kit.WaxSeal
 import app.keepwell.ui.kit.kwFrame
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
 /**
@@ -167,6 +178,7 @@ fun TodaySheet(
     onClose: () -> Unit,
     onEdit: (Draft) -> Unit,
     onFocus: () -> Unit,
+    onTrader: () -> Unit = {},
 ) {
     val s = vm.state
     val today = vm.today
@@ -186,7 +198,7 @@ fun TodaySheet(
         },
     ) {
         when (tab) {
-            0 -> HabitList(vm, onEdit)
+            0 -> HabitList(vm, onEdit, onTrader)
             1 -> TaskList(vm, onEdit)
             else -> FocusPicker(vm, onOpen = onFocus)
         }
@@ -194,22 +206,32 @@ fun TodaySheet(
 }
 
 @Composable
-private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit) {
+private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader: () -> Unit) {
     val today = vm.today
+    val at = vm.timeOfDay
     val haptics = LocalHapticFeedback.current
     val habits = vm.state.habits
+    // A timed habit whose window is open now leads the list on its own card: it is the one thing
+    // that cannot wait.
+    val live = habits.filter { it.window?.contains(at) == true && today !in it.doneOn }
+    for (h in live) {
+        LiveHabit(vm, h, onEdit, onTrader)
+        Spacer(Modifier.height(10.dp))
+    }
     SectionLabel("Habits · ${habits.count { today in it.doneOn }} of ${habits.size} kept")
     for (h in habits) {
+        if (h in live) continue
         val done = today in h.doneOn
+        val closed = !done && h.window != null && !h.window.contains(at)
         TapRow(
-            onClick = { if (!done) { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
+            onClick = { if (!done) { if (!closed) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
             clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
             longClickLabel = "Edit ${h.name}",
-            faded = done, vertical = 6.dp,
+            faded = done || closed, vertical = 6.dp,
         ) {
             WaxSeal(if (done) SealState.Kept else SealState.Open)
-            RowText(h.name, habitMeta(h, today, done), Modifier.weight(1f), titleColor = if (done) KwColors.InkFaint else KwColors.Ink)
+            RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || closed) KwColors.InkFaint else KwColors.Ink)
             val n = Rules.habitReward(h, today)
             Amount(h.yields.icon, "+$n", Modifier.clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" })
         }
@@ -223,6 +245,56 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit) {
     }
     AddRow(vm, onEdit)
     Note("Long press a habit or task to change it.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
+}
+
+/**
+ * A timed habit with its window open: what it brings, the time left and a button to keep it. While
+ * the trader's cart stands by the Hearth, a line under it opens his sheet.
+ */
+@Composable
+private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: () -> Unit) {
+    val w = h.window ?: return
+    val at = vm.timeOfDay
+    val haptics = LocalHapticFeedback.current
+    val left = Duration.between(at, w.closes).toMinutes().coerceAtLeast(0)
+    Column(
+        Modifier.fillMaxWidth().rowCard(live = true)
+            .combinedClickable(
+                onClick = {}, onLongClickLabel = "Edit ${h.name}",
+                onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
+            )
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Medal(KwIcon.Timer)
+            RowText(h.name, "Open ${clockText(w.opens)} to ${clockText(w.closes)} · $left min left", Modifier.weight(1f), large = true)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val n = Rules.habitReward(h, vm.today)
+                Amount(h.yields.icon, "+$n", Modifier.clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" })
+                Amount(KwIcon.Embers, "+${Trader.EMBERS_PER_HABIT}", Modifier.clearAndSetSemantics { contentDescription = "and ${Trader.EMBERS_PER_HABIT} embers at the trader" })
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WaxSeal(SealState.Now, size = 40.dp)
+            KwButton(
+                "Keep it now", { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) },
+                Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Ember,
+            )
+        }
+        if (Trader.here(vm.state, at)) {
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(KwColors.RowLine))
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open the trader", onClick = onTrader).padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                KwIconImage(KwIcon.Trader, 28.dp)
+                Note("The trader stands by the Hearth until ${clockText(w.closes.plusMinutes(Trader.STAYS.toLong()))}", Modifier.weight(1f), small = true)
+                KwIconImage(KwIcon.Forward, 22.dp)
+            }
+        }
+    }
 }
 
 @Composable
@@ -262,10 +334,21 @@ private fun AddRow(vm: GameUi, onEdit: (Draft) -> Unit) {
     }
 }
 
-private fun habitMeta(h: Habit, today: LocalDate, done: Boolean): String = when (val s = h.schedule) {
-    Schedule.Daily -> if (done) "Kept today" else "Every day"
+/** "07:15", the way the habit editor shows times. */
+fun clockText(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern("HH:mm"))
+
+/** Where a timed habit's window stands at [at]: before it, open, or closed for the day. */
+private fun windowLine(w: Window, at: LocalTime): String = when {
+    at.isBefore(w.opens) -> "Opens at ${clockText(w.opens)}"
+    w.contains(at) -> "Open until ${clockText(w.closes)}"
+    else -> "Closed today. Its window was ${clockText(w.opens)} to ${clockText(w.closes)}"
+}
+
+private fun habitMeta(h: Habit, today: LocalDate, done: Boolean, at: LocalTime): String = when (val s = h.schedule) {
+    Schedule.Daily -> if (done) "Kept today" else h.window?.let { windowLine(it, at) } ?: "Every day"
     is Schedule.TimesPerWeek -> {
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        "${h.doneOn.count { !it.isBefore(monday) }} of ${s.times} this week"
+        val week = "${h.doneOn.count { !it.isBefore(monday) }} of ${s.times} this week"
+        h.window?.takeIf { !done }?.let { "$week · ${windowLine(it, at)}" } ?: week
     }
 }

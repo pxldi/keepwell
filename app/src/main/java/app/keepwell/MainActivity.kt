@@ -53,6 +53,7 @@ import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.SelectionSheet
 import app.keepwell.ui.TodaySheet
+import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.VillageScreen
 import app.keepwell.ui.WallSheet
 import kotlinx.coroutines.launch
@@ -139,6 +140,7 @@ private fun App(vm: GameViewModel) {
                 onClose = { overlays.today = false },
                 onEdit = { overlays.editing = it },
                 onFocus = focus,
+                onTrader = { overlays.today = false; overlays.trading = true },
             )
             BattleSheet(
                 vm, overlays.battle, onClose = { overlays.battle = false },
@@ -149,7 +151,9 @@ private fun App(vm: GameViewModel) {
             SelectionSheet(
                 vm, lastBuilding, vm.selected != null, onClose = { vm.selected = null },
                 onFocus = { vm.selected = null; overlays.todayTab = 2; overlays.today = true },
+                onTrader = { overlays.trading = true },
             )
+            TraderSheet(vm, overlays.trading, onClose = { overlays.trading = false })
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
             EditorSheet(
                 visible = overlays.editing != null,

@@ -92,6 +92,7 @@ val Res.icon: KwIcon
         Res.Iron -> KwIcon.Iron
         Res.Relics -> KwIcon.Relic
         Res.Work -> KwIcon.Work
+        Res.Embers -> KwIcon.Embers
     }
 
 /** The storage bar fill. Relics have no bar in the kit and never show as one. */
@@ -103,6 +104,7 @@ val Res.fill: KwFill
         Res.Lore -> KwFill.Lore
         Res.Iron, Res.Relics -> KwFill.Iron
         Res.Work -> KwFill.Work
+        Res.Embers -> KwFill.Embers
     }
 
 val Kind.icon: KwIcon
@@ -113,11 +115,15 @@ val Kind.icon: KwIcon
         Kind.Farm -> KwIcon.Food
         Kind.Lumber -> KwIcon.Timber
         Kind.Quarry -> KwIcon.Stone
-        Kind.Library -> KwIcon.Scriptorium
+        Kind.Library -> KwIcon.Lore
         Kind.Barracks -> KwIcon.Yard
         Kind.Tower -> KwIcon.Defend
         Kind.Forge -> KwIcon.Work
         Kind.Watermill -> KwIcon.Menhir
+        Kind.BellTower -> KwIcon.Belltower
+        Kind.TrainingYard -> KwIcon.Yard
+        Kind.Scriptorium -> KwIcon.Scriptorium
+        Kind.StandingStone -> KwIcon.Menhir
     }
 
 @Suppress("UnusedReceiverParameter")

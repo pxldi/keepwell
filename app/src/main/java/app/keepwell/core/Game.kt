@@ -23,6 +23,24 @@ sealed interface Schedule {
     data class TimesPerWeek(val times: Int) : Schedule
 }
 
+/**
+ * A habit's target time and the window round it, for example 7:00 with 6:45 to 7:15. The habit can
+ * be kept only inside the window. A window never crosses midnight: [fitted] trims it to the day.
+ */
+@Serializable
+data class Window(val at: LocalTime, val early: Int = 15, val late: Int = 15) {
+    val opens: LocalTime get() = at.minusMinutes(early.toLong())
+    val closes: LocalTime get() = at.plusMinutes(late.toLong())
+
+    fun contains(t: LocalTime): Boolean = !t.isBefore(opens) && !t.isAfter(closes)
+
+    /** This window with its edges pulled in so it starts and ends on the same day. */
+    fun fitted(): Window {
+        val minute = at.hour * 60 + at.minute
+        return copy(at = at.withSecond(0).withNano(0), early = early.coerceIn(0, minute), late = late.coerceIn(0, 24 * 60 - 1 - minute))
+    }
+}
+
 @Serializable
 data class Habit(
     val id: String,
@@ -35,6 +53,10 @@ data class Habit(
     val remindAt: LocalTime? = null,
     /** What keeping it brings to the village. */
     val yields: Res = Res.Food,
+    /** The time it is kept at, or null for any time of day. */
+    val window: Window? = null,
+    /** What it works towards; a goal gives the village a building of its own. */
+    val goal: Goal? = null,
 )
 
 @Serializable
@@ -77,6 +99,12 @@ data class GameState(
     val taken: Set<String> = emptySet(),
     /** Best stars per target. */
     val stars: Map<String, Int> = emptyMap(),
+    /** What the trader sold on the last day anyone traded. */
+    val trade: Trade = Trade(),
+    /** Days kept per goal, which level its building. It outlives the goal's habits. */
+    val goals: Map<Goal, GoalDays> = emptyMap(),
+    /** When the bell tower last rang, in epoch milliseconds. Builders work faster for an hour after. */
+    val bellAt: Long? = null,
     /** The last day a defence was held; it pays once a day. */
     val defendedOn: LocalDate? = null,
     val banners: Int = 0,
@@ -115,9 +143,20 @@ object Rules {
         }
     }
 
-    /** A reminder only speaks for a habit still due that day, so a kept habit stays quiet. */
-    fun shouldRemind(habit: Habit, day: LocalDate): Boolean =
-        habit.remindAt != null && day !in habit.doneOn && isDue(habit, day)
+    /**
+     * A reminder only speaks for a habit still due that day, so a kept habit stays quiet. A timed
+     * habit whose window has closed by [at] stays quiet too: it can no longer be kept today.
+     */
+    fun shouldRemind(habit: Habit, day: LocalDate, at: LocalTime? = null): Boolean =
+        habit.remindAt != null && day !in habit.doneOn && isDue(habit, day) &&
+            (at == null || habit.window == null || !at.isAfter(habit.window.closes))
+
+    /**
+     * True when [habit] can be ticked at [at]. A habit without a window can be ticked at any time; a
+     * timed one only inside its window, the smallest version included, so a call without a time
+     * cannot tick it.
+     */
+    fun canCheck(habit: Habit, at: LocalTime?): Boolean = habit.window == null || (at != null && habit.window.contains(at))
 
     /** The first moment after [now] that shows [at] on the clock; on a day that skips it, the system's shifted time. */
     fun nextReminder(at: LocalTime, now: ZonedDateTime): ZonedDateTime {
@@ -160,12 +199,17 @@ object Actions {
         return s.copy(activeDays = s.activeDays + day, store = s.store + Village.dailyYield(s))
     }
 
-    fun checkHabit(s: GameState, habitId: String, day: LocalDate): GameState {
+    /**
+     * Ticks a habit for [day] at the time [at]. A timed habit outside its window stays open: a missed
+     * window is a missed day, for momentum and the comeback bonus alike.
+     */
+    fun checkHabit(s: GameState, habitId: String, day: LocalDate, at: LocalTime? = null, now: Long? = null): GameState {
         val habit = s.habits.firstOrNull { it.id == habitId } ?: return s
-        if (day in habit.doneOn) return s
+        if (day in habit.doneOn || !Rules.canCheck(habit, at)) return s
         val reward = Stock.of(habit.yields, Rules.habitReward(habit, day))
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
-        return markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
+        val kept = markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
+        return Goals.kept(kept, habit, day, now)
     }
 
     /** Pressing "just 2 minutes" pays before any work is done: starting is the hard part. */
@@ -225,7 +269,13 @@ object Actions {
         if (s.sites.isEmpty() || now <= s.clock) return s
         val f = s.focus
         val focused = if (f == null) 0L else (minOf(now, f.endsAt) - maxOf(s.clock, f.startedAt)).coerceAtLeast(0L)
-        val work = ((now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1)) * Village.buildPercent(s) / 100
+        // The bell's hour adds its speed only where no focus session runs: the faster of the two counts.
+        val bell = s.bellAt
+        val rung = if (bell == null) 0L else (minOf(now, bell + Goals.BELL_HOUR) - maxOf(s.clock, bell)).coerceAtLeast(0L)
+        val both = if (bell == null || f == null) 0L
+        else (minOf(now, bell + Goals.BELL_HOUR, f.endsAt) - maxOf(s.clock, bell, f.startedAt)).coerceAtLeast(0L)
+        val work = ((now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1) + ((rung - both) * (Goals.bellSpeed(s) - 1f)).toLong()) *
+            Village.buildPercent(s) / 100
         val (done, going) = s.sites.map { it.copy(left = it.left - work) }.partition { it.left <= 0 }
         var next = s.copy(sites = going, clock = now)
         for (c in done) next = complete(next, c)
@@ -235,6 +285,14 @@ object Actions {
     private fun complete(s: GameState, c: Construction): GameState =
         if (c.upgrade) s.copy(buildings = s.buildings.map { if (it.id == c.id) it.copy(level = c.level) else it })
         else s.copy(buildings = s.buildings + Building(c.id, c.kind, c.level, c.x, c.z))
+
+    /** Takes [ms] off the site nearest to done; it is finished at once if that was all it had left. */
+    fun hurry(s: GameState, ms: Long): GameState {
+        val c = s.sites.minByOrNull { it.left } ?: return s
+        val left = c.left - ms
+        if (left > 0) return s.copy(sites = s.sites.map { if (it === c) it.copy(left = left) else it })
+        return complete(s.copy(sites = s.sites.filterNot { it === c }), c)
+    }
 
     /** Finishes every site at once. Debug builds use it to jump ahead. */
     fun finishAll(s: GameState, now: Long): GameState {
@@ -329,15 +387,16 @@ object Actions {
 
     // Editing. None of these touch the village: a deleted habit keeps everything it already earned.
 
+    /** Adds or edits a habit. A new goal puts its building in the village at once. */
     fun saveHabit(s: GameState, habit: Habit): GameState {
         val old = s.habits.firstOrNull { it.id == habit.id }
-            ?: return s.copy(habits = s.habits + habit.copy(name = habit.name.trim()))
+            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted())))
         // The editor never carries history: the days already done stay with the habit.
-        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn)
-        return s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it })
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted())
+        return Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it }))
     }
 
-    fun deleteHabit(s: GameState, id: String): GameState = s.copy(habits = s.habits.filterNot { it.id == id })
+    fun deleteHabit(s: GameState, id: String): GameState = Goals.settle(s, s.copy(habits = s.habits.filterNot { it.id == id }))
 
     /** Blank steps are dropped; a task needs a name and at least one step. */
     fun saveTask(s: GameState, task: Task): GameState {

@@ -16,9 +16,13 @@ import app.keepwell.core.Campaign
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
+import app.keepwell.core.Goal
+import app.keepwell.core.Goals
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Playthrough
+import app.keepwell.core.Prop
+import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
@@ -27,6 +31,7 @@ import app.keepwell.core.Step
 import app.keepwell.core.Stock
 import app.keepwell.core.Target
 import app.keepwell.core.Task
+import app.keepwell.core.Trader
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Wall
@@ -37,6 +42,7 @@ import app.keepwell.focus.Focus
 import app.keepwell.remind.Reminders
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +94,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
             keepBuilding()
+            keepTime()
             for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
         }
     }
@@ -121,13 +128,60 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
 
+    /** The time of day, refreshed every few seconds so windows open and close on screen. */
+    override var timeOfDay: LocalTime by mutableStateOf(LocalTime.now())
+        private set
+
+    private fun keepTime() {
+        viewModelScope.launch {
+            while (true) {
+                timeOfDay = LocalTime.now()
+                delay(15_000)
+            }
+        }
+    }
+
+    /** The trader's cart and anything else the village shows that is not a building. */
+    override val props: List<Prop> get() = Props.of(state, today, timeOfDay)
+
     override fun checkHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         if (today in habit.doneOn) return
+        val at = LocalTime.now()
+        timeOfDay = at
+        val w = habit.window
+        if (w != null && !w.contains(at)) {
+            message = if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window."
+            return
+        }
         val reward = Rules.habitReward(habit, today)
-        update(Actions.checkHabit(state, id, today))
+        tick()
+        val before = state
+        update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
         Reminders.dismiss(app, id)
-        message = "${habit.name}: +$reward ${habit.yields.label}"
+        val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
+        message = "${habit.name}: +$reward ${habit.yields.label}" + when {
+            grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
+            habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
+            w != null -> ". The trader has embers for you."
+            else -> ""
+        }
+    }
+
+    override fun buyEmbers(n: Int, price: Stock) {
+        val at = LocalTime.now()
+        Trader.blockedEmbers(state, today, at, price)?.let { message = it; return }
+        val before = state.store.embers
+        update(Trader.buyEmbers(state, today, at, n, price) ?: return)
+        message = "+${state.store.embers - before} embers"
+    }
+
+    override fun buyOffer() {
+        val at = LocalTime.now()
+        Trader.blockedOffer(state, today, at)?.let { message = it; return }
+        tick()
+        update(Trader.buyOffer(state, today, at, System.currentTimeMillis()) ?: return)
+        message = "${Trader.offer(today).label} bought"
     }
 
     override fun startNow() {
@@ -155,8 +209,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun saveHabit(habit: Habit) {
         val added = state.habits.none { it.id == habit.id }
+        val before = state
         update(Actions.saveHabit(state, habit))
-        message = if (added) "${habit.name.trim()} added. It brings ${habit.yields.label}." else "Saved"
+        val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
+        message = when {
+            raised != null -> "${habit.name.trim()} saved. A ${raised.kind.label.lowercase()} stands in the village for it."
+            added -> "${habit.name.trim()} added. It brings ${habit.yields.label}."
+            else -> "Saved"
+        }
     }
 
     override fun deleteHabit(id: String) {
@@ -293,8 +353,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (!state.store.covers(cost)) { message = short(cost); return }
         tick()
         update(Actions.upgrade(state, id, System.currentTimeMillis()) ?: return)
-        message = if (b.kind == Kind.Hall) "Builders started on ${Village.hearthTitle(b.level + 1)}"
-        else "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
+        message = when {
+            b.kind == Kind.Hall -> "Builders started on ${Village.hearthTitle(b.level + 1)}"
+            Goals.goalOf(b.kind) != null -> "The ${b.kind.label.lowercase()} reaches level ${b.level + 1}"
+            else -> "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
+        }
         keepBuilding()
     }
 
@@ -359,7 +422,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Gates.blocked(state, t, today)?.let { message = it; return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
-        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD), t)
+        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state)), t)
     }
 
     override fun defend() {
