@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="Keepwell icon: a pixel-art stone keep with blue towers"></p>
+<p align="center"><img src="docs/icon.png" width="128" alt="Keepwell icon: a bronze lantern with a three-tongue flame on a teal night"></p>
 
 <h1 align="center">Keepwell</h1>
 
@@ -66,10 +66,11 @@ Add `--preview <dir>` to also render each model, and each clip of a unit, from t
 
 The app does not ship the GLBs as they are: Godot imports them into its pack. Any new GLB in that folder reaches the game by its name with no change to `godot/`.
 
-The launcher icon is rendered from the level 3 hearth with Blender:
+The launcher icon, the splash lantern and the store art come from the lantern model. `icon.py` renders it from the game's camera into a folder, and `store.py` outlines those renders and writes the launcher foregrounds, the splash bitmaps, `docs/store/` and `docs/icon.png`.
 
 ```bash
-blender -b -P tools/icon/keepwell_icon.py -- icon.png 432
+blender -b --factory-startup --python tools/art/icon.py -- <render-dir>
+python3 tools/art/store.py <render-dir>
 ```
 
 Debug builds have shortcuts behind a long press on the Hearth title: more resources, an extra active day, and a jump to Hearth 2 or 3.

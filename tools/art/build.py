@@ -30,13 +30,16 @@ STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose":
               "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame"}
 MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(min(n, BAND)))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
+# The Hearth is a ring with the game's fire in it (godot/fire.gd), so Flame gets its own grander ring;
+# the stone band still turns it to granite.
+MODELS["hall_4"] = lambda: buildings.hall(4)
 # Goal buildings (core/Goals.kt), named as core's Models.model names them: the kind in lower case.
 GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "scriptorium": habits.scriptorium,
          "standingstone": habits.standing_stone}
 LEVELS.update({kind: 3 for kind in GOALS})
 MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in GOALS.items() for n in range(1, 4)})
 MODELS.update({
-    "watermill": buildings.watermill,
+    "watermill": buildings.watermill, "lantern": buildings.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
     "watchtower": sites.watchtower, "storehouse": sites.storehouse, "stonetower": sites.stonetower,
     "mill": sites.mill, "fordtower": sites.fordtower, "keep": sites.keep, "chapel": sites.chapel,
@@ -60,7 +63,6 @@ def banded(name):
     if level is None and name.startswith("wall_"):
         level = int(name.split("_")[1])
     return STONE_BAND if level and level > BAND else {}
-
 
 # Models a village or a camp shows more than once get other looks, so a row of them does not
 # repeat: _b is mirrored across the x = z diagonal, which keeps the door and the dressing on the

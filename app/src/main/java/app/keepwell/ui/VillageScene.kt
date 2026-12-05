@@ -146,8 +146,8 @@ private const val MAX_WALKERS = 18
  * and each level below it 0.2 lower, so this is that cap less a little. Taps and labels use it.
  */
 fun heightOf(kind: Kind, level: Int): Float =
-    if (kind == Kind.Hall) hearthFlame(level)
     // From level 4 on, buildings keep the level 3 height and change material (docs/CONTENT.md).
+    if (kind == Kind.Hall) hearthFlame(level)
     else 1.5f - 0.2f * (minOf(kind.levels.size, 3) - level.coerceIn(1, kind.levels.size)).coerceAtLeast(0)
 
 /** The Hearth is a low ring, but its flame (godot/fire.gd) stands this tall, and a tap on it counts. */
@@ -284,10 +284,9 @@ fun wallPieces(g: SceneBuilder, key: String, posts: Map<Pair<Int, Int>, String>,
 
 /** Poses troop [i] where [Camps.pose] says, with its walk or idle clip. */
 private fun stroll(poses: Poses, p: Camps.Pose, i: Int, t: Float) {
-    val yaw = Math.toDegrees(p.facing.toDouble()).toFloat()
     // Walk clips are made for 1.3 tiles a second; a stroll is slower, so its steps are too.
     poses.add(
-        i, p.x.coerceIn(0.3f, Village.SIZE - 0.3f), 0f, p.z.coerceIn(0.3f, Village.SIZE - 0.3f), yaw,
+        i, p.x.coerceIn(0.3f, Village.SIZE - 0.3f), 0f, p.z.coerceIn(0.3f, Village.SIZE - 0.3f), Math.toDegrees(p.facing.toDouble()).toFloat(),
         clip = if (p.moving) Poses.WALK else Poses.IDLE,
         time = if (p.moving) p.walked / 1.3f + i * 0.37f else t + i * 0.61f,
     )
