@@ -140,7 +140,7 @@ Fully rounded pills for actions, 24dp corners for cards and sheets, 18dp for tro
 The moss pill at the bottom of the village: "Start: <next step>" with "just 2 minutes · +2 work for starting" below and a round play button. While the 2-minute timer runs it turns to glass and counts down.
 
 ### Habit Cards
-Three glass cards in a row. Each shows the habit's name, a tick circle, what it brings in (glyph and amount) and its smallest version or weekly count. A long press opens the editor.
+Three glass cards in a row. Each shows the habit's name, a tick circle, what it brings in (glyph and amount) and, for a habit set to some days a week, its weekly count. A long press opens the editor.
 
 ### Resource Bar
 A glass strip under the header with every resource's glyph and amount.

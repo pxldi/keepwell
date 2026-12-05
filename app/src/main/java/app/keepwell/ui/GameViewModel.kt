@@ -15,9 +15,17 @@ import app.keepwell.core.BattleResult
 import app.keepwell.core.Campaign
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
+import app.keepwell.core.Gates
+import app.keepwell.core.Goal
+import app.keepwell.core.Goals
+import app.keepwell.core.Growth
+import app.keepwell.core.Nudges
+import app.keepwell.core.Suggestion
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Playthrough
+import app.keepwell.core.Prop
+import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
@@ -26,6 +34,7 @@ import app.keepwell.core.Step
 import app.keepwell.core.Stock
 import app.keepwell.core.Target
 import app.keepwell.core.Task
+import app.keepwell.core.Trader
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Wall
@@ -36,6 +45,7 @@ import app.keepwell.focus.Focus
 import app.keepwell.remind.Reminders
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -53,8 +63,8 @@ data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>?
     val tiles: List<Pair<Int, Int>> get() = if (start == null || end == null) emptyList() else Walls.line(start, end)
 }
 
-/** A battle on screen. [target] is null for a defence of the village. */
-class Fight(val battle: Battle, val target: Target?) {
+/** A battle on screen. [target] is null for a defence of the village; [nudge] marks the raiders at the fog edge. */
+class Fight(val battle: Battle, val target: Target?, val nudge: Boolean = false) {
     var result by mutableStateOf<BattleResult?>(null)
     /** What the battle paid, set when it is settled. */
     var paid by mutableStateOf(Stock())
@@ -87,6 +97,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
             keepBuilding()
+            keepTime()
             for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
         }
     }
@@ -95,7 +106,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
      * Every change goes through here so none is left unsaved. The first change of a day also makes
      * the village yield, and the owner hears what came in.
      */
-    private fun update(next: GameState) {
+    private fun update(after: GameState) {
+        // Raiders gather if this is the first thing done after noon, so the state before the action is the one looked at.
+        val seen = Nudges.observe(state, today, LocalTime.now()).nudge
+        val next = if (seen != state.nudge) after.copy(nudge = seen) else after
         if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
         val newDay = next.activeDays.size > state.activeDays.size
         val yielded = Village.dailyYield(state)
@@ -120,13 +134,97 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
 
+    /** The time of day, refreshed every few seconds so windows open and close on screen. */
+    var timeOfDay by mutableStateOf(LocalTime.now())
+        private set
+
+    private fun keepTime() {
+        viewModelScope.launch {
+            while (true) {
+                timeOfDay = LocalTime.now()
+                observeNudge()
+                delay(15_000)
+            }
+        }
+    }
+
+    private fun observeNudge() {
+        if (!loaded) return
+        val next = Nudges.observe(state, today, LocalTime.now())
+        if (next != state) update(next)
+    }
+
+    /** True while raiders wait at the fog edge for the owner to choose. */
+    val raiders: Boolean get() = Nudges.waiting(state, today)
+
+    fun fightRaiders() {
+        if (fight != null || !raiders) return
+        fight = Fight(Nudges.battle(state, seed = System.nanoTime()), null, nudge = true)
+    }
+
+    /** The trader's cart and anything else the village shows that is not a building. */
+    val props: List<Prop> get() = Props.of(state, today, timeOfDay)
+
     fun checkHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         if (today in habit.doneOn) return
+        val at = LocalTime.now()
+        timeOfDay = at
+        val w = habit.window
+        if (w != null && !w.contains(at)) {
+            message = if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window."
+            return
+        }
         val reward = Rules.habitReward(habit, today)
-        update(Actions.checkHabit(state, id, today))
+        tick()
+        val before = state
+        update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
         Reminders.dismiss(app, id)
-        message = "${habit.name}: +$reward ${habit.yields.label}"
+        val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
+        message = "${habit.name}: +$reward ${habit.yields.label}" + when {
+            grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
+            habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
+            w != null -> ". The trader has embers for you."
+            else -> ""
+        }
+    }
+
+    /** A harder version of a habit the game suggests today, if any. */
+    val suggestion: Suggestion? get() = Growth.first(state, today)
+
+    /** The habit whose harder version the owner is writing in the editor, after saying yes to one the game could not name. */
+    var growing: String? = null
+
+    fun acceptGrowth(next: Habit) {
+        val id = growing ?: suggestion?.habitId ?: return
+        growing = null
+        val before = state
+        update(Growth.accept(state, id, today, next))
+        val goal = next.goal
+        message = "${next.name.trim()}: +${Growth.EMBERS} embers" +
+            if (goal != null && Goals.cap(state, goal) > Goals.cap(before, goal)) ". The ${goal.kind.label.lowercase()} can grow a level higher." else ""
+    }
+
+    fun declineGrowth() {
+        val id = suggestion?.habitId ?: return
+        update(Growth.decline(state, id, today))
+        message = "Kept as it is. Nothing lost."
+    }
+
+    fun buyEmbers(n: Int, price: Stock = Trader.EMBER_PRICE) {
+        val at = LocalTime.now()
+        Trader.blockedEmbers(state, today, at, price)?.let { message = it; return }
+        val before = state.store.embers
+        update(Trader.buyEmbers(state, today, at, n, price) ?: return)
+        message = "+${state.store.embers - before} embers"
+    }
+
+    fun buyOffer() {
+        val at = LocalTime.now()
+        Trader.blockedOffer(state, today, at)?.let { message = it; return }
+        tick()
+        update(Trader.buyOffer(state, today, at, System.currentTimeMillis()) ?: return)
+        message = "${Trader.offer(today).label} bought"
     }
 
     fun startNow() {
@@ -153,9 +251,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun newId(): String = UUID.randomUUID().toString()
 
     fun saveHabit(habit: Habit) {
+        if (growing == habit.id) { acceptGrowth(habit); return }
         val added = state.habits.none { it.id == habit.id }
+        val before = state
         update(Actions.saveHabit(state, habit))
-        message = if (added) "${habit.name.trim()} added. It brings ${habit.yields.label}." else "Saved"
+        val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
+        message = when {
+            raised != null -> "${habit.name.trim()} saved. A ${raised.kind.label.lowercase()} stands in the village for it."
+            added -> "${habit.name.trim()} added. It brings ${habit.yields.label}."
+            else -> "Saved"
+        }
     }
 
     fun deleteHabit(id: String) {
@@ -292,8 +397,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!state.store.covers(cost)) { message = short(cost); return }
         tick()
         update(Actions.upgrade(state, id, System.currentTimeMillis()) ?: return)
-        message = if (b.kind == Kind.Hall) "Builders started on ${Village.hearthTitle(b.level + 1)}"
-        else "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
+        message = when {
+            b.kind == Kind.Hall -> "Builders started on ${Village.hearthTitle(b.level + 1)}"
+            Goals.goalOf(b.kind) != null -> "The ${b.kind.label.lowercase()} reaches level ${b.level + 1}"
+            else -> "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
+        }
         keepBuilding()
     }
 
@@ -355,9 +463,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun attack(t: Target) {
         if (fight != null) return
+        Gates.blocked(state, t, today)?.let { message = it; return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { message = "Nobody is in camp. Train troops in the Army tab."; return }
-        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD), t)
+        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state)), t)
     }
 
     fun defend() {
@@ -380,7 +489,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             f.stopped = f.battle.retreated
             f.held = f.battle.holding && !f.stopped
             f.firstToday = before.defendedOn != today
-            update(Actions.settleDefence(before, today, f.held))
+            update(if (f.nudge) Nudges.settle(before, today, f.held, standing = 1f - r.destroyed) else Actions.settleDefence(before, today, f.held))
             f.paid = state.store - before.store
         }
         f.result = r
@@ -419,6 +528,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onAppStart() {
         if (!loaded) return
         tick()
+        observeNudge()
         resumeFocus()
         keepBuilding()
     }
@@ -492,9 +602,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         fun past(vararg back: Long) = back.map { t.minusDays(it) }.toSet()
         return start.copy(
             habits = listOf(
-                Habit("read", "Read", smallestVersion = "1 page", doneOn = past(1, 2, 3, 5), yields = Res.Lore),
+                Habit("read", "Read", doneOn = past(1, 2, 3, 5), yields = Res.Lore),
                 Habit("run", "Run", Schedule.TimesPerWeek(3), doneOn = past(2), yields = Res.Food),
-                Habit("stretch", "Stretch", smallestVersion = "1 minute", doneOn = past(1, 3), yields = Res.Timber),
+                Habit("stretch", "Stretch", doneOn = past(1, 3), yields = Res.Timber),
             ),
             tasks = listOf(
                 Task("tax", "Tax letter", listOf(Step("Open the envelope"), Step("Find last year's form"), Step("Fill in page 1"), Step("Post it"))),

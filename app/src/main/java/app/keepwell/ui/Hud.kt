@@ -31,6 +31,7 @@ val Res.glyph: GlyphKind
         Res.Iron -> GlyphKind.Iron
         Res.Relics -> GlyphKind.Relic
         Res.Work -> GlyphKind.Work
+        Res.Embers -> GlyphKind.Ember
     }
 
 /** Each resource has its own colour, so a cost line reads at a glance. */
@@ -43,17 +44,21 @@ val Res.colour: Color
         Res.Iron -> Color(0xFFA8B4C0)
         Res.Relics -> Color(0xFFE88AD8)
         Res.Work -> Glass.Moss
+        Res.Embers -> Color(0xFFFF8A3A)
     }
 
-/** The store across the top of the village: every resource, with the war-only ones last. */
+/**
+ * The store across the top of the village: every resource, with the war-only ones last. Embers show
+ * only once there are some or a timed habit can bring them, so an owner without one never meets them.
+ */
 @Composable
-fun ResourceBar(store: Stock, modifier: Modifier = Modifier) {
+fun ResourceBar(store: Stock, modifier: Modifier = Modifier, embers: Boolean = false) {
     Row(
         modifier.fillMaxWidth().pane(RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (r in Res.entries) Amount(r, store[r])
+        for (r in Res.entries) if (r != Res.Embers || embers || store.embers > 0) Amount(r, store[r])
     }
 }
 

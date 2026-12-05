@@ -2,10 +2,13 @@ package app.keepwell.core
 
 import kotlinx.serialization.Serializable
 
-/** A resource. Habits pay the first four; iron and relics only come from war; work comes from focus. */
+/**
+ * A resource. Habits pay the first four; iron and relics only come from war; work comes from focus;
+ * embers only from the trader, who comes with timed habits. The names are part of the save format.
+ */
 @Serializable
 enum class Res(val label: String) {
-    Food("food"), Timber("timber"), Stone("stone"), Lore("lore"), Iron("iron"), Relics("relics"), Work("work");
+    Food("food"), Timber("timber"), Stone("stone"), Lore("lore"), Iron("iron"), Relics("relics"), Work("work"), Embers("embers");
 
     companion object {
         /** What a habit can yield. */
@@ -23,6 +26,7 @@ data class Stock(
     val iron: Int = 0,
     val relics: Int = 0,
     val work: Int = 0,
+    val embers: Int = 0,
 ) {
     operator fun get(r: Res): Int = when (r) {
         Res.Food -> food
@@ -32,12 +36,20 @@ data class Stock(
         Res.Iron -> iron
         Res.Relics -> relics
         Res.Work -> work
+        Res.Embers -> embers
     }
 
-    operator fun plus(o: Stock) = Stock(food + o.food, timber + o.timber, stone + o.stone, lore + o.lore, iron + o.iron, relics + o.relics, work + o.work)
-    operator fun minus(o: Stock) = Stock(food - o.food, timber - o.timber, stone - o.stone, lore - o.lore, iron - o.iron, relics - o.relics, work - o.work)
+    operator fun plus(o: Stock) = Stock(
+        food + o.food, timber + o.timber, stone + o.stone, lore + o.lore, iron + o.iron, relics + o.relics, work + o.work, embers + o.embers,
+    )
+    operator fun minus(o: Stock) = Stock(
+        food - o.food, timber - o.timber, stone - o.stone, lore - o.lore, iron - o.iron, relics - o.relics, work - o.work, embers - o.embers,
+    )
 
-    /** Every amount scaled and rounded down. Relics are whole things and are left out. */
+    /** [n] times this amount. */
+    operator fun times(n: Int) = Stock(food * n, timber * n, stone * n, lore * n, iron * n, relics * n, work * n, embers * n)
+
+    /** Every amount scaled and rounded down. Relics and embers are whole things that only come one way, and are left out. */
     fun share(f: Float) = Stock(
         (food * f).toInt(), (timber * f).toInt(), (stone * f).toInt(), (lore * f).toInt(), (iron * f).toInt(), 0, (work * f).toInt(),
     )
@@ -58,6 +70,7 @@ data class Stock(
             Res.Iron -> Stock(iron = n)
             Res.Relics -> Stock(relics = n)
             Res.Work -> Stock(work = n)
+            Res.Embers -> Stock(embers = n)
         }
     }
 }
@@ -71,7 +84,7 @@ data class Level(
     val hp: Int,
     /** What a production building yields on each active day. */
     val yields: Stock = Stock(),
-    /** Army space a house adds. */
+    /** Army space an army camp adds. */
     val space: Int = 0,
     /** A tower's shot. */
     val damage: Int = 0,
@@ -95,25 +108,36 @@ enum class Kind(
     val blurb: String,
 ) {
     Hall(
-        "Hearth", 3, listOf(1, 1, 1), listOf(1, 2, 3),
+        "Hearth", 3, listOf(1, 1, 1, 1), listOf(1, 2, 3, 4),
         listOf(
             Level(Stock(), 500),
-            Level(Stock(food = 100, timber = 150, stone = 120, lore = 40, work = 30), 700, activeDays = 3, minutes = 240),
-            Level(Stock(food = 300, timber = 300, stone = 260, lore = 150, iron = 40, work = 60), 900, activeDays = 10, minutes = 480),
+            Level(Stock(food = 80, timber = 110, stone = 60, lore = 25, work = 25), 700, activeDays = 6, minutes = 240),
+            Level(Stock(food = 130, timber = 130, stone = 110, lore = 60, work = 30), 900, activeDays = 18, minutes = 480),
+            Level(Stock(food = 180, timber = 180, stone = 160, lore = 140, iron = 25, work = 45), 1100, activeDays = 45, minutes = 720),
         ),
         "The heart of the village. Each level of the hearth opens more buildings and higher levels.",
     ),
     House(
-        "House", 2, listOf(2, 4, 6), listOf(1, 2, 3),
+        "House", 2, listOf(1, 2, 3, 4), listOf(1, 2, 3, 4),
         listOf(
-            Level(Stock(timber = 40, work = 10), 120, space = 3, minutes = 10),
-            Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, space = 4, minutes = 60),
-            Level(Stock(food = 80, timber = 140, stone = 100, lore = 20, iron = 5, work = 25), 200, space = 5, minutes = 180),
+            Level(Stock(timber = 40, work = 10), 120, minutes = 10),
+            Level(Stock(food = 40, timber = 80, stone = 40, work = 15), 160, minutes = 60),
+            Level(Stock(food = 80, timber = 140, stone = 100, lore = 20, iron = 5, work = 25), 200, minutes = 180),
+            Level(Stock(food = 120, timber = 160, stone = 200, lore = 60, iron = 5, work = 35), 240, minutes = 300),
         ),
-        "Room for troops.",
+        "Home to a builder: each house gives the village one more. Each level up makes every builder a little faster.",
+    ),
+    Camp(
+        "Army camp", 3, listOf(1, 2, 3, 4), listOf(1, 2, 3, 3),
+        listOf(
+            Level(Stock(timber = 60, work = 10), 160, space = 6, minutes = 10),
+            Level(Stock(food = 50, timber = 90, stone = 40, work = 15), 220, space = 8, minutes = 60),
+            Level(Stock(food = 120, timber = 200, stone = 150, lore = 30, iron = 5, work = 35), 280, space = 10, minutes = 180),
+        ),
+        "Holds the army. Troops you train wait here until you send them out.",
     ),
     Farm(
-        "Farm", 2, listOf(1, 2, 3), listOf(1, 2, 3),
+        "Farm", 2, listOf(1, 2, 3, 3), listOf(1, 2, 3, 3),
         listOf(
             Level(Stock(timber = 30, work = 10), 100, yields = Stock(food = 12), minutes = 5),
             Level(Stock(timber = 70, stone = 30, work = 15), 130, yields = Stock(food = 20), minutes = 45),
@@ -122,7 +146,7 @@ enum class Kind(
         "Yields food on every day you show up.",
     ),
     Lumber(
-        "Lumber camp", 2, listOf(1, 2, 3), listOf(1, 2, 3),
+        "Lumber camp", 2, listOf(1, 2, 3, 3), listOf(1, 2, 3, 3),
         listOf(
             Level(Stock(food = 20, timber = 20, work = 10), 100, yields = Stock(timber = 18), minutes = 5),
             Level(Stock(food = 40, timber = 60, stone = 20, work = 15), 130, yields = Stock(timber = 30), minutes = 45),
@@ -131,7 +155,7 @@ enum class Kind(
         "Yields timber on every day you show up.",
     ),
     Quarry(
-        "Quarry", 2, listOf(1, 1, 2), listOf(1, 2, 3),
+        "Quarry", 2, listOf(1, 1, 2, 2), listOf(1, 2, 3, 3),
         listOf(
             Level(Stock(timber = 50, work = 10), 120, yields = Stock(stone = 12), minutes = 10),
             Level(Stock(timber = 90, food = 40, work = 15), 150, yields = Stock(stone = 20), minutes = 60),
@@ -140,7 +164,7 @@ enum class Kind(
         "Yields stone on every day you show up.",
     ),
     Library(
-        "Library", 2, listOf(1, 1, 1), listOf(1, 2, 3),
+        "Library", 2, listOf(1, 1, 1, 1), listOf(1, 2, 3, 3),
         listOf(
             Level(Stock(timber = 60, stone = 20, work = 15), 110, yields = Stock(lore = 5), minutes = 15),
             Level(Stock(timber = 100, stone = 60, work = 20), 140, yields = Stock(lore = 8), minutes = 60),
@@ -149,7 +173,7 @@ enum class Kind(
         "Yields lore on every day you show up. Lore pays for the hearth and the forge.",
     ),
     Barracks(
-        "Workshop", 2, listOf(1, 1, 1), listOf(1, 2, 2),
+        "Workshop", 2, listOf(1, 1, 1, 1), listOf(1, 2, 2, 2),
         listOf(
             Level(Stock(timber = 60, work = 10), 150, minutes = 10),
             Level(Stock(timber = 120, stone = 80, iron = 10, work = 20), 200, minutes = 90),
@@ -157,16 +181,17 @@ enum class Kind(
         "Wakes clay brutes and wicker archers. Level 2 wakes moss colossi.",
     ),
     Tower(
-        "Tower", 1, listOf(1, 2, 4), listOf(1, 2, 3),
+        "Tower", 1, listOf(1, 2, 4, 5), listOf(1, 2, 3, 4),
         listOf(
             Level(Stock(timber = 50, stone = 30, work = 10), 150, damage = 10, minutes = 15),
             Level(Stock(timber = 40, stone = 90, iron = 5, work = 15), 200, damage = 14, minutes = 60),
             Level(Stock(stone = 160, iron = 20, work = 25), 260, damage = 18, minutes = 180),
+            Level(Stock(stone = 260, lore = 40, iron = 15, work = 35), 320, damage = 22, minutes = 300),
         ),
         "Shoots raiders when you defend.",
     ),
     Forge(
-        "Forge", 2, listOf(0, 1, 1), listOf(0, 1, 2),
+        "Forge", 2, listOf(0, 1, 1, 1), listOf(0, 1, 2, 2),
         listOf(
             Level(Stock(timber = 100, stone = 100, iron = 10, work = 20), 180, minutes = 90),
             Level(Stock(stone = 200, iron = 30, work = 30), 220, minutes = 180),
@@ -174,9 +199,36 @@ enum class Kind(
         "Turns iron into better troops.",
     ),
     Watermill(
-        "Watermill", 2, listOf(0, 1, 1), listOf(0, 1, 1),
+        "Watermill", 2, listOf(0, 1, 1, 1), listOf(0, 1, 1, 1),
         listOf(Level(Stock(timber = 120, stone = 60, relics = 1, work = 20), 160, minutes = 120)),
         "Farms yield half again as much food. Needs a relic.",
+    ),
+
+    // Goal buildings come with a habit's goal, not from the build list ([Goals]). Their cost is in
+    // embers and is only paid when a timed habit serves the goal; otherwise they level by days kept.
+    BellTower(
+        "Bell tower", 2, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        listOf(Level(Stock(), 160), Level(Stock(embers = 12), 200), Level(Stock(embers = 30), 240)),
+        "Rings when you keep a sleep and waking habit. Builders work faster for an hour after it rings.",
+    ),
+    TrainingYard(
+        "Training yard", 2, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        listOf(Level(Stock(), 150), Level(Stock(embers = 12), 190), Level(Stock(embers = 30), 230)),
+        "Where exercise shows. Your troops have more health.",
+    ),
+    Scriptorium(
+        "Scriptorium", 2, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        listOf(
+            Level(Stock(), 140, yields = Stock(lore = 4)),
+            Level(Stock(embers = 12), 170, yields = Stock(lore = 7)),
+            Level(Stock(embers = 30), 200, yields = Stock(lore = 10)),
+        ),
+        "Where study and reading show. Copies lore on every day you show up.",
+    ),
+    StandingStone(
+        "Standing stone", 1, listOf(1, 1, 1, 1), listOf(3, 3, 3, 3),
+        listOf(Level(Stock(), 200), Level(Stock(embers = 12), 260), Level(Stock(embers = 30), 320)),
+        "Stands for any other goal. Everything the village yields grows a little.",
     ),
 }
 
@@ -215,17 +267,18 @@ object Walls {
         WallLevel("Timber palisade", Stock(timber = 6), 260),
         WallLevel("Stone wall", Stock(stone = 10, timber = 2), 520),
         WallLevel("Dressed stone wall", Stock(stone = 20, iron = 1), 900),
+        WallLevel("Marble wall", Stock(stone = 30, iron = 2), 1300),
     )
 
     /** How many tiles of wall each Hearth level allows. */
-    val COUNTS = listOf(16, 36, 60)
+    val COUNTS = listOf(16, 36, 60, 80)
 
     /** The best wall level each Hearth level allows. */
-    val MAX_LEVEL = listOf(1, 2, 3)
+    val MAX_LEVEL = listOf(1, 2, 3, 4)
 
-    fun max(s: GameState) = COUNTS[Village.hearth(s) - 1]
+    fun max(s: GameState) = COUNTS[(Village.hearth(s) - 1).coerceIn(0, COUNTS.lastIndex)]
 
-    fun maxLevel(s: GameState) = MAX_LEVEL[Village.hearth(s) - 1]
+    fun maxLevel(s: GameState) = MAX_LEVEL[(Village.hearth(s) - 1).coerceIn(0, MAX_LEVEL.lastIndex)]
 
     fun at(s: GameState, x: Int, z: Int): Wall? = s.walls.firstOrNull { it.x == x && it.z == z }
 
@@ -301,10 +354,11 @@ object Walls {
 
 /** A troop the workshop wakes. The serial names are part of the save format. */
 @Serializable
-enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int) {
+enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int, val hearth: Int = 1) {
     Warden("clay brute", "clay brutes", UnitKind.Warden, Stock(food = 12), 1, 1),
     Archer("wicker archer", "wicker archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, 1),
     Rider("moss colossus", "moss colossi", UnitKind.Rider, Stock(food = 25, iron = 2), 2, 2),
+    Wisp("lantern wisp", "lantern wisps", UnitKind.Wisp, Stock(food = 20, lore = 8), 2, 2, hearth = 4),
 }
 
 /**
@@ -321,15 +375,38 @@ enum class UnitKind(
     val speed: Float,
     val ranged: Boolean = false,
     val prefersDefence: Boolean = false,
+    /** How far the body reaches from its centre; a blow lands from that far out. */
+    val girth: Float = 0.25f,
+    /** Foes within this many tiles stand in its fog, which slows them ([Battle.FOG_SLOW]). */
+    val aura: Float = 0f,
+    /** One of a kind, at the end of a campaign. */
+    val boss: Boolean = false,
+    /** How many foes one blow hits: the target and others standing close to it. */
+    val cleave: Int = 1,
+    /** Flies: walls do not stop it, and only ranged fighters and towers can hit it. */
+    val flies: Boolean = false,
+    /** Seconds a hit of its web slows the foe it lands on ([Battle.FOG_SLOW]). */
+    val web: Float = 0f,
+    /** Instead of fighting, it mends allies within [range] by this much on every beat of [cooldown]. */
+    val heals: Int = 0,
+    /** Every [Battle.BROOD_EVERY] seconds it calls up this many [Spiderling]s round it. */
+    val brood: Int = 0,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
-    Rider("Moss colossus", "moss colossi", 220, 16, 0.7f, 1.2f, 2.6f, prefersDefence = true),
+    Rider("Moss colossus", "moss colossi", 300, 20, 0.7f, 1.2f, 2.6f, prefersDefence = true),
     Wolf("Fog wolf", "fog wolves", 60, 9, 0.5f, 0.8f, 2.2f),
     Bandit("Rot imp", "rot imps", 100, 12, 0.6f, 1.0f, 1.3f),
     Bowman("Bog slinger", "bog slingers", 56, 10, 3.6f, 1.2f, 1.2f, ranged = true),
     Guard("Mire troll", "mire trolls", 180, 14, 0.6f, 1.0f, 1.1f),
-    Knight("Blight king", "Blight kings", 320, 22, 0.7f, 1.2f, 1.5f),
+    // Knight's label was "Blight king" until the Blight King became the boss; enum names are kept.
+    Knight("Blight champion", "blight champions", 320, 22, 0.7f, 1.2f, 1.5f, cleave = 3),
+    BlightKing("the Blight King", "Blight Kings", 800, 36, 0.9f, 1.6f, 0.9f, girth = 0.55f, aura = 2.6f, boss = true, cleave = 4),
+    Spider("Bog spider", "bog spiders", 90, 6, 2.2f, 1.4f, 1.8f, ranged = true, web = 3f),
+    Bats("Bat swarm", "bat swarms", 70, 7, 0.4f, 0.7f, 2.4f, flies = true),
+    Wisp("Lantern wisp", "lantern wisps", 110, 0, 1.6f, 1.0f, 1.4f, flies = true, heals = 10),
+    Spiderling("Bog spiderling", "bog spiderlings", 40, 5, 0.4f, 0.8f, 2.0f, girth = 0.18f),
+    MireMother("the Mire Mother", "Mire Mothers", 1100, 22, 2.4f, 1.5f, 0.7f, ranged = true, web = 3f, girth = 0.6f, boss = true, brood = 2),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */
@@ -342,7 +419,7 @@ object Village {
     const val SIZE = 32
 
     /** How many tiles across the fog leaves open at each Hearth level. Later levels add to the list, up to [SIZE]. */
-    val OPEN = listOf(20, 22, 24)
+    val OPEN = listOf(20, 22, 24, 24)
 
     fun open(level: Int) = OPEN[(level - 1).coerceIn(0, OPEN.lastIndex)]
 
@@ -361,14 +438,36 @@ object Village {
     /** Tiles of grass [freeSpot] tries to leave between a new building and its neighbours. */
     const val GAP = 1
 
-    /** Army space before any house. */
+    /** Army space before any camp: a few troops can stand round the Hearth. */
     const val BASE_SPACE = 4
 
+    /** How much faster every builder works for each house level above the first, in percent. */
+    const val HOUSE_SPEED = 5
+
     /** Hit points and damage for troop levels 1 to 3. */
-    val LEVEL_MULT = listOf(1f, 1.3f, 1.6f)
+    val LEVEL_MULT = listOf(1f, 1.3f, 1.6f, 1.9f)
+
+    /** Hit points and damage for raiders by level. Level 4 raiders guard the Drowned Marsh. */
+    val FOE_MULT = listOf(1f, 1.3f, 1.6f, 2.5f)
 
     /** Forge research: iron and lore to reach troop level 2 and 3. */
-    val RESEARCH = listOf(Stock(iron = 20, lore = 40), Stock(iron = 40, lore = 80))
+    val RESEARCH = listOf(Stock(iron = 20, lore = 40), Stock(iron = 40, lore = 80), Stock(iron = 50, lore = 130))
+
+    /**
+     * What stops research of troop [t] beyond level [now] other than its cost, or null. A level 2
+     * forge teaches up to level 3; level 4 needs no new forge but opens at Flame, so the marsh has
+     * a goal on the way.
+     */
+    fun researchGate(s: GameState, t: Troop, now: Int): String? {
+        val forge = level(s, Kind.Forge)
+        return when {
+            now >= LEVEL_MULT.size -> "Highest level"
+            hearth(s) < t.hearth -> "Opens at ${hearthTitle(t.hearth)}"
+            forge < minOf(now, 2) -> if (forge == 0) "Build a forge first" else "Needs forge level ${minOf(now, 2)}"
+            now >= 3 && hearth(s) < 4 -> "Level 4 opens at ${hearthTitle(4)}"
+            else -> null
+        }
+    }
 
     /** One name per Hearth level. Each content drop adds a level and its name. */
     val HEARTH_NAMES = listOf("Spark", "Kindling", "Ember", "Flame", "Blaze", "Bonfire", "Beacon", "Pyre", "Furnace", "Hearthfire", "Sunfire", "Starfire")
@@ -387,20 +486,31 @@ object Village {
     /** Builders work this many times faster while a focus session runs. */
     const val FOCUS_BUILD_SPEED = 5
 
-    /** How many buildings can be under way at once: two at Hearth 1, one more each level. */
-    fun builders(s: GameState): Int = hearth(s) + 1
+    /**
+     * How many buildings can be under way at once: one for the Hearth and one per house. Houses past
+     * what the Hearth level allows (old saves had up to six) give no builder.
+     */
+    fun builders(s: GameState): Int = 1 + minOf(s.buildings.count { it.kind == Kind.House }, maxCount(s, Kind.House))
+
+    /**
+     * How fast the builders work, in percent of real time before focus: each house level above the
+     * first adds [HOUSE_SPEED], counting only the houses that give a builder.
+     */
+    fun buildPercent(s: GameState): Int = 100 + HOUSE_SPEED *
+        s.buildings.filter { it.kind == Kind.House }.map { it.level - 1 }.sortedDescending().take(maxCount(s, Kind.House)).sum()
 
     fun buildersFree(s: GameState): Int = builders(s) - s.sites.size
 
     private fun busy(s: GameState) = if (buildersFree(s) <= 0) "All ${builders(s)} builders are busy" else null
 
-    fun maxCount(s: GameState, k: Kind) = k.counts[hearth(s) - 1]
+    /** Tables per Hearth level end where a kind stops growing; later levels keep the last entry. */
+    fun maxCount(s: GameState, k: Kind) = k.counts[(hearth(s) - 1).coerceIn(0, k.counts.lastIndex)]
 
-    fun maxLevel(s: GameState, k: Kind) = k.maxLevel[hearth(s) - 1]
+    fun maxLevel(s: GameState, k: Kind) = k.maxLevel[(hearth(s) - 1).coerceIn(0, k.maxLevel.lastIndex)]
 
     fun level(s: GameState, k: Kind) = s.buildings.filter { it.kind == k }.maxOfOrNull { it.level } ?: 0
 
-    fun space(s: GameState): Int = BASE_SPACE + s.buildings.filter { it.kind == Kind.House }.sumOf { it.spec.space }
+    fun space(s: GameState): Int = BASE_SPACE + s.buildings.filter { it.kind == Kind.Camp }.sumOf { it.spec.space }
 
     fun used(s: GameState): Int = Troop.entries.sumOf { (s.army[it] ?: 0) * it.space }
 
@@ -410,6 +520,7 @@ object Village {
 
     /** Why the next level of [k] cannot be built or reached, or null when it can. Costs are checked apart. */
     fun blockedBuild(s: GameState, k: Kind): String? = when {
+        Goals.goalOf(k) != null -> "Comes with a goal: give a habit one in its editor"
         k.counts.all { it == 0 } -> "Not available"
         maxCount(s, k) == 0 -> "Opens at ${hearthTitle(k.counts.indexOfFirst { it > 0 } + 1)}"
         count(s, k) >= maxCount(s, k) -> {
@@ -425,8 +536,10 @@ object Village {
         if (b.kind == Kind.Hall) {
             val need = b.kind.levels[b.level].activeDays
             if (s.activeDays.size < need) return "Needs $need active days (you have ${s.activeDays.size})"
+            Goals.blockedHearth(s, b.level + 1)?.let { return it }
             return busy(s)
         }
+        Goals.goalOf(b.kind)?.let { return Goals.blockedUpgrade(s, b, it) }
         if (b.level >= maxLevel(s, b.kind)) return "Upgrade the hearth first"
         return busy(s)
     }
@@ -472,6 +585,6 @@ object Village {
             total += Stock(food = food / 2)
         }
         for (id in s.taken) Campaign.target(id)?.let { total += it.tribute }
-        return total
+        return total + total.share(Goals.boost(s))
     }
 }

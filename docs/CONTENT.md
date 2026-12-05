@@ -15,9 +15,9 @@ rename has shipped.
 | Level | Name | Today | Target day |
 |---|---|---|---|
 | 1 | Spark | Hamlet | 0 |
-| 2 | Kindling | Town | 9 |
+| 2 | Kindling | Town | 7 |
 | 3 | Ember | Keep | 19 |
-| 4 | Flame | first drop | 32 |
+| 4 | Flame | first drop | 45 |
 | 5 | Blaze | second drop | 48 |
 | 6 | Bonfire | third drop | 66 |
 | 7 | Beacon | | |
@@ -67,16 +67,29 @@ The core comes before any drop. It is the base the drops build on.
    levels from 4 on and outposts need them. Code facts: `Kind.Wonder` is in saves. `counts`,
    `maxLevel`, `Walls.COUNTS` and `Campaign.waves(age)` are tables with three entries that become
    per-level tables. Troop enum names are save ids and keep their names.
-2. **Army camps.** Camps hold the army, and troops stand and wander in them. Houses get a new job:
-   each house gives one builder. The balance needs checking (task `keepwell-army-camps`).
+2. **Army camps** (done). Camps hold the army, and troops stand and wander in them. Houses get a
+   new job: each house gives one builder, and each house level makes every builder 5% faster. A
+   camp holds 6, 8 or 10 troops by level; the Hearth allows 1, 2 and 3 camps and 1, 2 and 3 houses,
+   so the army room (10, 20, 34) and the builders (2, 3, 4) per Hearth level stay as they were. A
+   new village starts with one house. An older save gets free camps for the room its houses gave.
 3. **Timed habits and the trader.** A habit gets a target time and a window, for example 7:00 with
    6:45 to 7:15. It can be ticked only inside the window. While the window is open, a trader's cart
    stands by the Hearth. The trader sells **embers**, a new resource found nowhere else, plus one
    rotating offer such as a cheap troop or a builder's hour. Embers level goal buildings (next
-   point). Defaults, to be confirmed by the owner:
+   point). The owner confirmed:
    - A missed window counts as a missed day for momentum.
-   - The smallest version also has to be ticked inside the window.
    - The comeback bonus applies as usual.
+   - A window that would run past midnight ends at 23:59.
+   - There is no smallest version any more: a day counts only when the habit itself is done.
+     Days kept with it in old saves stay kept.
+
+   Built (`core/Trader.kt`, `TimedHabitTest`), waiting for review. A window is the target time
+   with 10, 15 or 30 minutes either side and never crosses midnight. The cart stands from the
+   window's start until 20 minutes after its end. The trader sells embers only to an owner who kept
+   a timed habit in its window that day, 3 per habit, at 5 food or 3 work each, so opening the
+   app in the window is not enough. The rotating offer changes daily and does not need the habit
+   kept: a clay brute (4 food), a builder's hour (20 food, 10 timber), 5 iron (40 stone) or 20 lore
+   (30 timber). All these prices are provisional; the owner will balance them later.
 4. **Goal buildings.** Setting up a goal gives a building for it. The first ones:
 
    | Goal | Building | What it gives |
@@ -91,18 +104,58 @@ The core comes before any drop. It is the base the drops build on.
    level, so for an owner with a timed routine the routine is part of the climb. If a timed habit
    is deleted, its building keeps its level and from then on levels by days kept. Its count of days
    kept starts at zero.
+
+   Built (`core/Goals.kt`, `GoalsTest`), waiting for review. A habit's editor has a goal (none,
+   sleep, exercise, study, other), and the goal's building stands as soon as one habit has it. It
+   is not in the build list and needs no builder. Without a timed habit it reaches level 2 at 7 days
+   kept and level 3 at 21; with one it costs 12 and then 30 embers. Hearth 2 needs every goal
+   building at level 1, Hearth 3 at level 2, later levels at 3. A goal with no habit left keeps its
+   building and gates nothing. Effects by level 1, 2, 3: the bell rings when a sleep habit is kept
+   and builders work 1.5, 2 or 2.5 times as fast for the next hour (not on top of focus); the
+   training yard gives troops 5, 10 or 15 % more health; the scriptorium copies 4, 7 or 10 lore a
+   day; the standing stone adds 5, 8 or 12 % to every daily yield. The ember costs, day thresholds
+   and effect sizes are provisional; the owner will balance them later. A second playthrough with a
+   timed wake-up habit and a study goal, paying for embers in spare work first, reaches Hearth 2 on day 9
+   and Hearth 3 on day 19, as the plain one does.
 5. **Habit growth.** After about three good weeks on a habit, the game suggests a harder version: 1
    page becomes 5, wake 15 minutes earlier. Saying yes gives an ember bonus and raises the goal
    building's level cap. Saying no costs nothing.
+
+   Built (`core/Growth.kt`, `GrowthTest`), waiting for review. "Good weeks" means kept on 6 of every
+   7 days asked over the last 21 (18 days for a daily habit). The harder version is a timed sleep
+   habit 15 minutes earlier, else the first number in the name raised (1 to 5, then up by half in
+   fives), else one more day a week, else the owner writes it in the editor. Yes pays 10 embers
+   and raises the goal building's cap by one. The owner confirmed that goal buildings stop at level 2 until then. Yes
+   or no, the next suggestion waits 21 days.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
-7. **Harder battles and the first boss.** Defence waves scale with the Hearth level. Campaign places
-   are tuned so a full camp is not enough and the army has to fit the place. The City of Varn ends
-   the first campaign with a boss: **the Blight King**, one large raider with a fog cloud that slows
-   troops near him. The ordinary raider now called "Blight king" is renamed "blight champion".
+
+   Built (`core/Gates.kt`, `GatesTest`), waiting for review. A gate is "kept of the last days,
+   today included", counted on active days. The rule lives apart from the campaign so other steps
+   can use it. The one gate so far is on the place that ends a campaign: one that no other place
+   follows and that is not repeatable, so the City of Varn and the Mire Mother's nest, and each new campaign's last
+   place without more code. The plain playthrough still takes Varn on day 44; a player who keeps
+   every other day takes the abbey but never the city.
+7. **Harder battles and the first boss** (done). Defence waves come from a table per Hearth level.
+   Each place has a scouts' line and a fitting army. A camp is full only when every camp the
+   Hearth allows stands at its best level, and the bot waits for that. The Ford tower has three
+   heavy towers for the moss colossi; blight champions' blows hit three troops. The City of Varn
+   ends the first campaign with **the Blight King** (800 health, 1280 at level 3), whose fog slows
+   troops within 2.6 tiles to half speed. Archers outrange it. A full camp of clay brutes takes no
+   star from Varn, and the fitting army takes two only after forge research. The ordinary raider
+   once called "Blight king" is now "blight champion".
 8. **Nudges.** If nothing is done by noon, raiders gather at the fog edge. The owner chooses
    whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
    iron. This keeps the rule that the owner starts every fight.
+
+   Built (`core/Nudges.kt`, `NudgesTest`), waiting for review. "Nothing done" means no habit kept
+   that day, and an owner with no habits is never nudged. The raiders are one wave, 5 to 7 units by
+   Hearth level, standing inside the fog edge as props. They take nothing. Keeping a habit after
+   noon does not send them away; only a fight does. The fight is optional and ignoring them costs
+   nothing. Holding them pays iron in proportion to the share of buildings left standing, up to
+   2 + 2 per Hearth level (4, 6, 8) and at least 1, once a day, so a well-built defence pays more.
+   The amounts are provisional. A noon notification on its own "Nudges" channel says they are there; it reads the
+   save when it fires and stays quiet once a habit is kept.
 
 Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
 trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
@@ -116,13 +169,30 @@ models.
 
 ### Drop 1: Flame (Hearth 4)
 
-- Level 4, in the stone band, for the Hearth, houses, towers and walls.
-- New troop: **lantern wisp**, a flying light that heals troops near it.
+Shipped except the night watch. The plain player takes Varn on about day 44, raises the Hearth to
+Flame the next day and needs about three weeks for the marsh (see `PlaythroughTest`). Flame also
+opens troop level 4 at the forge, which the marsh's last places need.
+
+### Pacing: something every day or two
+
+`PlaythroughTest` counts what the plain player gets each day: a building or upgrade finished, a
+troop or research level, a troop unlocked, a place taken, a Hearth level. The longest stretch with
+none of these may be 1 day in the first two weeks, 2 days up to Flame and 3 days after it. The
+Hearth levels wait for active days (6, 18 and 45) more than for resources, so the stock in between
+goes into the many small upgrades.
+
+- Level 4, in the stone band, for the Hearth, houses, towers and walls. (Done. Granite and stone,
+  and the Hearth's flame turns pale blue. Flame also allows a fourth house, a fourth camp and a
+  fifth tower.)
+- New troop: **lantern wisp**, a flying light that heals troops near it. (Done. It opens at Flame,
+  needs a level 2 workshop and only ranged foes and towers can hit it.)
 - New raiders: **bog spider**, whose web slows troops, and **bat swarm**, which flies over walls.
+  (Shipped ahead of the drop: both raid from Hearth 2 and 3 and guard the Hill fort and the Abbey.)
 - Campaign 2, **the Drowned Marsh**: seven places that end in a boss, **the Mire Mother**, a giant
-  spider who calls up small spiders.
+  spider who calls up small spiders. (Done. It opens at Flame once Varn has fallen; she calls two
+  spiderlings every 8 seconds, at most 12 a battle.)
 - New timed event: **night watch**. A bedtime habit ("in bed by 23:00") brings wisps that guard the
-  village, and the next defence starts with a free wisp.
+  village, and the next defence starts with a free wisp. (Not done: it belongs to the habits work.)
 
 ### Drop 2: Blaze (Hearth 5)
 
@@ -150,4 +220,3 @@ models.
 
 - The Hearth names, and whether a name per level is right.
 - Whether houses should give builders.
-- The defaults for timed habits under point 3.

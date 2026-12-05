@@ -19,7 +19,7 @@ Keepwell turns habits, task steps and focus sessions into the resources of a sma
 
 ## How it plays
 
-- **Habits bring in resources.** Each habit brings in food, timber, stone or lore when you tick it. Every habit can carry a smallest version ("1 page") that still counts on a bad day.
+- **Habits bring in resources.** Each habit brings in food, timber, stone or lore when you tick it. A day counts only when the habit itself is done.
 - **Focus pays your builders.** Each minute of a focus session is one work, and finishing adds 20%. Every building needs work. Building takes real time, from 5 minutes for a farm to 8 hours for the hearth, and builders work 5 times faster while a session runs. Locking the phone is fine; switching to another app ends the session early at half the work.
 - **Starting pays.** The big button shows only the next step of your current task ("Open the envelope", not "Do taxes"). Pressing "just 2 minutes" pays work before you have done anything.
 - **Buildings yield on days you show up.** Farms, lumber camps, quarries and the library pay out on every active day.

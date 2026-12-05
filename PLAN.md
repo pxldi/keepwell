@@ -44,6 +44,7 @@ habit / task step / focus minute ──► resources and work ──► build, t
 | Focus session left early | half the minutes done |
 | Any focus time | builders work 5× faster while it runs |
 | Each active day | every building's yield, plus tribute from every place taken |
+| Timed habit kept in its window | 3 embers on sale at the trader's cart (5 food each) |
 
 Momentum loses one point per miss and never resets to zero. Nothing lowers your store except spending.
 
@@ -53,36 +54,38 @@ A 32 by 32 tile plot under the blight fog, which leaves 20 tiles across open at 
 | Building | Does |
 |---|---|
 | Hearth (was the town hall) | Its level sets what you may build; each level has a name: 1 Spark, 2 Kindling, 3 Ember |
-| House | Army space |
+| House | One builder each, up to 1, 2, 3 houses at Hearth 1 to 3; each level up makes every builder 5% faster |
+| Army camp | Holds the army: 6, 8 or 10 places by level, up to 1, 2, 3 camps; troops wander its yard |
 | Farm, lumber camp, quarry, library | Yield food, timber, stone, lore on each active day |
 | Workshop | Wakes clay brutes and wicker archers; level 2 wakes moss colossi |
 | Tower | Shoots raiders in a defence |
 | Forge (Hearth 2) | Researches troop levels 2 and 3 with iron and lore |
 | Watermill (Hearth 2) | Farms yield half again as much; needs a relic |
+| Bell tower, training yard, scriptorium, standing stone | Come with a habit's goal (sleep, exercise, study, any other) and level with it (`core/Goals.kt`) |
 
 Buildings are placed by hand and can be moved for free, also while they are being built.
 
 Walls (`Walls` in `core/Village.kt`) work as in Clash of Clans: you lay them a tile at a time in straight lines (tap where a line starts, then where it ends; the next line starts where the last ended), they go up at once without builders, and you upgrade one tile or its whole straight row: timber palisade, stone, dressed stone. Each age allows more tiles (16, 36, 60) and a higher level. Taking a wall down pays nothing back.
 
-Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the level 3 hearth. You have two builders at Hearth 1 and one more each level, and each works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
+Building takes real time: 5 to 15 minutes for a first-level farm, house or tower, up to 8 hours for the level 3 hearth. The Hearth gives one builder and each house one more. A new village starts with one house, so it has two builders, and each Hearth level allows one more house. Each builder works on one site. Builders keep working while the app is closed and work 5 times faster for every minute a focus session runs, so a 25-minute session is worth two hours of building. An upgrade leaves the building working at its old level until it is done. Nothing calls you back when a building is ready; the village shows it the next time you open the app.
 
 ### Troops and battles (`core/Battle.kt`)
-Your troops are hearth constructs the workshop wakes: clay brutes fight up close, wicker archers shoot from range, moss colossi are fast and go for towers. The raiders come out of the blight: fog wolves, rot imps, bog slingers, mire trolls and Blight kings. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Walls block attackers: a troop walks round when the way round is at most 7 tiles longer than straight through and breaks the first wall in its way otherwise. Archers shoot over walls. Walls do not count towards stars. The Hill fort and the City of Varn have raider walls. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Every troop you send onto the field is spent, win or lose; the ones you keep back stay in camp. A defence spends nobody.
+Your troops are hearth constructs the workshop wakes: clay brutes fight up close, wicker archers shoot from range, moss colossi are fast and go for towers. The raiders come out of the blight: fog wolves, rot imps, bog slingers, mire trolls and blight champions, whose blows hit up to three troops standing close. Bog spiders spit web from range, and a webbed troop walks and strikes at half speed for 3 seconds. Bat swarms fly over walls, and only archers and other flyers can hit them. From Hearth 4 (Flame) the workshop wakes lantern wisps, flying lights that mend the troops near them and never fight. Taking Varn and reaching Flame opens the second campaign, the Drowned Marsh: seven places that end at the Mire Mother's nest. The Mire Mother spits web and calls up two spiderlings every 8 seconds, at most 12 in a battle. Marsh raiders fight at level 4, so its last places want troops researched to level 4, which the forge teaches from Flame. Before a defence the village screen shows a scout report: which raiders come and how many. The City of Varn ends the first campaign with a boss, the Blight King: a giant raider wrapped in fog, and troops inside his fog walk and strike at half speed. A battle is a deterministic simulation in ticks of 0.1 s with a 90-second limit. In an attack you pick a troop and tap the grass to drop one; you cannot drop next to the enemy's buildings. Walls block attackers: a troop walks round when the way round is at most 7 tiles longer than straight through and breaks the first wall in its way otherwise. Archers shoot over walls. Walls do not count towards stars. The Hill fort and the City of Varn have raider walls. Stars: one for half the buildings, one for the main building, one for all of them. Spoils are the destroyed share; the relic comes only with the place itself. Every troop you send onto the field is spent, win or lose; the ones you keep back stay in camp. A defence spends nobody.
 
 ### Campaign (`core/Campaign.kt`)
-Seven places on one map, each opened by taking the one before: Wolf den, Old Mill outpost, Imp camp (repeatable, pays iron each time), Ford tower, Hill fort, Abbey ruins and the City of Varn. Defenders fight at the level of the place's age. Taken places pay tribute on every active day.
+Seven places on one map, each opened by taking the one before: Wolf den, Old Mill outpost, Imp camp (repeatable, pays iron each time), Ford tower, Hill fort, Abbey ruins and the City of Varn. The last place of each campaign, the City of Varn and the Mire Mother's nest, also waits until 10 of the last 14 days were kept (`core/Gates.kt`). Defenders fight at the level of the place's age. Each place has a scouts' line that says which troops fit it, and from the Ford tower on, the army has to fit: the Ford tower has three heavy towers for the moss colossi, and at Varn a camp of clay brutes bogs down in the king's fog while wicker archers shoot him from outside it. Taken places pay tribute on every active day.
 
 ### Defence
-The owner can start a defence at any time. Raiders come in three waves sized by the Hearth level. Your ready troops and towers hold the hall. Whatever breaks is repaired when the fight ends, win or lose. The first held defence each day pays iron and food and a banner.
+The owner can start a defence at any time. Raiders come in three waves from a table per Hearth level (`Campaign.WAVES`); from Kindling on, the last waves fight at raider level 2. Your ready troops and towers hold the hall. Whatever breaks is repaired when the fight ends, win or lose. The first held defence each day pays iron and food and a banner.
 
 ### Start-helpers (anti-procrastination)
 - **Now task:** one task at a time is pinned to the big button. The rest wait.
 - **Split it:** a task is a list of steps, and the button always shows only the next one.
-- **Smallest version:** every habit can carry a version that still counts on a bad day ("1 page").
+- **No smallest version:** a day counts only when the habit itself is done. Habits used to carry a smaller version that also counted; the owner removed it on 2026-12-05. Days kept that way in old saves stay kept.
 - **2-minute start:** pressing start pays before any work is done.
 
 ### Pacing
-`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 32. Every target falls to an army of its level and none falls to three wardens.
+`PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It trains the army each place's scouts advise, and attacks a place only once every camp its level allows stands at its best level. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 47. Every target falls to an army of its level and none falls to three wardens.
 
 ### Long-term direction (decided 2026-12-05, not built yet)
 The game has no end, so it keeps paying for routines for as long as the owner keeps them.
@@ -126,7 +129,7 @@ The models are built by Blender scripts in `tools/art/` from bevelled primitives
 ### Motion
 - A new building rises out of its footprint inside a timber scaffold, with the time left and a progress bar over it; an upgrade gets the scaffold.
 - A finished building drops in with a spring.
-- Ready troops stroll around the hall.
+- Ready troops wander the yards of their army camps and stand round the fire (`core/Camps.kt`).
 - In battle, fighters bob as they walk, lean into each blow and fall over when beaten; a razed building turns to rubble; arrows and hit bars are drawn over the scene.
 
 ## 4. Tech stack
