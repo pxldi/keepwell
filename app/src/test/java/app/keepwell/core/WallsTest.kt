@@ -9,7 +9,7 @@ import org.junit.Test
 
 class WallsTest {
     private val start = Start.village().copy(store = Stock(timber = 500, stone = 500, iron = 20))
-    private val hall = start.buildings.single()
+    private val hall = start.buildings.first { it.kind == Kind.Hall }
 
     /** The corner of the open ground at Hearth 1. */
     private val o = Village.openStart(1)

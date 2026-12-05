@@ -8,7 +8,7 @@ from mathutils import Vector
 from kit import g2b
 
 
-def _setup(size):
+def _setup(size, aim=None):
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_EEVEE"
     sc.render.resolution_x = sc.render.resolution_y = 512
@@ -30,7 +30,7 @@ def _setup(size):
     sc.collection.objects.link(cam)
     yaw, pitch = math.radians(45), math.radians(35)
     back = g2b(math.cos(pitch) * math.sin(yaw), math.sin(pitch), math.cos(pitch) * math.cos(yaw))
-    target = g2b(0, size * 0.22, 0)
+    target = g2b(0, size * 0.22 if aim is None else aim, 0)
     cam.location = target + back * 20
     cam.rotation_euler = (-back).to_track_quat("-Z", "Y").to_euler()
     sc.camera = cam
@@ -54,7 +54,8 @@ def render(name, out_dir, animated=False, size=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     lo, hi = _bounds()
     size = size or max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z) * 1.35
-    _setup(size)
+    # A model that floats clear of the ground (a flying swarm) is framed on its own middle.
+    _setup(size, (lo.z + hi.z) / 2 if lo.z > 0.2 else None)
     sc = bpy.context.scene
     if not animated:
         sc.render.filepath = str(out_dir / f"{name}.png")
