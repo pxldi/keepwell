@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
+import app.keepwell.core.Gates
 import app.keepwell.core.Target
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
@@ -162,12 +163,13 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
         }
         if (!taken) {
             Spacer(Modifier.height(14.dp))
+            val gate = Gates.blocked(s, t, vm.today)
             Pill(
-                if (ready == 0) "Nobody is ready" else "Attack",
+                if (ready == 0) "Nobody is ready" else if (gate != null) "Not yet" else "Attack",
                 GlyphKind.Army,
                 Modifier.fillMaxWidth(),
-                enabled = ready > 0,
-                sub = if (ready == 0) "Train troops in the Army tab" else if (ready == 1) "1 troop ready" else "$ready troops ready",
+                enabled = ready > 0 && gate == null,
+                sub = gate ?: if (ready == 0) "Train troops in the Army tab" else if (ready == 1) "1 troop ready" else "$ready troops ready",
             ) { vm.attack(t) }
         }
     }

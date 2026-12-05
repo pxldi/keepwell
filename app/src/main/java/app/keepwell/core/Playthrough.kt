@@ -38,7 +38,7 @@ object Playthrough {
             t += next
             s = Actions.advance(s, t)
         }
-        val target = goal(s)
+        val target = goal(s, day)
         // The army is trained to fit the place it goes to next, as the scouts advise.
         s = fill(s, reserve(s), target)
         // One attack a day, and only with full camps: a half army is spent for nothing. The places
@@ -59,10 +59,12 @@ object Playthrough {
     /**
      * The place to attack next: the bandit camp while iron is short for the next Hearth level, for
      * the forge research the next place needs or for a camp upgrade, otherwise the next place of
-     * the campaign.
+     * the campaign whose gate ([Gates]) is open on [day].
      */
-    private fun goal(s: GameState): Target? {
-        val next = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) }
+    private fun goal(s: GameState, day: LocalDate): Target? {
+        val next = Campaign.TARGETS.firstOrNull {
+            Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) && Gates.blocked(s, it, day) == null
+        }
         val hall = s.buildings.first { it.kind == Kind.Hall }
         val hallIron = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) }?.cost?.iron ?: 0
         val key = next?.mix?.maxByOrNull { it.value }?.key

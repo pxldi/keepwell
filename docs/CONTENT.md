@@ -99,6 +99,13 @@ The core comes before any drop. It is the base the drops build on.
    building's level cap. Saying no costs nothing.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
+
+   Built (`core/Gates.kt`, `GatesTest`), waiting for review. A gate is "kept of the last days,
+   today included", counted on active days. The rule lives apart from the campaign so other steps
+   can use it. The one gate so far is on the place that ends a campaign: one that no other place
+   follows and that is not repeatable, so the City of Varn and the Mire Mother's nest, and each new campaign's last
+   place without more code. The plain playthrough still takes Varn on day 44; a player who keeps
+   every other day takes the abbey but never the city.
 7. **Harder battles and the first boss** (done). Defence waves come from a table per Hearth level.
    Each place has a scouts' line and a fitting army. A camp is full only when every camp the
    Hearth allows stands at its best level, and the bot waits for that. The Ford tower has three
