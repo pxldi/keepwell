@@ -32,7 +32,7 @@ PALETTE = {
     "soil": "#7a5232", "ink": "#2b2230", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
     "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",
     "flower": "#ffe066", "flower_red": "#f2706a", "fire": "#ff9a3a", "ember": "#ffd27a",
-    "hearth_amber": "#ff6a10", "hearth_gold": "#ffb81f", "hearth_white": "#fff1c9", "book": "#7a3a8a",
+    "hearth_amber": "#ff6a10", "hearth_gold": "#ffb81f", "hearth_white": "#fff1c9", "hearth_flame": "#8fcbff", "granite": "#8d99a8", "granite_dark": "#68748a", "book": "#7a3a8a",
     "white": "#f7f3ea", "black": "#2a2622", "purple": "#7d4fb0", "purple_dark": "#5c3888", "marble": "#ece6d6", "marble_dark": "#c9c1ab",
     # Hearth constructs: what the village makes and wakes with an amber glow.
     "clay": "#c97a4a", "clay_dark": "#9a5636", "clay_light": "#e09a68", "wicker": "#d6ad62", "wicker_dark": "#9c7438",
@@ -47,7 +47,7 @@ PALETTE = {
     "runestone": "#8e97a0", "runestone_dark": "#6b737c", "rune": "#8ff0d6",
 }
 # Glowing materials: windows at dusk, fire, magic.
-EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "amber": 2.5, "blight": 2.5, "rune": 1.8}
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8}
 
 
 def linear(hexstr):

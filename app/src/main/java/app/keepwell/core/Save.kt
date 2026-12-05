@@ -36,7 +36,10 @@ object TimeSerializer : KSerializer<LocalTime> {
  * missing keys take their defaults.
  */
 object Save {
-    const val CURRENT = 4
+    const val CURRENT = 5
+
+    /** The first version in which army camps hold the army; older files get camps for their houses. */
+    const val CAMPS = 5
 
     /** How far an older file's tiles move to stay centred: villages were 16 tiles across in version 1 and 24 in versions 2 and 3. */
     private fun shift(version: Int) = (Village.SIZE - if (version < 2) 16 else 24) / 2
@@ -85,6 +88,7 @@ object Save {
             )
         }
         repeat(wonders) { s = s.copy(store = s.store + WONDER_REFUND) }
+        if (version < CAMPS) s = Camps.grant(s)
         return s
     }
 }

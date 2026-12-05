@@ -94,6 +94,14 @@ class NudgesTest {
         assertTrue(Props.of(gathered, today, t(12)).containsAll(props))
     }
 
+    @Test fun theScoutsReportTheRaidersAtTheEdge() {
+        assertEquals("Scouts see 3 fog wolves and 2 rot imps in 1 wave.", Nudges.scoutLine(s))
+        for (level in 1..4) {
+            val at = s.copy(buildings = s.buildings.map { if (it.kind == Kind.Hall) it.copy(level = level) else it })
+            assertEquals(Campaign.scoutLine(Nudges.wave(level)), Nudges.scoutLine(at))
+        }
+    }
+
     @Test fun theWaveGrowsWithTheHearthButStaysSmallerThanADefence() {
         val sizes = (1..3).map { Nudges.wave(it).single().units.size }
         assertEquals(sizes.sorted(), sizes)

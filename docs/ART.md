@@ -80,8 +80,9 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 
 | Building | Signature |
 |---|---|
-| Hearth | moss banners, the gold crest on the ridge, and two fire bowls whose flame shows the level: amber, gold, white |
+| Hearth | moss banners, the gold crest on the ridge, and two fire bowls whose flame shows the level: amber, gold, white, then pale blue at Flame |
 | House | warm thatch (level 1), red tile (levels 2 and 3) |
+| Army camp | the cream pavilion with moss stripes, and the fire pit in a yard of trodden dirt |
 | Farm | the gold wheat field |
 | Lumber camp | stacked logs, cut ends pale |
 | Quarry | grey cut blocks and the rock face |
@@ -98,7 +99,10 @@ Each building kind owns one colour or shape that no other kind uses, so it reads
 
 **Levels** add height, material and trim, never footprint, and keep the signature colour. Level 1
 is timber and thatch, level 2 adds a stone footing and more detail, level 3 dressed stone and gold
-trim.
+trim. Level 4 and up keep the level 3 shape and height and change material in bands of three
+(docs/CONTENT.md). `build.py` makes them from the level 3 model with a swap table: in the stone band
+(4 to 6) timber and plaster become stone and stone becomes blue-grey granite. Signature roofs and
+caps keep their colour.
 
 ## The village and the raiders
 
