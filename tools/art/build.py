@@ -19,7 +19,7 @@ import units  # noqa: E402
 import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
-LEVELS = {"hall": 4, "house": 4, "camp": 3, "farm": 3, "lumber": 3, "quarry": 3, "library": 3, "barracks": 2, "tower": 4,
+LEVELS = {"hall": 5, "house": 4, "camp": 3, "farm": 4, "lumber": 4, "quarry": 4, "library": 4, "barracks": 2, "tower": 4,
           "forge": 2}
 # From level 4 on a building keeps its level 3 shape and height and changes material in bands
 # (docs/CONTENT.md): level 4 opens the stone band. Timber and plaster turn to stone, and stone to a
@@ -28,11 +28,14 @@ BAND = 3
 STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose": "marble", "plaster_rose_shade": "marble_dark",
               "beam": "granite_dark", "darkwood": "granite_dark", "wood": "granite",
               "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame"}
-MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(min(n, BAND)))
+# Kinds that draw their own level 4 (a slate roof, a banner) before the band's swaps; the rest reuse level 3.
+OWN_BAND = {"farm", "lumber", "quarry", "library"}
+MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n if kind in OWN_BAND else min(n, BAND)))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
 # The Hearth is a ring with the game's fire in it (godot/fire.gd), so Flame gets its own grander ring;
 # the stone band still turns it to granite.
 MODELS["hall_4"] = lambda: buildings.hall(4)
+MODELS["hall_5"] = lambda: buildings.hall(5)
 # Goal buildings (core/Goals.kt), named as core's Models.model names them: the kind in lower case.
 GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "scriptorium": habits.scriptorium,
          "standingstone": habits.standing_stone}
@@ -50,7 +53,8 @@ MODELS.update({
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_champion": units.blight_champion, "blight_king": units.blight_king,
     "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm, "bog_spiderling": units.bog_spiderling,
-    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp,
+    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram,
+    "mortar": buildings.mortar, "outpost": buildings.outpost,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
 MODELS.update(walls.models())
@@ -84,13 +88,13 @@ VARIANTS = {
 }
 ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp", "bog_slinger", "mire_troll",
             "blight_champion", "blight_king", "bog_spider", "bat_swarm",
-            "bog_spiderling", "mire_mother", "lantern_wisp"}
+            "bog_spiderling", "mire_mother", "lantern_wisp", "stone_ram"}
 
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
 TILES = {
     "hall": 3, "house": 2, "camp": 3, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1,
-    "forge": 2, "watermill": 2, "belltower": 2, "trainingyard": 2, "scriptorium": 2, "standingstone": 1,
+    "forge": 2, "watermill": 2, "belltower": 2, "trainingyard": 2, "scriptorium": 2, "standingstone": 1, "mortar": 2, "outpost": 3,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
     "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "nest": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,
 }

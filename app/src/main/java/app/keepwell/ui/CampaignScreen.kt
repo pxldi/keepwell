@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
+import app.keepwell.core.Outposts
+import app.keepwell.core.describe
 import app.keepwell.core.Target
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
@@ -141,7 +143,11 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
         Spacer(Modifier.height(10.dp))
         when {
             taken -> Text(
-                if (t.tribute.parts.isEmpty()) "Yours." else "Yours. It sends tribute every active day.",
+                when {
+                    t.id in s.outposts -> "Yours, and built up as an outpost. It sends double tribute every active day."
+                    t.tribute.parts.isEmpty() -> "Yours."
+                    else -> "Yours. It sends tribute every active day."
+                },
                 style = MaterialTheme.typography.bodyMedium, color = Glass.Moss,
             )
             else -> {
@@ -159,6 +165,18 @@ private fun TargetCard(vm: GameViewModel, t: Target) {
                 CostLine(t.tribute, null)
                 Spacer(Modifier.width(6.dp))
                 Text("a day", style = MaterialTheme.typography.labelMedium, color = Glass.Muted)
+            }
+        }
+        if (taken && !t.tribute.isEmpty && Village.hearth(s) >= Outposts.HEARTH) {
+            Spacer(Modifier.height(14.dp))
+            if (vm.outpostRaid == t) {
+                Pill("Raiders at the outpost", GlyphKind.Shield, Modifier.fillMaxWidth(), solid = false, sub = "Optional. Drive them off for iron, or let them leave at midnight.") { vm.defendOutpost() }
+            } else if (t.id !in s.outposts) {
+                val why = Outposts.blocked(s, t)
+                Pill(
+                    "Build up an outpost", GlyphKind.Hammer, Modifier.fillMaxWidth(), solid = false, enabled = why == null,
+                    sub = why ?: "Doubles its tribute. Costs ${Outposts.cost(t).describe()}",
+                ) { vm.buildOutpost(t.id) }
             }
         }
         if (!taken) {

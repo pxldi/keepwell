@@ -204,4 +204,5 @@ private fun role(t: Troop) = when (t) {
     Troop.Archer -> "shoots from range"
     Troop.Rider -> "fast, goes for towers"
     Troop.Wisp -> "flies, mends the troops near it"
+    Troop.Ram -> "goes for walls first and breaks them fast"
 }

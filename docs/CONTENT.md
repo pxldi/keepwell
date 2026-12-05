@@ -18,8 +18,8 @@ rename has shipped.
 | 2 | Kindling | Town | 7 |
 | 3 | Ember | Keep | 19 |
 | 4 | Flame | first drop | 45 |
-| 5 | Blaze | second drop | 48 |
-| 6 | Bonfire | third drop | 66 |
+| 5 | Blaze | second drop | 74 |
+| 6 | Bonfire | third drop | 93 |
 | 7 | Beacon | | |
 | 8 | Pyre | | |
 | 9 | Furnace | | |
@@ -199,11 +199,31 @@ goes into the many small upgrades.
 
 ### Drop 2: Blaze (Hearth 5)
 
-- Level 4 for farms, lumber camps, quarries and the library.
-- New troop: **stone ram**, which goes for walls first.
-- New defence: **ember mortar**, which hits an area.
+Shipped. The plain player takes the Mire Mother's nest on day 69 and raises the Hearth to Blaze on
+day 74, as soon as it has 72 active days, the iron and a relic. It holds Blaze until the nest falls,
+as it holds Flame until Varn. Blaze then gives it something new every day or two until day 93, 19
+days. After that it has nothing left to build, so Drop 3 should land by about day 93. Every number
+below is provisional.
+
+- Level 4 for farms, lumber camps, quarries and the library. (Done. Stone band: the build turns
+  timber to stone, and the farm and lumber camp get slate roofs. Each costs 20 to 30 iron and takes
+  8 hours, which spreads them over the Blaze weeks.)
+- New troop: **stone ram**, which goes for walls first. (Done. It opens at Blaze with a level 2
+  workshop: 480 health, 16 damage, 3 places in camp, 30 food, 20 stone and 2 iron. It walks past
+  troops to the nearest wall and hits walls 5 times as hard. Once no wall stands it fights like a
+  brute. No campaign place is left with walls by the time the plain player reaches Blaze, so the
+  ram's first real use is Campaign 3.)
+- New defence: **ember mortar**, which hits an area. (Done. One at Blaze: 400 health, 26 damage to
+  every raider on foot within 1.2 tiles of where the shot lands, one shot every 4 seconds, reach
+  7.5 tiles. It cannot hit fliers or anything within 2 tiles. Costs 300 stone, 60 lore, 30 iron.)
 - **Outposts**: taken places can be built up. A built-up outpost pays more tribute, and raiders try
-  to take it back in an optional defence.
+  to take it back in an optional defence. (Done. From Blaze, a place that is yours and pays tribute
+  can be built up at once for one relic and stone, timber, iron and work by how far out it lies.
+  It then pays its tribute twice. Every third day raiders come for one outpost in turn. Holding it
+  pays iron by the share left standing and food; losing or ignoring it costs nothing, and they
+  leave at midnight. The plain player has 5 relics, so it builds 5 outposts.)
+- Blaze also allows a sixth tower, 100 tiles of wall and a bigger raid in a defence, and the
+  Hearth's flame turns violet.
 
 ### Drop 3: Bonfire (Hearth 6)
 

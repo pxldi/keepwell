@@ -27,6 +27,10 @@ data class Site(
      * them and they do not count towards what was destroyed.
      */
     val wall: Boolean = false,
+    /** A mortar: its shot hurts every attacker on foot within this many tiles of where it lands. */
+    val splash: Float = 0f,
+    /** A mortar cannot aim at anyone closer than this. */
+    val blind: Float = 0f,
 )
 
 /** A defender standing at ([x], [z]) when the battle starts. */
@@ -285,6 +289,8 @@ class Battle(
             if (f.side == Side.Defend && d > 0.15f) walk(f, f.postX, f.postZ, d) else f.moving = false
             return
         }
+        // A ram aimed at a wall breaks the first wall on its way there, which is usually that wall.
+        if (t is Structure && t.site.wall && f.breach == null) f.breach = firstWall(f.x, f.z, t.x, t.z) ?: t
         // A wall in the way is broken before anything else.
         val wall = f.breach
         if (wall != null) { if (wall.alive) t = wall else f.breach = null }
@@ -320,7 +326,7 @@ class Battle(
                 }
             }
             is Structure -> {
-                t.hp -= f.damage
+                t.hp -= if (t.site.wall && f.kind.rams) f.damage * RAM_WALL else f.damage
                 if (!t.alive) {
                     events += BattleEvent.Razed(t.id)
                     if (t.site.wall) wallsDown++
@@ -448,6 +454,8 @@ class Battle(
             // Guards leave their post for anything that comes near it, and give up the chase further out.
             return foes.filter { hypot(it.x - f.postX, it.z - f.postZ) < GUARD_REACH }.minByOrNull { dist(f, it.x, it.z) }
         }
+        // A ram walks past troops to the nearest standing wall, and fights like any other once none is left.
+        if (f.kind.rams) structures.filter { it.alive && it.site.wall }.minByOrNull { dist(f, it.x, it.z) }?.let { return it }
         foes.filter { dist(f, it.x, it.z) < AGGRO }.minByOrNull { dist(f, it.x, it.z) }?.let { return it }
         val standing = structures.filter { it.alive && it.site.hp > 0 && !it.site.wall }
         if (f.kind.prefersDefence) {
@@ -461,11 +469,15 @@ class Battle(
     private fun shoot(s: Structure) {
         s.timer -= DT
         if (s.timer > 0f) return
-        val t = fighters.filter { it.alive && it.side == Side.Attack && dist2(s, it) <= s.site.range }
+        val mortar = s.site.splash > 0f
+        // A mortar lobs over the near ground and cannot reach anything in the air.
+        val t = fighters.filter { it.alive && it.side == Side.Attack && dist2(s, it) <= s.site.range && (!mortar || (!it.kind.flies && dist2(s, it) >= s.site.blind)) }
             .minByOrNull { dist2(s, it) } ?: return
         s.timer = s.site.cooldown
         events += BattleEvent.Shot(s.x, s.z, 1.6f, t.x, t.z, tower = true)
-        hurt(t, s.site.damage)
+        if (!mortar) return hurt(t, s.site.damage)
+        events += BattleEvent.Blow(t.x, t.z)
+        for (o in fighters.filter { it.alive && it.side == Side.Attack && !it.kind.flies && hypot(it.x - t.x, it.z - t.z) <= s.site.splash }) hurt(o, s.site.damage)
     }
 
     /** Pushes apart fighters of one side that stand on each other. */
@@ -510,6 +522,9 @@ class Battle(
         /** Seconds between a brood mother's calls, and the most small spiders one battle hatches. */
         const val BROOD_EVERY = 8f
         const val BROOD_MAX = 12
+
+        /** A ram's blow on a wall counts this many times over. */
+        const val RAM_WALL = 5
         const val AGGRO = 2.2f
         const val GUARD_REACH = 4.5f
         const val SPACING = 0.42f

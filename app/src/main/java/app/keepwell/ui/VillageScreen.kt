@@ -105,6 +105,13 @@ fun VillageScreen(vm: GameViewModel, insets: PaddingValues, overlays: Overlays) 
                     )
                     Spacer(Modifier.height(8.dp))
                 }
+                vm.outpostRaid?.let { t ->
+                    Pill(
+                        "Raiders at ${t.name}", GlyphKind.Shield, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
+                        sub = "They want the outpost back. Optional. Or let them leave at midnight.", onClick = vm::defendOutpost,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 vm.suggestion?.let { g ->
                     val h = s.habits.first { it.id == g.habitId }
                     Pill(

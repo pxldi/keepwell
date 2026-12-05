@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 # Every colour in the game. Names say what they are made of, not where they are used.
 PALETTE = {
     # Building materials.
-    "plaster": "#f1e2bd", "plaster_shade": "#d9c59a", "plaster_rose": "#efcdb9", "plaster_rose_shade": "#d6ad98", "wood": "#a8703e", "darkwood": "#6b4428", "beam": "#5a3820",
+    "plaster": "#f1e2bd", "plaster_shade": "#d9c59a", "plaster_rose": "#efcdb9", "plaster_rose_shade": "#d6ad98", "wood": "#a8703e", "cutwood": "#a8703e", "darkwood": "#6b4428", "beam": "#5a3820",
     "thatch": "#e2b356", "thatch_dark": "#b98a3a", "tile": "#d4573c", "tile_dark": "#a63f2c",
     "slate": "#4f6c9a", "slate_dark": "#3b5480", "shingle": "#8a6440", "shingle_dark": "#654528", "smoke": "#4c525c", "smoke_dark": "#363b44", "stone": "#c4bfae", "stone_dark": "#9a9583", "cobble": "#a9a596",
     "rock": "#8f8c80", "rock_dark": "#6e6b61", "window": "#2b3440", "glass": "#ffd977", "door": "#7a4a26",

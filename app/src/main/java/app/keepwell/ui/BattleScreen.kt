@@ -175,7 +175,7 @@ fun BattleScreen(vm: GameViewModel, f: Fight) {
 /** The field, its structures (rubble where they fell) and the first [count] fighters as actors. */
 private fun battleScene(b: Battle, razed: Map<Int, Boolean>, count: Int, defence: Boolean): Scene {
     val g = SceneBuilder()
-    g.model("ground", if (defence) "ground" else "field", 0f, 0f, 0f)
+    g.model("ground", if (defence && b.field == Village.SIZE) "ground" else "field", 0f, 0f, 0f)
     for (s in b.structures) if (!s.site.wall) {
         val down = razed[s.id] == true
         val name = if (down) "rubble_${s.site.size}" else Models.look(s.site.model, s.id)
@@ -420,11 +420,18 @@ private fun ResultCard(vm: GameViewModel, f: Fight) {
             Glyph(GlyphKind.Shield, if (f.held) Glass.Moss else if (f.stopped) Glass.Muted else Glass.Cap, size = 44.dp)
             Spacer(Modifier.height(8.dp))
             Text(
-                if (f.held) "The hall held" else if (f.stopped) "You called it off" else "The hall fell",
+                when {
+                    f.outpost != null -> if (f.held) "The outpost held" else if (f.stopped) "You called it off" else "The raiders hold on"
+                    f.held -> "The hall held"
+                    f.stopped -> "You called it off"
+                    else -> "The hall fell"
+                },
                 style = MaterialTheme.typography.headlineMedium, color = Glass.Ink,
             )
             Text(
                 when {
+                    f.outpost != null && f.held -> "${f.outpost.name} is safe. The more of it stood, the more they left behind."
+                    f.outpost != null -> "${f.outpost.name} is still yours. Try again today, or let them leave at midnight."
                     f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
                     f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
                     f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."

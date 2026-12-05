@@ -20,6 +20,7 @@ import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Growth
 import app.keepwell.core.Nudges
+import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
@@ -63,8 +64,11 @@ data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>?
     val tiles: List<Pair<Int, Int>> get() = if (start == null || end == null) emptyList() else Walls.line(start, end)
 }
 
-/** A battle on screen. [target] is null for a defence of the village; [nudge] marks the raiders at the fog edge. */
-class Fight(val battle: Battle, val target: Target?, val nudge: Boolean = false) {
+/**
+ * A battle on screen. [target] is null for a defence; [nudge] marks the raiders at the fog edge and
+ * [outpost] the place whose outpost is defended.
+ */
+class Fight(val battle: Battle, val target: Target?, val nudge: Boolean = false, val outpost: Target? = null) {
     var result by mutableStateOf<BattleResult?>(null)
     /** What the battle paid, set when it is settled. */
     var paid by mutableStateOf(Stock())
@@ -160,6 +164,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun fightRaiders() {
         if (fight != null || !raiders) return
         fight = Fight(Nudges.battle(state, seed = System.nanoTime()), null, nudge = true)
+    }
+
+    /** The outpost raiders try to take back today, or null. */
+    val outpostRaid: Target? get() = Outposts.underAttack(state, today)
+
+    fun defendOutpost() {
+        val t = outpostRaid ?: return
+        if (fight != null) return
+        fight = Fight(Outposts.battle(state, t, seed = System.nanoTime()), null, outpost = t)
+    }
+
+    fun buildOutpost(id: String) {
+        val next = Outposts.build(state, id)
+        if (next == null) { message = Campaign.target(id)?.let { Outposts.blocked(state, it) }; return }
+        update(next)
     }
 
     /** The trader's cart and anything else the village shows that is not a building. */
@@ -489,7 +508,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             f.stopped = f.battle.retreated
             f.held = f.battle.holding && !f.stopped
             f.firstToday = before.defendedOn != today
-            update(if (f.nudge) Nudges.settle(before, today, f.held, standing = 1f - r.destroyed) else Actions.settleDefence(before, today, f.held))
+            update(
+                when {
+                    f.outpost != null -> Outposts.settle(before, today, f.held, standing = 1f - r.destroyed)
+                    f.nudge -> Nudges.settle(before, today, f.held, standing = 1f - r.destroyed)
+                    else -> Actions.settleDefence(before, today, f.held)
+                },
+            )
             f.paid = state.store - before.store
         }
         f.result = r

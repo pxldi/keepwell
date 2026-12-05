@@ -302,6 +302,69 @@ def moss_colossus():
     _clips(fig, Q, idle, attack)
 
 
+def stone_ram():
+    """A squat ram of cut granite, bigger than a colossus is wide: an iron-banded battering brow,
+    clay horns curled round amber seams and a moss fleece on its back. It backs off, then charges
+    head down into the wall."""
+    Q = Quad(length=0.3, height=0.2, width=0.09, upper=0.09, lower=0.1, head_at=(0.03, 0.06),
+             tail_at=(0.04, 0.02), paw=0.02, stride=0.2, lift=0.06, stance=0.45, bob=0.018, rock=5.0,
+             phases=(0.0, 0.5, 0.5, 0.0))
+    j = Q.joints()
+    fig = Figure("stone_ram", j)
+    m = fig.m
+    with fig.on("body"):
+        m.box("granite", (0, 0.24, 0.0), (0.24, 0.17, 0.36), bevel=0.05)
+        m.box("granite_dark", (0, 0.17, 0.0), (0.26, 0.05, 0.38), bevel=0.02)
+        # The fleece: a few big moss tufts, not a field of curls.
+        m.ball("moss", (0, 0.33, 0.02), 0.13, squash=(0.95, 0.45, 1.3))
+        m.ball("moss_dark", (0.06, 0.34, -0.08), 0.06, squash=(1, 0.6, 1.1))
+        m.ball("moss_dark", (-0.05, 0.345, 0.09), 0.055, squash=(1, 0.6, 1.1))
+        # A glowing seam down each flank: the hearth fire that wakes it.
+        for sx in (1, -1):
+            m.box("amber", (sx * 0.121, 0.24, 0.0), (0.012, 0.025, 0.24), bevel=0.0)
+            m.box("iron", (sx * 0.125, 0.24, 0.15), (0.02, 0.15, 0.04), bevel=0.012)
+            m.box("iron", (sx * 0.125, 0.24, -0.15), (0.02, 0.15, 0.04), bevel=0.012)
+    with fig.on("head"):
+        hy, hz = j["head"][1], j["head"][2]
+        # The brow is the ram: a heavy block banded in iron with a gold boss.
+        m.box("granite", (0, hy, hz + 0.06), (0.17, 0.16, 0.16), bevel=0.045)
+        m.box("granite_dark", (0, hy - 0.055, hz + 0.13), (0.12, 0.06, 0.06), bevel=0.02)
+        m.box("iron", (0, hy + 0.01, hz + 0.145), (0.185, 0.05, 0.03), bevel=0.012)
+        m.cyl("gold", (0, hy + 0.01, hz + 0.165), 0.03, 0.025, n=10, rot=(90, 0, 0), bevel=0.008)
+        for sx in (1, -1):
+            m.box("amber", (sx * 0.045, hy + 0.035, hz + 0.141), (0.03, 0.02, 0.012), bevel=0.004)
+            # A curled horn: clay knots winding back and down round the side of the head.
+            for k in range(6):
+                a = math.radians(70 - k * 62)
+                r = 0.075 - k * 0.006
+                m.ball("clay" if k % 2 == 0 else "clay_dark", (sx * (0.11 + k * 0.006), hy + 0.02 + r * math.sin(a), hz + 0.02 - r * math.cos(a)),
+                       0.045 - k * 0.004, detail=1)
+    with fig.on("tail"):
+        ty, tz = j["tail"][1], j["tail"][2]
+        m.ball("moss_dark", (0, ty, tz - 0.01), 0.04)
+    for leg in Q.LEGS:
+        x, top, z = j["upper_" + leg]
+        with fig.on("upper_" + leg):
+            m.cyl("granite_dark", (x, top - Q.upper, z), 0.045, Q.upper + 0.02, r_top=0.06)
+        with fig.on("lower_" + leg):
+            m.cyl("granite", (x, Q.paw, z), 0.04, Q.lower, r_top=0.045)
+            m.box("clay_dark", (x, Q.paw, z + 0.01), (0.085, 0.04, 0.095), bevel=0.016)
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return Q.stand(lift=-0.008 - 0.004 * s, nod=5 * s, turn=8 * math.sin(2 * math.pi * u + 0.7),
+                       wag=8 * math.sin(4 * math.pi * u))
+
+    attack = [
+        (0.0, Q.stand(nod=0.0)),
+        (0.3, Q.stand(fwd=0.06, lift=0.01, pitch=-6.0, nod=-14.0)),
+        (0.45, Q.stand(fwd=0.07, lift=0.0, pitch=4.0, nod=10.0)),
+        (STRIKE, Q.stand(fwd=-0.08, lift=-0.02, pitch=10.0, nod=26.0)),
+        (0.75, Q.stand(fwd=-0.06, lift=-0.015, pitch=6.0, nod=16.0)),
+    ]
+    _clips(fig, Q, idle, attack)
+
+
 def rot_imp():
     """A hunched imp of rot under a spotted toadstool cap, blight eyes, a bone knife."""
     B = Biped(ankle=0.03, shin=0.065, thigh=0.065, socket=0.02, belly=0.05, chest=0.1, neck=0.02,
