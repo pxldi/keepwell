@@ -6,7 +6,10 @@ The Attack's blow lands at 55% of the clip, where Clips.kt expects it.
 """
 import math
 
+from mathutils import Matrix, Vector
+
 from body import Biped, Figure, Quad, through
+from kit import g2b
 
 STRIKE = 0.55
 
@@ -633,3 +636,112 @@ def _blight_lord(name, boss):
     if boss:
         # Grown as a whole, so the clips keep their shape; the glTF carries it as the root's scale.
         fig.ob.scale = (BOSS_SCALE,) * 3
+
+
+def bog_spider():
+    """A bog spider as wide as a wolf is long: a round mottled abdomen with a blight mark, six
+    glowing eyes and bone fangs. Its eight legs hang in pairs on four leg bones, so they scuttle
+    in the wolf's gait. It rears and spits web."""
+    Q = Quad(length=0.14, height=0.12, width=0.06, upper=0.06, lower=0.06, head_at=(0.0, 0.06),
+             tail_at=(0.02, 0.02), paw=0.015, stride=0.14, lift=0.04, stance=0.45, phases=(0.0, 0.5, 0.5, 0.0),
+             bob=0.01, rock=3.0)
+    j = Q.joints()
+    fig = Figure("bog_spider", j)
+    m = fig.m
+    with fig.on("body"):
+        m.ball("bog_dark", (0, 0.15, 0.02), 0.075, squash=(1.1, 0.75, 1.1))
+    with fig.on("tail"):
+        # The abdomen: a big round sack behind, mottled, with the blight's mark on its back.
+        m.ball("bog", (0, 0.2, -0.13), 0.13, squash=(1.05, 0.85, 1.15))
+        m.ball("bog_dark", (0, 0.24, -0.2), 0.07, squash=(1.2, 0.6, 1))
+        m.box("blight", (0, 0.31, -0.12), (0.05, 0.02, 0.09), rot=(-15, 0, 0), bevel=0.008)
+        m.box("blight", (0, 0.305, -0.12), (0.09, 0.02, 0.03), rot=(-15, 0, 0), bevel=0.008)
+        m.ball("fungus", (0.07, 0.27, -0.2), 0.03, squash=(1, 0.6, 1))
+    with fig.on("head"):
+        m.ball("bog_dark", (0, 0.16, 0.11), 0.055, squash=(1, 0.8, 1))
+        for sx, y, z, r in ((1, 0.19, 0.155, 0.016), (-1, 0.19, 0.155, 0.016), (1, 0.175, 0.162, 0.011),
+                            (-1, 0.175, 0.162, 0.011), (1, 0.2, 0.14, 0.011), (-1, 0.2, 0.14, 0.011)):
+            m.ball("blight", (sx * (0.02 if r > 0.012 else 0.036), y, z), r)
+        for sx in (1, -1):
+            m.cone("bone", (sx * 0.018, 0.115, 0.15), 0.014, 0.05, rot=(160, 0, sx * 10))
+    for leg in Q.LEGS:
+        x, top, z = j["upper_" + leg]
+        sx = 1 if leg[1] == "l" else -1
+        front = leg[0] == "f"
+        with fig.on("upper_" + leg):
+            # Two legs on each bone, one ahead of the other, each bent up at the knee and down to a point.
+            for k, dz in ((0, 0.035), (1, -0.035)):
+                kz = z + dz + (0.05 if front else -0.05) * (k == 0 if front else k == 1)
+                knee = (x + sx * 0.13, top + 0.08, kz)
+                mid = ((x + knee[0]) / 2, (top + knee[1]) / 2, (z + kz) / 2)
+                m.box("bog_dark", mid, (0.15, 0.04, 0.04), rot=(0, 0, sx * 32), bevel=0.012)
+                foot = (x + sx * 0.22, 0.04, kz + dz * 0.6)
+                low = ((knee[0] + foot[0]) / 2, (knee[1] + foot[1]) / 2, (knee[2] + foot[2]) / 2)
+                m.box("rot_dark", low, (0.17, 0.04, 0.04), rot=(0, 0, -sx * 62), bevel=0.012)
+                m.ball("bog", knee, 0.026)
+
+    def idle(u):
+        s = math.sin(2 * math.pi * u)
+        return Q.stand(lift=-0.004 - 0.004 * s, nod=-3 + 3 * s, turn=10 * math.sin(4 * math.pi * u), tail_up=-4 + 4 * s)
+
+    attack = [
+        (0.0, Q.stand(lift=-0.004)),
+        (0.35, Q.stand(fwd=0.02, lift=0.03, pitch=-18.0, nod=-10.0, tail_up=-10.0)),
+        (STRIKE, Q.stand(fwd=-0.04, lift=0.0, pitch=8.0, nod=18.0, tail_up=8.0)),
+        (0.72, Q.stand(fwd=-0.02, lift=-0.004, pitch=2.0, nod=6.0)),
+    ]
+    _clips(fig, Q, idle, attack)
+
+
+def bat_swarm():
+    """Three blight bats flying in a loose knot: furry rot bodies, big ears, glowing eyes and wide
+    leather wings that beat. They fly at about a troop's head height, so walls never stop them; the Walk
+    clip is the same flight as Idle, a little faster."""
+    bats = [(0.0, 0.5, 0.06, 1.0), (-0.17, 0.4, -0.08, 0.85), (0.16, 0.6, -0.1, 0.8)]
+    joints = {}
+    for i, (x, y, z, k) in enumerate(bats):
+        joints[f"bat{i}"] = (x, y, z)
+        joints[f"wing{i}_l"] = (x + 0.05 * k, y + 0.01, z)
+        joints[f"wing{i}_r"] = (x - 0.05 * k, y + 0.01, z)
+    fig = Figure("bat_swarm", joints)
+    m = fig.m
+    for i, (x, y, z, k) in enumerate(bats):
+        with fig.on(f"bat{i}"):
+            m.ball("rot_dark", (x, y, z), 0.06 * k, squash=(0.9, 1.05, 1))
+            m.ball("rot", (x, y - 0.02 * k, z + 0.03 * k), 0.04 * k)
+            for sx in (1, -1):
+                m.cone("rot_dark", (x + sx * 0.03 * k, y + 0.04 * k, z), 0.022 * k, 0.07 * k, n=5, rot=(0, 0, -sx * 18))
+                m.ball("blight", (x + sx * 0.022 * k, y + 0.012 * k, z + 0.052 * k), 0.013)
+            m.cone("bone", (x, y - 0.04 * k, z + 0.05 * k), 0.008, 0.02, n=4, rot=(180, 0, 0))
+        for side, sx in (("l", 1), ("r", -1)):
+            wx = x + sx * 0.05 * k
+            with fig.on(f"wing{i}_{side}"):
+                # A leather wing: a broad panel and its finger bones, thick enough for the ink.
+                m.box("rot", (wx + sx * 0.09 * k, y + 0.01, z - 0.01), (0.18 * k, 0.04, 0.12 * k), rot=(0, 0, sx * 8), bevel=0.012)
+                m.box("rot_light", (wx + sx * 0.16 * k, y + 0.02, z + 0.04 * k), (0.06 * k, 0.04, 0.05 * k), bevel=0.01)
+                m.box("rot_dark", (wx + sx * 0.09 * k, y + 0.035, z + 0.045 * k), (0.18 * k, 0.04, 0.04), rot=(0, 0, sx * 8), bevel=0.01)
+    fig.finish()
+    rest = {b: Matrix.Translation(g2b(*p)) for b, p in joints.items()}
+
+    def pose(u, beat, swoop):
+        out = {}
+        for i, (x, y, z, k) in enumerate(bats):
+            ph = 2 * math.pi * (u + i * 0.31)
+            # Each bat bobs and drifts on its own small loop; the wings beat several times a loop.
+            off = Vector((0.03 * math.sin(ph), swoop(i, u), 0.05 * math.sin(ph * 2) + 0.02 * math.cos(ph)))
+            body = Matrix.Translation(g2b(x, y, z) + g2b(*off))
+            out[f"bat{i}"] = body
+            flap = 38 * math.sin(2 * math.pi * (u * beat + i * 0.27))
+            for side, sx in (("l", 1), ("r", -1)):
+                hinge = g2b(x + sx * 0.05 * k, y + 0.01, z) + g2b(*off)
+                # Game x is Blender x and game z is Blender -y, so the wing beats round Blender y.
+                out[f"wing{i}_{side}"] = Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(-sx * flap), 4, "Y")
+        return out
+
+    bob = lambda i, u: 0.04 * math.sin(2 * math.pi * (u + i * 0.4))
+    fig.clip("Idle", 120, lambda u: pose(u, 6, bob))
+    fig.clip("Walk", 60, lambda u: pose(u, 4, bob))
+    # The swarm dives: each bat drops and comes back up, the lead bat at the strike.
+    dive = lambda i, u: -0.32 * math.exp(-((u - STRIKE + i * 0.08) / 0.12) ** 2)
+    fig.clip("Attack", 54, lambda u: pose(u, 3, dive))
+    del rest

@@ -66,6 +66,9 @@ class Fighter(
     var retarget = 0f
     val alive get() = hp > 0
 
+    /** Battle time until which a web slows this fighter. */
+    var webbedUntil = 0f
+
     /** A wall this fighter is breaking because walking round it would take too long. */
     var breach: Structure? = null
 
@@ -252,7 +255,7 @@ class Battle(
         val centre = hypot(tx - f.x, tz - f.z)
         val gap = centre - tr - 0.25f
         if (gap > f.kind.range) {
-            if (f.side == Side.Attack && f.breach == null && walls.isNotEmpty() && !clear(f.x, f.z, tx, tz)) {
+            if (f.side == Side.Attack && !f.kind.flies && f.breach == null && walls.isNotEmpty() && !clear(f.x, f.z, tx, tz)) {
                 detour(f, t, tx, tz, tr + 0.25f + f.kind.range)
             } else {
                 walk(f, tx, tz, centre)
@@ -262,12 +265,13 @@ class Battle(
         f.moving = false
         f.facing = atan2(tx - f.x, tz - f.z)
         if (f.timer > 0f) return
-        f.timer = f.kind.cooldown * if (fogged(f)) FOG_SLOW else 1f
+        f.timer = f.kind.cooldown * if (slowed(f)) FOG_SLOW else 1f
         if (f.kind.ranged) events += BattleEvent.Shot(f.x, f.z, 0.5f, tx, tz, tower = false)
         else events += BattleEvent.Blow((f.x + tx) / 2, (f.z + tz) / 2)
         when (t) {
             is Fighter -> {
                 hurt(t, f.damage)
+                if (f.kind.web > 0f) t.webbedUntil = time + f.kind.web
                 // A sweeping blow also hits the closest others standing by the target.
                 if (f.kind.cleave > 1) {
                     fighters.filter { it !== t && it.alive && it.side == t.side && hypot(it.x - t.x, it.z - t.z) < CLEAVE_REACH }
@@ -366,14 +370,17 @@ class Battle(
     /** True while [f] stands in the fog of a foe with an aura. */
     fun fogged(f: Fighter): Boolean = auras.any { it.side != f.side && it.alive && dist(f, it.x, it.z) <= it.kind.aura }
 
+    /** True while [f] is in a foe's fog or caught in a web. */
+    fun slowed(f: Fighter): Boolean = time < f.webbedUntil || fogged(f)
+
     private fun walk(f: Fighter, tx: Float, tz: Float, d: Float) {
         if (d < 1e-4f) return
-        val stepLen = minOf(f.kind.speed * DT / if (fogged(f)) FOG_SLOW else 1f, d)
+        val stepLen = minOf(f.kind.speed * DT / if (slowed(f)) FOG_SLOW else 1f, d)
         val nx = f.x + (tx - f.x) / d * stepLen
         val nz = f.z + (tz - f.z) / d * stepLen
         f.facing = atan2(tx - f.x, tz - f.z)
-        // Attackers cannot step onto a standing wall.
-        if (f.side == Side.Attack && wallAt(nx, nz) != null) { f.moving = false; return }
+        // Attackers cannot step onto a standing wall; flyers pass over it.
+        if (f.side == Side.Attack && !f.kind.flies && wallAt(nx, nz) != null) { f.moving = false; return }
         f.x = nx
         f.z = nz
         f.moving = true
@@ -391,8 +398,11 @@ class Battle(
         else -> false
     }
 
+    /** Whether [f] can strike [foe]: a flyer is out of reach of anything that fights on foot up close. */
+    private fun reaches(f: Fighter, foe: Fighter) = !foe.kind.flies || f.kind.ranged || f.kind.flies
+
     private fun pick(f: Fighter): Any? {
-        val foes = fighters.filter { it.alive && it.side != f.side }
+        val foes = fighters.filter { it.alive && it.side != f.side && reaches(f, it) }
         if (f.side == Side.Defend) {
             // Guards leave their post for anything that comes near it, and give up the chase further out.
             return foes.filter { hypot(it.x - f.postX, it.z - f.postZ) < GUARD_REACH }.minByOrNull { dist(f, it.x, it.z) }
@@ -432,8 +442,8 @@ class Battle(
             val push = (room - d) / 2
             val (nx, nz) = if (d < 1e-4f) (if (a.id < b.id) 1f to 0f else -1f to 0f) else dx / d to dz / d
             // Nobody is pushed onto a standing wall.
-            if (a.side == Side.Defend || wallAt(a.x - nx * push, a.z - nz * push) == null) { a.x -= nx * push; a.z -= nz * push }
-            if (b.side == Side.Defend || wallAt(b.x + nx * push, b.z + nz * push) == null) { b.x += nx * push; b.z += nz * push }
+            if (a.side == Side.Defend || a.kind.flies || wallAt(a.x - nx * push, a.z - nz * push) == null) { a.x -= nx * push; a.z -= nz * push }
+            if (b.side == Side.Defend || b.kind.flies || wallAt(b.x + nx * push, b.z + nz * push) == null) { b.x += nx * push; b.z += nz * push }
         }
     }
 
@@ -459,7 +469,7 @@ class Battle(
         const val SPACING = 0.42f
         const val DEPLOY_CLEARANCE = 1.3f
 
-        /** In a foe's fog, a fighter walks this many times slower and waits this many times longer between blows. */
+        /** In a foe's fog or a web, a fighter walks this many times slower and waits this many times longer between blows. */
         const val FOG_SLOW = 2f
 
         /** How close to a blow's target others stand to be hit by a cleaving blow. */
