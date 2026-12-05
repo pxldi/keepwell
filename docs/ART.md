@@ -124,6 +124,16 @@ Raider sites follow the same grid, height and thickness rules, in the rot palett
 cloth and roofs, bog-green wood, fog grey. Their glow is blight magenta. Their shapes lean
 5 to 10° and their roofs sag, so a raider camp reads as wrong next to the village.
 
+## The campaign maps
+
+Each campaign is one map seen from the south through a perspective camera (`tools/art/campaign.py`,
+`ui/CampaignScene.kt`): lit land with hills, water and roads, cel woods, and one landmark per
+place (`tools/art/landmarks.py`). A landmark is a single building whose shape says what the place
+is: the Imp camp is one crooked imp house, the Ford tower one tower. Landmarks stand off the grid
+and keep no footprint rule. A taken place flies a moss and gold banner on its building. A place
+not yet open stays fully under cloud: no landmark, no name, no badge. The cloud uses the fog's
+soft bands, with no dither, and lifts away when the place opens.
+
 ## Walls
 
 A wall tile is a post at the tile's centre; link pieces join it to the posts on the next tiles in

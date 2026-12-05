@@ -11,7 +11,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import buildings  # noqa: E402
+import campaign  # noqa: E402
 import habits  # noqa: E402
+import landmarks  # noqa: E402
 import kit  # noqa: E402
 import sites  # noqa: E402
 import terrain  # noqa: E402
@@ -57,6 +59,18 @@ MODELS.update({
     "mortar": buildings.mortar, "outpost": buildings.outpost,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
+# The campaign maps: a landmark per place, the banner of a taken one, the ring round the picked
+# one, the trees and the puff of cloud the maps are planted with, and per map its land, the places
+# of its woods and its cloud. The first place of each map is open from the start, so it gets no cloud.
+MODELS.update({f"lm_{n}": (lambda n=n: landmarks.landmark(n, False)) for n in landmarks.NAMES})
+MODELS.update({"lm_flag": landmarks.flag, "lm_ring": landmarks.ring, "map_puff": campaign.puff})
+MODELS.update({f"map_tree_{k}": (lambda k=k: campaign.map_tree(k)) for k in campaign.TREES})
+for _map, _first in (("vale", "den"), ("marsh", "reeds")):
+    MODELS.update({
+        f"{_map}_ground": (lambda m=_map: campaign.ground(m)),
+        f"{_map}_trees": (lambda m=_map: campaign.trees(m)),
+        f"{_map}_clouds": (lambda m=_map, f=_first: campaign.clouds(m, {f})),
+    })
 MODELS.update(walls.models())
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
 
@@ -198,10 +212,14 @@ def main(argv):
             if only_check:
                 continue
             # The ground's board and a building's patch stay lit, so they take shadows; the rest is cel.
+            # The campaign's cloud gets its bands from its own shader (godot/mapcloud.gdshader).
             import bpy
-            board = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith((".board", ".patch")))
+            board = tuple(o.name for o in bpy.context.scene.objects
+                          if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
             kit.cel(upright=name in ANIMATED, skip=board)
-            kit.ink(INK_UNIT if name in ANIMATED else INK_BUILDING, skip=board)
+            # Map trees are planted 1.6 times their size, so their ink is drawn thinner to match.
+            ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith("map_tree_") else 1)
+            kit.ink(ink, skip=board)
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
             if preview:
                 import preview as pv

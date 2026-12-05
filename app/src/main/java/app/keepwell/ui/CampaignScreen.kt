@@ -1,8 +1,6 @@
 package app.keepwell.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +26,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -69,17 +61,15 @@ import app.keepwell.ui.kit.StarRating
 import app.keepwell.ui.kit.BoxShadow
 import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
-import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.random.Random
 
 /** The campaign's region. The game has one so far. */
 /** The name of campaign [map], as the map's title and the Battle sheet show it. */
 fun mapName(map: Int) = Campaign.CAMPAIGNS[map] ?: "Campaign $map"
 
 /**
- * The map of the lands around the village. Roads run from home to each place in the order they
- * open; places not yet reachable stay hidden under fog. Tapping a place shows what holds it.
+ * The map of the lands around the village, drawn by Godot (CampaignScene). Places not yet open sit
+ * under cloud. Tapping a place or its plaque shows what holds it.
  */
 @Composable
 fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit) {
@@ -90,26 +80,9 @@ fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit) {
     // The map shown is the picked place's campaign; the header switches between opened campaigns.
     val map = target.campaign
     val places = Campaign.of(map)
-    val density = LocalDensity.current
-    val top = with(density) { 150.dp.toPx() }
-    // A fixed reserve for the card, so the map does not shift when the card grows or shrinks.
-    val bottom = with(density) { 430.dp.toPx() }
 
     Box(Modifier.fillMaxSize()) {
-        World {
-            Canvas(
-                Modifier.fillMaxSize().pointerInput(s) {
-                    detectTapGestures { p ->
-                        val area = mapArea(size.width.toFloat(), size.height.toFloat(), top, bottom)
-                        places.filter { Campaign.open(s, it) }
-                            .minByOrNull { hypot(at(it, area).x - p.x, at(it, area).y - p.y) }
-                            ?.takeIf { hypot(at(it, area).x - p.x, at(it, area).y - p.y) < 48.dp.toPx() }
-                            ?.let { picked = it.id }
-                    }
-                },
-            ) { drawMap(s, mapArea(size.width, size.height, top, bottom), target.id, map) }
-        }
-        Plaques(s, places, top, bottom) { picked = it }
+        CampaignScene(s, map, target.id, { picked = it }) { at -> Plaques(s, places, at) { picked = it } }
         CampaignChrome(vm, target, onBack, onArmy) { picked = it }
     }
 }
@@ -131,8 +104,12 @@ fun CampaignChrome(vm: GameUi, target: Target, onBack: () -> Unit, onArmy: () ->
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 val takenCount = places.count { Campaign.taken(s, it) }
+                // Godot's cloud is white where this line sits, so it gets the dark panel the star count has.
                 BasicText(
                     "Campaign $map · $takenCount ${if (takenCount == 1) "place" else "places"} taken",
+                    Modifier.padding(top = 2.dp)
+                        .kwFrame(Corners(12.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
                     style = Kw.type.label.copy(color = Color(0xFFE3CFA5), shadow = KwTextShadow.OnDark),
                 )
                 // Once a second map opens, a line under the title crosses to the other one.
@@ -299,17 +276,11 @@ fun defenders(t: Target): String {
     return if (towers == 0) units else "$units and ${if (towers == 1) "a tower" else "$towers towers"}"
 }
 
-// The map.
-
-private fun mapArea(w: Float, h: Float, top: Float, bottom: Float) = Rect(w * 0.12f, top, w * 0.88f, (h - bottom).coerceAtLeast(top + 100f))
-
-private fun at(t: Target, r: Rect) = Offset(r.left + t.mapX * r.width, r.top + t.mapY * r.height)
-
-private val Home = Offset(0.08f, 0.9f)
+// The plaques.
 
 /** The name plaques over the open places. Hidden places get none. */
 @Composable
-private fun Plaques(s: GameState, places: List<Target>, top: Float, bottom: Float, onPick: (String) -> Unit) {
+private fun Plaques(s: GameState, places: List<Target>, place: (String) -> Offset, onPick: (String) -> Unit) {
     val goal = nextGoal(s, places.firstOrNull()?.campaign)?.id
     val open = places.filter { Campaign.open(s, it) }
     val gap = with(LocalDensity.current) { 20.dp.toPx() }
@@ -330,19 +301,18 @@ private fun Plaques(s: GameState, places: List<Target>, top: Float, bottom: Floa
         },
         Modifier.fillMaxSize(),
     ) { ms, c ->
-        val area = mapArea(c.maxWidth.toFloat(), c.maxHeight.toFloat(), top, bottom)
         val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
         layout(c.maxWidth, c.maxHeight) {
             // Every place's marker is kept clear, then each plaque takes the first free spot.
             val dot = 16.dp.toPx()
-            val taken = open.map { Rect(at(it, area), dot) }.toMutableList()
+            val taken = open.map { Rect(place(it.id), dot) }.toMutableList()
             fun clampX(x: Float, w: Int) = x.coerceIn(edge, (c.maxWidth - w - edge).coerceAtLeast(edge))
             // The Next plaque points at its place from the right, so it goes first; the others sit
             // above their place, or below or beside it when that spot is already taken.
             val order = ps.indices.sortedBy { if (states[it] == PlaceState.Next) 0 else 1 }
             for (i in order) {
                 val pl = ps[i]
-                val p = at(open[i], area)
+                val p = place(open[i].id)
                 val size = Size(pl.width.toFloat(), pl.height.toFloat())
                 val r = if (states[i] == PlaceState.Next) {
                     Rect(Offset(clampX(p.x + gap, pl.width), p.y - pl.height / 2f), size)
@@ -362,95 +332,3 @@ private fun Plaques(s: GameState, places: List<Target>, top: Float, bottom: Floa
         }
     }
 }
-
-private val Land = Color(0xFF4C8A34)
-private val LandDark = Color(0xFF3F7A2E)
-private val Water = Color(0xFF4F8FB0)
-private val Road = Color(0xFFC9A46A)
-private val Pine = Color(0xFF1F5A2A)
-private val Rock = Color(0xFF8A8F86)
-private val Fog = Color(0xFFF2F0EA)
-
-private val Marsh = Color(0xFF4B6B3A)
-private val MarshDark = Color(0xFF3C5A30)
-
-private fun DrawScope.drawMap(s: GameState, r: Rect, picked: String, map: Int) {
-    val places = Campaign.of(map)
-    // Sizes below are in dp, so the map reads the same on every screen.
-    val u = density
-    val marsh = map == 2
-    drawRect(if (marsh) Marsh else Land)
-    val rnd = Random(7 + map)
-    // Meadow patches give the land some texture; in the marsh they are pools.
-    repeat(60) {
-        drawCircle(if (marsh && it % 3 == 0) Water.copy(alpha = 0.7f) else if (marsh) MarshDark else LandDark, radius = size.minDimension * (0.02f + rnd.nextFloat() * 0.04f), center = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
-    }
-    // A river runs from the top left down to the bottom right, past the mill and the ford.
-    val river = Path().apply {
-        moveTo(r.left - 80f, r.top + r.height * 0.05f)
-        cubicTo(r.left + r.width * 0.45f, r.top + r.height * 0.3f, r.left + r.width * 0.25f, r.top + r.height * 0.7f, r.left + r.width * 0.55f, r.top + r.height * 0.72f)
-        cubicTo(r.left + r.width * 0.8f, r.top + r.height * 0.74f, r.left + r.width * 0.9f, r.top + r.height * 0.95f, size.width + 40f, size.height)
-    }
-    drawPath(river, Water, style = Stroke(width = 9f * u, cap = StrokeCap.Round))
-    // Hills behind the fort.
-    for ((hx, hy) in if (marsh) emptyList() else listOf(0.78f to 0.42f, 0.86f to 0.5f, 0.64f to 0.44f)) {
-        val c = Offset(r.left + hx * r.width, r.top + hy * r.height)
-        val p = Path().apply { moveTo(c.x - 16f * u, c.y + 10f * u); lineTo(c.x, c.y - 12f * u); lineTo(c.x + 16f * u, c.y + 10f * u); close() }
-        drawPath(p, Rock)
-    }
-    // Pines, kept off the river and the markers.
-    repeat(90) {
-        val c = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)
-        val clear = places.all { t -> (at(t, r) - c).getDistance() > 30f * u } && (point(Home, r) - c).getDistance() > 30f * u
-        if (clear) {
-            val h = (7f + rnd.nextFloat() * 5f) * u
-            val p = Path().apply { moveTo(c.x - h * 0.45f, c.y); lineTo(c.x, c.y - h); lineTo(c.x + h * 0.45f, c.y); close() }
-            drawPath(p, Pine)
-        }
-    }
-    // Roads to the open places only: a road to a hidden place would give it away. The first place
-    // of a later campaign is reached from home.
-    for (t in places) {
-        if (!Campaign.open(s, t)) continue
-        val from = Campaign.target(t.after ?: "")?.takeIf { it.campaign == map }?.let { at(it, r) } ?: point(Home, r)
-        drawLine(Road, from, at(t, r), strokeWidth = 3f * u, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f * u, 5f * u)))
-    }
-    // Home.
-    val home = point(Home, r)
-    drawCircle(KwColors.Outline, 17f * u, home)
-    drawCircle(KwColors.Coin, 14f * u, home)
-    val roof = Path().apply { moveTo(home.x - 8f * u, home.y); lineTo(home.x, home.y - 8f * u); lineTo(home.x + 8f * u, home.y); close() }
-    drawPath(roof, KwColors.Crimson)
-    drawRect(KwColors.Wood, Offset(home.x - 5.5f * u, home.y), Size(11f * u, 6.5f * u))
-    // Markers on the open places.
-    for (t in places) {
-        if (!Campaign.open(s, t)) continue
-        val c = at(t, r)
-        val taken = Campaign.taken(s, t)
-        if (t.id == picked) drawOval(Color(0xFFFFD54A), Offset(c.x - 26f * u, c.y - 14f * u), Size(52f * u, 28f * u), style = Stroke(3f * u))
-        drawCircle(KwColors.Outline, 16f * u, c)
-        drawCircle(if (taken) KwColors.Bronze else KwColors.CloseHi, 13f * u, c)
-        // A flag on what is ours, crossed blades on what is still to fight.
-        if (taken) {
-            drawLine(KwColors.Outline, Offset(c.x - 3f * u, c.y + 7f * u), Offset(c.x - 3f * u, c.y - 7f * u), 2f * u)
-            val flag = Path().apply { moveTo(c.x - 3f * u, c.y - 7f * u); lineTo(c.x + 7f * u, c.y - 3.5f * u); lineTo(c.x - 3f * u, c.y); close() }
-            drawPath(flag, KwColors.Crimson)
-        } else {
-            drawLine(Color.White, Offset(c.x - 6f * u, c.y + 6f * u), Offset(c.x + 6f * u, c.y - 6f * u), 2.5f * u, cap = StrokeCap.Round)
-            drawLine(Color.White, Offset(c.x + 6f * u, c.y + 6f * u), Offset(c.x - 6f * u, c.y - 6f * u), 2.5f * u, cap = StrokeCap.Round)
-        }
-    }
-    // Fog banks where the hidden places lie.
-    for (t in places) {
-        if (Campaign.open(s, t)) continue
-        val c = at(t, r)
-        val fr = Random(t.id.hashCode())
-        repeat(9) {
-            val o = Offset((fr.nextFloat() - 0.5f) * 70f * u, (fr.nextFloat() - 0.5f) * 44f * u)
-            drawCircle(Fog.copy(alpha = 0.7f), (16f + fr.nextFloat() * 12f) * u, c + o)
-        }
-        drawCircle(Fog, 22f * u, c)
-    }
-}
-
-private fun point(p: Offset, r: Rect) = Offset(r.left + p.x * r.width, r.top + p.y * r.height)

@@ -41,6 +41,8 @@ data class Scene(
     val fog: Fog? = null,
     /** The ground gradient behind the scene (ui/Pane.kt): inner, middle and outer colour and radius in pixels. */
     @EncodeDefault val bg: List<String> = listOf("#1d4a3b", "#0e2b23", "#081a15", "1500"),
+    /** On a campaign map, the places whose cloud is gone (godot/main.gd _clear). */
+    val clear: List<String>? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 

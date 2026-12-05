@@ -20,6 +20,15 @@ var meshes := {}
 var colours := {}
 var fixed := {}
 var cel := ShaderMaterial.new()
+## The models a campaign map's woods and cloud are planted from (_plant), by the part after the map's name.
+const PLANTED := {
+	"trees": ["map_tree_leaf_a", "map_tree_leaf_b", "map_tree_leaf_c", "map_tree_pine_a", "map_tree_pine_b"],
+	"clouds": ["map_puff"],
+}
+## Per campaign map, the places whose cloud has been cleared while this process ran.
+var lifted := {}
+## The campaign maps' land and cloud, which draw with their own shaders (tools/art/campaign.py).
+var swaps := {}
 var world: Node3D
 var cam: Camera3D
 var clouds: Node3D
@@ -40,6 +49,10 @@ func _ready() -> void:
 
 func _stage() -> void:
 	cel.shader = load("res://cel.gdshader")
+	for name in ["terrain", "mapcloud"]:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://%s.gdshader" % name)
+		swaps["cloud" if name == "mapcloud" else name] = m
 	var env := Environment.new()
 	# The radial background on canvas layer -1 shows wherever no ground is drawn.
 	env.background_mode = Environment.BG_CANVAS
@@ -117,7 +130,9 @@ func _process(delta: float) -> void:
 
 
 ## Camera floats: target x, target z, yaw, pitch, half height, distance, and the rectangle of the
-## window the view fills as left, top, width, height in fractions of the window.
+## window the view fills as left, top, width, height in fractions of the window. An eleventh float
+## over 0 is a vertical field of view in degrees and makes the camera a perspective one that fills
+## the window, as the campaign map has it.
 func apply_camera(c: PackedFloat32Array) -> void:
 	if c.size() < 10:
 		return
@@ -125,6 +140,16 @@ func apply_camera(c: PackedFloat32Array) -> void:
 	var pitch := deg_to_rad(c[3])
 	var back := Vector3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
 	var target := Vector3(c[0], 0.0, c[1])
+	if c.size() > 10 and c[10] > 0.0:
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		cam.fov = c[10]
+		cam.near = 1.0
+		cam.far = c[5] * 3.0
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
+		cam.look_at_from_position(target + back * c[5], target, Vector3.UP)
+		return
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	var h: float = max(c[9], 0.01)
 	var size := 2.0 * c[4] / h
 	cam.size = size
@@ -161,6 +186,8 @@ func apply_scene(s: Dictionary) -> void:
 				e.drop = 0.6
 			items[key] = e
 		_place(e, it)
+		if str(it.get("m", "")).ends_with("_clouds"):
+			_clear(e.node, str(it["m"]), s.get("clear", []))
 	for key in items.keys():
 		if not seen.has(key):
 			items[key].node.queue_free()
@@ -196,6 +223,28 @@ func apply_scene(s: Dictionary) -> void:
 			bridge.problem("%s; godot holds %s" % ["; ".join(wrong), ",".join(items.keys())])
 
 
+## Hides the cloud of every campaign place in [open]. A place that opened since its map last
+## showed, as after the battle that opened it, has its cloud lift and thin away; the first time a
+## map shows, its open places are clear at once.
+func _clear(clouds_node: Node, model: String, open: Array) -> void:
+	var first := not lifted.has(model)
+	var shown: Dictionary = lifted.get_or_add(model, {})
+	for node in clouds_node.find_children("cloud_*", "Node3D", true, false):
+		var c := node as Node3D
+		var place := str(c.name).trim_prefix("cloud_")
+		if not open.has(place) or not c.visible or c.has_meta("lifting"):
+			continue
+		if first or shown.has(place):
+			c.visible = false
+		else:
+			c.set_meta("lifting", true)
+			var t: Tween = c.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			t.tween_property(c, "position:y", c.position.y + 6.0, 1.6)
+			t.tween_property(c, "scale", Vector3(0.2, 0.2, 0.2), 1.6)
+			t.chain().tween_callback(c.hide)
+		shown[place] = true
+
+
 ## The cloud fog and the ground gradient behind the scene.
 func _backdrop(s: Dictionary) -> void:
 	var fog = s.get("fog")
@@ -220,6 +269,7 @@ func _loaded(s: Dictionary) -> bool:
 	for it in s.get("items", []):
 		if it.has("m"):
 			names.append(str(it["m"]))
+			names.append_array(PLANTED.get(str(it["m"]).get_slice("_", 1), []))
 	for a in s.get("actors", []):
 		names.append(str(a["m"]))
 	for model in names:
@@ -341,6 +391,44 @@ func _springs(dt: float) -> void:
 		n.scale.y = e.sy * (e.drop if e.drop > 0.0 else 1.0)
 
 
+## Puts a MultiMesh of the named model at every empty under [root] named tree_<kind>_<n> (the
+## model map_tree_<kind>) or puff_<place>_<n> (map_puff), as tools/art/campaign.py lays out the
+## campaign maps' woods and cloud. One small model per kind draws a whole forest in a few calls.
+func _plant(root: Node) -> void:
+	var groups := {}
+	for node in root.find_children("tree_*", "Node3D", true, false) + root.find_children("puff_*", "Node3D", true, false):
+		if node is MeshInstance3D:
+			continue
+		var nm := str(node.name)
+		var model := "map_puff" if nm.begins_with("puff_") else "map_" + nm.substr(0, nm.rfind("_"))
+		var key := [node.get_parent(), model]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append((node as Node3D).transform)
+		node.free()
+	for key in groups:
+		var tree := _instance(key[1])
+		if tree == null:
+			continue
+		for mi in tree.find_children("*", "MeshInstance3D", true, false):
+			var at := Transform3D.IDENTITY
+			var p: Node = mi
+			while p != tree:
+				at = (p as Node3D).transform * at
+				p = p.get_parent()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = (mi as MeshInstance3D).mesh
+			mm.instance_count = groups[key].size()
+			for i in mm.instance_count:
+				mm.set_instance_transform(i, groups[key][i] * at)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.cast_shadow = (mi as MeshInstance3D).cast_shadow
+			key[0].add_child(mmi)
+		tree.free()
+
+
 func _instance(model: String) -> Node3D:
 	var ps: PackedScene = scenes.get(model)
 	if ps == null:
@@ -353,6 +441,8 @@ func _instance(model: String) -> Node3D:
 		scenes[model] = ps
 	var n := ps.instantiate() as Node3D
 	_fix(n)
+	if model.ends_with("_trees") or model.ends_with("_clouds"):
+		_plant(n)
 	return n
 
 
@@ -371,6 +461,13 @@ func _fix(n: Node) -> void:
 			if m.resource_name == "cel":
 				mesh.surface_set_material(i, cel)
 				lit = false
+				continue
+			if swaps.has(m.resource_name):
+				# The campaign land keeps its shadow, since its hills are not flat; cloud casts none.
+				mesh.surface_set_material(i, swaps[m.resource_name])
+				lit = false
+				if m.resource_name == "cloud":
+					n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				continue
 			if not fixed.has(m):
 				fixed[m] = _share(m)

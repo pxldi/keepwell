@@ -1,0 +1,424 @@
+"""The campaign maps: each is a board of land with height, water, roads and woods, one landmark per
+place (landmarks.py) and a bank of cloud over every place not yet open. godot/main.gd draws them;
+ui/CampaignScene.kt holds the same place positions for the taps, from print_places.
+
+Each map is three models: <map>_ground (the land and the water, lit, with its colours in a colour
+attribute), <map>_trees (the bridge, and an empty per tree) and <map>_clouds (an empty per place,
+named cloud_<place>, with an empty per puff under it, which the game hides when that place
+opens). Godot draws the trees and puffs from the small shared models map_tree_<kind> and
+map_puff, so no map carries a baked forest.
+
+The Vale is campaign 1 and the Drowned Marsh campaign 2. They are two maps, not one long one,
+because the campaign screen already shows one campaign at a time and the marsh has its own land.
+"""
+import math
+import random
+
+import bmesh
+import bpy
+from mathutils import Vector, noise
+
+import kit
+from kit import Model, g2b
+
+X0, X1, Z0, Z1 = -30, 30, -46, 62
+STEP = 0.5
+WATER = -0.2
+
+
+def smooth(e0, e1, x):
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+def mix(a, b, t):
+    t = max(0.0, min(1.0, t))
+    return [a[i] * (1 - t) + b[i] * t for i in range(len(a))]
+
+
+def seg_dist(p, a, b):
+    (ax, az), (bx, bz), (px, pz) = a, b, p
+    dx, dz = bx - ax, bz - az
+    t = max(0, min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)))
+    return math.hypot(px - ax - t * dx, pz - az - t * dz)
+
+
+def line_dist(p, pts):
+    return min(seg_dist(p, pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+
+
+def bump(x, z, cx, cz, h, r):
+    d = math.hypot(x - cx, z - cz) / r
+    return h * max(0, 1 - d * d) ** 2
+
+
+def n2(x, z, s, k):
+    return noise.noise(Vector((x * s, z * s, k)))
+
+
+class Vale:
+    """Campaign 1: meadows and woods, a river with a bridge, a mesa for the hill fort and the
+    mountains behind Varn. Home sits at the bottom of the screen."""
+    name = "vale"
+    PLACES = {
+        "home": (0, 25), "den": (-6.5, 16), "mill": (6, 9.5), "camp": (8.5, 19),
+        "ford": (-3, -6), "hill": (-6, -13), "abbey": (5.5, -20.5), "varn": (-0.5, -30),
+    }
+    RIVER = [(26, 13), (15, 11.5), (8, 7.2), (3, 2.5), (-1.5, -1), (-9, -3.5), (-17, -6), (-28, -9)]
+    RIVER_WIDTH = 2.4
+    ROADS = [
+        [(0, 31), (0, 26), (-2.5, 21), (-5, 18), (-6.5, 16)],
+        [(0, 26), (2.5, 20), (4.5, 14), (6, 9.5)],
+        [(4.5, 14), (6.8, 16.8), (8.5, 19)],
+        # Along the south bank, over the bridge, then up the hill.
+        [(6, 9.5), (2, 7), (-1, 3.5), (-1.5, -1), (-3, -6), (-4.6, -9.2), (-6, -13)],
+        [(-6, -13), (-3, -15.5), (1.5, -17), (5.5, -20.5), (4.5, -24.5), (1.5, -27), (-0.5, -30)],
+    ]
+    BRIDGE = ((-1.15, 2.2), (-1.85, -3.6))
+    COLOURS = {"g1": "#76a04f", "g2": "#5f8b45", "g3": "#93b263", "road": "#c9a167", "road_edge": "#8f6b3c",
+               "bed": "#55705a", "rock": "#8f8a80", "cliff": "#a39a88", "snow": "#f1f2f4", "sand": "#d3bf90",
+               "haze": "#b9c6d6"}
+    HOME_FLAT = 7
+    WATER_COLOUR = "river"
+
+    def height_raw(self, x, z):
+        h = 0.4 + n2(x, z, 0.09, 0.3) * 0.9 + n2(x, z, 0.25, 1.7) * 0.25
+        # The hill fort stands on a mesa: a flat top for the keep and steep rocky sides.
+        d = math.hypot(x + 6, z + 13)
+        h += 4.2 * (1 - smooth(3.4, 6.8, d)) + 0.6 * (1 - smooth(6.8, 9.5, d))
+        # Ridges along the far sides and the mountains behind Varn.
+        h += bump(x, z, -19, -20, 6.5, 11) + bump(x, z, 18, -12, 5.5, 9) + bump(x, z, 17, -33, 10, 12)
+        h += bump(x, z, -15, -37, 11, 12) + bump(x, z, 2, -45, 14, 13) + bump(x, z, -24, -46, 12, 10) + bump(x, z, 26, -46, 12, 11)
+        h += bump(x, z, -22, 6, 2.5, 8) + bump(x, z, 20, 30, 2, 9)
+        return h
+
+    def wet(self, x, z):
+        """How far the point is into water: 1 in the channel, 0 on dry land."""
+        rd = line_dist((x, z), self.RIVER)
+        return 1 - smooth(1.0, self.RIVER_WIDTH, rd)
+
+    def trees_here(self, x, z, rnd):
+        dens = n2(x, z, 0.12, 9.0)
+        # Forest round the wolf den and along the ridges, open meadow elsewhere.
+        dens += 0.9 * math.exp(-((x + 12) ** 2 + (z - 14) ** 2) / 60)
+        dens += 0.5 if abs(x) > 18 else 0
+        return dens >= 0.25 and rnd.random() < 0.55
+
+
+class Marsh(Vale):
+    """Campaign 2: low wet ground full of pools, reed beds, a band of deep water the causeway
+    crosses, and few trees. The road comes in from the Vale at the bottom of the screen."""
+    name = "marsh"
+    PLACES = {
+        "home": (0, 29), "reeds": (-5, 17), "bogcamp": (7.5, 20), "farmstead": (6, 8),
+        "causeway": (-1, -3), "chapel": (-7.5, -13), "stilts": (5, -21), "nest": (-0.5, -31),
+    }
+    RIVER = [(30, -1.5), (16, -1), (6, -2.5), (-1, -3), (-9, -5), (-18, -4), (-30, -6)]
+    RIVER_WIDTH = 3.6
+    ROADS = [
+        [(0, 40), (0, 29), (-3, 21), (-5, 17)],
+        [(-5, 17), (1, 19.5), (7.5, 20)],
+        [(-5, 17), (0, 12), (6, 8)],
+        [(6, 8), (2.5, 3), (-1, -3)],
+        [(-1, -3), (-4.5, -8), (-7.5, -13)],
+        [(-7.5, -13), (-1.5, -17.5), (5, -21)],
+        [(5, -21), (3.5, -26.5), (-0.5, -31)],
+    ]
+    BRIDGE = ((-0.6, 0.6), (-1.4, -6.6))
+    COLOURS = {"g1": "#6f8a4f", "g2": "#56713f", "g3": "#8c9a5a", "road": "#a8875a", "road_edge": "#6b5236",
+               "bed": "#3f5a52", "rock": "#7c7a6c", "cliff": "#857f6c", "snow": "#e9ecef", "sand": "#a9a45a",
+               "haze": "#b4b8c8"}
+    HOME_FLAT = 3
+    WATER_COLOUR = "mere"
+
+    def height_raw(self, x, z):
+        h = 0.15 + n2(x, z, 0.11, 5.3) * 0.45 + n2(x, z, 0.3, 2.1) * 0.15
+        # Low wooded rises along the sides and old hills far beyond the nest.
+        h += bump(x, z, -21, 8, 2.2, 9) + bump(x, z, 21, -14, 2.5, 9) + bump(x, z, -20, -30, 4, 10)
+        h += bump(x, z, 4, -46, 8, 13) + bump(x, z, -22, -46, 7, 10) + bump(x, z, 24, -44, 7, 11)
+        return h
+
+    def wet(self, x, z):
+        rd = line_dist((x, z), self.RIVER)
+        deep = 1 - smooth(1.4, self.RIVER_WIDTH, rd)
+        # Pools all over the marsh, where the noise dips, but not on the roads or the places.
+        pool = smooth(-0.26, -0.4, n2(x, z, 0.16, 7.7))
+        pool *= smooth(0.9, 2.2, road_dist(self, (x, z)))
+        pool *= smooth(3.5, 5.0, min(math.hypot(x - px, z - pz) for px, pz in self.PLACES.values()))
+        return max(deep, pool)
+
+    def trees_here(self, x, z, rnd):
+        dens = n2(x, z, 0.12, 3.0) + (0.5 if abs(x) > 17 else 0)
+        return dens >= 0.2 and rnd.random() < 0.4
+
+
+MAPS = {"vale": Vale(), "marsh": Marsh()}
+
+
+def height(mp, x, z):
+    h = mp.height_raw(x, z)
+    # Places sit on flat ground, then the water cuts its channel through all of it.
+    for k, (px, pz) in mp.PLACES.items():
+        d = math.hypot(x - px, z - pz)
+        flat = mp.HOME_FLAT if k == "home" else 3.0
+        if d < flat + 2:
+            t = smooth(0, 1, (d - flat) / 2)
+            h = mp.height_raw(px, pz) * (1 - t) + h * t
+    w = mp.wet(x, z)
+    if w > 0:
+        h = h * (1 - w) + (WATER - 0.6) * w
+    return h
+
+
+def place_height(mp, k):
+    """Where a landmark stands. One that stands in water sits on the water's surface."""
+    return max(height(mp, *mp.PLACES[k]), WATER)
+
+
+def road_dist(mp, p):
+    return min(line_dist(p, r) for r in mp.ROADS)
+
+
+def colour(mp, x, z, y):
+    C = {k: kit.linear(v) for k, v in mp.COLOURS.items()}
+    v = n2(x, z, 0.16, 4.0) + n2(x, z, 0.6, 2.0) * 0.15
+    c = mix(C["g2"], C["g1"], smooth(-0.35, 0.05, v))
+    c = mix(c, C["g3"], smooth(0.2, 0.5, v))
+    e = 0.25
+    slope = math.hypot(height(mp, x + e, z) - height(mp, x - e, z), height(mp, x, z + e) - height(mp, x, z - e)) / (2 * e)
+    c = mix(c, C["cliff"], smooth(0.55, 0.9, slope))
+    c = mix(c, C["rock"], smooth(5.0, 7.0, y))
+    c = mix(c, C["snow"], smooth(9.0, 10.5, y))
+    # A rim of sand (reeds in the marsh) round the water, then its bed.
+    c = mix(c, C["sand"], smooth(WATER + 0.35, WATER + 0.12, y))
+    c = mix(c, C["bed"], smooth(WATER + 0.05, WATER - 0.15, y))
+    pd = road_dist(mp, (x, z))
+    c = mix(c, C["road_edge"], smooth(0.8, 0.62, pd))
+    c = mix(c, C["road"], smooth(0.62, 0.48, pd))
+    # Haze over the far end of the map gives it depth.
+    c = mix(c, C["haze"], 0.55 * smooth(-12, -44, z))
+    return c
+
+
+def _terrain_material():
+    """Coloured by the mesh's colour attribute and wired like the cel material, because the glTF
+    exporter writes the colours as the first colour set only for such a material. The game swaps it
+    for godot/terrain.gdshader, which lights the land by the sun."""
+    m = bpy.data.materials.new("terrain")
+    m.use_nodes = True
+    nt = m.node_tree
+    col = nt.nodes.new("ShaderNodeVertexColor")
+    col.layer_name = "Col"
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    nt.links.new(col.outputs["Color"], nt.nodes["Material Output"].inputs["Surface"])
+    return m
+
+
+def ground(name):
+    """The land as one height grid with its colours, the water as one sheet under it, and the
+    bridge where the road crosses."""
+    mp = MAPS[name]
+    bm = bmesh.new()
+    nx, nz = int((X1 - X0) / STEP), int((Z1 - Z0) / STEP)
+    verts, cols = {}, {}
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            x, z = X0 + i * STEP, Z0 + j * STEP
+            y = height(mp, x, z)
+            v = bm.verts.new(g2b(x, y, z))
+            verts[i, j] = v
+            cols[v] = colour(mp, x, z, y)
+    layer = bm.loops.layers.float_color.new("Col")
+    for i in range(nx):
+        for j in range(nz):
+            f = bm.faces.new((verts[i, j + 1], verts[i + 1, j + 1], verts[i + 1, j], verts[i, j]))
+            f.smooth = True
+            for lp in f.loops:
+                lp[layer] = cols[lp.vert]
+    me = bpy.data.meshes.new(f"{name}.board")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(_terrain_material())
+    ob = bpy.data.objects.new(f"{name}.board", me)
+    bpy.context.scene.collection.objects.link(ob)
+
+    bm = bmesh.new()
+    vs = [bm.verts.new(g2b(*p)) for p in ((X0, WATER, Z1), (X1, WATER, Z1), (X1, WATER, Z0), (X0, WATER, Z0))]
+    bm.faces.new(vs)
+    me = bpy.data.meshes.new(f"{name}.water.board")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(kit.material(mp.WATER_COLOUR))
+    ob = bpy.data.objects.new(f"{name}.water.board", me)
+    bpy.context.scene.collection.objects.link(ob)
+    print_places(name)
+
+
+def bridge(name):
+    """A timber bridge where the road crosses the deep water, cel and inked like a model."""
+    mp = MAPS[name]
+    a, b = mp.BRIDGE
+    cx, cz = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    length = math.hypot(b[0] - a[0], b[1] - a[1]) + 0.6
+    yaw = math.degrees(math.atan2(-(b[0] - a[0]), -(b[1] - a[1])))
+    y = max(height(mp, *a), height(mp, *b), WATER + 0.3) + 0.18
+    m = Model(f"{name}_bridge")
+    m.box("wood", (cx, y, cz), (1.5, 0.22, length), rot=(0, yaw, 0), bevel=0.05)
+    for side in (-1, 1):
+        ox, oz = math.cos(math.radians(yaw)) * 0.7 * side, -math.sin(math.radians(yaw)) * 0.7 * side
+        m.box("darkwood", (cx + ox, y + 0.42, cz + oz), (0.12, 0.12, length - 0.2), rot=(0, yaw, 0), bevel=0.03)
+        for t in (-0.45, -0.15, 0.15, 0.45):
+            px, pz = cx + (b[0] - a[0]) * t + ox, cz + (b[1] - a[1]) * t + oz
+            m.box("darkwood", (px, y + 0.22, pz), (0.14, 0.5, 0.14), bevel=0.03)
+    for t in (-0.18, 0.18):
+        px, pz = cx + (b[0] - a[0]) * t, cz + (b[1] - a[1]) * t
+        m.cyl("stone", (px, -0.9, pz), 0.42, y + 0.8, n=10)
+
+
+def near_feature(mp, x, z):
+    if mp.wet(x, z) > 0.05 or road_dist(mp, (x, z)) < 1.3:
+        return True
+    for k, (px, pz) in mp.PLACES.items():
+        if math.hypot(x - px, z - pz) < (8.5 if k == "home" else 3.8):
+            return True
+    return False
+
+
+# The tree models the woods are planted from: three leafy and two pines, each a little different.
+TREES = {"leaf_a": (True, 1), "leaf_b": (True, 2), "leaf_c": (True, 3), "pine_a": (False, 4), "pine_b": (False, 5)}
+# Trees on the map stand this much larger than in the village.
+TREE_SCALE = 1.6
+
+
+def map_tree(kind):
+    """One tree for the woods, at size 1. Godot plants it at every tree_<kind>_<n> of a map's
+    <map>_trees model, so the forest costs one small model per kind."""
+    leafy, seed = TREES[kind]
+    rnd = random.Random(seed)
+    m = Model(f"map_tree_{kind}")
+    lean = (rnd.uniform(-5, 5), 0, rnd.uniform(-5, 5))
+    if leafy:
+        h = 0.45
+        m.cyl("trunk", (0, 0, 0), 0.09, h + 0.2, n=7, rot=lean, r_top=0.07, bevel=0.02)
+        for i in range(3):
+            a = rnd.uniform(0, 2 * math.pi)
+            r = rnd.uniform(0.32, 0.42)
+            off = 0.0 if i == 0 else 0.22
+            m.ball("leaf" if i != 1 else "leaf_dark",
+                   (math.cos(a) * off, h + 0.35 + (0.18 if i == 0 else 0), math.sin(a) * off), r,
+                   squash=(1, 0.9, 1), detail=1)
+    else:
+        m.cyl("trunk", (0, 0, 0), 0.07, 0.3, n=6, bevel=0.015)
+        for i, (y, r, h) in enumerate(((0.2, 0.42, 0.55), (0.52, 0.33, 0.5), (0.82, 0.22, 0.42))):
+            m.cone("pine" if i % 2 == 0 else "pine_dark", (0, y, 0), r, h, n=8, rot=lean)
+    m.join()
+
+
+def _empty(name, at, scale, parent=None):
+    ob = bpy.data.objects.new(name, None)
+    ob.location = at
+    ob.scale = scale
+    ob.parent = parent
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def trees(name):
+    """Where the woods stand, everywhere the map has no road, water or place, as empties named
+    tree_<kind>_<n> that Godot plants a map_tree_<kind> at, and the bridge."""
+    mp = MAPS[name]
+    rnd = random.Random(7)
+    n = 0
+    for _ in range(9000):
+        x, z = rnd.uniform(X0 + 1, X1 - 1), rnd.uniform(Z0 + 4, Z1 - 1)
+        if near_feature(mp, x, z) or not mp.trees_here(x, z, rnd):
+            continue
+        y = height(mp, x, z)
+        if y > 7.5:
+            continue
+        # The same draws terrain.tree makes, so the woods stand where they stood when each tree
+        # was its own mesh.
+        s = rnd.uniform(0.8, 1.25)
+        rnd.uniform(-5, 5)
+        rnd.uniform(-5, 5)
+        leafy = rnd.random() < 0.45
+        if leafy:
+            for _ in range(6):
+                rnd.uniform(0, 1)
+        kind = ("leaf_" + "abc"[n % 3]) if leafy else ("pine_" + "ab"[n % 2])
+        k = TREE_SCALE * s
+        _empty(f"tree_{kind}_{n}", g2b(x, y - 0.05, z), (k, k, k))
+        n += 1
+        if n >= 420:
+            break
+    bridge(name)
+    m = Model(f"{name}_trees")
+    m.parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    m.join(f"{name}_bridge")
+
+
+def region(mp, x, z):
+    """The place whose cloud covers the point: the nearest one, with home reaching further."""
+    best, bd = None, 1e9
+    for k, (px, pz) in mp.PLACES.items():
+        d = math.hypot(x - px, z - pz) - (7 if k == "home" else 0)
+        if d < bd:
+            best, bd = k, d
+    return best
+
+
+def clouds(name, always_open):
+    """Puffs of cloud over the whole map but home and [always_open], one mesh per place. Each puff
+    floats over the land under it, so the mesa and the far peaks still bulge the cover."""
+    mp = MAPS[name]
+    rnd = random.Random(3)
+    groups = {}
+    step = 3.0
+    z = Z0
+    while z < Z1:
+        x = X0
+        while x < X1:
+            px, pz = x + rnd.uniform(-1.2, 1.2), z + rnd.uniform(-1.2, 1.2)
+            x += step
+            k = region(mp, px, pz)
+            if k == "home" or k in always_open:
+                continue
+            h = height(mp, px, pz)
+            if h > 7.0:
+                continue
+            r = rnd.uniform(2.4, 3.6)
+            y0 = min(max(h, 0.0), 4.5) + rnd.uniform(0.9, 1.6)
+            for j in range(rnd.randint(3, 4)):
+                a = rnd.uniform(0, 2 * math.pi)
+                d = r * rnd.uniform(0.25, 0.7) * (j > 0)
+                rr = r * rnd.uniform(0.55, 0.85)
+                groups.setdefault(k, []).append((px + math.cos(a) * d, y0 + rr * 0.3, pz + math.sin(a) * d, rr))
+        z += step
+    # Each place's cloud is an empty at its middle with an empty per puff under it; Godot draws
+    # map_puff at every puff, and lifts and hides the place's empty when the place opens.
+    for k, puffs in groups.items():
+        mx = sum(p[0] for p in puffs) / len(puffs)
+        mz = sum(p[2] for p in puffs) / len(puffs)
+        root = _empty(f"cloud_{k}", g2b(mx, 0, mz), (1, 1, 1))
+        for j, (cx, cy, cz, rr) in enumerate(puffs):
+            _empty(f"puff_{k}_{j}", g2b(cx - mx, cy, cz - mz), (rr, rr, rr * 0.62), root)
+
+
+def puff():
+    """The one puff every cloud is drawn from."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    for f in bm.faces:
+        f.smooth = True
+    me = bpy.data.meshes.new("cloud_puff")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(kit.material("cloud"))
+    ob = bpy.data.objects.new("cloud_puff", me)
+    bpy.context.scene.collection.objects.link(ob)
+
+
+def print_places(name):
+    mp = MAPS[name]
+    for k, (x, z) in mp.PLACES.items():
+        print(f"PLACE {name} {k} {x} {place_height(mp, k):.2f} {z}")
