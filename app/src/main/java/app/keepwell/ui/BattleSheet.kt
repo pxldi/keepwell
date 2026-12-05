@@ -65,12 +65,11 @@ fun BattleSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onMap: () -> 
                     CostRow(if (goal.repeatable && stars > 0) goal.again else goal.spoils, null, Modifier.padding(top = 5.dp))
                 }
             }
+            val gate = Gates.blocked(s, goal, vm.today)
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 KwButton("Map", { onClose(); onMap() }, tone = ButtonTone.Gold, icon = KwIcon.Campaign)
-                val gate = Gates.blocked(s, goal, vm.today)
                 ActButton(if (gate != null) "Not yet" else "Attack", { onClose(); vm.attack(goal) }, Modifier.weight(1f), enabled = ready > 0 && gate == null, icon = KwIcon.Battle)
             }
-            val gate = Gates.blocked(s, goal, vm.today)
             if (ready == 0) Warning("Nobody is in camp. Train troops in the army first.", Modifier.padding(top = 6.dp, start = 4.dp))
             else if (gate != null) Warning(gate, Modifier.padding(top = 6.dp, start = 4.dp))
         } else {
