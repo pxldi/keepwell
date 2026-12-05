@@ -129,8 +129,8 @@ object Trader {
 data class Prop(val model: String, val x: Float, val z: Float, val turn: Float = 0f)
 
 object Props {
-    fun of(s: GameState, day: LocalDate, at: LocalTime): List<Prop> = listOfNotNull(Trader.prop(s, at))
+    fun of(s: GameState, day: LocalDate, at: LocalTime): List<Prop> = listOfNotNull(Trader.prop(s, at)) + Nudges.props(s, day)
 
     /** Every model a prop can use, for the asset test. */
-    fun models(): List<String> = listOf(Trader.MODEL)
+    fun models(): List<String> = listOf(Trader.MODEL) + Nudges.models()
 }

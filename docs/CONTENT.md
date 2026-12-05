@@ -131,6 +131,13 @@ The core comes before any drop. It is the base the drops build on.
    whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
    iron. This keeps the rule that the owner starts every fight.
 
+   Built (`core/Nudges.kt`, `NudgesTest`), waiting for review. "Nothing done" means no habit kept
+   that day, and an owner with no habits is never nudged. The raiders are one wave, 5 to 7 units by
+   Hearth level, standing inside the fog edge as props. They take nothing. Keeping a habit after
+   noon does not send them away; only a fight does. Holding them pays 2 + 2 iron per Hearth level,
+   once a day. A noon notification on its own "Nudges" channel says they are there; it reads the
+   save when it fires and stays quiet once a habit is kept.
+
 Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
 trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
 and the Blight King.

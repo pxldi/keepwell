@@ -43,6 +43,7 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Growth
+import app.keepwell.core.Nudges
 import app.keepwell.core.IsoView
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
@@ -98,6 +99,14 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
             if (vm.wallDraft != null) WallBar(vm)
             else if (vm.placing != null) PlacementBar(vm)
             else {
+                if (vm.raiders) {
+                    Pill(
+                        "Raiders at the fog edge", GlyphKind.Shield, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
+                        sub = "Drive them off for ${Nudges.reward(Village.hearth(s)).describe()}, or let them leave at midnight",
+                        onClick = vm::fightRaiders,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 vm.suggestion?.let { g ->
                     val h = s.habits.first { it.id == g.habitId }
                     Pill(
