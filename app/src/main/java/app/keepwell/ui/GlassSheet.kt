@@ -73,7 +73,7 @@ fun GlassSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable Col
             Column(
                 Modifier.statusBarsPadding().padding(top = 24.dp).fillMaxWidth().wrapContentHeight()
                     .offset { IntOffset(0, drag.value.roundToInt()) }
-                    .pane(SheetShape, tint = Glass.Deep.copy(alpha = 0.55f))
+                    .pane(SheetShape, tint = Glass.Deep.copy(alpha = 0.55f), fill = 0.85f)
                     // The sheet takes its own touches, so they never reach the scrim behind it.
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                     .imePadding(),

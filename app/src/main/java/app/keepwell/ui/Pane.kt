@@ -15,14 +15,14 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
 
-/** The blur source every pane samples: the 3D scene and its background. */
+/** The blur source every pane samples. Godot draws the 3D scene on its own surface, so only Compose content is in it. */
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
 /** The ground behind every screen: lit at the centre. */
 val GroundGradient = Brush.radialGradient(listOf(Glass.Air, Glass.Ground, Glass.Deep), radius = 1500f)
 
 /**
- * Pane glass: frosted controls over the scene. It refracts and blurs what is behind it.
+ * Pane glass: frosted controls over the scene. It blurs the Compose content behind it.
  * [fallbackColor] only shows if the blur cannot run.
  */
 private val PaneGlass = GlassStyle.regular.then {
@@ -33,15 +33,20 @@ private val PaneGlass = GlassStyle.regular.then {
 
 /**
  * Draws a glass pane behind the content and clips the content (and its ripple) to [shape].
- * [interaction] lets the glass answer a press the way the clickable sees it.
+ * [fill] is how much Deep lies under the glass. [interaction] lets the glass answer a press the way
+ * the clickable sees it.
  */
 @Composable
 fun Modifier.pane(
     shape: RoundedCornerShape,
     tint: Color? = null,
+    fill: Float = 0.6f,
     interaction: MutableInteractionSource? = null,
 ): Modifier {
     val state = LocalHaze.current ?: return clip(shape).background(Glass.Ground)
     val style = remember(shape, tint) { PaneGlass.then { shape(shape); if (tint != null) tint(tint) } }
-    return hazeGlass(HazeInput.Backdrop(state), style, interactionSource = interaction).clip(shape)
+    // Haze only sees Compose content, so over the 3D scene the glass is close to clear. The fill keeps
+    // text readable over the white cloud bank.
+    return background(Glass.Deep.copy(alpha = fill), shape)
+        .hazeGlass(HazeInput.Backdrop(state), style, interactionSource = interaction).clip(shape)
 }

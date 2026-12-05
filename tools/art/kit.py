@@ -5,6 +5,7 @@ camera looks from +x/+z, so doors and faces worth seeing point that way. Every s
 and smooth-shaded with sharp corners kept, which gives the chunky toy look.
 """
 import math
+import sys
 
 import bmesh
 import bpy
@@ -17,7 +18,7 @@ PALETTE = {
     "thatch": "#e2b356", "thatch_dark": "#b98a3a", "tile": "#d4573c", "tile_dark": "#a63f2c",
     "slate": "#4f6c9a", "slate_dark": "#3b5480", "shingle": "#8a6440", "shingle_dark": "#654528", "smoke": "#4c525c", "smoke_dark": "#363b44", "stone": "#c4bfae", "stone_dark": "#9a9583", "cobble": "#a9a596",
     "rock": "#8f8c80", "rock_dark": "#6e6b61", "window": "#2b3440", "glass": "#ffd977", "door": "#7a4a26",
-    "iron": "#7c8790", "steel": "#c9d3db", "gold": "#f4c542", "gold_dark": "#c8962a", "brass": "#d9a441",
+    "iron": "#7c8790", "steel": "#c9d3db", "gold": "#f4c542", "gold_dark": "#c8962a", "brass": "#d9a441", "bronze_dark": "#7d5424",
     # Living things.
     "skin": "#f2b98f", "skin_dark": "#d99a70", "hair": "#6b3f22", "beard": "#8a5a32", "eye": "#24201c",
     "wolf": "#8d8f96", "wolf_dark": "#5f626b", "wolf_belly": "#c9c6bc", "tongue": "#d9566a",
@@ -28,11 +29,10 @@ PALETTE = {
     "grass": "#6db33f", "grass_dark": "#5a9c34", "grass_light": "#82c44e", "dirt": "#b48a55", "dirt_dark": "#93693c",
     "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5c993b", "plot_dark": "#4f8a34", "path": "#9a7a4c",
     "patch": "#4a7d2f", "patch_dirt": "#7d7238", "patch_rot": "#4f5034",
-    "mist": "#9d97ab", "mist_light": "#dcd8e3",
     "soil": "#7a5232", "ink": "#2b2230", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
     "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",
     "flower": "#ffe066", "flower_red": "#f2706a", "fire": "#ff9a3a", "ember": "#ffd27a",
-    "hearth_amber": "#ff6a10", "hearth_gold": "#ffb81f", "hearth_white": "#fff1c9", "book": "#7a3a8a",
+    "hearth_amber": "#ff6a10", "hearth_gold": "#ffb81f", "hearth_white": "#fff1c9", "hearth_flame": "#8fcbff", "granite": "#8d99a8", "granite_dark": "#68748a", "book": "#7a3a8a",
     "white": "#f7f3ea", "black": "#2a2622", "purple": "#7d4fb0", "purple_dark": "#5c3888", "marble": "#ece6d6", "marble_dark": "#c9c1ab",
     # Hearth constructs: what the village makes and wakes with an amber glow.
     "clay": "#c97a4a", "clay_dark": "#9a5636", "clay_light": "#e09a68", "wicker": "#d6ad62", "wicker_dark": "#9c7438",
@@ -41,9 +41,13 @@ PALETTE = {
     "rot": "#5b416f", "rot_dark": "#3c2a4c", "rot_light": "#8a68a6", "blight": "#ff4fb4", "fog": "#b3a6c4",
     "fog_dark": "#8d7fa3", "bone": "#e9e1cc", "bog": "#5d6b3c", "bog_dark": "#3f4a28", "fungus": "#c24f7c",
     "fungus_spot": "#f3d9e6", "mire": "#6f7f6a", "mire_dark": "#4d5a4a",
+    # The trader and the goal buildings: ember cloth, bell bronze, sand and runes.
+    "embercloth": "#d9692e", "embercloth_dark": "#a84a1f", "bronze": "#e3a43c", "bronze_dark": "#a8742a",
+    "sand": "#e3c98f", "sand_dark": "#c4a868", "verdigris": "#5fa89a", "verdigris_dark": "#43806f",
+    "runestone": "#8e97a0", "runestone_dark": "#6b737c", "rune": "#8ff0d6",
 }
 # Glowing materials: windows at dusk, fire, magic.
-EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "amber": 2.5, "blight": 2.5}
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8}
 
 
 def linear(hexstr):
@@ -178,6 +182,27 @@ class Model:
         _place(bm, self._o(at), rot, squash)
         return self._add("ball", bm, mat, smooth_angle=89 if smooth else 1)
 
+    def ring(self, mat, at, r, tube, n=16, m_tube=8, rot=(0, 0, 0)):
+        """A torus standing upright in the x-y plane, centred on at; rot turns it like any part."""
+        bm = bmesh.new()
+        rows = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            ca, sa = math.cos(a), math.sin(a)
+            row = []
+            for j in range(m_tube):
+                b = 2 * math.pi * j / m_tube
+                rr = r + tube * math.cos(b)
+                row.append(bm.verts.new(g2b(rr * ca, rr * sa, tube * math.sin(b))))
+            rows.append(row)
+        for i in range(n):
+            for j in range(m_tube):
+                a, b = rows[i], rows[(i + 1) % n]
+                bm.faces.new((a[j], b[j], b[(j + 1) % m_tube], a[(j + 1) % m_tube]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        _place(bm, self._o(at), rot)
+        return self._add("ring", bm, mat, smooth_angle=89)
+
     def rock(self, mat, at, r, squash=(1, 0.7, 1), seed=0, rot=(0, 0, 0)):
         """A faceted stone: a low icosphere pushed about, flat-shaded."""
         import random
@@ -269,6 +294,41 @@ class Model:
             y += course
             row += 1
 
+    def strut(self, mat, a, b, w, bevel=0.01):
+        """A square bar of width w from point a to point b, both in game coordinates."""
+        a, b = g2b(*self._o(a)), g2b(*self._o(b))
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(w, w, (b - a).length), verts=bm.verts)
+        _bevel(bm, min(bevel, w * 0.45), 2)
+        m = Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        return self._add("strut", bm, mat)
+
+    def fuse(self, parts, name):
+        """Unites overlapping parts into one solid mesh with exact booleans, so parts that only touch
+        by overlap become one connected surface. Each face keeps its part's material."""
+        def box(obs):
+            pts = [o.matrix_world @ Vector(c) for o in obs for c in o.bound_box]
+            return [min(p[i] for p in pts) for i in range(3)] + [max(p[i] for p in pts) for i in range(3)]
+
+        expect = box(parts)
+        base = parts[0]
+        for p in parts[1:]:
+            mod = base.modifiers.new("fuse", "BOOLEAN")
+            mod.operation, mod.solver, mod.object = "UNION", "EXACT", p
+            mod.material_mode = "TRANSFER"
+            bpy.context.view_layer.objects.active = base
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            self.parts.remove(p)
+            bpy.data.objects.remove(p)
+        base.name = f"{self.name}.{name}"
+        # A failed exact boolean can drop whole parts without an error; the bounds show it.
+        got = box([base])
+        if max(abs(x - y) for x, y in zip(got, expect)) > 1e-3:
+            sys.exit(f"fusing {base.name} lost geometry: bounds {got} instead of {expect}")
+        return base
+
     def join(self, name=None, parts=None):
         """Joins parts (all but the ground patch by default) into one object with one primitive per
         material. The patch stays apart because it is lit and the rest is cel."""
@@ -285,6 +345,30 @@ class Model:
         ob.name = name or self.name
         self.parts = keep + [ob]
         return ob
+
+
+def islands(ob):
+    """How many separate pieces a mesh falls into, after welding vertices that sit on each other."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.verts.index_update()
+    seen, count = set(), 0
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        count += 1
+        stack = [v]
+        seen.add(v.index)
+        while stack:
+            u = stack.pop()
+            for e in u.link_edges:
+                o = e.other_vert(u)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+    bm.free()
+    return count
 
 
 def _cel_material():
@@ -304,10 +388,11 @@ def _cel_material():
     return m
 
 
-def cel(upright=False, skip=()):
+def cel(upright=False, skip=(), bands=(1.0, 0.78, 0.6)):
     """Bakes cel shading into colour attributes: each face takes one of three light bands from the
     game's sun, and the shade band is cooler. Troops turn, so upright lights them from above and a
-    little in front instead of from the sun. Glowing materials keep their own."""
+    little in front instead of from the sun. Glowing materials keep their own. The launcher icon
+    passes harder bands, because at that size the game's soft ones read as flat."""
     to_light = (g2b(0.0, 1.0, 0.35) if upright else g2b(-0.45, 1.0, 0.75)).normalized()
     mat = _cel_material()
     for ob in [o for o in bpy.context.scene.objects if o.type == "MESH" and o.name not in skip]:
@@ -323,7 +408,7 @@ def cel(upright=False, skip=()):
                 continue
             base = Vector(linear(PALETTE[src.name])[:3])
             d = (nm @ poly.normal).normalized().dot(to_light)
-            band = 1.0 if d > 0.3 else (0.78 if d > -0.1 else 0.6)
+            band = bands[0] if d > 0.3 else (bands[1] if d > -0.1 else bands[2])
             c = base * band
             if band < 0.7:
                 c = Vector((c.x * 0.88, c.y * 0.93, c.z * 1.12))

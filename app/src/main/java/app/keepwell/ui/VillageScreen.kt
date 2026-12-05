@@ -40,15 +40,17 @@ import app.keepwell.core.Building
 import app.keepwell.core.Construction
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
+import app.keepwell.core.Goal
+import app.keepwell.core.Goals
+import app.keepwell.core.Growth
+import app.keepwell.core.Nudges
 import app.keepwell.core.IsoView
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
+import app.keepwell.core.Trader
 import app.keepwell.core.describe
-import app.keepwell.core.describe
-import com.google.android.filament.Engine
-import io.github.sceneview.loaders.ModelLoader
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -57,22 +59,25 @@ import java.util.Locale
 class Overlays {
     var editing by mutableStateOf<Draft?>(null)
     var building by mutableStateOf(false)
+    var trading by mutableStateOf(false)
+    var growth by mutableStateOf(false)
 }
 
 @Composable
-fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, overlays: Overlays) {
+fun VillageScreen(vm: GameViewModel, insets: PaddingValues, overlays: Overlays) {
     val s = vm.state
     // The village sits in the open band between the header and the stakes, so the camera looks a
     // little past the middle of the plot, towards the near corner. It pans as far as the fog.
     val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     Box(Modifier.fillMaxSize()) {
-        World {
+        World(see = true) {
             VillageScene(
-                engine, modelLoader, s, Modifier.fillMaxSize(), cam,
+                s, Modifier.fillMaxSize(), cam,
                 placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
                 wallDraft = vm.wallDraft?.tiles.orEmpty(),
                 wallFits = vm.wallDraft?.tiles?.let { Walls.blockedLine(s, it) == null } ?: true,
                 selectedWall = vm.selectedWall,
+                props = vm.props,
                 onTap = { x, z, g ->
                     when {
                         vm.wallDraft != null -> vm.aimWall(x, z)
@@ -92,6 +97,36 @@ fun VillageScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, i
             if (vm.wallDraft != null) WallBar(vm)
             else if (vm.placing != null) PlacementBar(vm)
             else {
+                if (vm.raiders) {
+                    Pill(
+                        "Raiders at the fog edge", GlyphKind.Shield, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
+                        sub = "${Nudges.scoutLine(s)} Optional. Up to ${Nudges.most(Village.hearth(s))} iron, more the more stands. Or let them leave at midnight.",
+                        onClick = vm::fightRaiders,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                vm.suggestion?.let { g ->
+                    val h = s.habits.first { it.id == g.habitId }
+                    Pill(
+                        "Ready for more: ${h.name}", GlyphKind.Up, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
+                        sub = "Three good weeks. Try a harder version?",
+                    ) { overlays.growth = true }
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (Trader.here(s, vm.timeOfDay)) {
+                    val left = Trader.embersLeft(s, vm.today)
+                    Pill(
+                        "The trader's cart", GlyphKind.Ember, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), solid = false,
+                        sub = if (left > 0) "$left embers for sale" else "by the Hearth while your window is open",
+                    ) { overlays.trading = true }
+                    Spacer(Modifier.height(8.dp))
+                }
+                // The scout report, so the owner can place towers and pick troops for who is coming.
+                Text(
+                    app.keepwell.core.Campaign.scoutLine(app.keepwell.core.Campaign.waves(app.keepwell.core.Village.hearth(s))),
+                    style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp),
+                )
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Build", GlyphKind.Hammer, Modifier.weight(1f), solid = false) { overlays.building = true }
                     val paid = s.defendedOn == vm.today
@@ -137,7 +172,7 @@ private fun Header(vm: GameViewModel) {
             Text(dateLine(vm.today), style = MaterialTheme.typography.bodyMedium, color = Glass.Muted, modifier = Modifier.padding(bottom = 4.dp))
         }
         Spacer(Modifier.height(8.dp))
-        ResourceBar(s.store)
+        ResourceBar(s.store, embers = s.habits.any { it.window != null })
         if (tools) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -388,7 +423,9 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
         )
         nextEffect(b)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Glass.Muted) }
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val goal = Goals.goalOf(b.kind)
+        // A goal building without a timed habit levels by days kept, so it has no price to show.
+        if (goal == null || Goals.timed(s, goal)) Row(verticalAlignment = Alignment.CenterVertically) {
             CostLine(next.cost, s.store)
             Spacer(Modifier.width(10.dp))
             Text(buildTime(next.minutes), style = MaterialTheme.typography.labelSmall, color = Glass.Muted)
@@ -401,7 +438,7 @@ fun ColumnScope.BuildingCard(vm: GameViewModel, b: Building, onClose: () -> Unit
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pill("Move", GlyphKind.Move, Modifier.weight(1f), solid = false) { vm.beginMove(b.id) }
-        if (b.level < b.kind.levels.size && site == null) {
+        if (b.level < b.kind.levels.size && site == null && Goals.goalOf(b.kind)?.let { Goals.timed(s, it) } != false) {
             val ok = blocked == null && s.store.covers(b.kind.levels[b.level].cost)
             Pill("Upgrade", GlyphKind.Up, Modifier.weight(1f), enabled = ok) { vm.upgrade(b.id); onClose() }
         }
@@ -433,8 +470,8 @@ private fun Progress(vm: GameViewModel, c: Construction) {
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        if (focusing) "${shortTime(Actions.timeLeft(c, true))} left while your session runs"
-        else "${shortTime(c.left)} left, or ${shortTime(Actions.timeLeft(c, true))} if you focus the whole time",
+        if (focusing) "${shortTime(Actions.timeLeft(vm.state, c, true))} left while your session runs"
+        else "${shortTime(Actions.timeLeft(vm.state, c, false))} left, or ${shortTime(Actions.timeLeft(vm.state, c, true))} if you focus the whole time",
         style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
     )
     Text(
@@ -448,9 +485,11 @@ private fun buildTime(minutes: Int) = if (minutes <= 0) "Ready at once" else "Bu
 
 private fun effect(s: GameState, b: Building): String? {
     val l = b.spec
+    goalEffect(s, b)?.let { return it }
     return when {
         !l.yields.isEmpty -> "Brings ${l.yields.describe()} on every day you show up."
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
+        b.kind == Kind.House -> "Gives one builder. Your ${Village.builders(s)} builders work at ${Village.buildPercent(s)}% speed."
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
         b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
@@ -459,13 +498,112 @@ private fun effect(s: GameState, b: Building): String? {
     }
 }
 
+/** What a goal building does now and how it grows. */
+private fun goalEffect(s: GameState, b: Building): String? {
+    val g = Goals.goalOf(b.kind) ?: return null
+    val now = when (g) {
+        Goal.Sleep -> "Builders work ${Goals.BELL_SPEED[b.level - 1]}× as fast for an hour after it rings."
+        Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[b.level - 1] - 1f)} more health."
+        Goal.Study -> "Copies ${b.spec.yields.lore} lore on every day you show up."
+        Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[b.level - 1])}."
+    }
+    val grows = when {
+        g !in Goals.live(s) -> "No habit has this goal now, so it stays as it is."
+        Goals.timed(s, g) -> "A timed habit serves it, so it grows with embers from the trader."
+        else -> "${Goals.days(s, g)} days kept."
+    }
+    return "$now $grows"
+}
+
+private fun percent(f: Float) = "${(f * 100 + 0.5f).toInt()}%"
+
 private fun nextEffect(b: Building): String? {
     val n = b.kind.levels[b.level]
     return when {
         !n.yields.isEmpty -> "Brings ${n.yields.describe()} a day"
         n.space > 0 -> "Room for ${n.space} troops"
+        b.kind == Kind.House -> "Builders ${Village.HOUSE_SPEED}% faster"
         n.damage > 0 -> "${n.damage} damage a shot"
         b.kind == Kind.Hall -> "Needs ${n.activeDays} active days"
         else -> null
+    }
+}
+
+/** The trader's cart: embers for an owner who kept a timed habit in its window, and one offer a day. */
+@Composable
+fun TraderSheet(vm: GameViewModel) {
+    val s = vm.state
+    val day = vm.today
+    val at = vm.timeOfDay
+    Text("The trader's cart", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text(
+        "He comes while a timed habit's window is open and sells what no one else has.",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
+    )
+    Spacer(Modifier.height(16.dp))
+    val left = Trader.embersLeft(s, day)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Glyph(GlyphKind.Ember, Res.Embers.colour, size = 22.dp)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Embers", style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+            Text(
+                Trader.blockedEmbers(s, day, at) ?: "$left left today. Embers raise goal buildings.",
+                style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+            )
+        }
+    }
+    // One row per price, so the owner pays in food or in work.
+    for (price in Trader.EMBER_PRICES) {
+        Spacer(Modifier.height(10.dp))
+        val can = Trader.blockedEmbers(s, day, at, price) == null
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CostLine(price, s.store)
+            Pill("Buy 1", GlyphKind.Plus, Modifier.weight(1f), solid = false, enabled = can) { vm.buyEmbers(1, price) }
+            Pill("Buy all", GlyphKind.Plus, Modifier.weight(1f), enabled = can && left > 1) { vm.buyEmbers(left, price) }
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+    val o = Trader.offer(day)
+    val blocked = Trader.blockedOffer(s, day, at)
+    Text("Today only", style = MaterialTheme.typography.titleSmall, color = Glass.Muted)
+    Spacer(Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(o.label, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+            Text(blocked ?: o.blurb, style = MaterialTheme.typography.bodySmall, color = if (blocked != null) Glass.Label else Glass.Muted)
+            Spacer(Modifier.height(4.dp))
+            CostLine(o.cost, s.store)
+        }
+        Pill("Buy", GlyphKind.Check, solid = false, enabled = blocked == null, onClick = vm::buyOffer)
+    }
+}
+
+/** The harder version the game suggests: yes pays embers and lets the goal building grow; no costs nothing. */
+@Composable
+fun GrowthSheet(vm: GameViewModel, onEdit: (Draft) -> Unit, onClose: () -> Unit) {
+    val g = vm.suggestion ?: return
+    val h = vm.state.habits.firstOrNull { it.id == g.habitId } ?: return
+    Text("Ready for more?", style = MaterialTheme.typography.headlineMedium, color = Glass.Ink)
+    Text(
+        "You kept ${h.name} for three good weeks. A harder version keeps it worth doing.",
+        style = MaterialTheme.typography.bodyMedium, color = Glass.Muted,
+    )
+    Spacer(Modifier.height(16.dp))
+    Text(g.text, style = MaterialTheme.typography.titleMedium, color = Glass.Ink)
+    val goal = h.goal
+    Text(
+        "+${Growth.EMBERS} embers" + if (goal != null) ", and the ${goal.kind.label.lowercase()} can grow a level higher." else ".",
+        style = MaterialTheme.typography.bodySmall, color = Glass.Muted,
+    )
+    Spacer(Modifier.height(16.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Not now", null, Modifier.weight(1f), solid = false) { vm.declineGrowth(); onClose() }
+        Pill(if (g.next != null) "Yes" else "Write it", GlyphKind.Up, Modifier.weight(1f)) {
+            onClose()
+            val next = g.next
+            if (next != null) vm.acceptGrowth(next)
+            else { vm.growing = h.id; onEdit(Draft.HabitDraft(h, isNew = false)) }
+        }
     }
 }

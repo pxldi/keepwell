@@ -1,6 +1,6 @@
 """A small rig for troops and raiders: rigid parts hung on bones, with clips posed by hand.
 
-No skinning, so the glTF carries plain node animation that Filament plays cheaply. Figures face
+No skinning, so the glTF carries plain node animation that Godot plays cheaply. Figures face
 +z, the way the game's facing angle 0 points.
 """
 import math

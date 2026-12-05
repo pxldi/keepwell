@@ -58,11 +58,11 @@ import app.keepwell.core.Models
 import app.keepwell.core.Side
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
-import com.google.android.filament.Engine
-import dev.romainguy.kotlin.math.Float3
-import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.node.ModelNode
-import io.github.sceneview.rememberModelInstance
+import app.keepwell.stage.Actor
+import app.keepwell.stage.Fog
+import app.keepwell.stage.Poses
+import app.keepwell.stage.Scene
+import app.keepwell.stage.SceneBuilder
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -78,11 +78,10 @@ private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
  * the fight plays itself. In a defence the raiders come by themselves and the owner watches.
  */
 @Composable
-fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: ModelLoader) {
+fun BattleScreen(vm: GameViewModel, f: Fight) {
     val b = f.battle
     val defence = f.target == null
     val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f - b.ring + 1f)
-    val nodes = remember { HashMap<Int, ModelNode>() }
     val tracks = remember { HashMap<Int, Track>() }
     val flashes = remember { ArrayList<Flash>() }
     val razed = remember { mutableStateMapOf<Int, Boolean>() }
@@ -98,10 +97,13 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
 
     fun alpha() = (clock[1] / Battle.DT).coerceIn(0f, 1f)
 
-    Box(Modifier.fillMaxSize().background(Glass.Deep)) {
+    // The structures, as they stand, and every fighter that has been on the field.
+    val razedNow = razed.toMap()
+    val scene = remember(razedNow, count) { battleScene(b, razedNow, count, defence) }
+    Box(Modifier.fillMaxSize()) {
         IsoStage(
-            engine, modelLoader, cam, Modifier.fillMaxSize(), continuous = true,
-            onFrame = { nanos ->
+            cam, scene, Modifier.fillMaxSize(),
+            onFrame = { nanos, poses ->
                 val t = nanos / 1e9f
                 val dt = if (clock[0] == 0f) 0f else (t - clock[0]).coerceAtMost(0.1f)
                 clock[0] = t
@@ -124,7 +126,7 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
                 // Also after a retreat, which ends the battle between ticks.
                 if (started && b.ended && f.result == null) vm.settleFight()
                 val a = if (b.ended) 1f else alpha()
-                for (fi in b.fighters) nodes[fi.id]?.let { place(it, fi, tracks[fi.id], a, b.time, t) }
+                for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, b.time, t) }
                 flashes.removeAll { b.time - it.at > 0.6f }
                 tick++
             },
@@ -145,29 +147,7 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
                 }
             },
             overlay = { size -> Overlay(b, cam, size, tracks, flashes, tick, started, ::alpha) },
-        ) {
-            Model(modelLoader, if (defence) "ground" else "field", Float3(0f))
-            if (b.ring > 0) Models.fog(b.field - 2 * b.ring)?.let { Model(modelLoader, it, Float3(0f)) }
-            for (s in b.structures) if (!s.site.wall) key(s.id, razed[s.id] == true) {
-                val name = if (razed[s.id] == true) "rubble_${s.site.size}" else Models.look(s.site.model, s.id)
-                Model(modelLoader, name, Float3(s.x, 0f, s.z))
-            }
-            // A broken wall tile is gone, and so are its links.
-            val posts = b.structures.filter { it.site.wall && razed[it.id] != true }
-                .associate { (kotlin.math.floor(it.x).toInt() to kotlin.math.floor(it.z).toInt()) to it.site.model }
-            WallPieces(modelLoader, posts)
-            for (i in 0 until count) {
-                val fi = b.fighters[i]
-                key(fi.id) {
-                    rememberModelInstance(modelLoader, "models/${Models.unit(fi.kind)}.glb")?.let {
-                        ModelNode(
-                            modelInstance = it, autoAnimate = false, position = Float3(fi.x, 0f, fi.z),
-                            apply = { nodes[fi.id] = this },
-                        )
-                    }
-                }
-            }
-        }
+        )
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             TopBar(f, b, tick, defence)
@@ -192,36 +172,44 @@ fun BattleScreen(vm: GameViewModel, f: Fight, engine: Engine, modelLoader: Model
     }
 }
 
-/** Moves a fighter's model between ticks: a walk has a bob, a fall tips it over and sinks it. */
-private fun place(n: ModelNode, f: Fighter, tr: Track?, a: Float, time: Float, wall: Float) {
+/** The field, its structures (rubble where they fell) and the first [count] fighters as actors. */
+private fun battleScene(b: Battle, razed: Map<Int, Boolean>, count: Int, defence: Boolean): Scene {
+    val g = SceneBuilder()
+    g.model("ground", if (defence) "ground" else "field", 0f, 0f, 0f)
+    for (s in b.structures) if (!s.site.wall) {
+        val down = razed[s.id] == true
+        val name = if (down) "rubble_${s.site.size}" else Models.look(s.site.model, s.id)
+        g.model("s:${s.id}", name, s.x, 0f, s.z, fire = if (down) 0 else Models.fire(name))
+    }
+    // A broken wall tile is gone, and so are its links.
+    val posts = b.structures.filter { it.site.wall && razed[it.id] != true }
+        .associate { (kotlin.math.floor(it.x).toInt() to kotlin.math.floor(it.z).toInt()) to it.site.model }
+    wallPieces(g, "wall", posts)
+    val actors = b.fighters.take(count).map { Actor(it.id, Models.unit(it.kind)) }
+    val fog = if (b.ring > 0) Fog(b.field - 2 * b.ring, b.field) else null
+    return Scene(g.items, actors, fog)
+}
+
+/** Moves a fighter between ticks: walking, fighting or standing; a fall tips it over and sinks it. */
+private fun place(poses: Poses, f: Fighter, tr: Track?, a: Float, time: Float, wall: Float) {
     val x = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
     val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
+    val yaw = Math.toDegrees(f.facing.toDouble()).toFloat()
     if (!f.alive) {
         val since = time - (tr?.diedAt ?: time)
-        n.rotation = Float3(-minOf(since * 300f, 85f), Math.toDegrees(f.facing.toDouble()).toFloat(), 0f)
-        n.position = Float3(x, -minOf(maxOf(since - 1.2f, 0f) * 0.4f, 0.5f), z)
-        n.isVisible = since < 3f
+        poses.add(f.id, x, -minOf(maxOf(since - 1.2f, 0f) * 0.4f, 0.5f), z, yaw, tilt = -minOf(since * 300f, 85f), visible = since < 3f)
         return
     }
-    val yaw = Math.toDegrees(f.facing.toDouble()).toFloat()
-    val c = n.clips
-    if (c.animated) {
-        // Fighting while the cooldown runs; walking while moving; otherwise standing.
-        when {
-            f.moving -> c.pose("Walk", wall * f.kind.speed / 1.3f + f.id * 0.37f)
-            f.target != null -> c.attack(f.kind.cooldown - f.timer, f.kind.cooldown)
-            else -> c.pose("Idle", wall + f.id * 0.61f)
-        }
-        n.position = Float3(x, 0f, z)
-        n.rotation = Float3(0f, yaw, 0f)
-        return
+    // Fighting while the cooldown runs; walking while moving; otherwise standing.
+    when {
+        f.moving -> poses.add(f.id, x, 0f, z, yaw, clip = Poses.WALK, time = wall * f.kind.speed / 1.3f + f.id * 0.37f)
+        f.target != null -> poses.add(f.id, x, 0f, z, yaw, clip = Poses.ATTACK, time = ((f.kind.cooldown - f.timer) / f.kind.cooldown + STRIKE) % 1f)
+        else -> poses.add(f.id, x, 0f, z, yaw, clip = Poses.IDLE, time = wall + f.id * 0.61f)
     }
-    val bob = if (f.moving) abs(sin(wall * 10f + f.id)) * 0.06f else 0f
-    // A blow leans the fighter forward for a moment.
-    val lunge = if (!f.moving && f.timer > f.kind.cooldown - 0.15f) 12f else 0f
-    n.position = Float3(x, bob, z)
-    n.rotation = Float3(lunge, yaw, 0f)
 }
+
+/** Where in the Attack clip the weapon lands, as a fraction of its length. */
+private const val STRIKE = 0.55f
 
 @Composable
 private fun Overlay(
@@ -252,6 +240,22 @@ private fun Overlay(
             }
         }
         val unit = size.height / (cam.view.halfHeight * 2f)
+        // The fog round a raider with an aura, such as the Blight King: troops inside it are slowed.
+        for (f in b.fighters) if (f.alive && f.kind.aura > 0f) {
+            val tr = tracks[f.id]
+            val cx = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
+            val cz = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
+            val fog = Path()
+            for (i in 0..32) {
+                val ang = i / 32f * 2 * Math.PI.toFloat()
+                // A slow wobble on the rim, so it reads as cloud rather than a ring.
+                val r = f.kind.aura * (1f + 0.05f * sin(ang * 5f + b.time * 0.8f))
+                val p = at(cx + cos(ang) * r, 0.05f, cz + sin(ang) * r)
+                if (i == 0) fog.moveTo(p.x, p.y) else fog.lineTo(p.x, p.y)
+            }
+            drawPath(fog, FogTint.copy(alpha = 0.26f))
+            drawPath(fog, FogTint.copy(alpha = 0.5f), style = Stroke(unit * 0.05f))
+        }
         for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
             bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, Glass.Cap)
         }
@@ -285,6 +289,9 @@ private fun Overlay(
         }
     }
 }
+
+/** The grey-lavender of the blight fog (docs/CONTENT.md, the fog edge). */
+private val FogTint = Color(0xFFB3A6C4)
 
 private fun DrawScope.bar(centre: Offset, width: Float, share: Float, colour: Color) {
     val h = width * 0.16f
@@ -372,7 +379,7 @@ private fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit, 
     val raiders = b.fighters.count { it.side == Side.Attack && it.alive }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
-            if (b.time < 3f) "Raiders are coming in three waves. Your troops and towers hold the hall. Nothing here stays broken."
+            if (b.time < 3f) app.keepwell.core.Campaign.scoutLine(b.waves) + " Your troops and towers hold the hall. Nothing here stays broken."
             else if (raiders == 1) "1 raider on the field" else "$raiders raiders on the field",
             style = MaterialTheme.typography.bodyMedium, color = Glass.Ink,
             modifier = Modifier.padding(bottom = 10.dp).fillMaxWidth().pane(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -418,6 +425,8 @@ private fun ResultCard(vm: GameViewModel, f: Fight) {
             )
             Text(
                 when {
+                    f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
+                    f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
                     f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."
                     !f.held -> "Train more troops or build towers, then try again. Everything is already repaired."
                     f.firstToday -> "Everything is repaired. You earned today's reward and a banner."

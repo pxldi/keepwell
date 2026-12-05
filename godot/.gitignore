@@ -1,0 +1,4 @@
+.godot/
+*.pck
+# Staged from app/src/main/assets/models by the godotStage Gradle task.
+/models/

@@ -1,9 +1,12 @@
 package app.keepwell
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentContainerView
+import android.widget.FrameLayout
+import androidx.compose.ui.platform.ComposeView
+import app.keepwell.stage.Stage
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
@@ -35,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import app.keepwell.ui.FocusScreen
 import app.keepwell.ui.VillageScreen
 import app.keepwell.ui.ArmyScreen
@@ -43,6 +47,8 @@ import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.BuildingCard
 import app.keepwell.ui.SiteCard
+import app.keepwell.ui.TraderSheet
+import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.WallCard
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.GameViewModel
@@ -63,7 +69,6 @@ import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.rememberHazeState
-import io.github.sceneview.rememberEngine
 import android.os.PowerManager
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
@@ -71,15 +76,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import app.keepwell.focus.Focus
 import kotlinx.coroutines.launch
-import io.github.sceneview.rememberModelLoader
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: GameViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KeepwellTheme { App(vm) } }
+        // Godot draws under the Compose UI, which is transparent wherever a scene should show.
+        val stage = FragmentContainerView(this).apply { id = R.id.stage }
+        val ui = ComposeView(this).apply { setContent { KeepwellTheme { App(vm) } } }
+        setContentView(FrameLayout(this).apply { addView(stage); addView(ui) })
+        if (savedInstanceState == null) supportFragmentManager.beginTransaction().replace(stage.id, Stage()).commitNow()
         lifecycle.addObserver(
             LifecycleEventObserver { _, e ->
                 when (e) {
@@ -108,9 +116,6 @@ private fun App(vm: GameViewModel) {
     // The save loads in a few milliseconds; until then the window background shows and no
     // screen can act on an empty state.
     if (!vm.loaded) return
-    // One Filament engine for every screen: each SceneView would otherwise build its own.
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var tab by rememberSaveable { mutableStateOf(Tab.Village) }
     val snackbar = remember { SnackbarHostState() }
     val haze = rememberHazeState()
@@ -138,70 +143,81 @@ private fun App(vm: GameViewModel) {
     val night = remember(base) {
         Configuration(base).apply { uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES }
     }
+    // Godot draws the 3D scenes under this window, so the tabs that show one let it through.
+    val see = tab != Tab.Campaign
     CompositionLocalProvider(LocalHaze provides haze, LocalConfiguration provides night) { Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = Glass.Deep,
-            bottomBar = {
-                if (vm.placing == null) NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = { tab = t },
-                            icon = { Glyph(t.glyph, if (tab == t) Glass.Moss else Glass.Muted) },
-                            label = { Text(t.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedTextColor = Glass.Moss,
-                                unselectedTextColor = Glass.Muted,
-                                indicatorColor = Glass.Moss.copy(alpha = 0.16f),
-                            ),
-                        )
-                    }
-                }
-            },
-        ) { pad ->
-            Box(Modifier.fillMaxSize().background(GroundGradient)) {
-                AnimatedContent(tab, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "tab") { t ->
-                    when (t) {
-                        Tab.Village -> VillageScreen(vm, engine, modelLoader, insets = pad, overlays = overlays)
-                        Tab.Focus -> FocusScreen(vm, engine, modelLoader, insets = pad)
-                        Tab.Army -> ArmyScreen(vm, engine, modelLoader, insets = pad)
-                        Tab.Campaign -> CampaignScreen(vm, insets = pad)
-                    }
-                }
-            }
-        }
-        GlassSheet(visible = overlays.editing != null, onDismiss = { overlays.editing = null }) {
-            lastDraft?.let { d ->
-                EditorContent(
-                    start = d,
-                    newId = vm::newId,
-                    onSaveHabit = { vm.saveHabit(it); overlays.editing = null },
-                    onSaveTask = { vm.saveTask(it); overlays.editing = null },
-                    onDelete = { del ->
-                        when (del) {
-                            is Draft.HabitDraft -> vm.deleteHabit(del.habit.id)
-                            is Draft.TaskDraft -> vm.deleteTask(del.task.id)
+        // A battle draws its own scene over everything; the app under it is hidden but stays composed.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f else 0f }) {
+            Scaffold(
+                containerColor = if (see) Color.Transparent else Glass.Deep,
+                bottomBar = {
+                    if (vm.placing == null) NavigationBar(Modifier.pane(RoundedCornerShape(0.dp), tint = Glass.Deep.copy(alpha = 0.6f)), containerColor = Color.Transparent, tonalElevation = 0.dp) {
+                        Tab.entries.forEach { t ->
+                            NavigationBarItem(
+                                selected = tab == t,
+                                onClick = { tab = t },
+                                icon = { Glyph(t.glyph, if (tab == t) Glass.Moss else Glass.Muted) },
+                                label = { Text(t.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedTextColor = Glass.Moss,
+                                    unselectedTextColor = Glass.Muted,
+                                    indicatorColor = Glass.Moss.copy(alpha = 0.16f),
+                                ),
+                            )
                         }
-                        overlays.editing = null
-                    },
-                )
+                    }
+                },
+            ) { pad ->
+                Box(if (see) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(GroundGradient)) {
+                    AnimatedContent(tab, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "tab") { t ->
+                        when (t) {
+                            Tab.Village -> VillageScreen(vm, insets = pad, overlays = overlays)
+                            Tab.Focus -> FocusScreen(vm, insets = pad)
+                            Tab.Army -> ArmyScreen(vm, insets = pad)
+                            Tab.Campaign -> CampaignScreen(vm, insets = pad)
+                        }
+                    }
+                }
+            }
+            GlassSheet(visible = overlays.editing != null, onDismiss = { overlays.editing = null; vm.growing = null }) {
+                lastDraft?.let { d ->
+                    EditorContent(
+                        start = d,
+                        newId = vm::newId,
+                        onSaveHabit = { vm.saveHabit(it); overlays.editing = null },
+                        onSaveTask = { vm.saveTask(it); overlays.editing = null },
+                        onDelete = { del ->
+                            when (del) {
+                                is Draft.HabitDraft -> vm.deleteHabit(del.habit.id)
+                                is Draft.TaskDraft -> vm.deleteTask(del.task.id)
+                            }
+                            overlays.editing = null
+                        },
+                    )
+                }
+            }
+            GlassSheet(visible = overlays.building, onDismiss = { overlays.building = false }) {
+                BuildSheet(vm, onClose = { overlays.building = false })
+            }
+            GlassSheet(visible = overlays.growth, onDismiss = { overlays.growth = false }) {
+                GrowthSheet(vm, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
+            }
+            GlassSheet(visible = overlays.trading, onDismiss = { overlays.trading = false }) {
+                TraderSheet(vm)
+            }
+            GlassSheet(visible = vm.selected != null, onDismiss = { vm.selected = null }) {
+                val b = vm.state.buildings.firstOrNull { it.id == lastBuilding }
+                val c = vm.state.sites.firstOrNull { it.id == lastBuilding && !it.upgrade }
+                when {
+                    b != null -> BuildingCard(vm, b, onClose = { vm.selected = null })
+                    c != null -> SiteCard(vm, c, onFocus = { vm.selected = null; tab = Tab.Focus })
+                }
+            }
+            GlassSheet(visible = vm.selectedWall != null, onDismiss = { vm.selectedWall = null }) {
+                lastWall?.let { (x, z) -> WallCard(vm, x, z, onClose = { vm.selectedWall = null }) }
             }
         }
-        GlassSheet(visible = overlays.building, onDismiss = { overlays.building = false }) {
-            BuildSheet(vm, onClose = { overlays.building = false })
-        }
-        GlassSheet(visible = vm.selected != null, onDismiss = { vm.selected = null }) {
-            val b = vm.state.buildings.firstOrNull { it.id == lastBuilding }
-            val c = vm.state.sites.firstOrNull { it.id == lastBuilding && !it.upgrade }
-            when {
-                b != null -> BuildingCard(vm, b, onClose = { vm.selected = null })
-                c != null -> SiteCard(vm, c, onFocus = { vm.selected = null; tab = Tab.Focus })
-            }
-        }
-        GlassSheet(visible = vm.selectedWall != null, onDismiss = { vm.selectedWall = null }) {
-            lastWall?.let { (x, z) -> WallCard(vm, x, z, onClose = { vm.selectedWall = null }) }
-        }
-        vm.fight?.let { BattleScreen(vm, it, engine, modelLoader) }
+        vm.fight?.let { BattleScreen(vm, it) }
         // Messages sit under the header. Material's Snackbar would draw its own surface inside
         // the pane, so the message is set directly.
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 112.dp)) {

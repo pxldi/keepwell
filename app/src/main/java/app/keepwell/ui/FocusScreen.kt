@@ -27,8 +27,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
 import android.content.pm.PackageManager
-import com.google.android.filament.Engine
-import io.github.sceneview.loaders.ModelLoader
 import app.keepwell.core.Village
 
 /**
@@ -37,7 +35,7 @@ import app.keepwell.core.Village
  * Nothing earned is taken away.
  */
 @Composable
-fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues, modifier: Modifier = Modifier) {
+fun FocusScreen(vm: GameViewModel, insets: PaddingValues, modifier: Modifier = Modifier) {
     val left = vm.focusSecondsLeft
     val running = left != null
     val total = vm.focusMinutes * 60
@@ -52,8 +50,8 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
     }
 
     Box(modifier.fillMaxSize()) {
-    World {
-        VillageScene(engine, modelLoader, vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = app.keepwell.core.Village.SIZE / 2f + 1f, half = 9f, reach = app.keepwell.core.Village.OPEN.last() / 2f))
+    World(see = true) {
+        VillageScene(vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = app.keepwell.core.Village.SIZE / 2f + 1f, half = 9f, reach = app.keepwell.core.Village.OPEN.last() / 2f))
     }
     Scrims()
     Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
@@ -122,7 +120,7 @@ fun FocusScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, ins
 private fun builderLine(s: app.keepwell.core.GameState, running: Boolean): String? {
     val first = s.sites.minByOrNull { it.left } ?: return null
     val speed = app.keepwell.core.Village.FOCUS_BUILD_SPEED
-    val ready = shortTime(app.keepwell.core.Actions.timeLeft(first, true))
+    val ready = shortTime(app.keepwell.core.Actions.timeLeft(s, first, true))
     val what = if (first.upgrade) "level ${first.level} of the ${first.kind.label.lowercase()}" else "the ${first.kind.label.lowercase()}"
     val others = if (s.sites.size > 1) " ${s.sites.size - 1} more under way." else ""
     return if (running) "Builders work ${speed}× faster now: $what is ready in $ready.$others"

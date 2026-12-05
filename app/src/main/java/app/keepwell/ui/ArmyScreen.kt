@@ -1,5 +1,10 @@
 package app.keepwell.ui
 
+import app.keepwell.stage.Actor
+import app.keepwell.stage.Item
+import app.keepwell.stage.Poses
+import app.keepwell.stage.Scene
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +40,6 @@ import app.keepwell.core.Models
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.describe
-import com.google.android.filament.Engine
-import dev.romainguy.kotlin.math.Float3
-import io.github.sceneview.loaders.ModelLoader
 import kotlin.math.roundToInt
 
 /**
@@ -45,19 +47,23 @@ import kotlin.math.roundToInt
  * Below, each troop can be trained and, with a forge, researched.
  */
 @Composable
-fun ArmyScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, insets: PaddingValues) {
+fun ArmyScreen(vm: GameViewModel, insets: PaddingValues) {
     val s = vm.state
     Box(Modifier.fillMaxSize()) {
-        World {
-            // The parade ground fades out at the bottom, so it has no hard edge against the ground.
+        World(see = true) {
+            val tall = insets.calculateTopPadding() + 340.dp
+            Box(Modifier.fillMaxWidth().height(tall)) { Parade(s) }
+            // The parade ground fades out at the bottom, so it has no hard edge against the ground:
+            // the ground gradient covers the scene below it and fades in over its lower part.
             Box(
-                Modifier.fillMaxWidth().height(insets.calculateTopPadding() + 340.dp)
+                Modifier.fillMaxSize()
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
-                        drawContent()
-                        drawRect(Brush.verticalGradient(0.55f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                        val h = tall.toPx()
+                        drawRect(GroundGradient)
+                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = h), blendMode = BlendMode.DstIn)
                     },
-            ) { Parade(engine, modelLoader, s) }
+            )
         }
         Scrims(top = 150.dp, bottom = 0.dp)
         Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())) {
@@ -86,17 +92,21 @@ fun ArmyScreen(vm: GameViewModel, engine: Engine, modelLoader: ModelLoader, inse
 }
 
 @Composable
-private fun Parade(engine: Engine, modelLoader: ModelLoader, s: GameState) {
+private fun Parade(s: GameState) {
     // The ranks stand around (8, 8); the camera looks at them from the near corner.
     val cam = androidx.compose.runtime.remember { IsoCam(IsoView(targetX = 8f, targetZ = 8.0f, halfHeight = 3.7f), 2f, 6f, 4f..12f) }
     val spots = paradeSpots(s)
-    IsoStage(engine, modelLoader, cam) {
-        Model(modelLoader, "field", Float3(0f))
-        spots.forEachIndexed { i, p ->
-            // Ranks face the camera.
-            key(i, p.troop) { Model(modelLoader, Models.unit(p.troop.unit), Float3(p.x, 0f, p.z), rotY = 45f) }
-        }
+    val scene = androidx.compose.runtime.remember(spots.map { it.troop }) {
+        Scene(
+            items = listOf(Item("field", listOf(0f, 0f, 0f), m = "field")),
+            actors = spots.mapIndexed { i, p -> Actor(i, Models.unit(p.troop.unit)) },
+        )
     }
+    IsoStage(cam, scene, onFrame = { nanos, poses ->
+        val t = nanos / 1e9f
+        // Ranks face the camera and stand at ease, each out of step with the next.
+        spots.forEachIndexed { i, p -> poses.add(i, p.x, 0f, p.z, 45f, clip = Poses.IDLE, time = t + i * 0.61f) }
+    })
 }
 
 private class Spot(val troop: Troop, val x: Float, val z: Float)
@@ -127,7 +137,7 @@ private fun TroopCard(vm: GameViewModel, t: Troop) {
     val level = Village.troopLevel(s, t)
     val mult = Village.LEVEL_MULT[level - 1]
     val trainBlock = Actions.blockedTrain(s, t)
-    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks
+    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks || Village.hearth(s) < t.hearth
     Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(24.dp)).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -147,7 +157,8 @@ private fun TroopCard(vm: GameViewModel, t: Troop) {
         Spacer(Modifier.height(6.dp))
         val u = t.unit
         Text(
-            "${(u.hp * mult).roundToInt()} health · ${(u.damage * mult).roundToInt()} damage · ${role(t)}",
+            if (u.heals > 0) "${(u.hp * mult).roundToInt()} health · mends ${(u.heals * mult).roundToInt()} a second · ${role(t)}"
+            else "${(u.hp * mult).roundToInt()} health · ${(u.damage * mult).roundToInt()} damage · ${role(t)}",
             style = MaterialTheme.typography.bodySmall, color = Glass.Ink.copy(alpha = 0.8f),
         )
         Spacer(Modifier.height(12.dp))
@@ -177,13 +188,14 @@ private fun Research(vm: GameViewModel, t: Troop) {
         return
     }
     val cost = Village.RESEARCH[level - 1]
+    val gate = Village.researchGate(s, t, level)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Forge: level ${level + 1}", style = MaterialTheme.typography.labelLarge, color = Glass.Ink)
-            if (forge < level) Text("Needs forge level $level", style = MaterialTheme.typography.bodySmall, color = Glass.Cap)
+            if (gate != null) Text(gate, style = MaterialTheme.typography.bodySmall, color = Glass.Cap)
             else CostLine(cost, s.store, Modifier.padding(top = 4.dp))
         }
-        Pill("Research", GlyphKind.Up, solid = false, enabled = forge >= level) { vm.research(t) }
+        Pill("Research", GlyphKind.Up, solid = false, enabled = gate == null) { vm.research(t) }
     }
 }
 
@@ -191,4 +203,5 @@ private fun role(t: Troop) = when (t) {
     Troop.Warden -> "fights up close"
     Troop.Archer -> "shoots from range"
     Troop.Rider -> "fast, goes for towers"
+    Troop.Wisp -> "flies, mends the troops near it"
 }
