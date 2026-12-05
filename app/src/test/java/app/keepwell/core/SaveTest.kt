@@ -54,6 +54,15 @@ class SaveTest {
         assertTrue(text.contains("\"Warden\":4"))
     }
 
+    @Test fun versionOneVillagesMoveToTheMiddleOfTheBiggerPlot() {
+        val old = Save.encode(full).replace("\"version\":${Save.CURRENT}", "\"version\":1")
+        val s = Save.decode(old)
+        val shift = (Village.SIZE - 16) / 2
+        assertEquals(full.buildings.map { it.x + shift to it.z + shift }, s.buildings.map { it.x to it.z })
+        assertEquals(full.sites.map { it.x + shift to it.z + shift }, s.sites.map { it.x to it.z })
+        assertEquals("the checker under a building stays the same colour", 0, shift % 2)
+    }
+
     @Test fun refusesFilesFromANewerVersion() {
         assertThrows(IllegalArgumentException::class.java) {
             Save.decode("""{"version":${Save.CURRENT + 1},"state":{}}""")

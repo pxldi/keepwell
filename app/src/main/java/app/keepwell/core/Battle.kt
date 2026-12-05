@@ -94,6 +94,7 @@ class Battle(
     private val waves: List<Wave> = emptyList(),
     seed: Long = 1,
     val limit: Float = 90f,
+    /** The side of the square field in tiles: [Village.SIZE] in a defence, [Campaign.FIELD] in an attack. */
     val field: Int = Village.SIZE,
 ) {
     private val rng = Random(seed)

@@ -61,8 +61,8 @@ class IsoCam(view: IsoView, val minHalf: Float, val maxHalf: Float, val bounds: 
 }
 
 @Composable
-fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, maxHalf: Float = 18f): IsoCam =
-    remember { IsoCam(IsoView(targetX = centre, targetZ = centre, halfHeight = half), minHalf, maxHalf, (centre - 9f)..(centre + 9f)) }
+fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, maxHalf: Float = 22f, reach: Float = 9f): IsoCam =
+    remember { IsoCam(IsoView(targetX = centre, targetZ = centre, halfHeight = half), minHalf, maxHalf, (centre - reach)..(centre + reach)) }
 
 /**
  * An isometric scene with a fixed-angle orthographic camera. One finger pans, two pinch,

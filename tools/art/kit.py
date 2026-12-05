@@ -26,7 +26,8 @@ PALETTE = {
     "leather": "#8a5a32", "leather_dark": "#5e3b20", "cloth": "#ece3c8", "hood": "#4d6e2c", "bandit": "#6b5a48",
     # Ground and plants.
     "grass": "#6db33f", "grass_dark": "#5a9c34", "grass_light": "#82c44e", "dirt": "#b48a55", "dirt_dark": "#93693c",
-    "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5a963a", "plot_dark": "#548e37", "path": "#9a7a4c",
+    "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5c993b", "plot_dark": "#4f8a34", "path": "#9a7a4c",
+    "patch": "#4a7d2f", "patch_dirt": "#7d7238", "patch_rot": "#4f5034",
     "soil": "#7a5232", "ink": "#2b2230", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
     "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",
     "flower": "#ffe066", "flower_red": "#f2706a", "fire": "#ff9a3a", "ember": "#ffd27a", "book": "#7a3a8a",
@@ -267,8 +268,9 @@ class Model:
             row += 1
 
     def join(self, name=None, parts=None):
-        """Joins parts (all by default) into one object with one primitive per material."""
-        parts = parts or self.parts
+        """Joins parts (all but the ground patch by default) into one object with one primitive per
+        material. The patch stays apart because it is lit and the rest is cel."""
+        parts = parts or [p for p in self.parts if not p.name.endswith(".patch")]
         joined = {id(p) for p in parts}
         keep = [p for p in self.parts if id(p) not in joined]
         bpy.ops.object.select_all(action="DESELECT")

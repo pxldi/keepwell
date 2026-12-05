@@ -65,8 +65,8 @@ fun VillageScene(
 ) {
     val walkers = remember { arrayOfNulls<ModelNode>(MAX_WALKERS) }
     val hall = s.buildings.firstOrNull { it.kind == app.keepwell.core.Kind.Hall }
-    val hx = hall?.cx ?: 8f
-    val hz = hall?.cz ?: 8f
+    val hx = hall?.cx ?: (Village.SIZE / 2f)
+    val hz = hall?.cz ?: (Village.SIZE / 2f)
     val troops = Troop.entries.flatMap { t -> List(Village.ready(s, t)) { t } }.take(MAX_WALKERS)
     IsoStage(
         engine, modelLoader, cam, modifier,

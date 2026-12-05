@@ -159,6 +159,9 @@ object Campaign {
     /** What holding a defence pays, once a day: iron by age, and a banner. */
     fun defenceReward(age: Int) = Stock(iron = 4 * age, food = 20 * age)
 
+    /** Campaign targets are laid out on a square field of this many tiles. */
+    const val FIELD = 16
+
     /** Your buildings as battle sites. The hall is the one that must stand. */
     fun villageSites(s: GameState): List<Site> = s.buildings.map { b ->
         Site(

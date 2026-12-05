@@ -17,12 +17,21 @@ its smallest size, so eyes and buttons keep their colour. Glowing parts get no r
 
 ## The grid
 
-One tile is one unit. A building covers a whole square of tiles: 1×1, 2×2, 3×3.
+One tile is one unit. A building covers a whole square of tiles: 1×1, 2×2, 3×3. The village is
+24 tiles across and campaign fields 16, far more than the buildings need, so buildings stand apart
+on open grass as in Clash of Clans. When the game picks a spot it leaves a tile of grass round the
+new building.
 
-- Every building and raider site stands on a **pad** (loose rocks and rubble lie on the grass) that fills its footprint less 0.06 on each side, about
-  0.08 high. The pad shows where the tiles are.
-- The main mass covers 60 to 80 % of the footprint. Props (barrels, crates, fences) stay on the
-  pad. Nothing hangs over the footprint edge except roof eaves, by at most 0.15.
+- Every building and raider site stands on a **patch** of trodden ground, a shade darker than the
+  grass and 0.02 high, that fills its footprint less 0.05 on each side. It shows where the tiles are
+  without a raised slab, so two buildings side by side never merge into one paved block. The patch
+  is lit like the ground and takes shadows. Farms, lumber camps and quarries have dug earth;
+  raider sites have mud.
+- Nothing but the patch reaches within 0.15 of the footprint edge: walls, roofs, eaves and props
+  all stay inside, so a ring of grass shows round every building even when two touch. The main
+  mass covers 55 to 70 % of the footprint.
+- Raider sites and rubble drawn wider are narrowed to fit in the build; village buildings are drawn
+  to fit and fail the check instead.
 - Walls, posts and doors line up with the tile grid: edges at whole or half tiles where the size
   allows.
 
@@ -46,7 +55,7 @@ by its narrow shape and its lookout, not by height.
 
 ## Shapes
 
-- **Few, large shapes.** A building is a pad, one or two wall masses, a roof and three to six
+- **Few, large shapes.** A building is a patch, one or two wall masses, a roof and three to six
   details that say what it is. Repeated small things (wheat, columns, stones) are the only reason to
   go past a few dozen parts.
 - **No part thinner than twice the ink width:** 0.06 on buildings, 0.04 on a troop's limbs and

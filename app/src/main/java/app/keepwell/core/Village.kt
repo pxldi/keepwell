@@ -239,8 +239,14 @@ enum class UnitKind(
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */
 object Village {
-    /** The village is a square of this many tiles. */
-    const val SIZE = 16
+    /**
+     * The village is a square of this many tiles. It is far bigger than the buildings need, so they
+     * stand apart on open grass as in Clash of Clans. Save version 1 used 16.
+     */
+    const val SIZE = 24
+
+    /** Tiles of grass [freeSpot] tries to leave between a new building and its neighbours. */
+    const val GAP = 1
 
     /** Army space before any house. */
     const val BASE_SPACE = 4
@@ -315,12 +321,22 @@ object Village {
             s.sites.filter { !it.upgrade }.all { clear(it.id, it.x, it.z, it.kind.size) }
     }
 
-    /** The free spot for a new [k] closest to the hall, or null when the village is full. */
+    /** True when a [size] square at ([x], [z]) has [GAP] free tiles round it, the village edge aside. */
+    fun roomy(s: GameState, size: Int, x: Int, z: Int): Boolean {
+        fun apart(bx: Int, bz: Int, bs: Int) = !(x - GAP < bx + bs && bx < x + size + GAP && z - GAP < bz + bs && bz < z + size + GAP)
+        return s.buildings.all { apart(it.x, it.z, it.kind.size) } && s.sites.filter { !it.upgrade }.all { apart(it.x, it.z, it.kind.size) }
+    }
+
+    /**
+     * The free spot for a new [k] closest to the hall, or null when the village is full. A spot with
+     * grass round it wins over a tighter one that is closer.
+     */
     fun freeSpot(s: GameState, k: Kind): Pair<Int, Int>? {
         val c = (SIZE - k.size) / 2f
-        return (0..SIZE - k.size).flatMap { x -> (0..SIZE - k.size).map { z -> x to z } }
+        val free = (0..SIZE - k.size).flatMap { x -> (0..SIZE - k.size).map { z -> x to z } }
             .filter { (x, z) -> fits(s, k.size, x, z) }
-            .minByOrNull { (x, z) -> (x - c) * (x - c) + (z - c) * (z - c) + x * 0.001f }
+        fun near(p: Pair<Int, Int>) = (p.first - c) * (p.first - c) + (p.second - c) * (p.second - c) + p.first * 0.001f
+        return free.filter { (x, z) -> roomy(s, k.size, x, z) }.minByOrNull(::near) ?: free.minByOrNull(::near)
     }
 
     /** What the village yields on one active day: buildings, the watermill's share, and tribute. */

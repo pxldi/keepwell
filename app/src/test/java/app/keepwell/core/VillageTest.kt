@@ -36,7 +36,8 @@ class VillageTest {
     }
 
     @Test fun buildingsNeedRoomMoneyAndTheirAge() {
-        assertNull("no room on the hall", Actions.build(start, Kind.House, 6, 6, t0))
+        val hall = start.buildings.single()
+        assertNull("no room on the hall", Actions.build(start, Kind.House, hall.x, hall.z, t0))
         assertNull("too poor", Actions.build(start.copy(store = Stock()), Kind.House, 0, 0, t0))
         assertNull("forge needs age II", Actions.build(start.copy(store = Stock(9999, 9999, 9999, 9999, 9999, 9, 9999)), Kind.Forge, 0, 0, t0))
         val built = Actions.build(start, Kind.House, 0, 0, t0)!!
@@ -166,5 +167,14 @@ class VillageTest {
         assertEquals(1, s.banners)
         assertEquals(s, Actions.settleDefence(s, day, held = true))
         assertEquals(start, Actions.settleDefence(start, day, held = false))
+    }
+
+    @Test fun freeSpotsLeaveGrassBetweenBuildings() {
+        var s = start
+        for (k in listOf(Kind.House, Kind.House, Kind.Farm, Kind.Lumber, Kind.Tower, Kind.Library, Kind.Quarry)) {
+            val (x, z) = Village.freeSpot(s, k)!!
+            assertTrue("$k at $x,$z has grass round it", Village.roomy(s, k.size, x, z))
+            s = s.copy(buildings = s.buildings + Building(s.nextId, k, 1, x, z), nextId = s.nextId + 1)
+        }
     }
 }
