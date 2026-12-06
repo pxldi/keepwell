@@ -71,6 +71,7 @@ import app.keepwell.ui.kit.SheetTab
 import app.keepwell.ui.kit.SheetTabs
 import app.keepwell.ui.kit.StepButton
 import app.keepwell.ui.kit.kwFrame
+import app.keepwell.ui.kit.rememberKwHaptics
 
 /**
  * The army on parade: every troop in camp stands in ranks. Below, a sheet trains each troop and,
@@ -206,6 +207,7 @@ fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolea
 @Composable
 private fun TroopRow(vm: GameUi, t: Troop) {
     val s = vm.state
+    val kw = rememberKwHaptics()
     val trainBlock = Actions.blockedTrain(s, t)
     val locked = Village.level(s, t.building) < t.level
     val queued = Training.queued(s, t)
@@ -229,7 +231,7 @@ private fun TroopRow(vm: GameUi, t: Troop) {
                 BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
                 if (queued > 0) BasicText("+$queued", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
             }
-            StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train ${aOrAn(t.label)}" }, dim = trainBlock != null)
+            StepButton(true, { if (trainBlock == null) kw.light(); vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train ${aOrAn(t.label)}" }, dim = trainBlock != null)
         }
     }
 }
@@ -261,6 +263,7 @@ private fun KeeperRow(s: GameState) {
 @Composable
 private fun ColumnScope.Shrine(vm: GameUi) {
     val s = vm.state
+    val kw = rememberKwHaptics()
     val shrine = Village.level(s, Kind.Shrine)
     val q = Training.queue(s, Kind.Shrine)
     SectionLabel(if (shrine == 0) "No ember shrine yet" else "Ember shrine level $shrine · holds ${Spells.capacity(s)}")
@@ -287,7 +290,7 @@ private fun ColumnScope.Shrine(vm: GameUi) {
                 if (block != null && (full == null || shrine < sp.shrine)) Warning(block, Modifier.padding(top = 2.dp))
             }
             if (brewing > 0) StepButton(false, { vm.unbrew(sp) }, Modifier.semantics { role = Role.Button; contentDescription = "Stop brewing ${aOrAn(sp.label.lowercase())}" }, size = 26.dp)
-            ActButton("Brew", { vm.brew(sp) }, enabled = block == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+            ActButton("Brew", { if (block == null) kw.light(); vm.brew(sp) }, enabled = block == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
         }
         Spacer(Modifier.height(6.dp))
     }
@@ -297,6 +300,7 @@ private fun ColumnScope.Shrine(vm: GameUi) {
 @Composable
 private fun ColumnScope.Forge(vm: GameUi) {
     val s = vm.state
+    val kw = rememberKwHaptics()
     val forge = Village.level(s, Kind.Forge)
     SectionLabel(if (forge == 0) "No forge yet" else "Forge level $forge")
     if (forge == 0) Note("Build a forge to raise your troops' level.", Modifier.padding(horizontal = 4.dp))
@@ -318,7 +322,7 @@ private fun ColumnScope.Forge(vm: GameUi) {
                 }
             }
             if (level < Village.LEVEL_MULT.size) {
-                ActButton("Research", { vm.research(t) }, enabled = Village.researchGate(s, t, level) == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+                ActButton("Research", { if (Actions.blockedResearch(s, t) == null) kw.firm(); vm.research(t) }, enabled = Village.researchGate(s, t, level) == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
             }
         }
         Spacer(Modifier.height(6.dp))

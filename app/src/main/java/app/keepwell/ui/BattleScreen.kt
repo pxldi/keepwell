@@ -146,6 +146,7 @@ private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
 @Composable
 fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val haptics = LocalHapticFeedback.current
+    val kw = rememberKwHaptics()
     val b = f.battle
     val defence = f.target == null
     val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f - b.ring + 1f)
@@ -197,6 +198,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
             sp != null -> {
                 fx.before()
                 if (b.cast(sp, g.x, g.z)) {
+                    kw.firm()
                     fx.after(b.events)
                     spell = null
                     hint = null
@@ -217,6 +219,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
             !b.canDeploy(g.x, g.z) -> { hint = "Too close to a building. Send them in from the open grass."; return streaming }
             b.deploy(t, g.x, g.z) -> {
                 if (!started) Audio.play(Cues.ATTACK_HORN)
+                if (!streaming) kw.light()
                 Audio.play(Sfx.TroopDeployed, if (streaming) 0.6f else 1f)
                 // A stream sends a troop every few frames; its call on each would be a din.
                 if (!streaming || b.fighters.size % 4 == 0) Audio.playLater(Cues.troop(t), 90)
@@ -270,6 +273,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                                 Audio.play(it)
                                 if (it == Sfx.ArrowShot) Audio.playLater(Sfx.ArrowHit, 320)
                             }
+                            if (e is BattleEvent.Razed && b.structures[e.id].site.main) kw.firm()
                             if (e is BattleEvent.Razed && !defence) {
                                 val stars = b.result().stars
                                 if (stars > chimed[0]) { chimed[0] = stars; Audio.playLater(Cues.star(stars), 250); haptics.performHapticFeedback(HapticFeedbackType.Confirm) }

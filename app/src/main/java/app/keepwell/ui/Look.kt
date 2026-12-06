@@ -395,6 +395,7 @@ fun TapRow(
     faded: Boolean = false,
     live: Boolean = false,
     vertical: Dp = 8.dp,
+    sound: Sfx? = Sfx.Tap,
     content: @Composable RowScope.() -> Unit,
 ) {
     val tappable = onClick != null || onLongClick != null
@@ -408,7 +409,7 @@ fun TapRow(
             .then(
                 if (tappable) Modifier.combinedClickable(
                     interactionSource = source, indication = null,
-                    role = Role.Button, onClickLabel = clickLabel, onClick = { if (onClick != null) { Audio.play(Sfx.Tap); onClick() } },
+                    role = Role.Button, onClickLabel = clickLabel, onClick = { if (onClick != null) { sound?.let(Audio::play); onClick() } },
                     onLongClickLabel = longClickLabel, onLongClick = onLongClick,
                 ) else Modifier,
             )
