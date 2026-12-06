@@ -139,6 +139,11 @@ below keep the names of the time they were written in.
    fives), else one more day a week, else the owner writes it in the editor. Yes pays 10 embers
    and raises the goal building's cap by one. The owner confirmed that goal buildings stop at level 2 until then. Yes
    or no, the next suggestion waits 21 days.
+
+   Changed 2026-12-06 with roadmap C7: goal buildings now reach level 5, and the cap follows the
+   Hearth (2 at Spark and Kindling, then 3, 4 and 5). A harder version still lifts it by one early.
+   The Hearth itself never asks a goal building for more than the early cap. Days kept for each level:
+   7, 21, 45 and 90. Levels 4 and 5 keep the level 3 shape in the stone band.
 6. **Consistency gates.** Some steps need days kept, as the Hearth already does. For example, the
    last place of each campaign opens only after 10 of the last 14 days were kept.
 

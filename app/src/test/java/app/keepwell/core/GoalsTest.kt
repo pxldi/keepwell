@@ -110,6 +110,17 @@ class GoalsTest {
         assertEquals("Needs the scriptorium at level 3", Goals.blockedHearth(raised, 4))
     }
 
+    @Test fun goalBuildingsKeepGrowingWithTheHearth() {
+        val days = keep(with(read), "read", Goals.DAYS[4])
+        assertEquals("at Spark the cap holds it", Goals.BASE_CAP, Goals.level(days, Goal.Study))
+        // The Hearth reaches Flame: the scriptorium grows to the level its days allow, up to the Hearth's cap.
+        val hall = days.buildings.first { it.kind == Kind.Hall }
+        val site = Construction(hall.id, Kind.Hall, 4, hall.x, hall.z, 1L, upgrade = true)
+        val flame = Actions.hurry(days.copy(sites = listOf(site)), 1L)
+        assertEquals(4, Goals.level(flame, Goal.Study))
+        assertEquals(5, Goals.cap(flame.copy(buildings = flame.buildings.map { if (it.kind == Kind.Hall) it.copy(level = 5) else it }), Goal.Study))
+    }
+
     @Test fun theScriptoriumYieldsFood() {
         val s = with(read)
         assertEquals(Village.dailyYield(Start.village()).food + 4, Village.dailyYield(s).food)

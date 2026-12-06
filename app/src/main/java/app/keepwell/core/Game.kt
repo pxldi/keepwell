@@ -304,9 +304,12 @@ object Actions {
         return next
     }
 
-    private fun complete(s: GameState, c: Construction): GameState =
-        if (c.upgrade) s.copy(buildings = s.buildings.map { if (it.id == c.id) it.copy(level = c.level) else it })
+    // A new Hearth level lifts the goal buildings' cap, so those with the days kept grow at once.
+    private fun complete(s: GameState, c: Construction): GameState {
+        val next = if (c.upgrade) s.copy(buildings = s.buildings.map { if (it.id == c.id) it.copy(level = c.level) else it })
         else s.copy(buildings = s.buildings + Building(c.id, c.kind, c.level, c.x, c.z))
+        return if (c.kind == Kind.Hall) Goals.levelUp(next) else next
+    }
 
     /** Takes [ms] off the site nearest to done; it is finished at once if that was all it had left. */
     fun hurry(s: GameState, ms: Long): GameState {

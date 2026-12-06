@@ -184,27 +184,29 @@ enum class Kind(
     // Goal buildings come with a habit's goal, not from the build list ([Goals]). Their cost is in
     // embers and is only paid when a timed habit serves the goal; otherwise they level by days kept.
     BellTower(
-        "Bell tower", 2, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
-        listOf(Level(Stock(), 160), Level(Stock(embers = 36), 200), Level(Stock(embers = 90), 240)),
+        "Bell tower", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
+        listOf(Level(Stock(), 160), Level(Stock(embers = 36), 200), Level(Stock(embers = 90), 240), Level(Stock(embers = 150), 280), Level(Stock(embers = 230), 320)),
         "Rings when you keep a sleep and waking habit. Builders work faster for an hour after it rings.",
     ),
     TrainingYard(
-        "Training yard", 2, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
-        listOf(Level(Stock(), 150), Level(Stock(embers = 36), 190), Level(Stock(embers = 90), 230)),
+        "Training yard", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
+        listOf(Level(Stock(), 150), Level(Stock(embers = 36), 190), Level(Stock(embers = 90), 230), Level(Stock(embers = 150), 270), Level(Stock(embers = 230), 310)),
         "Where exercise shows. Your troops have more health.",
     ),
     Scriptorium(
-        "Scriptorium", 2, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
+        "Scriptorium", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(
             Level(Stock(), 140, yields = Stock(food = 4)),
             Level(Stock(embers = 36), 170, yields = Stock(food = 7)),
             Level(Stock(embers = 90), 200, yields = Stock(food = 10)),
+            Level(Stock(embers = 150), 230, yields = Stock(food = 13)),
+            Level(Stock(embers = 230), 260, yields = Stock(food = 16)),
         ),
         "Where study and reading show. Its scholars keep a garden that yields food on every day you show up.",
     ),
     StandingStone(
-        "Standing stone", 1, listOf(1, 1, 1, 1, 1), listOf(3, 3, 3, 3, 3),
-        listOf(Level(Stock(), 200), Level(Stock(embers = 36), 260), Level(Stock(embers = 90), 320)),
+        "Standing stone", 1, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
+        listOf(Level(Stock(), 200), Level(Stock(embers = 36), 260), Level(Stock(embers = 90), 320), Level(Stock(embers = 150), 380), Level(Stock(embers = 230), 440)),
         "Stands for any other goal. Everything the village yields grows a little.",
     ),
 }

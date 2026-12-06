@@ -32,19 +32,25 @@ object Goals {
     const val BELL_HOUR = 3_600_000L
 
     /** Days kept that bring each level when no timed habit serves the goal. Index is the level less one. */
-    val DAYS = listOf(0, 7, 21)
+    val DAYS = listOf(0, 7, 21, 45, 90)
+
+    /**
+     * The highest level a goal building may reach at each Hearth level (roadmap C7). Its cap follows
+     * the Hearth like every other building; a harder version of a habit lifts it early.
+     */
+    val MAX_LEVEL = listOf(BASE_CAP, BASE_CAP, 3, 4, 5)
 
     /** The level every goal building needs before the Hearth can reach a level, by that level less one. Later levels need 3. */
     val FOR_HEARTH = listOf(0, 1, 2)
 
     /** How much faster builders work in the hour after the bell, by the bell tower's level. */
-    val BELL_SPEED = listOf(1.5f, 2f, 2.5f)
+    val BELL_SPEED = listOf(1.5f, 2f, 2.5f, 3f, 3.5f)
 
     /** Health of the village's troops, by the training yard's level. */
-    val TOUGHNESS = listOf(1.05f, 1.1f, 1.15f)
+    val TOUGHNESS = listOf(1.05f, 1.1f, 1.15f, 1.2f, 1.25f)
 
     /** The share the standing stone adds to every yield, by its level. */
-    val BOOST = listOf(0.05f, 0.08f, 0.12f)
+    val BOOST = listOf(0.05f, 0.08f, 0.12f, 0.16f, 0.2f)
 
     fun goalOf(k: Kind): Goal? = Goal.entries.firstOrNull { it.kind == k }
 
@@ -63,8 +69,12 @@ object Goals {
     /** The level a goal building may reach before the owner takes a harder version of one of its habits. */
     const val BASE_CAP = 2
 
-    /** The highest level [g]'s building may reach: one more for each harder version taken. */
-    fun cap(s: GameState, g: Goal): Int = minOf(BASE_CAP + (s.goals[g]?.raised ?: 0), g.kind.levels.size)
+    /**
+     * The highest level [g]'s building may reach: what the Hearth allows, or [BASE_CAP] and one more
+     * for each harder version taken, whichever is higher.
+     */
+    fun cap(s: GameState, g: Goal): Int =
+        minOf(maxOf(Village.maxLevel(s, g.kind), BASE_CAP + (s.goals[g]?.raised ?: 0)), g.kind.levels.size)
 
     private fun by(list: List<Float>, level: Int, none: Float) = if (level <= 0) none else list[(level - 1).coerceAtMost(list.lastIndex)]
 
@@ -115,7 +125,7 @@ object Goals {
 
     /** Why [b], the building of [g], cannot go up a level by hand now, or null. Costs are checked apart. */
     fun blockedUpgrade(s: GameState, b: Building, g: Goal): String? = when {
-        b.level >= cap(s, g) -> "Take a harder version of its habit to raise it further"
+        b.level >= cap(s, g) -> "Upgrade the Hearth, or take a harder version of its habit, to raise it further"
         !timed(s, g) -> "Levels by itself at ${DAYS[b.level]} days kept (${days(s, g)} so far)"
         else -> null
     }
@@ -129,7 +139,8 @@ object Goals {
         val base = FOR_HEARTH.getOrElse(level - 1) { 3 }
         for (g in live(s)) {
             val b = building(s, g) ?: continue
-            val need = minOf(base, cap(s, g))
+            // The early cap, not the Hearth's: a goal never gates the Hearth beyond what harder habits opened.
+            val need = minOf(base, BASE_CAP + (s.goals[g]?.raised ?: 0), g.kind.levels.size)
             if (b.level < need) return "Needs the ${b.kind.label.lowercase()} at level $need"
         }
         return null
