@@ -48,9 +48,12 @@ PALETTE = {
     # The campaign maps (campaign.py): the Vale's river, the Marsh's dark water and the cloud over
     # places not yet open.
     "river": "#2f6f96", "mere": "#3d6660", "cloud": "#ebe7f3",
+    # Dew collectors & gold economy: luminous teal dew, silk strands, and gleaming gold ore.
+    "dew": "#4be2ec", "dew_light": "#8bf8ff", "dew_dark": "#2bb5c4", "silk": "#f4efe2",
+    "gold_ore": "#f6c83a", "gold_bright": "#fff0a0",
 }
-# Glowing materials: windows at dusk, fire, magic.
-EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0}
+# Glowing materials: windows at dusk, fire, magic, luminous dew and gleaming gold highlights.
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0, "dew": 0.65, "dew_light": 1.15, "gold_bright": 0.6}
 
 
 def linear(hexstr):
