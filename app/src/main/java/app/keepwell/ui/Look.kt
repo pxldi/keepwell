@@ -173,7 +173,9 @@ fun storeFraction(s: GameState, r: Res): Float {
  */
 @Composable
 fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier) {
-    val seen = remember { mutableMapOf<Res, Int>() }
+    // Every bar starts from the store as the HUD first saw it, so a bar shown for the first time
+    // (iron after the first raid) counts up too.
+    val seen = remember { Res.entries.associateWith { s.store[it] }.toMutableMap() }
     Column(modifier, horizontalAlignment = Alignment.End) {
         for (r in Res.entries) {
             AnimatedVisibility(
@@ -200,7 +202,8 @@ fun TabSwap(tab: Int, content: @Composable ColumnScope.(Int) -> Unit) {
         tab,
         transitionSpec = {
             val way = if (targetState > initialState) 1 else -1
-            (fadeIn(KwMotion.enter()) + slideInHorizontally(KwMotion.enter()) { way * it / 6 }) togetherWith
+            // The new tab waits until the old one is mostly gone, so the two never read on top of each other.
+            (fadeIn(KwMotion.enter(delay = KwMotion.Fast / 2)) + slideInHorizontally(KwMotion.enter(delay = KwMotion.Fast / 2)) { way * it / 6 }) togetherWith
                 (fadeOut(KwMotion.exit()) + slideOutHorizontally(KwMotion.exit()) { -way * it / 6 }) using
                 SizeTransform(clip = false) { _, _ -> KwMotion.move(KwMotion.Base) }
         },

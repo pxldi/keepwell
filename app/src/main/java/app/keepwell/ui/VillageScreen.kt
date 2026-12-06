@@ -408,7 +408,7 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
 private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
     val s = vm.state
     Note(
-        "${Village.buildersFree(s)} of ${Village.builders(s)} builders free. They work ${Village.FOCUS_BUILD_SPEED}× faster while you focus.",
+        "${Village.buildersFree(s)} of ${Village.builders(s)} builders free. They work ${Village.FOCUS_BUILD_SPEED} times faster while you focus.",
         Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
     )
     if (s.sites.isNotEmpty()) {
@@ -416,8 +416,8 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
         for (c in s.sites) {
             BuildRow(
                 c.kind, c.kind.label,
-                if (c.upgrade) "Level ${c.level - 1} → ${c.level} · done in ${shortTime(Actions.timeLeft(s, c, false))}" else "New · done in ${shortTime(Actions.timeLeft(s, c, false))}",
-                trailingTop = if (s.focus != null) "Focus ×${Village.FOCUS_BUILD_SPEED}" else shortTime(Actions.timeLeft(s, c, false)),
+                if (c.upgrade) "Rising to level ${c.level}" else "New",
+                trailingTop = shortTime(Actions.timeLeft(s, c, s.focus != null)),
                 cost = null, progress = c.progress,
                 clickLabel = "Open the ${c.kind.label.lowercase()}",
             ) { onClose(); vm.selected = c.id }
@@ -622,7 +622,7 @@ private fun Progress(vm: GameUi, c: Construction) {
     LabeledProgressBar(c.progress, "${shortTime(Actions.timeLeft(vm.state, c, false))} left", fill = KwFill.Work)
     Note(
         if (focusing) "${shortTime(Actions.timeLeft(vm.state, c, true))} left while your session runs."
-        else "${shortTime(Actions.timeLeft(vm.state, c, false))} left, or ${shortTime(Actions.timeLeft(vm.state, c, true))} if you focus the whole time. Builders work ${Village.FOCUS_BUILD_SPEED}× faster during a focus session.",
+        else "${shortTime(Actions.timeLeft(vm.state, c, false))} left, or ${shortTime(Actions.timeLeft(vm.state, c, true))} if you focus the whole time. Builders work ${Village.FOCUS_BUILD_SPEED} times faster during a focus session.",
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
@@ -821,14 +821,14 @@ private fun goalNow(g: Goal, level: Int): String = when (g) {
 
 /** What the next level of a goal building brings. */
 private fun goalNext(g: Goal, b: Building): String = when (g) {
-    Goal.Sleep -> "The bell speeds builders ${times(Goals.BELL_SPEED[b.level])} after it rings."
+    Goal.Sleep -> "After it rings, builders work ${times(Goals.BELL_SPEED[b.level])} as fast."
     Goal.Exercise -> "Troops get ${percent(Goals.TOUGHNESS[b.level] - 1f)} more health."
     Goal.Study -> "Its garden yields ${b.kind.levels[b.level].yields.food} food a day."
     Goal.Other -> "Yields grow by ${percent(Goals.BOOST[b.level])}."
 }
 
-/** "2×" or "2.5×". */
-private fun times(f: Float) = (if (f % 1f == 0f) "${f.toInt()}" else "$f") + "×"
+/** "2 times" or "2.5 times". */
+private fun times(f: Float) = (if (f % 1f == 0f) "${f.toInt()}" else "$f") + " times"
 
 /** The trader's cart, which comes with the timed habits: one offer a day. */
 @Composable

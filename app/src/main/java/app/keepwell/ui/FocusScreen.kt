@@ -117,7 +117,7 @@ fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit) {
     val left = vm.focusSecondsLeft
     if (left != null) {
         SectionLabel("A session is running")
-        Note("%d:%02d left. Builders work %d× faster until it ends.".format(left / 60, left % 60, Village.FOCUS_BUILD_SPEED), Modifier.padding(horizontal = 4.dp))
+        Note("%d:%02d left. Builders work %d times faster until it ends.".format(left / 60, left % 60, Village.FOCUS_BUILD_SPEED), Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(12.dp))
         KwButton("Back to the session", onOpen, Modifier.fillMaxWidth(), tone = ButtonTone.Ember, icon = KwIcon.Focus)
         return
@@ -143,6 +143,6 @@ private fun builderLine(s: GameState, running: Boolean): String? {
     val ready = shortTime(Actions.timeLeft(s, first, true))
     val what = if (first.upgrade) "level ${first.level} of the ${first.kind.label.lowercase()}" else "the ${first.kind.label.lowercase()}"
     val others = if (s.sites.size > 1) " ${s.sites.size - 1} more under way." else ""
-    return if (running) "Builders work ${speed}× faster now: $what is ready in $ready.$others"
-    else "Builders work ${speed}× faster while you focus: $what would be ready in $ready.$others"
+    return if (running) "Builders work ${speed} times faster now: $what is ready in $ready.$others"
+    else "Builders work ${speed} times faster while you focus: $what would be ready in $ready.$others"
 }
