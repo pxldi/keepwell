@@ -7,6 +7,7 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Side
 import app.keepwell.core.Spell
+import app.keepwell.core.TrapKind
 import app.keepwell.core.Troop
 import app.keepwell.core.UnitKind
 
@@ -51,6 +52,7 @@ object Cues {
         is BattleEvent.Fell -> Sfx.UnitFall
         is BattleEvent.Razed -> Sfx.Collapse
         is BattleEvent.Rallied -> Sfx.SpellHeal
+        is BattleEvent.Sprung -> if (e.kind == TrapKind.Spike) Sfx.TrapSpike else Sfx.FireJar
         is BattleEvent.Cast -> when (e.spell) {
             Spell.Rally -> Sfx.RaidersHorn
             Spell.Burst -> Sfx.Mortar

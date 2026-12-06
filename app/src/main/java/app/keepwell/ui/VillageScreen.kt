@@ -54,6 +54,8 @@ import app.keepwell.core.Growth
 import app.keepwell.core.Feast
 import app.keepwell.core.Festivals
 import app.keepwell.core.Nudges
+import app.keepwell.core.TrapKind
+import app.keepwell.core.Traps
 import app.keepwell.core.Piles
 import app.keepwell.core.Kind
 import app.keepwell.core.Offer
@@ -133,10 +135,12 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 wallFits = vm.wallDraft?.tiles?.let { Walls.blockedLine(s, it) == null } ?: true,
                 selectedWall = vm.selectedWall,
                 props = vm.props,
+                selectedTrap = vm.selectedTrap,
                 onTap = { x, z, g ->
                     when {
                         vm.wallDraft != null -> vm.aimWall(x, z)
                         vm.placing != null -> vm.aim(x, z)
+                        vm.trapping != null -> vm.placeTrap(x, z)
                         else -> {
                             val hit = pickAt(s, g)?.let { id -> s.buildings.firstOrNull { it.id == id } }
                             // A farm or a lumber camp with a pile collects on the first tap and opens its card on the next.
@@ -144,6 +148,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                             else {
                                 vm.selected = pickAt(s, g)
                                 vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null
+                                vm.selectedTrap = if (vm.selected == null && vm.selectedWall == null) Traps.at(s, x, z)?.let { it.x to it.z } else null
                             }
                         }
                     }
@@ -241,6 +246,14 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     modifier = Modifier.semantics { contentDescription = "${f.label}: ${f.blurb}" },
                 )
             }
+            Traps.sprung(s).takeIf { it.isNotEmpty() }?.let { sprung ->
+                Spacer(Modifier.height(10.dp))
+                EventTray(
+                    KwIcon.Defend, "Traps sprung", "Re-arm ${sprung.size} for ${Traps.rearmCost(s).describe()}",
+                    expanded = true, onToggle = vm::rearmTraps,
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Re-arm ${sprung.size} sprung traps" },
+                )
+            }
             traderUntil(s, vm.timeOfDay)?.let { until ->
                 Spacer(Modifier.height(10.dp))
                 // Always open: a tap goes to the trader, so the tray never hides what it says.
@@ -257,6 +270,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
         val foot = when {
             vm.wallDraft != null -> Foot.Wall
             vm.placing != null -> Foot.Place
+            vm.trapping != null -> Foot.Trap
             else -> Foot.Tiles
         }
         AnimatedContent(
@@ -270,6 +284,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
         ) { shown -> Column(Modifier.fillMaxWidth()) {
             when (shown) {
                 Foot.Wall -> WallBar(vm)
+                Foot.Trap -> TrapBar(vm)
                 Foot.Place -> PlacementBar(vm)
                 Foot.Tiles -> {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -306,7 +321,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
     }
 }
 
-private enum class Foot { Tiles, Place, Wall }
+private enum class Foot { Tiles, Place, Wall, Trap }
 
 /** The Hearth's medallion and name. A tap opens the sound settings; debug builds hide shortcuts behind a long press. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -400,6 +415,24 @@ private fun WallBar(vm: GameUi) {
             KwButton("Done", { vm.wallDraft = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
             ActButton("Build wall", vm::confirmWalls, Modifier.weight(1.3f), enabled = new > 0 && blocked == null)
         }
+    }
+}
+
+/** The bar while traps are being set: one tap on a free tile sets one. */
+@Composable
+private fun TrapBar(vm: GameUi) {
+    val k = vm.trapping ?: return
+    val s = vm.state
+    val h = Village.hearth(s)
+    FramedPanel(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()) {
+        RowText("Set a ${k.label.lowercase()}", null)
+        Note(
+            "Tap a free tile where raiders walk. ${Traps.count(s, k)} of ${Traps.limit(k, h)} set. Raiders never see them.",
+            color = KwColors.InkMuted,
+        )
+        CostRow(k.cost, s.store, Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(12.dp))
+        KwButton("Done", { vm.trapping = null }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
     }
 }
 
@@ -545,6 +578,61 @@ private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
         "${s.walls.size} of ${Walls.max(s)} tiles laid. Tap a wall in the village to raise or take it down.",
         Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
     )
+    SectionLabel("Traps")
+    val h = Village.hearth(s)
+    for (k in TrapKind.entries) {
+        val why = Traps.blocked(s, k)
+        val locked = h < k.hearth
+        TapRow({ onClose(); vm.beginTrap(k) }, clickLabel = "Set a ${k.label.lowercase()}", faded = why != null) {
+            Medal(if (k == TrapKind.Fire) KwIcon.Flame else KwIcon.Defend)
+            RowText(k.label, if (locked) "Opens at ${Village.hearthTitle(k.hearth)}" else k.blurb, Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.End) {
+                BasicText(if (locked) "" else "${Traps.count(s, k)}/${Traps.limit(k, h)}", style = Kw.type.number.copy(color = KwColors.InkMuted))
+                CostRow(k.cost, s.store, iconSize = 15.dp)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+    Note(
+        "A trap goes off once. One tap on a sprung trap sets every trap again.",
+        Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true,
+    )
+}
+
+/** The sheet for a trap tapped in the village: whether it is set, re-arming every sprung one, taking it up. */
+@Composable
+fun TrapSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> Unit) {
+    val s = vm.state
+    val t = at?.let { (x, z) -> Traps.at(s, x, z) }
+    if (t == null) { Sheet(visible, onClose, "") {}; return }
+    val sprung = Traps.sprung(s)
+    val cost = Traps.rearmCost(s)
+    Sheet(
+        visible, onClose, t.kind.label,
+        bottomBar = {
+            SheetFoot {
+                GhostButton("Take up", { vm.removeTrap(t.x, t.z); onClose() }, Modifier.semantics { role = Role.Button })
+                if (sprung.isNotEmpty()) ActButton(
+                    if (sprung.size == 1) "Re-arm" else "Re-arm all ${sprung.size}", { vm.rearmTraps(); onClose() }, Modifier.weight(1f),
+                    enabled = s.store.covers(cost),
+                )
+            }
+        },
+    ) {
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Medal(if (t.kind == TrapKind.Fire) KwIcon.Flame else KwIcon.Defend, 56.dp)
+            RowText(
+                if (t.armed) "Set · ${t.kind.damage} damage" else "Sprung",
+                if (t.armed) t.kind.blurb else "A raider set it off. It does nothing until it is set again.",
+                Modifier.weight(1f),
+            )
+        }
+        if (sprung.isNotEmpty()) TapRow(null, Modifier.padding(top = 10.dp)) {
+            RowText("Re-arm ${sprung.size} sprung", "One tap sets every sprung trap again", Modifier.weight(1f))
+            CostRow(cost, s.store)
+        }
+        Note("Taking a trap up pays nothing back.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
+    }
 }
 
 // The building, site and wall sheets.

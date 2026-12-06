@@ -67,7 +67,7 @@ object Playthrough {
         }
         val b = Campaign.defence(s, seed = day.toEpochDay())
         b.run()
-        s = Actions.settleDefence(s, day, b.holding)
+        s = Actions.settleDefence(s, day, b.holding, b.sprung)
         // Raiders at an outpost are met with whatever stayed in camp; a lost fight costs nothing.
         Outposts.underAttack(s, day)?.let { t ->
             val r = Outposts.battle(s, t, seed = day.toEpochDay()).run()

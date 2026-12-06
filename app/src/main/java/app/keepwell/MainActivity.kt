@@ -71,6 +71,7 @@ import app.keepwell.ui.SoundSheet
 import app.keepwell.ui.TodaySheet
 import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.VillageScreen
+import app.keepwell.ui.TrapSheet
 import app.keepwell.ui.WallSheet
 import app.keepwell.ui.HabitTip
 import app.keepwell.ui.TourLayer
@@ -172,6 +173,8 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     vm.selected?.let { lastBuilding = it }
     var lastWall by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     vm.selectedWall?.let { lastWall = it }
+    var lastTrap by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    vm.selectedTrap?.let { lastTrap = it }
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
@@ -249,6 +252,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             GrowthSheet(vm, overlays.growth, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
             ChronicleSheet(vm.chronicle, onClose = vm::closeChronicle)
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
+            TrapSheet(vm, lastTrap, vm.selectedTrap != null, onClose = { vm.selectedTrap = null })
             EditorSheet(
                 visible = overlays.editing != null,
                 start = lastDraft,

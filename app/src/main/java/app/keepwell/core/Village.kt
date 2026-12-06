@@ -598,7 +598,8 @@ object Village {
         fun clear(id: Int, bx: Int, bz: Int, bs: Int) = id == except || !(x < bx + bs && bx < x + size && z < bz + bs && bz < z + size)
         return s.buildings.all { clear(it.id, it.x, it.z, it.kind.size) } &&
             s.sites.filter { !it.upgrade }.all { clear(it.id, it.x, it.z, it.kind.size) } &&
-            s.walls.none { it.x in x until x + size && it.z in z until z + size }
+            s.walls.none { it.x in x until x + size && it.z in z until z + size } &&
+            s.traps.none { it.x in x until x + size && it.z in z until z + size }
     }
 
     /** True when a [size] square at ([x], [z]) has [GAP] free tiles round it, the village edge aside. */

@@ -106,6 +106,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val tracks = remember { HashMap<Int, Track>() }
     val flashes = remember { ArrayList<Flash>() }
     val razed = remember { mutableStateMapOf<Int, Boolean>() }
+    // Traps that went off, drawn sprung from then on.
+    val sprung = remember { mutableStateMapOf<Int, Boolean>() }
     var count by remember { mutableIntStateOf(b.fighters.size) }
     var tick by remember { mutableIntStateOf(0) }
     var pick by remember { mutableStateOf(Troop.entries.firstOrNull { (b.reserve[it] ?: 0) > 0 }) }
@@ -124,7 +126,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
 
     // The structures, as they stand, and every fighter that has been on the field.
     val razedNow = razed.toMap()
-    val scene = remember(razedNow, count) { battleScene(b, razedNow, count, defence) }
+    val sprungNow = sprung.toMap()
+    val scene = remember(razedNow, sprungNow, count) { battleScene(b, razedNow, sprungNow, count, defence) }
     Box(Modifier.fillMaxSize()) {
         IsoStage(
             cam, scene, Modifier.fillMaxSize(),
@@ -153,6 +156,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true
                                 is BattleEvent.Fell -> tracks[e.id]?.diedAt = b.time
+                                is BattleEvent.Sprung -> { sprung[e.index] = true; flashes += Flash(e, b.time) }
                                 else -> flashes += Flash(e, b.time)
                             }
                         }
@@ -225,7 +229,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
 }
 
 /** The field, its structures (rubble where they fell) and the first [count] fighters as actors. */
-private fun battleScene(b: Battle, razed: Map<Int, Boolean>, count: Int, defence: Boolean): Scene {
+private fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, Boolean>, count: Int, defence: Boolean): Scene {
     val g = SceneBuilder()
     g.model("ground", if (defence && b.field == Village.SIZE) "ground" else "field", 0f, 0f, 0f)
     for (s in b.structures) if (!s.site.wall) {
@@ -237,6 +241,8 @@ private fun battleScene(b: Battle, razed: Map<Int, Boolean>, count: Int, defence
     val posts = b.structures.filter { it.site.wall && razed[it.id] != true }
         .associate { (kotlin.math.floor(it.x).toInt() to kotlin.math.floor(it.z).toInt()) to it.site.model }
     wallPieces(g, "wall", posts)
+    // The owner sees the traps; the raiders walk on as if they were not there.
+    for ((i, t) in b.traps.withIndex()) g.model("trap:$i", if (sprung[i] == true) t.kind.sprungModel else t.kind.model, t.x + 0.5f, 0f, t.z + 0.5f)
     val actors = b.fighters.take(count).map { Actor(it.id, Models.unit(it.kind)) }
     val fog = if (b.ring > 0) Fog(b.field - 2 * b.ring, b.field) else null
     return Scene(g.items, actors, fog)
@@ -352,6 +358,15 @@ private fun Overlay(
                         Spell.Rally -> drawCircle(KwColors.BronzeHi.copy(alpha = 0.7f * (1 - k)), unit * (1f + k * 6f), p, style = Stroke(unit * 0.1f))
                         Spell.Lift -> drawCircle(Color(0xFFDDEBFF).copy(alpha = 0.6f * (1 - k)), unit * (1f + k * 8f), p, style = Stroke(unit * 0.14f))
                     }
+                }
+                // A spike pit snaps shut in a ring of splinters; a fire jar bursts in flame.
+                is BattleEvent.Sprung -> {
+                    val k = (age / 0.5f).coerceIn(0f, 1f)
+                    val p = at(e.x, 0.1f, e.z)
+                    if (e.kind.radius > 0f) {
+                        drawCircle(Color(0xFFFF8A3D).copy(alpha = 0.6f * (1 - k)), unit * e.kind.radius * (0.3f + 0.7f * k), p)
+                        drawCircle(Color(0xFFFFD27A).copy(alpha = 0.9f * (1 - k)), unit * e.kind.radius, p, style = Stroke(unit * 0.07f))
+                    } else drawCircle(KwColors.BronzeHi.copy(alpha = 0.9f * (1 - k)), unit * (0.2f + 0.5f * k), p, style = Stroke(unit * 0.08f))
                 }
                 else -> {}
             }

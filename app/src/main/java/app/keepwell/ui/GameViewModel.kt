@@ -43,6 +43,8 @@ import app.keepwell.core.Piles
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
 import app.keepwell.core.Stock
+import app.keepwell.core.TrapKind
+import app.keepwell.core.Traps
 import app.keepwell.core.Target
 import app.keepwell.core.Trader
 import app.keepwell.core.Troop
@@ -444,6 +446,43 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         } else message = "${p.kind.label} built"
     }
 
+    override var trapping by mutableStateOf<TrapKind?>(null)
+    override var selectedTrap by mutableStateOf<Pair<Int, Int>?>(null)
+
+    override fun beginTrap(kind: TrapKind) {
+        Traps.blocked(state, kind)?.let { fail(it); return }
+        selected = null
+        selectedWall = null
+        trapping = kind
+    }
+
+    override fun placeTrap(x: Int, z: Int) {
+        val k = trapping ?: return
+        val next = Traps.place(state, k, x, z)
+        if (next == null) {
+            fail(if (!Traps.fits(state, x, z)) "Something is in the way" else Traps.blocked(state, k))
+            return
+        }
+        update(next)
+        Audio.play(Sfx.BuildPlace, 0.7f, 1.3f)
+        // Setting stops by itself once no more of this kind can be set.
+        if (Traps.blocked(state, k) != null) trapping = null
+    }
+
+    override fun rearmTraps() {
+        val cost = Traps.rearmCost(state)
+        val next = Traps.rearm(state) ?: run { fail(short(cost)); return }
+        update(next)
+        Audio.play(Sfx.TrapSpike, 0.6f, 0.8f)
+        message = "Every trap is set again."
+    }
+
+    override fun removeTrap(x: Int, z: Int) {
+        update(Traps.remove(state, x, z))
+        Audio.play(Sfx.Timber, 0.6f)
+        selectedTrap = null
+    }
+
     override var collected by mutableStateOf<Collect?>(null)
         private set
 
@@ -581,7 +620,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
                 when {
                     f.outpost != null -> Outposts.settle(before, today, f.held, standing = 1f - r.destroyed)
                     f.nudge -> Nudges.settle(before, today, f.held, standing = 1f - r.destroyed)
-                    else -> Actions.settleDefence(before, today, f.held)
+                    else -> Actions.settleDefence(before, today, f.held, f.battle.sprung)
                 },
             )
             f.paid = state.store - before.store
