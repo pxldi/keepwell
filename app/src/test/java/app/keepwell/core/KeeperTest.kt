@@ -62,23 +62,26 @@ class KeeperTest {
     }
 
     @Test fun hisRallyHealsTheTroopsRoundHim() {
-        val b = Battle(emptyList(), emptyList(), mapOf(Troop.Warden to 1), emptyMap(), seed = 1, field = Campaign.FIELD, keeper = 1)
-        b.deploy(Troop.Warden, 5f, 5f)
+        // One far, harmless hut keeps the battle going while the two walk to it.
+        val hut = Site("hut", 15f, 15f, 1, 100_000)
+        val b = Battle(listOf(hut), emptyList(), mapOf(Troop.Warden to 1), emptyMap(), seed = 1, field = Campaign.FIELD, keeper = 1)
+        b.deploy(Troop.Warden, 0f, 0f)
         val w = b.fighters.first { it.troop == Troop.Warden }
         w.hp = w.maxHp / 2
-        // The rally beat comes at 8 seconds; nothing else is on the field to fight.
+        // The rally beat comes at 8 seconds; nothing on the field fights back.
         repeat((Battle.RALLY_EVERY / Battle.DT).toInt() + 1) { b.step() }
         assertTrue(w.hp > w.maxHp / 2)
     }
 
     @Test fun spellsAreBrewedAtTheShrineCastOnceAndSpent() {
         var s = village(hearth = 3).let { it.copy(store = it.store + Stock(embers = 200)) }
+        val embers = s.store.embers
         assertNotNull(Spells.blocked(s, Spell.Rally))
         s = s.copy(buildings = s.buildings + Building(50, Kind.Shrine, 1, 4, 4))
         assertNull(Spells.blocked(s, Spell.Rally))
         s = Spells.brew(Spells.brew(s, Spell.Rally)!!, Spell.Burst)!!
         assertEquals("level 1 holds two", "The shrine is full. Upgrade it to hold more", Spells.blocked(s, Spell.Rally))
-        assertEquals(200 - Spell.Rally.cost - Spell.Burst.cost, s.store.embers)
+        assertEquals(embers - Spell.Rally.cost - Spell.Burst.cost, s.store.embers)
         assertNotNull("fog lift opens at Flame", Spells.blocked(s.copy(spells = emptyMap()), Spell.Lift))
 
         val t = Campaign.TARGETS.first()
