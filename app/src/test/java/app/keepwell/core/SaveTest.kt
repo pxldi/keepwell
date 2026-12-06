@@ -49,7 +49,16 @@ class SaveTest {
 
     @Test fun missingFieldsTakeDefaultsAndUnknownOnesAreIgnored() {
         val s = Save.decode("""{"version":1,"state":{"banners":5,"later":"field"}}""")
-        assertEquals(GameState(banners = 5), s)
+        // A file without "seen" counts every resource as seen.
+        assertEquals(GameState(banners = 5, seen = Res.entries.toSet()), s)
+    }
+
+    @Test fun onlyAFileWithoutSeenKnowsEveryResource() {
+        val old = Save.decode("""{"version":7,"state":{"store":{"iron":30}}}""")
+        assertEquals(Res.entries.toSet(), old.seen)
+        val fresh = GameState(seen = setOf(Res.Food))
+        assertEquals(fresh, Save.decode(Save.encode(fresh)))
+        assertEquals(emptySet<Res>(), Save.decode(Save.encode(GameState())).seen)
     }
 
     @Test fun enumsAreStoredByName() {

@@ -324,7 +324,7 @@ private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Colle
     if (c == null || size.width == 0) return
     val amount = c.got[r]
     if (amount <= 0) return
-    // The bubble bursts as its pile is taken; the icons fly to the bars from the tap (StorageBar).
+    // The bubble bursts as its pile is taken; the icons fly to the chips from the tap (StorageChip).
     if (!kwReducedMotion()) key(c.n) { BurstAt(c.n * 31 + r.ordinal, CheerColors.of(r.fill), BurstStyle.Sparks, count = 8, reach = 30.dp) { cam.over(b, size) } }
     val t = remember(c.n) { Animatable(0f) }
     LaunchedEffect(c.n) { t.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing)) }

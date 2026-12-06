@@ -11,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -29,12 +30,12 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * Resource icons flying to their storage bar when something is earned. They start where the owner
+ * Resource icons flying to their storage chip when something is earned. They start where the owner
  * last tapped, since earning nearly always follows a tap, or at the bottom of the screen when the
  * tap was a while ago (a day turning over, a focus session ending, a sheet just closed). The last
  * icon of each flight lands with a small sparkle.
  *
- * A thing that is not a storage bar can take flights too: it names itself with [flightTarget],
+ * A thing that is not a storage chip can take flights too: it names itself with [flightTarget],
  * and [target] tells where it stands.
  */
 class Flights {
@@ -77,6 +78,24 @@ class Flights {
         items.remove(f)
         if (f.last && !f.fade) sparkles += f.id to f.to
     }
+
+    internal val bumps = mutableStateMapOf<String, Int>()
+    private val spots = mutableMapOf<String, Offset>()
+
+    /**
+     * Bumps the storage chip with [key] once, for a reward that lands on it without a change in the
+     * store. StoreBars keys each chip by its resource's name ("Food").
+     */
+    fun bump(key: String) {
+        bumps[key] = (bumps[key] ?: 0) + 1
+    }
+
+    /** The centre of the icon of the storage chip with [key], in root coordinates, or null while it is off screen. */
+    fun spot(key: String): Offset? = spots[key]
+
+    internal fun place(key: String, at: Offset?) {
+        if (at == null) spots.remove(key) else spots[key] = at
+    }
 }
 
 /** Names this thing as a place flights can land ([Flights.target]), at its centre. */
@@ -90,7 +109,7 @@ val LocalFlights = staticCompositionLocalOf<Flights?> { null }
 
 /**
  * The layer flights are drawn on. It sits over the whole app and watches taps without taking them.
- * Without it, storage bars still count but nothing flies.
+ * Without it, storage chips still count but nothing flies.
  */
 @Composable
 fun FlightLayer(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -119,7 +138,7 @@ fun FlightLayer(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
     }
 }
 
-/** One icon on its way: up in an arc, then down into the bar, shrinking as it lands. */
+/** One icon on its way: up in an arc, then down into the chip, shrinking as it lands. */
 @Composable
 private fun FlyingIcon(f: Flights.Flight, onLanded: () -> Unit) {
     val t = remember { Animatable(0f) }

@@ -84,6 +84,8 @@ interface GameUi {
     val collected: Collect? get() = null
     /** Collects every pile ([app.keepwell.core.Piles]); the owner tapped a farm, a lumber camp or a pile. */
     fun collect() {}
+    /** The HUD showed a resource's "new" moment ([Hud.fresh]), so it does not play again. */
+    fun seeResource(r: app.keepwell.core.Res) {}
 
     // Army and war.
     val fight: Fight?

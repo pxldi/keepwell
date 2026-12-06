@@ -10,11 +10,15 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
 
 ## Screen rules
 
-- A screen shows a storage bar only for a resource something on that screen costs or pays. The
+- A screen shows a storage chip only for a resource something on that screen costs or pays. The
   table below is the whole rule; in code it is `BarsOn` in `ui/Bars.kt`, and a new screen or sheet
-  gets a line there. When a sheet opens over the village, the bars of the sheet on top show.
-- Iron stays hidden on every screen until the store holds some, so a new owner meets it with the
-  first raid. Costs that cannot be paid are red anyway.
+  gets a line there. When a sheet opens over the village, the chips of the sheet on top show.
+- Food and timber, which habits pay, are large chips with a thin storage line. Embers and iron
+  are a small second row under them, with no line (`Hud` in `ui/Bars.kt`).
+- Food, timber and embers show from the start: every building costs embers. Iron stays hidden
+  until the store holds some or a price on the screen needs it, so a new owner meets it with the
+  first raid or the forge. Its first showing gets a gold rim and a "New: iron" banner for five
+  seconds, once (`GameState.seen`). Costs that cannot be paid are red anyway.
 - Every fight starts on the campaign map: the village Battle button opens it. The map keeps its
   chrome to the edges: a thin title bar, a chip for an outpost raid, and a card at the foot that
   is one row with the main button until a tap opens the details. The village's own fights have
@@ -68,11 +72,12 @@ comes back on a spring with one small overshoot.
 - Lists: `Modifier.kwAppear` fades a row in and lifts it 10 dp. A sheet provides `AppearOrder`,
   so its rows come one after another. `ListRow`, `TapRow`, `BuildingCard`, `SectionLabel` and
   `EventTray` use it.
-- Numbers and fills: `StorageBar` counts and fills; `LabeledProgressBar` and a busy
+- Numbers and fills: `StorageChip` counts and fills; `LabeledProgressBar` and a busy
   `BuildingCard` fill from empty when they first show (`animatedFill`).
 - Earning: inside a `FlightLayer` (the app root has one) a gain flies from the last tap to its
-  storage bar, the number counts up as it lands and the icon disc bumps. A bar hidden while the
-  owner earned counts up from its old value when it shows again.
+  storage chip, the number counts up as it lands and the icon bumps. A chip hidden while the
+  owner earned counts up from its old value when it shows again. `Flights.bump("Food")` bumps a
+  chip without a change in the store, and `Flights.spot("Food")` says where its icon is.
 - Rewards (`KwCelebrate.kt`): a kept habit's seal stamps down, squashes and settles
   (`kwStamp`), a few sparks or petals in its resource's colours fly off it (`kwBurst`), its
   amount counts up (`countUp`) and pops (`kwPop`), and a gain for a pile flies to the pile's
@@ -133,7 +138,7 @@ without Play services. `KwTheme` defaults to `KwFonts.Fallback` (serif only); sc
 | `KwButton` | `KwButtons.kt` | tones Crimson, Gold, Ember, Blue, Off; sizes Small, Regular, Large; leading icon and trailing cost |
 | `GhostButton` | `KwButtons.kt` | quiet text action such as Delete |
 | `CornerTile` | `KwButtons.kt` | Battle, Build, Army tiles with an optional pip |
-| `StorageBar`, `IconDisc` | `KwHud.kt` | HUD storage bar with fill and overhanging icon |
+| `StorageChip`, `NewResourceBanner` | `KwHud.kt` | HUD storage chip (large with a storage line, or small); banner for a resource met for the first time |
 | `ProfileBadge`, `FlameMedallion`, `LevelCoin` | `KwHud.kt` | flame medallion, level coin, crimson name banner |
 | `ResourceChip`, `Amount` | `KwHud.kt` | chip on dark glass; icon and amount inline, red when short |
 | `EventTray` | `KwHud.kt` | collapsible tray under the profile; caller owns `expanded` |
@@ -166,7 +171,9 @@ takes any Painter.
 
 - UI glyphs stay vector: close, back, forward, plus, info, settings, edit, lock, notify, day,
   focus, today. Their SVG sources are in `tools/ui/icons`.
-- Things in the world (resources, items, units, buildings) are 3D renders. `tools/ui/icons3d.py`
+- The four resources (food, timber, iron, embers) are flat vectors: bold silhouettes in two or
+  three colours with a dark outline, drawn on a 24 unit grid so they read at 16 dp in cost rows.
+- Other things in the world (items, units, buildings) are 3D renders. `tools/ui/icons3d.py`
   takes the 256 px PNGs (kept in `tools/ui/icons3d`), writes `kw_icon_<name>.webp` into the
   density buckets for a 48 dp base (192 px at xxxhdpi), and deletes the vector of that name.
 - Buildings, the wall and the traps are rendered from the game's own models by

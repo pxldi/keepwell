@@ -1,5 +1,6 @@
 package app.keepwell.ui
 
+import app.keepwell.core.GameState
 import app.keepwell.core.Res
 import app.keepwell.core.Res.Embers
 import app.keepwell.core.Res.Food
@@ -8,7 +9,7 @@ import app.keepwell.core.Res.Timber
 import app.keepwell.core.Stock
 
 /**
- * Every screen and sheet that can have storage bars over it, with the resources something on it
+ * Every screen and sheet that can have storage chips over it, with the resources something on it
  * costs or pays. A [priced] place shows the resources of the one price it is about, such as a
  * building's next level. The table in docs/UI.md lists the same; a new screen gets a line here.
  */
@@ -48,11 +49,41 @@ enum class BarsOn(private val fixed: List<Res>, val priced: Boolean = false) {
     ;
 
     /**
-     * The bars to draw here, in the HUD's order. Iron stays hidden until the store holds some, so
-     * a new owner meets it with their first raid; costs in red already say when it is missing.
+     * The chips to draw here, in the HUD's order. Iron stays hidden until the store holds some or a
+     * price here needs it, so a new owner meets it with their first raid or the forge. Once seen it
+     * stays, even at nothing ([Hud.out]).
      */
-    fun bars(store: Stock, price: Stock = Stock()): List<Res> {
+    fun bars(store: Stock, price: Stock = Stock(), seen: Set<Res> = emptySet()): List<Res> {
         val wanted = if (priced) price.parts.map { it.first } else fixed
-        return Res.entries.filter { it in wanted && (it != Iron || store.iron > 0) }
+        return Res.entries.filter { it in wanted && Hud.out(it, store, price, seen) }
+    }
+
+    fun bars(s: GameState, price: Stock = Stock()): List<Res> = bars(s.store, price, s.seen)
+}
+
+/** Where each resource sits in the HUD, when it first shows, and what its first showing says. */
+object Hud {
+    /** Habits pay food and timber from the first day, and every building costs embers, so these three show from the start. */
+    val FromStart = setOf(Food, Timber, Embers)
+
+    /** The large chips with a storage line: what habits pay. */
+    val Primary = listOf(Food, Timber)
+
+    /** The small chips in the second row. */
+    val Secondary = listOf(Embers, Iron)
+
+    /** How long a resource met for the first time keeps its gold rim and banner, in milliseconds. */
+    const val FRESH_MS = 5_000L
+
+    fun out(r: Res, store: Stock, price: Stock, seen: Set<Res>): Boolean =
+        r in FromStart || r in seen || store[r] > 0 || price[r] > 0
+
+    /** Whether showing [r] now is the owner's first sight of it. */
+    fun fresh(r: Res, seen: Set<Res>): Boolean = r !in FromStart && r !in seen
+
+    /** The banner for a resource's first showing: a title and where it comes from. */
+    fun news(r: Res): Pair<String, String>? = when (r) {
+        Iron -> "New: iron" to "Raids and defences pay it. The forge and stronger buildings use it."
+        else -> null
     }
 }

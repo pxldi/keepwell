@@ -23,10 +23,7 @@ internal val KwIcon.smallRes: Int?
         KwIcon.Crown -> R.drawable.kw_icon_crown_small
         KwIcon.Defeat -> R.drawable.kw_icon_defeat_small
         KwIcon.Defend -> R.drawable.kw_icon_defend_small
-        KwIcon.Embers -> R.drawable.kw_icon_embers_small
         KwIcon.Flame -> R.drawable.kw_icon_flame_small
-        KwIcon.Food -> R.drawable.kw_icon_food_small
-        KwIcon.Iron -> R.drawable.kw_icon_iron_small
         KwIcon.Lore -> R.drawable.kw_icon_lore_small
         KwIcon.Menhir -> R.drawable.kw_icon_menhir_small
         KwIcon.Ram -> R.drawable.kw_icon_ram_small
@@ -38,7 +35,6 @@ internal val KwIcon.smallRes: Int?
         KwIcon.Spider -> R.drawable.kw_icon_spider_small
         KwIcon.Star -> R.drawable.kw_icon_star_small
         KwIcon.Stone -> R.drawable.kw_icon_stone_small
-        KwIcon.Timber -> R.drawable.kw_icon_timber_small
         KwIcon.Timer -> R.drawable.kw_icon_timer_small
         KwIcon.Trader -> R.drawable.kw_icon_trader_small
         KwIcon.Victory -> R.drawable.kw_icon_victory_small

@@ -42,24 +42,42 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 
 /**
- * A storage bar from the HUD's top right: dark glass, a fill for how full the store is, the
- * amount, and the resource icon in a bronze disc that overhangs the right end.
+ * A storage chip from the HUD's top right: the resource icon and the amount on dark glass. A
+ * [large] chip (food and timber, the resources habits pay) also has a thin line under the number
+ * for how full the store is; a small one (embers, iron) has only the number. A [fresh] chip, a
+ * resource the owner has just met, gets a gold rim and a glow.
  *
- * When [amount] grows, the gain flies to the bar from where it was earned (inside a
- * [FlightLayer]), the number counts up as it lands, the fill follows and the disc bumps. [from]
- * is the amount to count up from when the bar first shows, for a bar that was hidden while the
- * owner earned.
+ * When [amount] grows, the gain flies to the icon from where it was earned (inside a
+ * [FlightLayer]), the number counts up as it lands, the line follows and the icon bumps. [from] is
+ * the amount to count up from when the chip first shows, for a chip that was hidden while the
+ * owner earned. [key] names the chip for [Flights.bump] and [Flights.spot].
  */
 @Composable
-fun StorageBar(
+fun StorageChip(
     icon: KwIcon,
     amount: Int,
     fraction: Float,
     fill: KwFill,
     modifier: Modifier = Modifier,
-    width: Dp = 132.dp,
+    large: Boolean = true,
+    fresh: Boolean = false,
+    key: String? = null,
     from: Int? = null,
     format: (Int) -> String = { it.toString() },
 ) {
@@ -68,71 +86,107 @@ fun StorageBar(
     val shown = remember { Animatable((from ?: amount).toFloat()) }
     val bump = remember { Animatable(1f) }
     val fillTo = remember { Animatable(fraction.coerceIn(0f, 1f)) }
-    var disc by remember { mutableStateOf(Offset.Zero) }
+    var spot by remember { mutableStateOf(Offset.Zero) }
+    suspend fun pop(wait: Int) {
+        if (reduced) return
+        bump.snapTo(1f)
+        bump.animateTo(1.22f, tween(KwMotion.Fast, wait, KwMotion.Enter))
+        bump.animateTo(1f, KwMotion.release())
+    }
     LaunchedEffect(amount) {
         val gain = amount > shown.targetValue
-        // The disc has a place only after the first layout.
-        if (gain && disc == Offset.Zero) withFrameNanos { }
+        // The icon has a place only after the first layout.
+        if (gain && spot == Offset.Zero) withFrameNanos { }
         // A gain waits for its flight to land; a spend counts down at once.
-        val wait = if (gain && flights != null && !reduced) { flights.launch(icon, disc); KwMotion.Flight - 80 } else 0
+        val wait = if (gain && flights != null && !reduced) { flights.launch(icon, spot); KwMotion.Flight - 80 } else 0
         launch { shown.animateTo(amount.toFloat(), tween(KwMotion.Count, wait, KwMotion.Move)) }
-        if (gain && !reduced) launch {
-            bump.snapTo(1f)
-            bump.animateTo(1.22f, tween(KwMotion.Fast, wait + 60, KwMotion.Enter))
-            bump.animateTo(1f, KwMotion.release())
-        }
+        if (gain) launch { pop(wait + 60) }
     }
+    val bumps = key?.let { flights?.bumps?.get(it) } ?: 0
+    LaunchedEffect(bumps) { if (bumps > 0) pop(0) }
+    if (key != null && flights != null) DisposableEffect(key) { onDispose { flights.place(key, null) } }
     LaunchedEffect(fraction) { fillTo.animateTo(fraction.coerceIn(0f, 1f), KwMotion.move(KwMotion.Slow, if (from != null && from < amount) KwMotion.Flight else 0)) }
-    Box(modifier.width(width + 6.dp).height(30.dp)) {
-        Box(
+    val r = if (large) 13.dp else 10.dp
+    Row(
+        modifier
+            .then(if (fresh) Modifier.freshGlow(r) else Modifier)
+            .width(if (large) LargeChipWidth else SmallChipWidth)
+            .height(if (large) 42.dp else 30.dp)
+            .kwFrame(Corners(r), KwBrush.vertical(KwColors.Glass, KwColors.Glass), shadows = listOf(BoxShadow(y = 2.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.35f))))
+            .glassRing(r, if (fresh) KwColors.GoldHi else KwColors.GlassRing, if (fresh) 2.dp else 1.dp)
+            .padding(start = if (large) 6.dp else 4.dp, end = if (large) 10.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KwIconImage(
+            icon, if (large) 32.dp else 22.dp,
             Modifier
-                .padding(top = 4.dp)
-                .width(width)
-                .height(22.dp)
-                .kwFrame(Corners(11.dp), KwBrush.vertical(KwColors.Glass, KwColors.Glass))
-                .glassRing(11.dp)
-                .padding(2.dp)
-        ) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(fillTo.value)
-                    .kwFrame(Corners(9.dp), KwBrush.vertical(fill.top.copy(alpha = 0.9f), fill.bottom.copy(alpha = 0.9f)))
-            )
-            BasicText(
-                format(shown.value.roundToInt()),
-                Modifier.align(Alignment.CenterEnd).padding(end = 28.dp),
-                style = Kw.type.number.copy(color = Color(0xFFFFF6DF), shadow = Shadow(Color.Black, Offset(0f, 2f), 4f)),
-            )
-        }
-        IconDisc(
-            icon,
-            Modifier
-                .align(Alignment.TopEnd)
-                .onGloballyPositioned { disc = it.boundsInRoot().center }
+                .onGloballyPositioned { c ->
+                    spot = c.boundsInRoot().center
+                    if (key != null) flights?.place(key, spot)
+                }
                 .graphicsLayer { scaleX = bump.value; scaleY = bump.value },
         )
+        Spacer(Modifier.width(if (large) 8.dp else 4.dp))
+        if (large) Column(Modifier.weight(1f)) {
+            OutlinedNumber(format(shown.value.roundToInt()), 22.sp)
+            Spacer(Modifier.height(3.dp))
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
+                Box(
+                    Modifier.fillMaxHeight().fillMaxWidth(fillTo.value)
+                        .background(Brush.horizontalGradient(listOf(fill.bottom, fill.top)), RoundedCornerShape(2.dp)),
+                )
+            }
+        } else OutlinedNumber(format(shown.value.roundToInt()), 15.sp, outline = 3.dp)
     }
 }
 
-/** A resource icon in a dark bronze-rimmed disc, as on the storage bars. */
+/** A large chip's width. Two small chips side by side with [SmallChipGap] between fill the same width. */
+val LargeChipWidth = 144.dp
+val SmallChipGap = 6.dp
+val SmallChipWidth = (LargeChipWidth - SmallChipGap) / 2
+
+/** A HUD number in cream with a dark outline, so it reads on grass and on cloud. */
 @Composable
-fun IconDisc(icon: KwIcon, modifier: Modifier = Modifier, size: Dp = 30.dp) {
-    Box(
+fun OutlinedNumber(text: String, size: TextUnit, modifier: Modifier = Modifier, outline: Dp = 3.5.dp) {
+    val w = with(LocalDensity.current) { outline.toPx() }
+    val base = Kw.type.number.copy(fontSize = size, lineHeight = size)
+    Box(modifier) {
+        BasicText(text, style = base.copy(color = KwColors.OutlineDeep, drawStyle = Stroke(w, join = StrokeJoin.Round)))
+        BasicText(text, style = base.copy(color = Color(0xFFFFF6DF)))
+    }
+}
+
+/** A warm glow round a chip that just arrived. It draws outside the chip. */
+private fun Modifier.freshGlow(r: Dp): Modifier = drawBehind {
+    val g = 10.dp.toPx()
+    drawRoundRect(
+        Brush.radialGradient(listOf(Color(0xCCFFD66A), Color(0x00FFD66A)), center = center, radius = size.width / 2 + g),
+        topLeft = Offset(-g, -g), size = Size(size.width + 2 * g, size.height + 2 * g), cornerRadius = CornerRadius(r.toPx() + g),
+    )
+}
+
+/** The crimson banner under the storage chips for a resource met for the first time: "New: iron" and where it comes from. */
+@Composable
+fun NewResourceBanner(title: String, line: String, modifier: Modifier = Modifier) {
+    Column(
         modifier
-            .size(size)
+            .widthIn(max = 260.dp)
             .kwFrame(
-                Corners.Circle, KwBrush.disc(KwColors.IconDiscHi, KwColors.IconDiscLo, KwColors.IconDiscLo, 1f),
-                rings = listOf(Ring(1.5.dp, KwColors.Bronze)),
-                shadows = listOf(BoxShadow(y = 2.dp, blur = 4.dp, color = Color.Black.copy(alpha = 0.5f))),
-            ),
-        contentAlignment = Alignment.Center,
-    ) { KwIconImage(icon, size * 0.66f) }
+                Corners(8.dp), KwBrush.vertical(KwColors.BannerHi, KwColors.BannerLo),
+                rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)),
+                shadows = listOf(BoxShadow(y = 2.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.4f))),
+            )
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.End,
+    ) {
+        BasicText(title, style = Kw.type.titleSmall.copy(color = KwColors.LightWarm))
+        BasicText(line, style = Kw.type.bodySmall.copy(fontSize = 12.sp, color = Color(0xFFF2C9A0), textAlign = TextAlign.End))
+    }
 }
 
 @Composable
-private fun Modifier.glassRing(r: Dp, color: Color = KwColors.GlassRing): Modifier = drawBehind {
-    val w = 1.5.dp.toPx()
+private fun Modifier.glassRing(r: Dp, color: Color = KwColors.GlassRing, width: Dp = 1.5.dp): Modifier = drawBehind {
+    val w = width.toPx()
     drawRoundRect(
         color, topLeft = Offset(w / 2, w / 2),
         size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),

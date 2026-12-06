@@ -178,20 +178,20 @@ private fun hudKeys(vm: GameUi, o: Overlays): List<Res> {
     val site = s.sites.firstOrNull { it.id == vm.selected }
     // The sheets are listed from the one drawn on top down.
     return when {
-        vm.chronicle != null -> BarsOn.Chronicle.bars(s.store)
-        o.editing != null -> BarsOn.Editor.bars(s.store)
-        o.growth -> BarsOn.Growth.bars(s.store)
-        o.sound -> BarsOn.Sound.bars(s.store)
-        o.trading -> BarsOn.Trader.bars(s.store)
-        o.today -> BarsOn.Today.bars(s.store)
-        vm.selectedWall != null -> BarsOn.Wall.bars(s.store)
-        b != null && Goals.goalOf(b.kind) != null -> BarsOn.Goal.bars(s.store)
-        b != null -> BarsOn.Building.bars(s.store, if (b.level < b.kind.levels.size && s.sites.none { it.upgrade && it.id == b.id }) b.kind.levels[b.level].cost else app.keepwell.core.Stock())
-        site != null -> BarsOn.Site.bars(s.store)
-        o.building -> (if (o.buildTab == 1) BarsOn.Walls else BarsOn.Build).bars(s.store)
-        vm.wallDraft != null -> BarsOn.Walls.bars(s.store)
-        vm.placing?.moving == null && vm.placing != null -> BarsOn.Placing.bars(s.store, vm.placing!!.kind.levels[0].cost)
-        else -> BarsOn.Village.bars(s.store)
+        vm.chronicle != null -> BarsOn.Chronicle.bars(s)
+        o.editing != null -> BarsOn.Editor.bars(s)
+        o.growth -> BarsOn.Growth.bars(s)
+        o.sound -> BarsOn.Sound.bars(s)
+        o.trading -> BarsOn.Trader.bars(s)
+        o.today -> BarsOn.Today.bars(s)
+        vm.selectedWall != null -> BarsOn.Wall.bars(s)
+        b != null && Goals.goalOf(b.kind) != null -> BarsOn.Goal.bars(s)
+        b != null -> BarsOn.Building.bars(s, if (b.level < b.kind.levels.size && s.sites.none { it.upgrade && it.id == b.id }) b.kind.levels[b.level].cost else app.keepwell.core.Stock())
+        site != null -> BarsOn.Site.bars(s)
+        o.building -> (if (o.buildTab == 1) BarsOn.Walls else BarsOn.Build).bars(s)
+        vm.wallDraft != null -> BarsOn.Walls.bars(s)
+        vm.placing?.moving == null && vm.placing != null -> BarsOn.Placing.bars(s, vm.placing!!.kind.levels[0].cost)
+        else -> BarsOn.Village.bars(s)
     }
 }
 
@@ -274,7 +274,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 )
             }
         }
-        StoreBars(s, hudKeys(vm, overlays), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp))
+        StoreBars(s, hudKeys(vm, overlays), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp), onSeen = vm::seeResource)
         // The foot swaps between the tiles and the bar for placing a building or laying a wall.
         val foot = when {
             vm.wallDraft != null -> Foot.Wall

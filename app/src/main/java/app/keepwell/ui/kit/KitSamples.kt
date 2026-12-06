@@ -103,12 +103,14 @@ object KitSamples {
                 CornerTile("12/14", KwIcon.Army, TileTone.Army, noop, pipCount = 2)
             }
         },
-        KitSample("storage_bars", 180.dp, Backdrop.Village) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.End) {
-                StorageBar(KwIcon.Food, 352, 0.70f, KwFill.Food)
-                StorageBar(KwIcon.Timber, 179, 0.36f, KwFill.Timber)
-                StorageBar(KwIcon.Iron, 24, 0.35f, KwFill.Iron)
-                StorageBar(KwIcon.Embers, 18, 0.30f, KwFill.Embers)
+        KitSample("storage_chips", 180.dp, Backdrop.Village) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
+                StorageChip(KwIcon.Food, 352, 0.70f, KwFill.Food)
+                StorageChip(KwIcon.Timber, 179, 0.36f, KwFill.Timber)
+                Row(horizontalArrangement = Arrangement.spacedBy(SmallChipGap)) {
+                    StorageChip(KwIcon.Embers, 18, 0.30f, KwFill.Embers, large = false)
+                    StorageChip(KwIcon.Iron, 24, 0.35f, KwFill.Iron, large = false, fresh = true)
+                }
             }
         },
         KitSample("profile_badge", 260.dp, Backdrop.Village) {
@@ -229,7 +231,7 @@ fun KitSampleFrame(sample: KitSample) {
 @Preview(name = "Sheet tabs") @Composable private fun PreviewSheetTabs() = KitSampleFrame(KitSamples.named("sheet_tabs"))
 @Preview(name = "Buttons") @Composable private fun PreviewButtons() = KitSampleFrame(KitSamples.named("buttons"))
 @Preview(name = "Corner tiles") @Composable private fun PreviewCornerTiles() = KitSampleFrame(KitSamples.named("corner_tiles"))
-@Preview(name = "Storage bars") @Composable private fun PreviewStorageBars() = KitSampleFrame(KitSamples.named("storage_bars"))
+@Preview(name = "Storage chips") @Composable private fun PreviewStorageChips() = KitSampleFrame(KitSamples.named("storage_chips"))
 @Preview(name = "Profile badge") @Composable private fun PreviewProfileBadge() = KitSampleFrame(KitSamples.named("profile_badge"))
 @Preview(name = "Resource chips") @Composable private fun PreviewResourceChips() = KitSampleFrame(KitSamples.named("resource_chips"))
 @Preview(name = "Event tray") @Composable private fun PreviewEventTray() = KitSampleFrame(KitSamples.named("event_tray"))

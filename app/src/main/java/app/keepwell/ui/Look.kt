@@ -80,7 +80,7 @@ import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.ParchmentSheet
 import app.keepwell.ui.kit.Ring
-import app.keepwell.ui.kit.StorageBar
+import app.keepwell.ui.kit.StorageChip
 import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
 import kotlin.math.roundToInt
@@ -168,7 +168,7 @@ fun String.capitalised() = replaceFirstChar { it.uppercase() }
 // Storage bars.
 
 /**
- * How full a storage bar looks. The game has no storage cap, so a bar is full when the store
+ * How full a storage chip's line looks. The game has no storage cap, so a line is full when the store
  * covers the dearest next build: the next level of every building and every building still open.
  * This is display only and changes no rule.
  */
@@ -182,30 +182,64 @@ fun storeFraction(s: GameState, r: Res): Float {
 }
 
 /**
- * The storage bars in the HUD's top right, for the resources [keys] lists ([BarsOn]). Bars slide in
- * and out as sheets open. A bar that comes back counts up from what it last showed, so what was
- * earned while it was hidden flies in then.
+ * The storage chips in the HUD's top right, for the resources [keys] lists ([BarsOn]): food and
+ * timber as large chips, embers and iron as a small second row ([Hud]). Chips slide in and out as
+ * sheets open. A chip that comes back counts up from what it last showed, so what was earned while
+ * it was hidden flies in then.
+ *
+ * A resource shown for the first time ([Hud.fresh]) gets a gold rim and a banner for
+ * [Hud.FRESH_MS]; then [onSeen] records it, so the moment plays once.
  */
 @Composable
-fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier) {
-    // Every bar starts from the store as the HUD first saw it, so a bar shown for the first time
+fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSeen: (Res) -> Unit = {}) {
+    // Every chip starts from the store as the HUD first saw it, so a chip shown for the first time
     // (iron after the first raid) counts up too.
     val seen = remember { Res.entries.associateWith { s.store[it] }.toMutableMap() }
+    val fresh = keys.firstOrNull { Hud.fresh(it, s.seen) }
+    if (fresh != null) LaunchedEffect(fresh) {
+        kotlinx.coroutines.delay(Hud.FRESH_MS)
+        onSeen(fresh)
+    }
+    @Composable
+    fun chip(r: Res, large: Boolean, modifier: Modifier) {
+        val from = remember { seen[r] }
+        StorageChip(
+            r.icon, s.store[r], storeFraction(s, r), r.fill,
+            modifier.coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} ${r.label}" },
+            large = large, fresh = r == fresh, key = r.name, from = from, format = ::compact,
+        )
+        SideEffect { seen[r] = s.store[r] }
+    }
     Column(modifier, horizontalAlignment = Alignment.End) {
-        for (r in Res.entries) {
+        for (r in Hud.Primary) {
             AnimatedVisibility(
                 r in keys,
                 enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top) + slideInHorizontally(KwMotion.enter()) { it / 3 },
                 exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top) + slideOutHorizontally(KwMotion.exit()) { it / 3 },
-            ) {
-                val from = remember { seen[r] }
-                StorageBar(
-                    r.icon, s.store[r], storeFraction(s, r), r.fill,
-                    Modifier.padding(bottom = 6.dp).coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} ${r.label}" },
-                    from = from, format = ::compact,
-                )
-                SideEffect { seen[r] = s.store[r] }
+            ) { chip(r, large = true, Modifier.padding(bottom = 6.dp)) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            for ((i, r) in Hud.Secondary.withIndex()) {
+                AnimatedVisibility(
+                    r in keys,
+                    enter = fadeIn(KwMotion.enter()) + androidx.compose.animation.expandHorizontally(KwMotion.enter(), expandFrom = Alignment.End) + slideInHorizontally(KwMotion.enter()) { it / 3 },
+                    exit = fadeOut(KwMotion.exit()) + androidx.compose.animation.shrinkHorizontally(KwMotion.exit(), shrinkTowards = Alignment.End) + slideOutHorizontally(KwMotion.exit()) { it / 3 },
+                ) {
+                    // The gap sits before every chip but the first, so a lone chip still lines up at the right.
+                    chip(r, large = false, Modifier.padding(start = if (i > 0) app.keepwell.ui.kit.SmallChipGap else 0.dp, bottom = 6.dp))
+                }
             }
+        }
+        val news = fresh?.let { Hud.news(it) }
+        AnimatedVisibility(
+            news != null,
+            enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top),
+            exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top),
+        ) {
+            // The last banner shown stays while it fades out.
+            val last = remember { mutableStateOf(news) }
+            if (news != null) last.value = news
+            last.value?.let { (title, line) -> app.keepwell.ui.kit.NewResourceBanner(title, line, Modifier.padding(top = 2.dp)) }
         }
     }
 }
