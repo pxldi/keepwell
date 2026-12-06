@@ -2,6 +2,7 @@ package app.keepwell.audio
 
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleEvent
+import app.keepwell.core.Feast
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Side
@@ -111,6 +112,13 @@ object Cues {
     private val BLADES = setOf(UnitKind.Bandit, UnitKind.Knight, UnitKind.BlightKing)
 
     /** The sound of a resource coming in. */
+    /** The village event a whole routine sets off. */
+    fun feast(f: Feast): Voice = when (f) {
+        Feast.Bell -> Voice(Sfx.BellTower)
+        Feast.Market -> Voice(Sfx.TraderBell)
+        Feast.Fire -> Voice(Sfx.HearthRoar, 0.9f)
+    }
+
     fun income(r: Res): Sfx = when (r) {
         Res.Timber -> Sfx.Timber
         else -> Sfx.Coins

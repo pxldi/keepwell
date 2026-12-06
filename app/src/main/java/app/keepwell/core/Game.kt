@@ -132,6 +132,8 @@ data class GameState(
     val steady: Steady = Steady(),
     /** Spells brewed at the ember shrine and not used yet ([Spells]). */
     val spells: Map<Spell, Int> = emptyMap(),
+    /** The village event of the last day a whole routine was kept ([Festivals]). */
+    val festival: Festival? = null,
 )
 
 /**
@@ -271,7 +273,7 @@ object Actions {
         else Stock.of(habit.yields, Rules.habitReward(habit, day)) + if (habit.window != null) Stock(embers = Rules.TIMED_EMBERS) else Stock()
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val kept = Piles.receive(markActive(s, day), reward).copy(habits = habits)
-        return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day), habitId, day)
+        return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day), habitId, day, at, now)
     }
 
     /** A second start while one runs is ignored, so a double tap cannot reset the clock. */

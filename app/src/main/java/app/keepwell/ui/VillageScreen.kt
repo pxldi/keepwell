@@ -51,6 +51,8 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Growth
+import app.keepwell.core.Feast
+import app.keepwell.core.Festivals
 import app.keepwell.core.Nudges
 import app.keepwell.core.Piles
 import app.keepwell.core.Kind
@@ -223,6 +225,20 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     KwIcon.Reward, "Ready for more", h.name.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it },
                     expanded = true, onToggle = { overlays.growth = true },
                     modifier = Modifier.semantics { role = Role.Button; contentDescription = "Open the harder version of ${h.name}" },
+                )
+            }
+            Festivals.today(s, vm.today)?.let { f ->
+                Spacer(Modifier.height(10.dp))
+                var open by remember(f) { mutableStateOf(false) }
+                EventTray(
+                    KwIcon.Reward, f.label,
+                    when (f) {
+                        Feast.Bell -> "Builders work faster"
+                        Feast.Market -> "Food and timber came in"
+                        Feast.Fire -> "A rally horn for battle"
+                    },
+                    expanded = open, onToggle = { open = !open },
+                    modifier = Modifier.semantics { contentDescription = "${f.label}: ${f.blurb}" },
                 )
             }
             traderUntil(s, vm.timeOfDay)?.let { until ->
