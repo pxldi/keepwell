@@ -14,6 +14,8 @@ import app.keepwell.MainActivity
 import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.LockScreen
 import java.time.LocalDate
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
 
 /**
  * The full-screen lock over a locked app with an empty bank. It has no way through: back and the
@@ -25,7 +27,8 @@ class LockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The lock screen is dark at the top, so its status bar icons are light.
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         take(intent)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = home()

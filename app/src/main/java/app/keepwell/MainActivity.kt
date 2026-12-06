@@ -88,6 +88,9 @@ import kotlinx.coroutines.launch
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
+import app.keepwell.ui.LightStatusIcons
 import app.keepwell.ui.GameUi
 
 class MainActivity : FragmentActivity() {
@@ -106,7 +109,9 @@ class MainActivity : FragmentActivity() {
             return
         }
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Dark status bar icons in dark mode too: the village and the map are pale at the top.
+        // The dark screens turn them light while they show (ui/SystemBars.kt).
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         // Godot draws under the Compose UI, which is transparent wherever a scene should show.
         val stage = FragmentContainerView(this).apply { id = R.id.stage }
         val ui = ComposeView(this).apply { setContent { KeepwellTheme { App(vm, onShown = { shown = true }) } } }
@@ -289,6 +294,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 short = vm.state.tour == Tour.Habit,
             )
             if (vm.state.tour == Tour.Welcome) {
+                LightStatusIcons()
                 WelcomeScreen(
                     onPick = { pick ->
                         vm.tourNext()
@@ -311,6 +317,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             Celebrations(vm)
         }
         vm.fight?.let { f ->
+            if (f.result != null) LightStatusIcons()
             BattleScreen(battleUi, f, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village")
         }
         // Over the battle, so the cloud rolls in over its result before the map comes back.
