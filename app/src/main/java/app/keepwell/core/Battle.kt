@@ -116,6 +116,8 @@ sealed interface BattleEvent {
     data class Rallied(val x: Float, val z: Float) : BattleEvent
     /** A spell cast at ([x], [z]). */
     data class Cast(val spell: Spell, val x: Float, val z: Float) : BattleEvent
+    /** Trap [index] of the battle's traps went off at ([x], [z]). */
+    data class Sprung(val index: Int, val x: Float, val z: Float, val kind: TrapKind) : BattleEvent
 }
 
 data class BattleResult(
@@ -157,6 +159,8 @@ class Battle(
     private val keeper: Int = 0,
     /** Spells the player can cast. */
     spells: Map<Spell, Int> = emptyMap(),
+    /** Armed traps of the defending village ([Traps]). No one sees them; a raider on foot sets one off. */
+    val traps: List<Trap> = emptyList(),
 ) {
     private val rng = Random(seed)
     val structures = sites.mapIndexed { i, s -> Structure(i, s) }
@@ -181,6 +185,9 @@ class Battle(
     private var deployed = 0
     val spells: MutableMap<Spell, Int> = spells.filterValues { it > 0 }.toMutableMap()
     private val cast = mutableMapOf<Spell, Int>()
+
+    /** Indexes into [traps] of the ones that went off. */
+    val sprung = mutableSetOf<Int>()
 
     /** Battle time until which a fog lift clears bosses' fog and webs. */
     var liftedUntil = 0f
@@ -271,8 +278,25 @@ class Battle(
         for (f in fighters.toList()) if (f.alive) { if (f.kind.heals > 0) tend(f) else act(f) }
         brood()
         for (s in structures) if (s.alive && s.site.damage > 0) shoot(s)
+        spring()
         separate()
         checkEnd()
+    }
+
+    /** Sets off every armed trap a raider on foot stands on: a spike pit hurts that raider, a fire jar every one round it. */
+    private fun spring() {
+        if (traps.isEmpty()) return
+        for ((i, t) in traps.withIndex()) {
+            if (i in sprung) continue
+            val cx = t.x + 0.5f
+            val cz = t.z + 0.5f
+            val on = fighters.filter { it.alive && it.side == Side.Attack && !it.kind.flies && hypot(it.x - cx, it.z - cz) <= Traps.TRIGGER }
+                .minByOrNull { hypot(it.x - cx, it.z - cz) } ?: continue
+            sprung += i
+            events += BattleEvent.Sprung(i, cx, cz, t.kind)
+            if (t.kind.radius <= 0f) hurt(on, t.kind.damage)
+            else for (f in fighters.toList()) if (f.alive && f.side == Side.Attack && !f.kind.flies && hypot(f.x - cx, f.z - cz) <= t.kind.radius) hurt(f, t.kind.damage)
+        }
     }
 
     /** Runs to the end. For tests and for a defence nobody is watching. */

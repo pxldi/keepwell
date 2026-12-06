@@ -79,6 +79,7 @@ fun VillageScene(
     selectedWall: Pair<Int, Int>? = null,
     /** Things that stand in the village for a while, such as the trader's cart. */
     props: List<Prop> = emptyList(),
+    selectedTrap: Pair<Int, Int>? = null,
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     /** The last collect, which flies its numbers up from the yards once. */
     collected: Collect? = null,
@@ -86,8 +87,8 @@ fun VillageScene(
     onCollect: (() -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap)
     }
     val walkers = scene.actors.size
     IsoStage(
@@ -123,6 +124,7 @@ fun villageScene(
     wallFits: Boolean = true,
     selectedWall: Pair<Int, Int>? = null,
     props: List<Prop> = emptyList(),
+    selectedTrap: Pair<Int, Int>? = null,
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
@@ -148,6 +150,8 @@ fun villageScene(
         site(g, c)
     }
     for (p in props) g.model("prop:${p.model}:${p.x}:${p.z}", p.model, p.x, 0f, p.z, rotY = p.turn)
+    for (t in s.traps) g.model("trap:${t.x}:${t.z}", if (t.armed) t.kind.model else t.kind.sprungModel, t.x + 0.5f, 0f, t.z + 0.5f)
+    selectedTrap?.let { (x, z) -> g.footprint("trapframe", x, z, 1, SelectFrame) }
     val posts = s.walls.associate { (it.x to it.z) to Models.wall(it.level) }
     wallPieces(g, "wall", posts)
     if (wallDraft.isNotEmpty()) {

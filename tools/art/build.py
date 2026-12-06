@@ -17,6 +17,7 @@ import landmarks  # noqa: E402
 import kit  # noqa: E402
 import sites  # noqa: E402
 import terrain  # noqa: E402
+import traps  # noqa: E402
 import units  # noqa: E402
 import walls  # noqa: E402
 
@@ -60,6 +61,10 @@ MODELS.update({
     "mortar": buildings.mortar, "outpost": buildings.outpost,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
+MODELS.update({
+    "trap_spike": lambda: traps.spike(False), "trap_spike_sprung": lambda: traps.spike(True),
+    "trap_fire": lambda: traps.fire_jar(False), "trap_fire_sprung": lambda: traps.fire_jar(True),
+})
 # The campaign maps: a landmark per place, the banner of a taken one, the ring round the picked
 # one, the trees and the puff of cloud the maps are planted with, and per map its land, the places
 # of its woods and its cloud. The first place of each map is open from the start, so it gets no cloud.

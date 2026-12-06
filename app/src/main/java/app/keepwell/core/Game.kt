@@ -136,6 +136,8 @@ data class GameState(
     val festival: Festival? = null,
     /** This week's blight camps already broken ([Incursions]). */
     val blight: Blight = Blight(),
+    /** Traps round the village ([Traps]). */
+    val traps: List<Trap> = emptyList(),
 )
 
 /**
@@ -442,8 +444,8 @@ object Actions {
     }
 
     /** A held defence pays once a day. Nothing breaks and no troop is spent, win or lose. */
-    fun settleDefence(before: GameState, day: LocalDate, held: Boolean): GameState {
-        val s = NightWatch.spend(before)
+    fun settleDefence(before: GameState, day: LocalDate, held: Boolean, sprung: Set<Int> = emptySet()): GameState {
+        val s = Traps.spend(NightWatch.spend(before), sprung)
         if (!held || s.defendedOn == day) return s
         return s.copy(store = s.store + Campaign.defenceReward(Village.hearth(s)), defendedOn = day, banners = s.banners + 1)
     }

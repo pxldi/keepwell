@@ -66,6 +66,19 @@ interface GameUi {
     fun aim(tileX: Int, tileZ: Int)
     fun confirmPlace()
     fun upgrade(id: Int)
+
+    // Traps ([app.keepwell.core.Traps]).
+    /** The kind of trap being set, while the owner taps tiles to set them. */
+    var trapping: app.keepwell.core.TrapKind?
+        get() = null
+        set(_) {}
+    var selectedTrap: Pair<Int, Int>?
+        get() = null
+        set(_) {}
+    fun beginTrap(kind: app.keepwell.core.TrapKind) {}
+    fun placeTrap(x: Int, z: Int) {}
+    fun rearmTraps() {}
+    fun removeTrap(x: Int, z: Int) {}
     /** The last collect from the piles at the farms and lumber camps, so the village flies its numbers up once. */
     val collected: Collect? get() = null
     /** Collects every pile ([app.keepwell.core.Piles]); the owner tapped a farm, a lumber camp or a pile. */
