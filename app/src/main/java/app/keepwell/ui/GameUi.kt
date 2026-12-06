@@ -116,6 +116,14 @@ interface GameUi {
     val focusMinutes: Int
     fun startFocus()
     fun leaveFocus()
+    /** The session that just ended, while the Focus screen shows its result. */
+    val focusOutcome: app.keepwell.core.FocusOutcome? get() = null
+    /** The owner closed the result, or left the Focus screen. */
+    fun closeFocusOutcome() {}
+    /** True while the Focus screen shows. A session that ends then gets a result card; one that ends elsewhere, a toast. */
+    var focusOnScreen: Boolean
+        get() = false
+        set(_) {}
 
     // The first-run tour.
     /** On to the tour's next step: the player tapped Next or Skip. */

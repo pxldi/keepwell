@@ -19,6 +19,8 @@ import app.keepwell.core.BattleResult
 import app.keepwell.core.Campaign
 import app.keepwell.core.Festivals
 import app.keepwell.core.Streaks
+import app.keepwell.core.Construction
+import app.keepwell.core.FocusOutcome
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
@@ -90,8 +92,10 @@ data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>?
  */
 class Fight(val battle: Battle, val target: Target?, val nudge: Boolean = false, val outpost: Target? = null) {
     var result by mutableStateOf<BattleResult?>(null)
-    /** What the battle paid, set when it is settled. */
+    /** What the battle paid, set when it is settled: the store and the piles together. */
     var paid by mutableStateOf(Stock())
+    /** The part of [paid] that waits in a pile to be collected ([app.keepwell.core.Piles]). */
+    var piled by mutableStateOf(Stock())
     var held by mutableStateOf(false)
     var stopped by mutableStateOf(false)
     var firstToday by mutableStateOf(false)
@@ -676,6 +680,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (f.target != null) {
             f.paid = Campaign.spoils(before, f.target, r)
             update(Actions.settleRaid(before, f.target.id, r))
+            f.piled = Piles.piled(before, state)
         } else {
             // A defence called off early has not been held, whatever still stands.
             f.stopped = f.battle.retreated
@@ -688,7 +693,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
                     else -> Actions.settleDefence(before, today, f.battle)
                 },
             )
-            f.paid = state.store - before.store
+            // Food and timber go to the farm and lumber piles, so the store alone shows only part of the pay.
+            f.paid = Piles.gained(before, state)
+            f.piled = Piles.piled(before, state)
             f.ladder = before.ladder.step to state.ladder.step
         }
         f.result = r
@@ -716,10 +723,34 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     private var focusJob: Job? = null
 
+    override var focusOutcome by mutableStateOf<FocusOutcome?>(null)
+        private set
+
+    override fun closeFocusOutcome() {
+        focusOutcome = null
+    }
+
+    override var focusOnScreen = false
+
+    // What the running session sped up so far. Sites that finish during it leave the state, so
+    // they are noted every second; after a restart only what still runs is known.
+    private val focusSites = mutableListOf<Construction>()
+    private var focusTrained = false
+
+    private fun noteFocusWork() {
+        if (state.focus == null) return
+        focusSites += state.sites.filter { c -> focusSites.none { it.id == c.id && it.level == c.level } }
+        if (Training.busy(state)) focusTrained = true
+    }
+
     override fun startFocus() {
         if (!loaded || state.focus != null) return
         tick()
         update(Actions.startFocus(state, focusPlanned, System.currentTimeMillis()))
+        focusSites.clear()
+        focusTrained = false
+        focusOutcome = null
+        noteFocusWork()
         Audio.play(Sfx.FocusStart)
         resumeFocus()
     }
@@ -754,6 +785,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         focusJob = viewModelScope.launch {
             while (state.focus != null) {
                 now = System.currentTimeMillis()
+                noteFocusWork()
                 settleFocus(left = false)
                 delay(1000 - now % 1000)
             }
@@ -764,6 +796,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val session = state.focus ?: return
         val at = System.currentTimeMillis()
         val result = Rules.settleFocus(session, at, left) ?: return
+        noteFocusWork()
         // The builders' focus speed counts up to the moment the session ends.
         tick()
         // A session that ended while the phone slept counts for the day it ended on.
@@ -772,10 +805,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Actions.finishFocus(state, result, day))
         focusJob?.cancel()
         Focus.stop(app)
-        val reward = Rules.focusReward(result)
+        val outcome = Rules.focusOutcome(result, focusSites.toList(), focusTrained)
+        focusSites.clear()
+        focusTrained = false
         if (result.finished) Audio.play(Sfx.FocusEnd)
-        message = if (result.finished) "Session held. +$reward embers."
-        else "You left after ${result.minutesDone} min. +$reward embers, half the minutes."
+        if (focusOnScreen) focusOutcome = outcome
+        else message = if (result.finished) "Session held. +${outcome.embers} embers."
+        else "You left after ${result.minutesDone} min. +${outcome.embers} embers, half the minutes."
     }
 
     // Debug builds only: shortcuts for trying every screen without waiting days.

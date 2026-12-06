@@ -155,6 +155,7 @@ internal class FakeGame(
     override val suggestion: Suggestion? = null,
     override val raiders: Boolean = false,
     override val screen: ScreenTimeUi? = null,
+    override val focusOutcome: app.keepwell.core.FocusOutcome? = null,
 ) : GameUi {
     override val today: LocalDate = Today
     override val debug = false
@@ -254,8 +255,11 @@ private fun held(): Fight {
         result = b.run()
         held = true
         firstToday = true
+        // Settled as the app does: the food goes to the farm piles, the iron to the store.
         val o = app.keepwell.core.Defence.outcome(b)
-        paid = app.keepwell.core.Defence.reward(Village.hearth(Village3), 0, o.standing, o.whole)
+        val after = Actions.settleDefence(Village3, Today, held = true, standing = o.standing, whole = o.whole)
+        paid = app.keepwell.core.Piles.gained(Village3, after)
+        piled = app.keepwell.core.Piles.piled(Village3, after)
         ladder = 0 to 1
     }
 }
@@ -345,7 +349,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "today_focus" to {
         val o = Overlays().apply { today = true; todayTab = 1 }
-        Village(overlays = o) { TodaySheet(FakeGame(), true, 1, {}, {}, {}, {}) }
+        Village(overlays = o) { TodaySheet(FakeGame(), true, 1, {}, {}, {}, {}, onBuild = {}, onTrain = {}) }
     },
     "today_timed" to {
         val vm = FakeGame(Timed)
@@ -421,10 +425,23 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     // The raider camp's crimson plaque above the closed card, as a tap on the camp leaves it.
     "campaign_siege" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home) },
     "army" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame()) {} } },
-    "focus" to { OverScene { Mist(); FocusHud(FakeGame()) {} } },
+    "focus" to { OverScene { Mist(); FocusHud(FakeGame(WithSite), onBack = {}, onBuild = {}, onTrain = {}) } },
     "focus_running" to {
-        val vm = FakeGame(Village3.copy(focus = FocusSession(25, 0)), focusSecondsLeft = 17 * 60 + 48)
-        OverScene { Mist(); FocusHud(vm) {} }
+        val vm = FakeGame(WithSite.copy(focus = FocusSession(25, 0)), focusSecondsLeft = 17 * 60 + 48)
+        OverScene { Mist(); FocusHud(vm, onBack = {}) }
+    },
+    // Nothing is being built or trained, so the session would speed nothing up.
+    "focus_idle" to {
+        val vm = FakeGame(Village3.copy(sites = emptyList(), queues = emptyMap()))
+        OverScene { Mist(); FocusHud(vm, onBack = {}, onBuild = {}, onTrain = {}) }
+    },
+    "focus_idle_running" to {
+        val vm = FakeGame(Village3.copy(sites = emptyList(), queues = emptyMap(), focus = FocusSession(25, 0)), focusSecondsLeft = 17 * 60 + 48)
+        OverScene { Mist(); FocusHud(vm, onBack = {}) }
+    },
+    "focus_result" to {
+        val o = app.keepwell.core.Rules.focusOutcome(app.keepwell.core.FocusResult(25, 25), WithSite.sites, trained = true)
+        OverScene { Mist(); FocusHud(FakeGame(focusOutcome = o), onBack = {}) }
     },
     "editor_habit" to {
         val h = Village3.habits.first().copy(remindAt = java.time.LocalTime.of(7, 30))
@@ -454,6 +471,15 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         OverScene {
             Box(Modifier.align(Alignment.TopCenter)) { TopBar(f, b, 0, defence = false) }
             Box(Modifier.align(Alignment.BottomCenter)) { DeployBar(b, 0, Troop.Archer, true, false, {}, {}, {}) }
+        }
+    },
+    // "End attack" with troops on the field asks first: they do not come back.
+    "fight_attack_end" to {
+        val f = attack(Mill, mapOf(Troop.Warden to 8, Troop.Archer to 6))
+        repeat(5) { f.battle.deploy(Troop.Warden, -1f, 6f + it) }
+        OverScene {
+            Box(Modifier.align(Alignment.TopCenter)) { TopBar(f, f.battle, 0, defence = false) }
+            Box(Modifier.align(Alignment.BottomCenter)) { EndConfirm(f.battle, {}, {}) }
         }
     },
     "fight_defence" to {

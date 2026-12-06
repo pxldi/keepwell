@@ -1,6 +1,9 @@
 package app.keepwell.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -18,6 +21,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
@@ -74,6 +78,8 @@ fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, m
  * tap reports the tile under it, worked out from the same [IsoView] Godot's camera is set from.
  * [onFrame] runs once a frame and poses the scene's actors. [overlay] draws over the scene in
  * screen space and gets the size. Effects added to [fx] go to Godot after each frame's poses.
+ * With [onHold], a finger held still for a long press stops panning and reports the ground under
+ * it as it moves, then null as it lifts; a quick tap still goes to [onTap].
  */
 @Composable
 fun IsoStage(
@@ -82,6 +88,7 @@ fun IsoStage(
     modifier: Modifier = Modifier,
     onFrame: ((nanos: Long, poses: Poses) -> Unit)? = null,
     onTap: ((tileX: Int, tileZ: Int, ground: Ground) -> Unit)? = null,
+    onHold: ((ground: Ground?) -> Unit)? = null,
     fx: Fx? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
@@ -102,6 +109,10 @@ fun IsoStage(
         }
     }
     val frame by rememberUpdatedState(onFrame)
+    // The handlers are read when a touch comes rather than keyed, so a screen that recomposes every
+    // frame, as a battle does, does not restart a gesture under the finger.
+    val tapNow by rememberUpdatedState(onTap)
+    val holdNow by rememberUpdatedState(onHold)
     if (onFrame != null) LaunchedEffect(owner) {
         val poses = Poses()
         while (true) {
@@ -131,10 +142,38 @@ fun IsoStage(
                     if (pan != Offset.Zero) cam.pan(centroid - pan, centroid, IntSize(this.size.width, this.size.height))
                 }
             }
-            .pointerInput(cam, onTap) {
-                if (onTap != null) detectTapGestures { p ->
-                    val g = cam.ground(p, IntSize(this.size.width, this.size.height))
-                    onTap(floor(g.x).toInt(), floor(g.z).toInt(), g)
+            .pointerInput(cam, onTap != null, onHold != null) {
+                if (onTap == null) return@pointerInput
+                fun ground(p: Offset) = cam.ground(p, IntSize(this.size.width, this.size.height))
+                fun tap(p: Offset) = ground(p).let { g -> tapNow?.invoke(floor(g.x).toInt(), floor(g.z).toInt(), g) }
+                fun hold(g: Ground?) = holdNow?.invoke(g)
+                if (onHold == null) {
+                    detectTapGestures { tap(it) }
+                    return@pointerInput
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    // Up before the long press is a tap; a pan or a pinch cancels it.
+                    var up: PointerInputChange? = null
+                    val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { up = waitForUpOrCancellation(); true }
+                    if (early != null) {
+                        up?.let { tap(it.position) }
+                        return@awaitEachGesture
+                    }
+                    // This handler sees each move before the pan does, and consumes it so the camera stays.
+                    var at = down.position
+                    hold(ground(at))
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val c = event.changes.firstOrNull { it.id == down.id } ?: break
+                        event.changes.forEach { it.consume() }
+                        if (!c.pressed) break
+                        if (c.position != at) {
+                            at = c.position
+                            hold(ground(at))
+                        }
+                    }
+                    hold(null)
                 }
             },
     ) {

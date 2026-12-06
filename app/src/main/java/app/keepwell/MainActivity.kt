@@ -234,7 +234,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 ) { t ->
                     when (t) {
                         Screen.Village -> VillageScreen(vm, overlays, onArmy = army, onFocus = focus, onBattle = map)
-                        Screen.Focus -> FocusScreen(vm, onBack = home)
+                        Screen.Focus -> FocusScreen(vm, onBack = home, onBuild = { overlays.building = true; go(Screen.Village) }, onTrain = army)
                         Screen.Army -> ArmyScreen(vm, onClose = home)
                         Screen.Campaign -> CampaignScreen(vm, onBack = home, onArmy = army)
                     }
@@ -246,6 +246,8 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onEdit = { overlays.editing = it },
                 onFocus = focus,
                 onTrader = { overlays.today = false; overlays.trading = true },
+                onBuild = { overlays.today = false; overlays.building = true },
+                onTrain = { overlays.today = false; army() },
             )
             BuildSheet(vm, overlays.building, overlays.buildTab, { overlays.buildTab = it }, onClose = { overlays.building = false })
             SelectionSheet(

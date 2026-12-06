@@ -45,4 +45,21 @@ class FocusTest {
         val running = Actions.startFocus(GameState(), 25, t0)
         assertEquals(session, Save.decode(Save.encode(running)).focus)
     }
+
+    @Test fun aHeldSessionBanksHalfItsMinutesAndAnEarlyOneNone() {
+        val held = Rules.focusOutcome(FocusResult(25, 25), emptyList(), trained = false)
+        assertEquals(30, held.embers)
+        assertEquals(12, held.banked)
+        assertEquals(false, held.sped)
+        val left = Rules.focusOutcome(FocusResult(10, 25), emptyList(), trained = true)
+        assertEquals(5, left.embers)
+        assertEquals(0, left.banked)
+        assertEquals(true, left.sped)
+    }
+
+    @Test fun anOutcomeNamesEachSiteOnce() {
+        val farm = Construction(7, Kind.Farm, 1, 2, 2, left = 1000L)
+        val o = Rules.focusOutcome(FocusResult(1, 1), listOf(farm, farm.copy(left = 10L)), trained = false)
+        assertEquals(listOf(farm), o.sites)
+    }
 }

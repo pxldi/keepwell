@@ -705,3 +705,41 @@ class Battle(
         private val STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, 1 to -1, -1 to 1, -1 to -1)
     }
 }
+
+/**
+ * Troops sent one after another while the owner holds a finger on the field: one as the hold
+ * starts, then one every [every] seconds. The screen feeds it frame times, and each troop it
+ * asks for goes through [Battle.deploy] like a tap, so the battle stays as deterministic as
+ * its deploys.
+ */
+class DeployStream(private val every: Float = EVERY) {
+    private var owed = 0f
+
+    var on = false
+        private set
+
+    /** The hold began: the first troop is due at once. */
+    fun start() {
+        on = true
+        owed = every
+    }
+
+    fun stop() {
+        on = false
+        owed = 0f
+    }
+
+    /** How many troops are due after [dt] more seconds of holding. */
+    fun due(dt: Float): Int {
+        if (!on) return 0
+        owed += dt
+        val n = (owed / every).toInt()
+        owed -= n * every
+        return n
+    }
+
+    companion object {
+        /** Seconds between two troops of a stream: 44 troops take about five seconds. */
+        const val EVERY = 0.12f
+    }
+}

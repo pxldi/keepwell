@@ -74,4 +74,21 @@ class PilesTest {
         val farms = s.buildings.count { it.kind == Kind.Farm }
         assertEquals((9 + farms - 1) / farms, Piles.at(s, Kind.Farm))
     }
+
+    // F37: a defence result counted only the store, so a card showed "7 iron" and hid the food on the farm pile.
+    @Test fun aHeldDefenceCountsWhatWentToThePiles() {
+        val s = withYards(Kind.Farm).copy(store = Stock())
+        val held = Defence.settle(s, day, Outcome(held = true, standing = 0.27f, whole = false))
+        val pay = Defence.reward(Village.hearth(s), 0, 0.27f, whole = false)
+        assertTrue("the food goes to the farm", pay.food > 0 && held.store.food == 0)
+        assertEquals(pay, Piles.gained(s, held))
+        assertEquals(Stock(food = pay.food), Piles.piled(s, held))
+    }
+
+    @Test fun gainedLeavesOutWhatWasSpent() {
+        val s = withYards().copy(store = Stock(food = 50, iron = 10))
+        val after = s.copy(store = Stock(food = 20, iron = 14))
+        assertEquals(Stock(iron = 4), Piles.gained(s, after))
+        assertEquals(Stock(), Piles.piled(s, after))
+    }
 }

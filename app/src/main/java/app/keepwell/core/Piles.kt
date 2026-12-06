@@ -41,6 +41,17 @@ object Piles {
         return s.copy(pile = pile, store = store)
     }
 
+    /**
+     * Everything that came in between [before] and [after], in the store and in the piles alike.
+     * A result screen shows this: the store alone misses food and timber, which go to their yards.
+     */
+    fun gained(before: GameState, after: GameState): Stock =
+        ((after.store + after.pile) - (before.store + before.pile)).let { d -> Res.entries.fold(Stock()) { a, r -> a + Stock.of(r, d[r].coerceAtLeast(0)) } }
+
+    /** What came in between [before] and [after] and waits in a pile to be collected. */
+    fun piled(before: GameState, after: GameState): Stock =
+        (after.pile - before.pile).let { d -> Res.entries.fold(Stock()) { a, r -> a + Stock.of(r, d[r].coerceAtLeast(0)) } }
+
     /** What a collect would move to the store now: each pile as far as the store has room for it. */
     fun takes(s: GameState): Stock {
         val room = Storage.room(s)
