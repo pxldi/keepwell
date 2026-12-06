@@ -44,12 +44,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
 import app.keepwell.core.Camps
 import app.keepwell.core.Construction
 import app.keepwell.core.GameState
 import app.keepwell.core.Keepsakes
+import app.keepwell.core.Keepsake
+import app.keepwell.core.KeepsakeKind
 import app.keepwell.core.Ground
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
@@ -127,6 +131,9 @@ fun VillageScene(
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
             BuildPuffs(cam, size, s)
+            if (placing == null) for (k in s.keepsakes) {
+                if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
+            }
             if (onCollect != null && placing == null) {
                 for (b in s.buildings) {
                     // A building can show more than one pile, as the Hearth does before any storage stands.
@@ -451,6 +458,35 @@ private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, 
             Box(Modifier.fillMaxWidth(c.progress).height(4.dp).background(KwColors.EmberHi))
         }
     }
+}
+
+/**
+ * The habit's name on a statue's plinth, as if cut into its gold plaque: the 3D scene draws no text,
+ * so the name sits over the plaque on the plinth's front face.
+ */
+@Composable
+private fun StatuePlaque(cam: IsoCam, size: IntSize, k: Keepsake) {
+    val name = k.name ?: return
+    if (size.width == 0) return
+    val x = k.x ?: return
+    val z = k.z ?: return
+    BasicText(
+        name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = Kw.type.caption.copy(color = KwColors.GoldHi, fontSize = 9.sp, lineHeight = 10.sp),
+        modifier = Modifier
+            .layout { m, c ->
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 64.dp.roundToPx()))
+                layout(p.width, p.height) {
+                    // The plaque's middle: the plinth's front face, a quarter of a tile up.
+                    val at = cam.screen(x + 0.5f, 0.27f, z + 0.74f, size)
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height / 2).toInt())
+                }
+            }
+            .clip(RoundedCornerShape(2.dp))
+            .background(KwColors.GoldLo.copy(alpha = 0.92f))
+            .padding(horizontal = 3.dp, vertical = 1.dp)
+            .semantics { contentDescription = "Statue of $name" },
+    )
 }
 
 private val GhostOk = 0xFFB8D534.toInt()

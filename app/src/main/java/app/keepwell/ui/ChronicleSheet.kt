@@ -44,7 +44,7 @@ fun ChronicleSheet(week: Week?, onClose: () -> Unit) {
             }
         }
         w.longest?.let { (h, n) -> Note("Longest run: ${h.name}, $n days in a row.", Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)) }
-        if (w.built.isNotEmpty() || w.taken.isNotEmpty() || w.banners > 0) {
+        if (w.built.isNotEmpty() || w.taken.isNotEmpty() || w.banners > 0 || w.keepsakes.isNotEmpty()) {
             SectionLabel("In the village")
             if (w.built.isNotEmpty()) TapRow(null, Modifier.padding(vertical = 3.dp)) {
                 Medal(KwIcon.Build)
@@ -57,6 +57,10 @@ fun ChronicleSheet(week: Week?, onClose: () -> Unit) {
             if (w.banners > 0) TapRow(null, Modifier.padding(vertical = 3.dp)) {
                 Medal(KwIcon.Defend)
                 RowText("Defences held", if (w.banners == 1) "One banner won" else "${w.banners} banners won", Modifier.weight(1f))
+            }
+            if (w.keepsakes.isNotEmpty()) TapRow(null, Modifier.padding(vertical = 3.dp)) {
+                Medal(KwIcon.Statue)
+                RowText("Keepsakes", w.keepsakes.joinToString(", ").replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
             }
         }
     }

@@ -114,7 +114,7 @@ Decorations that stand for something the owner did. Each keepsake is unlocked by
 - Prices are high, about 150 to 400 embers, so each one is saved for over days. Houses, Hearth levels, goal buildings and spells still come first; keepsakes are where the rest goes.
 - Keepsakes are placed on open ground and moved freely. In a battle raiders walk through them and nothing targets them, so they never block or soak damage and the defence balance (`DefenceBalanceTest`) does not move.
 - Earned is earned: a keepsake is never taken away, even when the habit it names is deleted.
-- The weekly chronicle names the keepsakes unlocked and placed that week.
+- The weekly chronicle names the keepsakes bought that week. A statue shows its habit's name on the plinth's plaque in the village.
 
 **First set** (four, one model each, built in `tools/art/` to the rules in `docs/ART.md`):
 

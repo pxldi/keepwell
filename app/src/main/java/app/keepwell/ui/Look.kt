@@ -153,10 +153,10 @@ val Kind.icon: KwIcon
 
 val KeepsakeKind.icon: KwIcon
     get() = when (this) {
-        KeepsakeKind.Statue -> KwIcon.Menhir
-        KeepsakeKind.Fountain -> KwIcon.Reward
-        KeepsakeKind.Banner -> KwIcon.Focus
-        KeepsakeKind.Arch -> KwIcon.Star
+        KeepsakeKind.Statue -> KwIcon.Statue
+        KeepsakeKind.Fountain -> KwIcon.Fountain
+        KeepsakeKind.Banner -> KwIcon.Keepsakebanner
+        KeepsakeKind.Arch -> KwIcon.Arch
     }
 
 val TrapKind.icon: KwIcon

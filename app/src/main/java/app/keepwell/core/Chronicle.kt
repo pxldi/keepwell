@@ -19,6 +19,8 @@ data class Ledger(
     val levels: Map<Int, Int> = emptyMap(),
     val taken: Set<String> = emptySet(),
     val banners: Int = 0,
+    /** How many keepsakes the village had bought; keepsakes are only ever added, so later ones are new. */
+    val keepsakes: Int = 0,
 )
 
 /** One habit's week: kept on [kept] of the [asked] days it asked for. */
@@ -33,6 +35,8 @@ data class Week(
     val built: List<String>,
     val taken: List<String>,
     val banners: Int,
+    /** Keepsakes bought in the week, by name: "a fountain", "the statue of Walk". */
+    val keepsakes: List<String> = emptyList(),
 )
 
 /**
@@ -76,7 +80,10 @@ object Chronicle {
             }
         }
         val taken = (s.taken - l.taken).mapNotNull { id -> Campaign.target(id)?.name }
-        return Week(monday, habits, longest, built, taken, (s.banners - l.banners).coerceAtLeast(0))
+        val keepsakes = s.keepsakes.drop(l.keepsakes).map { k ->
+            if (k.kind == KeepsakeKind.Statue && k.name != null) "the statue of ${k.name}" else aOrAn(k.kind.label.lowercase())
+        }
+        return Week(monday, habits, longest, built, taken, (s.banners - l.banners).coerceAtLeast(0), keepsakes)
     }
 
     /** Days kept in a row ending on [last]. */
@@ -102,6 +109,6 @@ object Chronicle {
 
     /** Closes this week's chronicle, or starts the ledger: the village as it is now is what the next one compares with. */
     fun close(s: GameState, today: LocalDate): GameState = s.copy(
-        ledger = Ledger(mondayOf(today), s.buildings.associate { it.id to it.level }, s.taken, s.banners),
+        ledger = Ledger(mondayOf(today), s.buildings.associate { it.id to it.level }, s.taken, s.banners, s.keepsakes.size),
     )
 }

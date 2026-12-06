@@ -55,6 +55,12 @@ ICONS = {
     'yard': [('trainingyard_1', 0, 0)],
     'scriptorium': [('scriptorium_1', 0, 0)],
     'menhir': [('standingstone_1', 0, 0)],
+    # Keepsakes (core/Keepsakes.kt), from their own models. keepsakebanner, as banner alone would
+    # read as the defence banners.
+    'statue': [('keepsake_statue', 0, 0)],
+    'fountain': [('keepsake_fountain', 0, 0)],
+    'keepsakebanner': [('keepsake_banner', 0, 0)],
+    'arch': [('keepsake_arch', 0, 0)],
     # A short run of wall: three posts and the two pieces that join them, as the village lays it.
     'wall': [('wall_1', 0, 0), ('wall_1_x', 0.5, 0), ('wall_1', 1, 0), ('wall_1_x', 1.5, 0), ('wall_1', 2, 0)],
     # The same run at the three stone levels, so a card shows the wall the village has.
