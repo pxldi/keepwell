@@ -12,6 +12,7 @@ import app.keepwell.BuildConfig
 import app.keepwell.audio.Audio
 import app.keepwell.audio.Cues
 import app.keepwell.audio.Sfx
+import app.keepwell.core.aOrAn
 import app.keepwell.core.Actions
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleResult
@@ -332,7 +333,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Actions.saveHabit(state, habit))
         val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
         message = when {
-            raised != null -> "${habit.name.trim()} saved. A ${raised.kind.label.lowercase()} stands in the village for it.".also { Audio.play(Sfx.BuildDone) }
+            raised != null -> "${habit.name.trim()} saved. ${aOrAn(raised.kind.label.lowercase()).replaceFirstChar { it.uppercase() }} stands in the village for it.".also { Audio.play(Sfx.BuildDone) }
             added -> "${habit.name.trim()} added. It brings ${habit.yields.label}."
             else -> "Saved"
         }

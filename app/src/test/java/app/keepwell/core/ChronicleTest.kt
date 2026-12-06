@@ -67,4 +67,9 @@ class ChronicleTest {
         val s = Chronicle.close(village(), monday.minusDays(7)).copy(tour = Onboarding.start().tour)
         assertNull(Chronicle.due(s, monday))
     }
+
+    @Test fun aBuildingNameTakesTheRightArticle() {
+        assertEquals("an ember shrine", aOrAn("ember shrine"))
+        assertEquals("a farm", aOrAn("farm"))
+    }
 }
