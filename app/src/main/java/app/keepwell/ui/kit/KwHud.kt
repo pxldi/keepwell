@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -59,13 +61,14 @@ import androidx.compose.ui.unit.sp
 
 /**
  * A storage chip from the HUD's top right: the resource icon and the amount on dark glass. A
- * [large] chip (food and timber, the resources habits pay) also has a thin line under the number
- * for how full the store is; a small one (embers, iron) has only the number. A [fresh] chip, a
- * resource the owner has just met, gets a gold rim and a glow. A [full] chip, a store at its limit,
- * gets a bright rim and its line turns gold, so the owner sees at once that more will wait in the piles.
+ * [large] chip (gold/timber, dew/food, and iron) fills its full interior height behind the icon
+ * and number with a vertical resource gradient and glossy highlight for how full the store is; a
+ * small chip (embers) shows only the icon and shadowed number. A [fresh] chip, a resource the
+ * owner has just met, gets a gold rim and a glow. A [full] chip, a store at its limit, gets a
+ * bright gold rim so the owner sees at once that more will wait in the piles.
  *
  * When [amount] grows, the gain flies to the icon from where it was earned (inside a
- * [FlightLayer]), the number counts up as it lands, the line follows and the icon bumps. [from] is
+ * [FlightLayer]), the number counts up as it lands, the fill follows and the icon bumps. [from] is
  * the amount to count up from when the chip first shows, for a chip that was hidden while the
  * owner earned. [key] names the chip for [Flights.bump] and [Flights.spot].
  */
@@ -109,36 +112,61 @@ fun StorageChip(
     if (key != null && flights != null) DisposableEffect(key) { onDispose { flights.place(key, null) } }
     LaunchedEffect(fraction) { fillTo.animateTo(fraction.coerceIn(0f, 1f), KwMotion.move(KwMotion.Slow, if (from != null && from < amount) KwMotion.Flight else 0)) }
     val r = if (large) 13.dp else 10.dp
-    Row(
+    val ringWidth = if (fresh || full) 2.dp else 1.5.dp
+    val innerR = r - ringWidth
+    Box(
         modifier
             .then(if (fresh) Modifier.freshGlow(r) else Modifier)
             .width(if (large) LargeChipWidth else SmallChipWidth)
-            .height(if (large) 42.dp else 30.dp)
+            .height(if (large) 40.dp else 30.dp)
             .kwFrame(Corners(r), KwBrush.vertical(KwColors.Glass, KwColors.Glass), shadows = listOf(BoxShadow(y = 2.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.35f))))
-            .glassRing(r, if (fresh || full) KwColors.GoldHi else KwColors.GlassRing, if (fresh || full) 2.dp else 1.dp)
-            .padding(start = if (large) 6.dp else 4.dp, end = if (large) 10.dp else 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .glassRing(r, if (fresh || full) KwColors.GoldHi else KwColors.GlassRing, ringWidth),
     ) {
-        KwIconImage(
-            icon, if (large) 32.dp else 22.dp,
-            Modifier
-                .onGloballyPositioned { c ->
-                    spot = c.boundsInRoot().center
-                    if (key != null) flights?.place(key, spot)
-                }
-                .graphicsLayer { scaleX = bump.value; scaleY = bump.value },
-        )
-        Spacer(Modifier.width(if (large) 8.dp else 4.dp))
-        if (large) Column(Modifier.weight(1f)) {
-            OutlinedNumber(format(shown.value.roundToInt()), 22.sp)
-            Spacer(Modifier.height(3.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
+        if (large) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(ringWidth)
+                    .clip(RoundedCornerShape(innerR)),
+            ) {
                 Box(
-                    Modifier.fillMaxHeight().fillMaxWidth(fillTo.value)
-                        .background(Brush.horizontalGradient(if (full) listOf(KwColors.GoldLo, KwColors.GoldHi) else listOf(fill.bottom, fill.top)), RoundedCornerShape(2.dp)),
-                )
+                    Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(fillTo.value)
+                        .clip(RoundedCornerShape(innerR))
+                        .background(Brush.verticalGradient(listOf(fill.top, fill.bottom))),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.48f)
+                            .background(Color.White.copy(alpha = 0.22f)),
+                    )
+                }
             }
-        } else OutlinedNumber(format(shown.value.roundToInt()), 15.sp, outline = 3.dp)
+        }
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(start = if (large) 6.dp else 4.dp, end = if (large) 10.dp else 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KwIconImage(
+                icon, if (large) 30.dp else 22.dp,
+                Modifier
+                    .onGloballyPositioned { c ->
+                        spot = c.boundsInRoot().center
+                        if (key != null) flights?.place(key, spot)
+                    }
+                    .graphicsLayer { scaleX = bump.value; scaleY = bump.value },
+            )
+            Spacer(Modifier.width(if (large) 8.dp else 4.dp))
+            if (large) {
+                OutlinedNumber(format(shown.value.roundToInt()), 21.sp)
+            } else {
+                OutlinedNumber(format(shown.value.roundToInt()), 15.sp, outline = 3.dp)
+            }
+        }
     }
 }
 
@@ -147,14 +175,20 @@ val LargeChipWidth = 144.dp
 val SmallChipGap = 6.dp
 val SmallChipWidth = (LargeChipWidth - SmallChipGap) / 2
 
-/** A HUD number in cream with a dark outline, so it reads on grass and on cloud. */
+/** A HUD number in cream with a dark outline and drop shadow, so it reads on bright fills, dark glass, grass and cloud. */
 @Composable
 fun OutlinedNumber(text: String, size: TextUnit, modifier: Modifier = Modifier, outline: Dp = 3.5.dp) {
     val w = with(LocalDensity.current) { outline.toPx() }
     val base = Kw.type.number.copy(fontSize = size, lineHeight = size)
     Box(modifier) {
         BasicText(text, style = base.copy(color = KwColors.OutlineDeep, drawStyle = Stroke(w, join = StrokeJoin.Round)))
-        BasicText(text, style = base.copy(color = Color(0xFFFFF6DF)))
+        BasicText(
+            text,
+            style = base.copy(
+                color = KwColors.LightCream,
+                shadow = Shadow(KwColors.OutlineDeep, Offset(0f, 1.5f), blurRadius = 3f),
+            ),
+        )
     }
 }
 

@@ -66,11 +66,11 @@ object Hud {
     /** Habits pay food and timber from the first day, and every building costs embers, so these three show from the start. */
     val FromStart = setOf(Food, Timber, Embers)
 
-    /** The large chips with a storage line: what habits pay. */
-    val Primary = listOf(Food, Timber)
+    /** The large chips with a full-panel storage bar, ordered top-to-bottom: gold (timber), dew (food), iron. */
+    val Primary = listOf(Timber, Food, Iron)
 
-    /** The small chips in the second row. */
-    val Secondary = listOf(Embers, Iron)
+    /** The compact chip at the bottom: embers. */
+    val Secondary = listOf(Embers)
 
     /** How long a resource met for the first time keeps its gold rim and banner, in milliseconds. */
     const val FRESH_MS = 5_000L
