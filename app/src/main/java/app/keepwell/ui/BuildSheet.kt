@@ -60,7 +60,7 @@ import app.keepwell.ui.kit.rowCard
  * so the player sees them.
  */
 enum class BuildRole(val title: String, val kinds: List<Kind>) {
-    Homes("Homes and food", listOf(Kind.House, Kind.Farm, Kind.Lumber, Kind.Watermill)),
+    Homes("Homes and harvest", listOf(Kind.House, Kind.Farm, Kind.Lumber, Kind.Watermill)),
     Storage("Storage", listOf(Kind.Granary, Kind.TimberYard, Kind.EmberChest)),
     Defence("Defence", listOf(Kind.Tower, Kind.Mortar, Kind.AirPost)),
     Army("Army and magic", listOf(Kind.Camp, Kind.Barracks, Kind.Stoneworks, Kind.Loft, Kind.Shrine, Kind.Forge)),
@@ -88,7 +88,7 @@ val Kind.tagline: String
             Kind.Shrine -> "Brews spells from embers"
             Kind.BellTower -> "Rings for sleep: faster builders"
             Kind.TrainingYard -> "Your troops have more health"
-            Kind.Scriptorium -> "Its garden yields food"
+            Kind.Scriptorium -> "Its garden yields dew"
             Kind.StandingStone -> "Everything yields a little more"
         }
     }

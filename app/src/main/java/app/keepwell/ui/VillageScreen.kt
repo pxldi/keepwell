@@ -260,7 +260,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     KwIcon.Reward, f.label,
                     when (f) {
                         Feast.Bell -> "Builders work faster"
-                        Feast.Market -> "Food and timber came in"
+                        Feast.Market -> "Dew and gold came in"
                         Feast.Fire -> "A rally horn for battle"
                     },
                     expanded = open, onToggle = { open = !open },
@@ -822,7 +822,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
 private fun goalNow(g: Goal, level: Int): String = when (g) {
     Goal.Sleep -> "Rings when you keep the habit. Builders work ${times(Goals.BELL_SPEED[level - 1])} as fast for an hour after."
     Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[level - 1] - 1f)} more health."
-    Goal.Study -> "Its garden adds ${Kind.Scriptorium.levels[level - 1].yields.food} food to the day's harvest."
+    Goal.Study -> "Its garden adds ${Kind.Scriptorium.levels[level - 1].yields.food} dew to the day's harvest."
     Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[level - 1])}."
 }
 
@@ -830,7 +830,7 @@ private fun goalNow(g: Goal, level: Int): String = when (g) {
 private fun goalNext(g: Goal, b: Building): String = when (g) {
     Goal.Sleep -> "After it rings, builders work ${times(Goals.BELL_SPEED[b.level])} as fast."
     Goal.Exercise -> "Troops get ${percent(Goals.TOUGHNESS[b.level] - 1f)} more health."
-    Goal.Study -> "Its garden yields ${b.kind.levels[b.level].yields.food} food a day."
+    Goal.Study -> "Its garden yields ${b.kind.levels[b.level].yields.food} dew a day."
     Goal.Other -> "Yields grow by ${percent(Goals.BOOST[b.level])}."
 }
 

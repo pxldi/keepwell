@@ -362,7 +362,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         Village(vm)
     },
     "village_message" to {
-        Village { Box(Modifier.fillMaxSize()) { Message("Cook: +12 food", Modifier.align(Alignment.TopCenter).padding(top = 200.dp)) } }
+        Village { Box(Modifier.fillMaxSize()) { Message("Cook: +12 dew", Modifier.align(Alignment.TopCenter).padding(top = 200.dp)) } }
     },
     "today_habits" to {
         val o = Overlays().apply { today = true }

@@ -277,7 +277,7 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
             val what = if (n == 1) "1 clay brute" else "$n clay brutes"
             when (screen) {
                 TourScreen.Army -> Coach(
-                    "Train $what", "Tap the plus${if (n > 1) " $n times" else ""}. Each costs ${Troop.Warden.cost.food} food, trains at the workshop and then waits in camp.",
+                    "Train $what", "Tap the plus${if (n > 1) " $n times" else ""}. Each costs ${Troop.Warden.cost.food} dew, trains at the workshop and then waits in camp.",
                     Place.Bottom, target = "train:${Troop.Warden.name}",
                 )
                 TourScreen.Village -> if (sheet) null else Coach(

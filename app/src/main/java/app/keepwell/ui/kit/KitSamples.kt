@@ -169,8 +169,8 @@ object KitSamples {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SegmentedChoice(listOf("Every day", "Times a week"), 0, {})
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ChoiceCard(KwIcon.Food, "Food", false, noop, Modifier.weight(1f))
-                    ChoiceCard(KwIcon.Timber, "Timber", false, noop, Modifier.weight(1f))
+                    ChoiceCard(KwIcon.Food, "Dew", false, noop, Modifier.weight(1f))
+                    ChoiceCard(KwIcon.Timber, "Gold", false, noop, Modifier.weight(1f))
                     ChoiceCard(KwIcon.Stone, "Stone", true, noop, Modifier.weight(1f))
                     ChoiceCard(KwIcon.Lore, "Lore", false, noop, Modifier.weight(1f))
                 }
