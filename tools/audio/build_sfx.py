@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Cuts, fades, levels and converts the recorded sound effects into app/src/main/assets/sfx/.
 
-    python3 tools/audio/build_sfx.py <folder with the downloaded recordings>
+    python3 tools/audio/build_sfx.py <folder with the downloaded recordings> [--only name,name]
 
 The recordings stay outside the repo; only the outputs and CREDITS.md are committed. The script
 only cuts, fades, converts to mono or stereo Ogg Vorbis and sets the level with a fixed gain, so
 the recordings keep their dynamics. An ambience loop crossfades its own tail into its head, so it
-loops without a seam. CREDITS.md is written from the same table, so every file is credited.
+loops without a seam. A sound with "layers" mixes a second recording over the first, each cut and
+faded the same way, before the level is set. CREDITS.md is written from the same table, so every
+file is credited, with one row per recording.
+
+--only builds just the named sounds and needs only their recordings; every other output stays as
+it is. Without it every sound is built, which needs every recording.
 """
+import argparse
 import json
 import pathlib
 import re
@@ -32,6 +38,8 @@ def fs(user, sid, licence=CC0):
 
 # name: source file, title, origin, cut (start, length or None), fades (in, out), level.
 # A level is ("peak", dBFS) for a one-shot, ("rms", dBFS) for a loop. "loop" is (length, crossfade).
+# A layer is another recording with its own cut and fades, starting "at" seconds into the sound, its
+# peak "mix" dB against the first recording's peak.
 SOUNDS = {
     "ui_tap": dict(src="ui_tap", title="Wooden Short Click!", **fs("Robo9418", 840321), level=("peak", -10)),
     "ui_sheet_open": dict(src="ui_sheet", title="Wrapping cloth", **fs("ChuckleNutsDev", 718668), cut=(0.42, 0.38), fade=(0.02, 0.15), level=("peak", -14)),
@@ -72,6 +80,22 @@ SOUNDS = {
     "wisps": dict(src="wisps", title="Chimes \"Dream\" #8", **bsb("2086", "chimes-dream-8"), fade=(0, 0.6), level=("peak", -13)),
     "focus_start": dict(src="focus_start", title="Tibetan Bowl Struck #1", **bsb("1110", "tibetan-bowl-struck"), cut=(0, 8.0), fade=(0, 4.0), level=("peak", -8)),
     "focus_end": dict(src="focus_end", title="Tibetan bowl struck #2", **bsb("2553", "tibetan-bowl-struck-2"), cut=(0, 8.0), fade=(0, 4.0), level=("peak", -8)),
+    # No sling recording was found; a lasso's last turn and its throw are used for the whirl and release.
+    "sling_throw": dict(src="sling_throw", title="Lasso rope being spun, spinning through air then throw", **fs("zapsplat.com", 719638), cut=(0.85, 1.15), fade=(0.06, 0.15), level=("peak", -12)),
+    "shield_block": dict(src="shield_block", title="Shield block-01", **fs("DinisNakamura", 812518, CCBY), fade=(0, 0.3), level=("peak", -13)),
+    "wings": dict(src="wings", title="Flight bird #3", **bsb("2893", "flight-bird-3"), cut=(0.16, 1.0), fade=(0.01, 0.3), level=("peak", -13)),
+    "gallop": dict(src="gallop", title="Horse Gallop", **bsb("0611", "horse-gallop"), cut=(0.03, 1.05), fade=(0.005, 0.25), level=("peak", -11)),
+    "axe_chop": dict(src="axe_chop", title="chopping wood_medium [459]", **fs("ElSchorscho", 847818), cut=(1.3, 0.9), fade=(0.005, 0.2), level=("peak", -10)),
+    "farm_tap": dict(src="farm_tap", title="Annoyed Hen", **bsb("0453", "annoyed-hen"), cut=(0.04, 0.6), fade=(0.005, 0.12), level=("peak", -14)),
+    # Only the end of the hand-drum roll is kept, up to and through its last hit.
+    "war_drum": dict(src="war_drum", title="Christmas Drum Roll.wav", **fs("Teaganbear", 672596), cut=(2.0, None), fade=(0.1, 0.25), level=("peak", -9)),
+    "trap_spike": dict(src="trap_spike", title="Rat swatter #1", **bsb("1235", "rat-swatter-1"), cut=(0.22, 0.5), fade=(0.005, 0.2), level=("peak", -11),
+                       layers=[dict(src="trap_spike_clack", title="Trap", **bsb("1234", "trap"), cut=(0.33, 0.55), fade=(0.005, 0.25), at=0.04, mix=-3)]),
+    "fire_jar": dict(src="fire_jar", title="Breaking pot short", **fs("anna_bliss", 810043), cut=(0.68, 1.3), fade=(0.005, 0.6), level=("peak", -12),
+                     layers=[dict(src="fire_jar_flame", title="flame burst ignite bbq barbecue.flac", **fs("kyles", 637533), fade=(0.02, 0.4), at=0.08, mix=-3)]),
+    "festival": dict(src="festival", title="yay.wav", **fs("dr_skitz", 353923), cut=(0, 3.3), fade=(0.02, 1.0), level=("peak", -10),
+                     layers=[dict(src="festival_drum", title="mid low-tom tension hit sequence fx 12 inch Sonor Force 3007 Maple Rack.wav", **fs("CVLTIV8R", 809543), cut=(0.55, 2.8), fade=(0.005, 0.8), at=0.1, mix=-5)]),
+    "pile_collect": dict(src="pile_collect", title="Shuffling Through Gold Coins on a Soft Surface.wav", **fs("The_Frisbee_of_Peace", 575584), cut=(3.28, 0.7), fade=(0.03, 0.25), level=("peak", -13)),
     "amb_day": dict(src="amb_day", title="Countryside", **bsb("0097", "countryside"), cut=(10.0, None), loop=(45.0, 3.0), level=("rms", -30)),
     "amb_wind": dict(src="amb_wind", title="Wind in Tall Grass", **bsb("0908", "wind-in-tall-grass"), cut=(5.0, None), loop=(40.0, 4.0), level=("rms", -32)),
     "amb_forge": dict(src="amb_forge", title="Anvil #1", **bsb("3589", "anvil-1"), cut=(2.0, None), loop=(24.0, 2.0), level=("rms", -34)),
@@ -138,16 +162,40 @@ def measure(path, kind):
     return float(re.search(key + r": (-?[\d.]+) dB", err).group(1))
 
 
+def layered(raw, name, s, tmp, tmpdir):
+    """Mixes each layer over the shaped piece in tmp, in place."""
+    for i, layer in enumerate(s.get("layers", [])):
+        part = tmpdir / f"{name}.layer{i}.wav"
+        shaped(raw / f"{layer['src']}.ogg", layer, part)
+        gain = measure(tmp, "peak") + layer["mix"] - measure(part, "peak")
+        mixed = tmpdir / f"{name}.mixed.wav"
+        delay = round(layer["at"] * 1000)
+        run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(tmp), "-i", str(part), "-filter_complex",
+             f"[1:a]volume={gain:.2f}dB,adelay={delay}:all=1[l];[0:a][l]amix=inputs=2:duration=longest:normalize=0[out]",
+             "-map", "[out]", "-c:a", "pcm_f32le", str(mixed)])
+        mixed.replace(tmp)
+
+
 def main():
-    raw = pathlib.Path(sys.argv[1]).resolve()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("raw", help="folder with the downloaded recordings, one <src>.ogg each")
+    ap.add_argument("--only", help="comma-separated sound names to build; the rest stay as they are")
+    args = ap.parse_args()
+    raw = pathlib.Path(args.raw).resolve()
+    only = args.only.split(",") if args.only else list(SOUNDS)
+    unknown = [n for n in only if n not in SOUNDS]
+    if unknown:
+        sys.exit(f"unknown sounds: {', '.join(unknown)}")
     OUT.mkdir(parents=True, exist_ok=True)
     tmpdir = ROOT / "build/sfx"
     tmpdir.mkdir(parents=True, exist_ok=True)
     report = {}
-    for name, s in SOUNDS.items():
+    for name in only:
+        s = SOUNDS[name]
         src = raw / f"{s['src']}.ogg"
         tmp = tmpdir / f"{name}.wav"
         shaped(src, s, tmp)
+        layered(raw, name, s, tmp, tmpdir)
         kind, target = s["level"]
         gain = target - measure(tmp, kind)
         # A loop levelled by its average must not clip on its loudest crackle.
@@ -157,7 +205,9 @@ def main():
              "-c:a", "libvorbis", "-q:a", "3", "-map_metadata", "-1", str(out)])
         report[name] = dict(gain_db=round(gain, 1), bytes=out.stat().st_size)
         print(f"{name:18} {kind} {target:>4} dB  gain {gain:+6.1f} dB  {out.stat().st_size // 1024:>4} KB")
-    derive()
+    # amb_build is made from build_work, so it is remade only when build_work is.
+    if "build_work" in only:
+        derive()
     write_credits()
     print(json.dumps(dict(total_kb=sum(r["bytes"] for r in report.values()) // 1024)))
 
@@ -176,9 +226,10 @@ def write_credits():
         "|---|---|---|---|---|",
     ]
     for name, s in SOUNDS.items():
-        lic = s["licence"] + (", modified" if s["licence"] != CC0 else "")
-        title = s["title"].replace("|", "/")
-        lines.append(f"| {name}.ogg | {title} | {s['author']} | {s['url']} | {lic} |")
+        for part in [s] + s.get("layers", []):
+            lic = part["licence"] + (", modified" if part["licence"] != CC0 else "")
+            title = part["title"].replace("|", "/")
+            lines.append(f"| {name}.ogg | {title} | {part['author']} | {part['url']} | {lic} |")
     for name, s in DERIVED.items():
         lines.append(f"| {name}.ogg | {s['title']} | {s['author']} | {s['url']} | {s['licence']} |")
     (OUT / "CREDITS.md").write_text("\n".join(lines) + "\n")
