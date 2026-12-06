@@ -1,19 +1,17 @@
-// A puff of the blight's cloud bank. Soft cel bands from the sun (white tops, lavender
-// undersides), a darker foot where it meets the ground and a soft rim, so overlapping puffs read
-// as one cloud. Every puff knows its own centre, and the puffs inside the open square shrink away,
-// so the bank parts when the Hearth levels up.
+// A puff of the blight's cloud bank, lit softly by the sun and the sky (fog.gdshaderinc), with a
+// darker foot where it meets the ground. Every puff knows its own centre, and the puffs inside the
+// open square shrink away, so the bank parts when the Hearth levels up. Where a puff reaches into
+// the open square it thins out in drifting wisps, so the edge of the fog has no hard line.
 shader_type spatial;
 render_mode unshaded, depth_prepass_alpha, cull_back, shadows_disabled;
 
+#include "res://fog.gdshaderinc"
+
 uniform float open_half = 10.0;
 uniform vec2 centre = vec2(16.0, 16.0);
-uniform vec3 lit : source_color = vec3(1.0, 0.995, 1.0);
-uniform vec3 mid : source_color = vec3(0.90, 0.88, 0.97);
-uniform vec3 shade : source_color = vec3(0.74, 0.71, 0.88);
 uniform vec3 foot : source_color = vec3(0.60, 0.56, 0.76);
-uniform vec3 sun = vec3(-0.33, 0.74, 0.55);
 
-varying float world_y;
+varying vec3 world;
 varying vec3 world_n;
 
 void vertex() {
@@ -33,18 +31,20 @@ void vertex() {
 	drift.xz += out_dir * (1.0 - k) * 1.2;
 	vec4 w = MODEL_MATRIX * vec4(VERTEX, 1.0);
 	w.xyz += drift;
-	world_y = w.y;
+	world = w.xyz;
 	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * w;
 }
 
 void fragment() {
-	vec3 n = normalize(world_n);
-	float h = dot(n, normalize(sun)) * 0.5 + 0.5;
-	vec3 c = mix(shade, mid, smoothstep(0.38, 0.5, h));
-	c = mix(c, lit, smoothstep(0.66, 0.76, h));
+	float b = fog_billow(world, TIME);
+	vec3 c = fog_colour(normalize(world_n), smoothstep(0.0, 1.3, world.y), b);
 	// Where a puff sits on the ground it is in its own shadow.
-	c = mix(foot, c, smoothstep(0.0, 0.55, world_y));
+	c = mix(foot, c, smoothstep(0.0, 0.6, world.y + (b - 0.5) * 0.3));
 	ALBEDO = c;
-	ALPHA = smoothstep(0.02, 0.32, abs(dot(normalize(NORMAL), VIEW)));
+	vec2 p = abs(world.xz - centre);
+	float inside = max(p.x, p.y) - open_half;
+	// Fine noise rags the edge into wisps instead of fading whole puffs.
+	float wisp = fog_noise(world.xz * 1.7 + vec2(world.y * 1.3, 0.0) - wind * TIME * 2.0);
+	ALPHA = fog_alpha(normalize(NORMAL), VIEW, b) * smoothstep(-0.1, 0.2, inside + (b - 0.5) * 1.0 + (wisp - 0.5) * 1.1);
 }

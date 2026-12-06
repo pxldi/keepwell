@@ -22,6 +22,9 @@ func _ready() -> void:
 	puff.shader = load("res://clouds.gdshader")
 	floor_mat = ShaderMaterial.new()
 	floor_mat.shader = load("res://cloudfloor.gdshader")
+	# The floor fades out towards the open square, so it is drawn with the transparent puffs and
+	# has to go first: a puff's soft rim then blends over it, not under it.
+	floor_mat.render_priority = -1
 	near_mesh = _multi(_sphere(18, 9))
 	far_mesh = _multi(_sphere(12, 6))
 	floor_mesh = MeshInstance3D.new()
