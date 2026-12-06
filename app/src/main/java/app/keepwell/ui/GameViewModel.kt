@@ -245,7 +245,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (cue != null && !Routines.complete(before, cue, today) && Routines.complete(state, cue, today)) {
             Audio.playLater(Cues.star(3), 700)
             val feast = Festivals.today(state, today)?.takeIf { Festivals.today(before, today) == null }
-            feast?.let { Audio.playLater(Cues.feast(it), 1300) }
+            feast?.let { Audio.playLater(Cues.feast(it), 1300); Audio.playLater(Sfx.Festival, 2100) }
             message = "${habit.name}: kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers." +
                 (feast?.let { " ${it.label}: ${it.blurb}" } ?: "")
             return
@@ -452,8 +452,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (got.isEmpty) return
         update(Piles.collect(state))
         collected = Collect(got, (collected?.n ?: 0) + 1)
-        Audio.play(Sfx.Tap, 0.5f, 0.9f)
-        got.parts.forEachIndexed { i, (r, _) -> Audio.playLater(Cues.income(r), 90L + i * 160L) }
+        Audio.play(Sfx.PileCollect)
+        got.parts.forEachIndexed { i, (r, _) -> Audio.playLater(Cues.income(r), 160L + i * 160L) }
     }
 
     override fun upgrade(id: Int) {
