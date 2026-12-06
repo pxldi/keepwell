@@ -351,7 +351,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (growing == habit.id) { acceptGrowth(habit); return }
         val added = state.habits.none { it.id == habit.id }
         val before = state
-        update(Actions.saveHabit(state, habit))
+        update(Actions.saveHabit(state, habit, today))
         val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
         message = when {
             raised != null -> "${habit.name.trim()} saved. ${aOrAn(raised.kind.label.lowercase()).replaceFirstChar { it.uppercase() }} stands in the village for it.".also { Audio.play(Sfx.BuildDone) }

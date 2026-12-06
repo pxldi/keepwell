@@ -82,7 +82,8 @@ class KeeperTest {
         assertEquals("the burst needs a level 2 shrine", "Needs ember shrine level 2", Spells.blocked(s, Spell.Burst))
         s = s.copy(buildings = s.buildings.map { if (it.kind == Kind.Shrine) it.copy(level = 2) else it })
         s = Spells.brew(Spells.brew(Spells.brew(s, Spell.Rally, 0L)!!, Spell.Burst, 0L)!!, Spell.Rally, 0L)!!
-        assertEquals("level 2 holds three, brewing or not", "The shrine is full. Upgrade it to hold more", Spells.blocked(s, Spell.Rally))
+        assertEquals("level 2 holds three, brewing or not", "The shrine is full", Spells.blocked(s, Spell.Rally))
+        assertEquals("the hearth must rise before the shrine can", "The shrine is full. It holds more from Hearth 4 · Flame.", Spells.fullNote(s))
         assertTrue("they brew first", s.spells.isEmpty())
         s = Actions.advance(s, (2 * Spell.Rally.seconds + Spell.Burst.seconds) * 1000L)
         assertEquals(mapOf(Spell.Rally to 2, Spell.Burst to 1), s.spells)

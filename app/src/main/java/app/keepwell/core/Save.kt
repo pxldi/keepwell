@@ -39,7 +39,7 @@ object TimeSerializer : KSerializer<LocalTime> {
  * missing keys take their defaults.
  */
 object Save {
-    const val CURRENT = 8
+    const val CURRENT = 9
 
     /** The first version in which army camps hold the army; older files get camps for their houses. */
     const val CAMPS = 5
@@ -60,6 +60,12 @@ object Save {
 
     /** The first version with a training building per troop group ([Training.migrate]). */
     const val TRAINING = 8
+
+    /**
+     * The first version in which a habit knows the day it was made ([Habit.since]). An older
+     * file's habit starts on its first kept day; one never kept stays without a start.
+     */
+    const val SINCE = 9
 
     /** Iron for one relic of an older file. */
     const val RELIC_IRON = 25
@@ -155,6 +161,8 @@ object Save {
         repeat(wonders) { s = s.copy(store = s.store + WONDER_REFUND) }
         if (version < CAMPS) s = Camps.grant(s)
         if (version < TRAINING) s = Training.migrate(s)
+        // Its history then shows no misses from before the habit existed.
+        if (version < SINCE) s = s.copy(habits = s.habits.map { if (it.since == null && it.doneOn.isNotEmpty()) it.copy(since = it.doneOn.min()) else it })
         return s
     }
 }

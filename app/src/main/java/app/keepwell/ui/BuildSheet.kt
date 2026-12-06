@@ -381,7 +381,8 @@ private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
     val full = s.walls.size >= Walls.max(s)
     SectionLabel("Walls")
     ShopCard(
-        icon = KwIcon.Wall, name = "Wall",
+        // The look of the village's best wall, so a stone village's card does not show a palisade.
+        icon = wallIcon(s.walls.maxOfOrNull { it.level } ?: 1), name = "Wall",
         line = "Lay a line of wall, a tile at a time. No builders needed.", warn = false,
         cost = Walls.LEVELS[0].cost.takeIf { !full }, store = s.store, unit = "a tile",
         time = null, count = "${s.walls.size}/${Walls.max(s)}", full = full,

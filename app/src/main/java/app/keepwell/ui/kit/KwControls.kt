@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -72,11 +73,14 @@ fun KwToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
 
 /** A brass disc with a drawn plus or minus. */
 @Composable
-fun StepButton(plus: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 30.dp, enabled: Boolean = true) {
+fun StepButton(plus: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 30.dp, enabled: Boolean = true, dim: Boolean = !enabled) {
     Box(
         modifier
             .kwClickable(depth = 0.86f, sound = if (enabled) Sfx.Tap else Sfx.Error, onClick = { if (enabled) onClick() })
             .size(size)
+            // A dim button still takes the tap, so the caller can say why nothing happens. The alpha is
+            // applied per draw, since an offscreen layer would clip the ring drawn outside the bounds.
+            .graphicsLayer { alpha = if (dim) 0.45f else 1f; compositingStrategy = CompositingStrategy.ModulateAlpha }
             .kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid)))
             .drawBehind {
                 val c = if (enabled) KwColors.InkSoft else KwColors.InkSoft.copy(alpha = 0.35f)

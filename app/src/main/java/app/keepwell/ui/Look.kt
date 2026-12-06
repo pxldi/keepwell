@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import app.keepwell.audio.Audio
 import app.keepwell.audio.Sfx
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -63,6 +64,8 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Stock
 import app.keepwell.core.Storage
+import app.keepwell.core.Spell
+import app.keepwell.core.Piles
 import app.keepwell.core.TrapKind
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
@@ -82,6 +85,7 @@ import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.ParchmentSheet
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.StorageChip
+import app.keepwell.ui.kit.kwClickable
 import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
 import kotlin.math.roundToInt
@@ -152,6 +156,22 @@ val TrapKind.icon: KwIcon
         TrapKind.Fire -> KwIcon.Firejar
     }
 
+/** Each spell's own icon, on the Shrine tab and the attack's spell bar. */
+val Spell.icon: KwIcon
+    get() = when (this) {
+        Spell.Rally -> KwIcon.Rallyhorn
+        Spell.Burst -> KwIcon.Emberburst
+        Spell.Lift -> KwIcon.Foglift
+    }
+
+/** A wall of [level]: a timber palisade, then three looks of stone. */
+fun wallIcon(level: Int): KwIcon = when (level) {
+    1 -> KwIcon.Wall
+    2 -> KwIcon.Wall2
+    3 -> KwIcon.Wall3
+    else -> KwIcon.Wall4
+}
+
 val Troop.icon: KwIcon
     get() = when (this) {
         Troop.Warden -> KwIcon.Brute
@@ -184,9 +204,12 @@ fun storeFraction(s: GameState, r: Res): Float = Storage.fill(s, r).coerceAtLeas
  *
  * A resource shown for the first time ([Hud.fresh]) gets a gold rim and a banner for
  * [Hud.FRESH_MS]; then [onSeen] records it, so the moment plays once.
+ *
+ * A tap on a chip opens what lies behind its number under the chips ([storeLines]) and a second
+ * tap closes it. The chip takes the tap, so it never reaches the building drawn behind it.
  */
 @Composable
-fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSeen: (Res) -> Unit = {}) {
+fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSeen: (Res) -> Unit = {}, startOpen: Res? = null) {
     // Every chip starts from the store as the HUD first saw it, so a chip shown for the first time
     // (iron after the first raid) counts up too.
     val seen = remember { Res.entries.associateWith { s.store[it] }.toMutableMap() }
@@ -195,12 +218,15 @@ fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSe
         kotlinx.coroutines.delay(Hud.FRESH_MS)
         onSeen(fresh)
     }
+    var open by remember { mutableStateOf(startOpen) }
     @Composable
     fun chip(r: Res, large: Boolean, modifier: Modifier) {
         val from = remember { seen[r] }
         StorageChip(
             r.icon, s.store[r], storeFraction(s, r), r.fill,
-            modifier.coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} of ${Storage.cap(s)[r]} ${r.label}" + if (Storage.full(s, r)) ", store full" else "" },
+            modifier.coachTarget("bar:${r.name}")
+                .kwClickable(onClickLabel = if (open == r) "Hide what holds ${r.label}" else "Show what holds ${r.label}") { open = if (open == r) null else r }
+                .clearAndSetSemantics { contentDescription = "${s.store[r]} of ${Storage.cap(s)[r]} ${r.label}" + if (Storage.full(s, r)) ", store full" else "" },
             large = large, fresh = r == fresh, full = Storage.full(s, r), key = r.name, from = from, format = ::compact,
         )
         SideEffect { seen[r] = s.store[r] }
@@ -225,6 +251,23 @@ fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSe
                 }
             }
         }
+        val shown = open?.takeIf { it in keys }
+        AnimatedVisibility(
+            shown != null,
+            enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top),
+            exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top),
+        ) {
+            // The last breakdown shown stays while it fades out.
+            val last = remember { mutableStateOf(shown) }
+            if (shown != null) last.value = shown
+            last.value?.let { r ->
+                val lines = storeLines(s, r)
+                app.keepwell.ui.kit.NewResourceBanner(
+                    lines.first(), lines.drop(1).joinToString("\n"),
+                    Modifier.padding(top = 2.dp, bottom = 6.dp).kwClickable(onClickLabel = "Hide") { open = null },
+                )
+            }
+        }
         val news = fresh?.let { Hud.news(it) }
         AnimatedVisibility(
             news != null,
@@ -238,6 +281,29 @@ fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSe
         }
     }
 }
+
+/**
+ * What a storage chip's tap shows: a title with the store against its cap, what waits in piles and
+ * where, and what holds the resource ([Storage.holders]).
+ */
+fun storeLines(s: GameState, r: Res): List<String> {
+    val cap = Storage.cap(s)[r]
+    val out = mutableListOf("${r.label.capitalised()}: ${s.store[r]} of $cap")
+    if (Storage.full(s, r)) out += "The store is full. More waits in piles."
+    val pile = s.pile[r]
+    if (pile > 0) {
+        val spot = Piles.spot(s, r)
+        val n = s.buildings.count { it.kind == spot }
+        out += "$pile more in piles by the ${if (spot == Kind.Hall) "hearth" else plural(spot.label.lowercase(), n)}."
+    }
+    val (hall, rest) = Storage.holders(s, r).filter { it.amount > 0 }.partition { it.kind == Kind.Hall }
+    out += (hall.map { "The hearth holds ${it.amount}" } + rest.map { "${if (it.count > 1) "${it.count} ${plural(it.kind.label.lowercase(), it.count)}" else "the ${it.kind.label.lowercase()}"} ${it.amount}" })
+        .joinToString(", ").capitalised() + "."
+    return out
+}
+
+/** "farm" or "farms", "granary" or "granaries". */
+private fun plural(word: String, n: Int) = if (n == 1) word else if (word.endsWith("y")) word.dropLast(1) + "ies" else word + "s"
 
 /** A sheet's body that changes with its tabs: the new tab slides in from the side it is on. */
 @Composable

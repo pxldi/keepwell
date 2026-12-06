@@ -26,6 +26,17 @@ object Storage {
         return total
     }
 
+    /**
+     * What holds [r]: the Hearth first, then each kind of building that holds some, with how many of
+     * that kind stand and how much they hold together. The amounts add up to [cap].
+     */
+    fun holders(s: GameState, r: Res): List<Holder> {
+        val hall = Kind.Hall.levels[(Village.hearth(s) - 1).coerceIn(0, Kind.Hall.levels.lastIndex)].holds[r]
+        val rest = s.buildings.filter { it.kind != Kind.Hall && it.spec.holds[r] > 0 }.groupBy { it.kind }
+            .map { (k, bs) -> Holder(k, bs.size, bs.sumOf { it.spec.holds[r] }) }
+        return listOf(Holder(Kind.Hall, 1, hall)) + rest
+    }
+
     /** How much more of each resource fits, never below zero. */
     fun room(s: GameState): Stock {
         val cap = cap(s)
@@ -52,3 +63,6 @@ object Storage {
         return "The store holds only ${cap[r]} ${r.label}. " + if (k == null) "Upgrade the hearth or the forge" else "Build or upgrade ${aOrAn(k.label.lowercase())}"
     }
 }
+
+/** [count] buildings of [kind] that hold [amount] of a resource together ([Storage.holders]). */
+data class Holder(val kind: Kind, val count: Int, val amount: Int)

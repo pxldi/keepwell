@@ -21,6 +21,7 @@ import app.keepwell.core.Habit
 import app.keepwell.core.Goal
 import app.keepwell.core.GoalDays
 import app.keepwell.core.Kind
+import app.keepwell.core.Building
 import app.keepwell.core.Res
 import app.keepwell.core.Window
 import app.keepwell.core.Playthrough
@@ -222,6 +223,21 @@ private fun Village(vm: GameUi = FakeGame(), overlays: Overlays = Overlays(), sh
 }
 
 private fun farm(s: GameState) = s.buildings.first { it.kind == Kind.Farm }
+
+/** One habit's history on parchment, as the editor shows it under the fields. */
+@Composable
+private fun History(h: Habit) {
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFFF6EAD0)).padding(16.dp)) { HabitHistory(h, Today) }
+}
+
+/** [Village3] with every camp place taken and the shrine full, so the Army sheet says so once. */
+private val Full: GameState = Village3.let { s ->
+    val shrine = if (s.buildings.any { it.kind == Kind.Shrine }) s else s.copy(buildings = s.buildings + Building(901, Kind.Shrine, 1, 20, 4))
+    shrine.copy(army = mapOf(Troop.Warden to Village.space(shrine)), spells = mapOf(app.keepwell.core.Spell.Rally to app.keepwell.core.Spells.capacity(shrine)))
+}
+
+/** [Village3] with the Hearth at its top level for now. */
+private val Top: GameState = Village3.copy(buildings = Village3.buildings.map { if (it.kind == Kind.Hall) it.copy(level = Kind.Hall.levels.size) else it })
 
 /** A new farm a third of the way up, so the site sheet has something to show. */
 private val WithSite: GameState = Village3.let { s ->
@@ -425,6 +441,23 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     // The raider camp's crimson plaque above the closed card, as a tap on the camp leaves it.
     "campaign_siege" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home) },
     "army" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame()) {} } },
+    "army_full" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame(Full)) {} } },
+    "army_forge" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame(), startTab = 1) {} } },
+    "army_shrine_full" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame(Full), startTab = 2) {} } },
+    "village_store" to {
+        OverScene {
+            Mist()
+            StoreBars(Village3, BarsOn.Village.bars(Village3), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp), startOpen = Res.Food)
+        }
+    },
+    "hearth_top" to {
+        val vm = FakeGame(Top)
+        Village(vm) { SelectionSheet(vm, Top.buildings.first { it.kind == Kind.Hall }.id, true, {}, {}) }
+    },
+    "history_new" to { History(Village3.habits.first().copy(doneOn = setOf(Today), since = Today)) },
+    "history_young" to {
+        History(Village3.habits.first().copy(doneOn = listOf(0L, 1L, 3L, 4L, 8L).map { Today.minusDays(it) }.toSet(), since = Today.minusDays(9)))
+    },
     "focus" to { OverScene { Mist(); FocusHud(FakeGame(WithSite), onBack = {}, onBuild = {}, onTrain = {}) } },
     "focus_running" to {
         val vm = FakeGame(WithSite.copy(focus = FocusSession(25, 0)), focusSecondsLeft = 17 * 60 + 48)

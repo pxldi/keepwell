@@ -211,7 +211,7 @@ class SaveTest {
         val s = Save.decode(asVersion(old, Save.TRAINING - 1))
         assertEquals("nothing is trimmed", old.store, s.store)
         assertEquals(old.pile, s.pile)
-        assertEquals("habits keep their history", old.habits, s.habits)
+        assertEquals("habits keep their history", old.habits.map { it.doneOn }, s.habits.map { it.doneOn })
         assertTrue(Storage.full(s, Res.Food))
         // New income waits in a pile while the store stays over its cap.
         val paid = Piles.receive(s, Stock(embers = 10))

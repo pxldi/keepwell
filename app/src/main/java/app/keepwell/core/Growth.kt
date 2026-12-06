@@ -69,7 +69,7 @@ object Growth {
     /** The owner took [next], a harder version of habit [id]: embers, and its goal building may go a level higher. */
     fun accept(s: GameState, id: String, day: LocalDate, next: Habit): GameState {
         val old = s.habits.firstOrNull { it.id == id } ?: return s
-        val grown = next.copy(id = id, doneOn = old.doneOn, grown = old.grown + 1, askedOn = day, name = next.name.trim(), window = next.window?.fitted())
+        val grown = next.copy(id = id, doneOn = old.doneOn, grown = old.grown + 1, askedOn = day, name = next.name.trim(), window = next.window?.fitted(), since = old.since)
         var after = Piles.receive(s.copy(habits = s.habits.map { if (it.id == id) grown else it }), Stock(embers = EMBERS))
         val g = grown.goal
         if (g != null) {

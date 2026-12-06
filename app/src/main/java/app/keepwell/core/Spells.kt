@@ -38,9 +38,27 @@ object Spells {
     fun blocked(s: GameState, spell: Spell): String? = when {
         Village.level(s, Kind.Shrine) == 0 -> "Build an ember shrine first"
         Village.level(s, Kind.Shrine) < spell.shrine -> "Needs ember shrine level ${spell.shrine}"
-        held(s) + Training.queuedSpells(s) >= capacity(s) -> "The shrine is full. Upgrade it to hold more"
+        full(s) -> "The shrine is full"
         s.store.embers < spell.cost -> "Needs ${spell.cost - s.store.embers} more embers"
         else -> null
+    }
+
+    /** True when the spells held and brewing fill the shrine. */
+    fun full(s: GameState): Boolean = held(s) + Training.queuedSpells(s) >= capacity(s)
+
+    /**
+     * What the Shrine tab says once under its header when the shrine is full, or null. The advice
+     * to upgrade is left out when the shrine already stands at its best level.
+     */
+    fun fullNote(s: GameState): String? {
+        val level = Village.level(s, Kind.Shrine)
+        if (level == 0 || !full(s)) return null
+        val advice = when {
+            s.sites.any { it.kind == Kind.Shrine } -> "Its upgrade brings room for one more."
+            level < Village.maxLevel(s, Kind.Shrine) -> "Upgrade it to hold more."
+            else -> Training.laterHearth(s, Kind.Shrine, 1, level)?.let { "It holds more from ${Village.hearthTitle(it)}." }
+        }
+        return listOfNotNull("The shrine is full.", advice).joinToString(" ")
     }
 
     /** Pays for [spell] and puts it in the shrine's queue ([Training]); it is ready after its brew time. */

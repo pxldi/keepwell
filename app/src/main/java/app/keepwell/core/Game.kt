@@ -67,6 +67,11 @@ data class Habit(
     val askedOn: LocalDate? = null,
     /** The cue of the routine it belongs to ([Routines]), or null when it stands alone. */
     val routine: String? = null,
+    /**
+     * The day it was made, so its history starts there. Habits from before this field take their
+     * first kept day ([Save.decode]); one never kept has none and shows its whole history.
+     */
+    val since: LocalDate? = null,
 )
 
 data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
@@ -524,12 +529,12 @@ object Actions {
 
     // Editing. None of these touch the village: a deleted habit keeps everything it already earned.
 
-    /** Adds or edits a habit. A new goal puts its building in the village at once. */
-    fun saveHabit(s: GameState, habit: Habit): GameState {
+    /** Adds or edits a habit. A new habit starts its history on [day]. A new goal puts its building in the village at once. */
+    fun saveHabit(s: GameState, habit: Habit, day: LocalDate? = null): GameState {
         val old = s.habits.firstOrNull { it.id == habit.id }
-            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null, routine = Routines.clean(habit.routine))))
+            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null, routine = Routines.clean(habit.routine), since = habit.since ?: day)))
         // The editor never carries history: the days already done stay with the habit.
-        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn, smallestVersion = null, routine = Routines.clean(habit.routine))
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn, smallestVersion = null, routine = Routines.clean(habit.routine), since = old.since)
         return Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it }))
     }
 
