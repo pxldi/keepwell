@@ -39,8 +39,6 @@ enum class BarsOn(private val fixed: List<Res>, val priced: Boolean = false) {
     Trader(listOf(Food, Timber, Iron)),
     /** Saying yes to a harder habit pays embers. */
     Growth(listOf(Embers)),
-    /** Raids and defences pay food, timber and iron. */
-    Battle(listOf(Food, Timber, Iron)),
     /** The army camp: troops cost food, and some timber and iron. */
     Troops(listOf(Food, Timber, Iron)),
     /** The forge's research costs food and iron. */

@@ -10,7 +10,7 @@ import org.godotengine.godot.plugin.UsedByGodot
 /**
  * The Keepwell singleton the Godot scene sees. Godot pulls the scene, the camera and the poses
  * from [Feed] on its own thread once a frame, so the latest of each wins and nothing queues up
- * while the app is busy. No call goes the other way except [firstFrame].
+ * while the app is busy. The calls the other way are [shown] and [firstFrame].
  */
 class Bridge(godot: Godot) : GodotPlugin(godot) {
     override fun getPluginName() = "Keepwell"
@@ -22,6 +22,9 @@ class Bridge(godot: Godot) : GodotPlugin(godot) {
     @UsedByGodot fun camera(): FloatArray = Feed.camera()
 
     @UsedByGodot fun poses(): FloatArray = Feed.poses()
+
+    /** Godot has put up the scene of version [v], every model of it loaded. */
+    @UsedByGodot fun shown(v: Int) = Feed.shown(v)
 
     /** Logs a step of the engine's start, for the time to first frame. */
     @UsedByGodot fun mark(step: String) {

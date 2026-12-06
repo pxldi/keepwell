@@ -1,6 +1,11 @@
 package app.keepwell.ui
 
 import app.keepwell.ui.kit.kwClickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +40,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.KwButton
+import app.keepwell.core.Nudges
+import app.keepwell.audio.Sfx
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
 import app.keepwell.core.Outposts
@@ -65,80 +74,116 @@ import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
 import kotlin.math.roundToInt
 
-/** The campaign's region. The game has one so far. */
-/** The name of campaign [map], as the map's title and the Battle sheet show it. */
+/** The name of campaign [map], as the map's title bar shows it. */
 fun mapName(map: Int) = Campaign.CAMPAIGNS[map] ?: "Campaign $map"
+
+/** What the card at the foot of the map shows: the picked place, or the village's own defence. */
+enum class MapCard { Place, Home }
 
 /**
  * The map of the lands around the village, drawn by Godot (CampaignScene). Places not yet open sit
- * under cloud. Tapping a place or its plaque shows what holds it.
+ * under cloud. Tapping a place or its plaque shows what holds it. The village Battle button opens
+ * it, so every fight starts here. [card] and [expanded] are where the screen starts, for tests.
  */
 @Composable
-fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit) {
+fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit, card: MapCard = MapCard.Place, expanded: Boolean = false) {
     val s = vm.state
     // Taking a place moves the selection on to the next goal.
     var picked by remember(s.taken) { mutableStateOf(nextGoal(s)?.id ?: Campaign.TARGETS.first().id) }
+    var shown by remember { mutableStateOf(card) }
+    var open by remember { mutableStateOf(expanded) }
     val target = Campaign.target(picked)?.takeIf { Campaign.open(s, it) } ?: nextGoal(s) ?: Campaign.TARGETS.first()
     // The map shown is the picked place's campaign; the header switches between opened campaigns.
     val map = target.campaign
     val places = Campaign.of(map)
+    val pick = { id: String -> picked = id; shown = MapCard.Place }
 
     Box(Modifier.fillMaxSize()) {
-        CampaignScene(s, map, target.id, { picked = it }) { at -> Plaques(s, places, at) { picked = it } }
-        CampaignChrome(vm, target, onBack, onArmy) { picked = it }
+        CampaignScene(s, map, target.id, pick) { at -> Plaques(s, places, at, pick) }
+        CampaignChrome(vm, target, shown, open, onBack, onArmy, onCard = { shown = it; open = true }, onOpen = { open = it }, onPick = pick)
     }
 }
 
-/** The title bar and the place card, over whatever map is drawn below. */
+/**
+ * A thin title bar, the chips for the village's own fights, and the card for the place or the
+ * defence, all kept to the edges so the map shows between them.
+ */
 @Composable
-fun CampaignChrome(vm: GameUi, target: Target, onBack: () -> Unit, onArmy: () -> Unit, onPick: (String) -> Unit = {}) {
+fun CampaignChrome(
+    vm: GameUi, target: Target, card: MapCard, open: Boolean, onBack: () -> Unit, onArmy: () -> Unit,
+    onCard: (MapCard) -> Unit, onOpen: (Boolean) -> Unit, onPick: (String) -> Unit,
+) {
     val s = vm.state
     val map = target.campaign
     val places = Campaign.of(map)
     Box(Modifier.fillMaxSize()) {
-        Mist(top = 170.dp, bottom = 0.dp)
-        Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 16.dp)) {
-            BackButton(onBack, Modifier.align(Alignment.TopStart).padding(top = 8.dp))
-            // Kept clear of the back button; the star count sits under the title line, so a long map name fits.
-            Column(Modifier.align(Alignment.TopCenter).padding(horizontal = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                BasicText(
-                    mapName(map), style = Kw.type.display.copy(fontSize = Kw.type.display.fontSize * 0.66f, color = Color(0xFFFFF3D6), shadow = KwTextShadow.Embossed),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                val takenCount = places.count { Campaign.taken(s, it) }
-                // Godot's cloud is white where this line sits, so it gets the dark panel the star count has.
-                BasicText(
-                    "Campaign $map · $takenCount ${if (takenCount == 1) "place" else "places"} taken",
-                    Modifier.padding(top = 2.dp)
-                        .kwFrame(Corners(12.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                    style = Kw.type.label.copy(color = Color(0xFFE3CFA5), shadow = KwTextShadow.OnDark),
-                )
-                // Once a second map opens, a line under the title crosses to the other one.
-                val other = Campaign.CAMPAIGNS.keys.firstOrNull { it != map && Campaign.opened(s, it) }
-                if (other != null) {
-                    BasicText(
-                        "To ${mapName(other)} ›",
-                        Modifier.padding(top = 6.dp).kwClickable { onPick((nextGoal(s, other) ?: Campaign.of(other).first()).id) }
-                            .kwFrame(Corners(12.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        style = Kw.type.titleSmall.copy(color = KwColors.GoldHi),
-                    )
-                }
-            }
+        Mist(top = 110.dp, bottom = 0.dp)
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, start = 14.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BackButton(onBack)
+            val takenCount = places.count { Campaign.taken(s, it) }
             val stars = places.sumOf { s.stars[it.id] ?: 0 }
+            // One glass strip, since Godot's cloud is white where the bar sits.
             Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 64.dp)
-                    .kwFrame(Corners(14.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                Modifier.weight(1f, fill = false).glass().padding(start = 12.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                KwIconImage(KwIcon.Star, 20.dp)
+                BasicText(
+                    mapName(map), Modifier.weight(1f, fill = false),
+                    style = Kw.type.title.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                BasicText("$takenCount taken", style = Kw.type.label.copy(color = Color(0xFFE3CFA5), shadow = KwTextShadow.OnDark), maxLines = 1)
+                KwIconImage(KwIcon.Star, 18.dp)
                 BasicText("$stars/${places.size * 3}", style = Kw.type.number.copy(color = KwColors.LightCream))
             }
+            // Once a second map opens, a pill crosses to the other one.
+            Campaign.CAMPAIGNS.keys.firstOrNull { it != map && Campaign.opened(s, it) }?.let { other ->
+                BasicText(
+                    "${mapName(other)} ›",
+                    Modifier.kwClickable(onClickLabel = "Go to ${mapName(other)}") { onPick((nextGoal(s, other) ?: Campaign.of(other).first()).id) }
+                        .glass().padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = Kw.type.titleSmall.copy(color = KwColors.GoldHi), maxLines = 1,
+                )
+            }
         }
-        PlaceCard(vm, target, onArmy, Modifier.align(Alignment.BottomCenter))
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MapChip(KwIcon.Defend, "Defend", card == MapCard.Home, dot = s.defendedOn != vm.today) { onCard(if (card == MapCard.Home) MapCard.Place else MapCard.Home) }
+                if (vm.raiders) MapChip(KwIcon.Battle, "Raiders", card == MapCard.Home, crimson = true) { onCard(MapCard.Home) }
+                vm.outpostRaid?.let { t -> MapChip(KwIcon.Battle, "Outpost", false, crimson = true) { onPick(t.id); onCard(MapCard.Place) } }
+            }
+            when (card) {
+                MapCard.Place -> PlaceCard(vm, target, open, onOpen, onArmy)
+                MapCard.Home -> HomeCard(vm, open, onOpen, onArmy)
+            }
+        }
+    }
+}
+
+/** The dark glass the map's labels sit on. */
+private fun Modifier.glass() = kwFrame(Corners(14.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
+
+/** A glass chip over the map's foot for a fight at home. [dot] marks one that pays today. */
+@Composable
+private fun MapChip(icon: KwIcon, label: String, selected: Boolean, crimson: Boolean = false, dot: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier.kwClickable(onClickLabel = label, onClick = onClick)
+            .kwFrame(
+                Corners(16.dp),
+                if (crimson) KwBrush.vertical(Color(0xE6A3302B), Color(0xE66A1719)) else KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep),
+                rings = listOf(Ring(if (selected) 2.dp else 1.5.dp, if (selected) KwColors.GoldHi else KwColors.GlassRingStrong)),
+            )
+            .padding(start = 6.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        KwIconImage(icon, 26.dp)
+        BasicText(label, style = Kw.type.titleSmall.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark))
+        if (dot) Box(Modifier.size(8.dp).kwFrame(Corners.Circle, KwBrush.vertical(KwColors.GoldHi, KwColors.GoldLo)))
     }
 }
 
@@ -149,34 +194,71 @@ fun nextGoal(s: GameState, map: Int? = null): Target? {
         ?: ts.firstOrNull { it.repeatable && Campaign.open(s, it) }
 }
 
-/** The card for the picked place: what holds it, what it pays, and the attack. */
+/**
+ * The parchment card at the map's foot. Closed it is one row with the main button; a tap on the
+ * row or the handle opens [more] under it.
+ */
 @Composable
-private fun PlaceCard(vm: GameUi, t: Target, onArmy: () -> Unit, modifier: Modifier) {
+private fun MapCardFrame(open: Boolean, onOpen: (Boolean) -> Unit, head: @Composable () -> Unit, more: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .kwFrame(Corners.top(20.dp), KwBrush.Parchment, rings = KwShadow.SheetRings, shadows = listOf(BoxShadow(y = (-10).dp, blur = 30.dp, color = Color.Black.copy(alpha = 0.45f))))
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().kwClickable(
+                onClickLabel = if (open) "Show less" else "Show more", depth = 0.99f,
+                sound = if (open) Sfx.SheetClose else Sfx.SheetOpen,
+            ) { onOpen(!open) },
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 7.dp, bottom = 7.dp).size(40.dp, 4.dp).kwFrame(Corners(2.dp), KwBrush.vertical(KwColors.InkMuted, KwColors.InkMuted)))
+            head()
+        }
+        AnimatedVisibility(
+            open,
+            enter = expandVertically(KwMotion.enter(KwMotion.Slow), expandFrom = Alignment.Top) + fadeIn(KwMotion.enter(KwMotion.Base, KwMotion.Fast)),
+            exit = shrinkVertically(KwMotion.exit(KwMotion.Base), shrinkTowards = Alignment.Top) + fadeOut(KwMotion.exit(KwMotion.Fast)),
+        ) { Column { more() } }
+    }
+}
+
+/** The card for the picked place: its name and the attack, then what holds it and what it pays. */
+@Composable
+private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) -> Unit, onArmy: () -> Unit) {
     val s = vm.state
     val taken = Campaign.taken(s, t)
     val stars = s.stars[t.id] ?: 0
     val next = nextGoal(s)?.id == t.id
-    Column(
-        modifier.fillMaxWidth()
-            .kwFrame(Corners.top(20.dp), KwBrush.Parchment, rings = KwShadow.SheetRings, shadows = listOf(BoxShadow(y = (-10).dp, blur = 30.dp, color = Color.Black.copy(alpha = 0.45f))))
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(
-                Modifier.size(72.dp).kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(3.dp, KwColors.Bronze), Ring(4.5.dp, KwColors.Outline))),
-                contentAlignment = Alignment.Center,
-            ) { KwIconImage(KwIcon.Campaign, 48.dp) }
-            Column(Modifier.weight(1f)) {
-                BasicText(t.name, style = Kw.type.displaySmall.copy(fontFamily = Kw.type.title.fontFamily, fontSize = Kw.type.displaySmall.fontSize * 0.8f, color = KwColors.Ink))
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (next) Chip(if (t.repeatable && stars > 0) "Again" else "Next")
-                    if (taken) Chip("Yours", crimson = false)
-                    StarRating(stars, size = 20.dp)
+    val ready = Troop.entries.sumOf { Village.ready(s, it) }
+    val gate = Gates.blocked(s, t, vm.today)
+    MapCardFrame(
+        open, onOpen,
+        head = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(50.dp).kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(2.5.dp, KwColors.Bronze), Ring(3.5.dp, KwColors.Outline))),
+                    contentAlignment = Alignment.Center,
+                ) { KwIconImage(KwIcon.Campaign, 34.dp) }
+                Column(Modifier.weight(1f)) {
+                    BasicText(t.name, style = Kw.type.titleLarge.copy(color = KwColors.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (next) Chip(if (t.repeatable && stars > 0) "Again" else "Next")
+                        if (taken) Chip("Yours", crimson = false)
+                        StarRating(stars, size = 16.dp)
+                    }
                 }
+                if (!taken) ActButton(
+                    if (ready == 0 || gate != null) "Not yet" else "Attack", { vm.attack(t) }, Modifier.coachTarget("attack"),
+                    enabled = ready > 0 && gate == null, icon = KwIcon.Battle,
+                )
             }
-        }
-        BasicText(t.blurb, Modifier.padding(top = 8.dp), style = Kw.type.bodyLarge.copy(fontStyle = FontStyle.Italic, color = KwColors.InkSoft))
+            if (!taken) (gate ?: if (ready == 0) "Nobody is in camp. Train troops in the army first." else null)?.let {
+                Note(it, Modifier.padding(top = 6.dp, start = 4.dp), small = true, color = KwColors.InkMuted)
+            }
+        },
+    ) {
+        BasicText(t.blurb, Modifier.padding(top = 10.dp), style = Kw.type.bodyLarge.copy(fontStyle = FontStyle.Italic, color = KwColors.InkSoft))
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val pays = if (t.repeatable && stars > 0) t.again else t.spoils
@@ -207,18 +289,51 @@ private fun PlaceCard(vm: GameUi, t: Target, onArmy: () -> Unit, modifier: Modif
                 Note(why ?: "Doubles its tribute. Costs ${Outposts.cost(t).describe()}", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
             }
         }
-        if (!taken) {
-            Spacer(Modifier.height(12.dp))
-            val ready = Troop.entries.sumOf { Village.ready(s, it) }
-            val gate = Gates.blocked(s, t, vm.today)
-            ActButton(
-                if (ready == 0) "Nobody is ready" else if (gate != null) "Not yet" else "Attack", { vm.attack(t) }, Modifier.fillMaxWidth().coachTarget("attack"),
-                enabled = ready > 0 && gate == null, size = ButtonSize.Large, icon = KwIcon.Battle,
-            )
-            (gate ?: if (ready == 0) "Train troops in the army first." else null)?.let { Note(it, Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted) }
-        }
     }
 }
+
+/** The village's own fights: the daily defence, and raiders when they wait at the fog edge. */
+@Composable
+private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit, onArmy: () -> Unit) {
+    val s = vm.state
+    val paid = s.defendedOn == vm.today
+    MapCardFrame(
+        open, onOpen,
+        head = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KwIconImage(KwIcon.Defend, 50.dp)
+                RowText(
+                    "Hold the village",
+                    if (paid) "Today's reward is paid" else "Pays ${Campaign.defenceReward(Village.hearth(s)).describe()}",
+                    Modifier.weight(1f),
+                )
+                KwButton(if (paid) "Again" else "Defend", vm::defend, tone = ButtonTone.Blue)
+            }
+            if (vm.raiders) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KwIconImage(KwIcon.Battle, 50.dp)
+                RowText("Raiders", "At the fog edge. Up to ${Nudges.most(Village.hearth(s))} iron", Modifier.weight(1f))
+                KwButton("Fight", vm::fightRaiders, tone = ButtonTone.Crimson)
+            }
+        },
+    ) {
+        // The scout reports, so the owner can place towers and pick troops for who is coming.
+        Note(
+            "Defence: " + lower(Campaign.scoutLine(Campaign.waves(Village.hearth(s)))) + if (s.watch.wisp) " A wisp from the night watch joins you." else "",
+            Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft,
+        )
+        if (vm.raiders) Note(
+            "Raiders, optional: ${lower(Nudges.scoutLine(s))} Or let them leave at midnight.",
+            Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft,
+        )
+        Note(
+            "Whatever breaks in a defence is repaired at once, win or lose. Troops sent into an attack are spent.",
+            Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
+        )
+        ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
+    }
+}
+
+private fun lower(line: String) = line.replaceFirstChar { it.lowercaseChar() }
 
 @Composable
 private fun PayBox(label: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {

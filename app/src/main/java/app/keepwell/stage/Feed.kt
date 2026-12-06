@@ -1,5 +1,8 @@
 package app.keepwell.stage
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+
 /**
  * What Godot should draw. Each screen with a 3D view opens a layer and writes its scene, camera
  * and poses to it; Godot draws the top layer. A layer stays open while its screen is composed, so
@@ -15,6 +18,7 @@ object Feed {
     private const val EMPTY = "{}"
     private val layers = ArrayList<Layer>()
     private var version = 0
+    private var shown = 0
 
     @Synchronized fun open(owner: Any) {
         layers += Layer(owner)
@@ -43,6 +47,27 @@ object Feed {
     }
 
     @Synchronized fun version(): Int = version
+
+    @Synchronized fun shown(v: Int) { shown = v }
+
+    /** The owner of the layer Godot draws, or null when none is open. */
+    @Synchronized fun top(): Any? = layers.lastOrNull()?.owner
+
+    /** Godot draws the top layer's own scene: it has been sent, and every model of it is loaded. */
+    @Synchronized private fun drawn(): Boolean = layers.lastOrNull()?.let { it.scene != EMPTY && shown >= version } ?: true
+
+    /**
+     * Waits until Godot draws [owner]'s scene, or [maxMs] passes. A scene whose models are not
+     * loaded yet can take seconds on a slow phone, and until then Godot draws the old one.
+     */
+    suspend fun awaitShown(owner: Any, maxMs: Long = 4000) {
+        withTimeoutOrNull(maxMs) { while (top() !== owner || !drawn()) delay(16) }
+    }
+
+    /** Waits until Godot draws the scene of a layer other than [from]'s, or [maxMs] passes. */
+    suspend fun awaitSwap(from: Any?, maxMs: Long = 4000) {
+        withTimeoutOrNull(maxMs) { while (top() === from || !drawn()) delay(16) }
+    }
 
     /** The layers and the version, for a log line. */
     @Synchronized fun describe(): String =

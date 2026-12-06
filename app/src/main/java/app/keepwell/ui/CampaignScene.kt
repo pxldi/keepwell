@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -31,6 +32,8 @@ import app.keepwell.core.Village
 import app.keepwell.stage.Feed
 import app.keepwell.stage.Item
 import app.keepwell.stage.Scene
+import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.kwReducedMotion
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -58,12 +61,22 @@ fun CampaignScene(
     SideEffect { Feed.scene(owner, json) }
 
     val board = CampaignMap.board(map)
-    val focus = remember(map) { Animatable(board.focus(picked)) }
+    // The map opens close over the home end and pulls back while it glides to the picked place,
+    // as if the camera rose out of the village.
+    val reduced = kwReducedMotion()
+    val focus = remember(map) { Animatable(if (reduced) board.focus(picked) else board.near) }
+    val pull = remember(map) { Animatable(if (reduced) 1f else 0f) }
     val scope = rememberCoroutineScope()
+    // The pull starts once Godot shows the map, so it is not spent under the veil while the map loads.
+    LaunchedEffect(map) { Feed.awaitShown(owner); pull.animateTo(1f, tween(KwMotion.Travel, easing = KwMotion.Move)) }
     // A newly picked place slides into view; a drag stops the slide.
-    LaunchedEffect(map, picked) { focus.animateTo(board.focus(picked), tween(600)) }
+    LaunchedEffect(map, picked) {
+        if (pull.value < 1f) Feed.awaitShown(owner)
+        focus.animateTo(board.focus(picked), tween(if (pull.value < 1f) KwMotion.Travel else 600, easing = KwMotion.Move))
+    }
+    val distance = { CampaignMap.distance(pull.value) }
     LaunchedEffect(owner) {
-        snapshotFlow { focus.value }.collect { Feed.camera(owner, CampaignMap.camera(it)) }
+        snapshotFlow { focus.value to distance() }.collect { (z, d) -> Feed.camera(owner, CampaignMap.camera(z, d)) }
     }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val pick by rememberUpdatedState(onPick)
@@ -80,15 +93,18 @@ fun CampaignScene(
                 detectTapGestures { p ->
                     val reach = 56.dp.toPx()
                     Campaign.of(map).filter { Campaign.open(s, it) }
-                        .map { it.id to CampaignMap.screen(board.spot(it.id), focus.value, size) }
+                        .map { it.id to CampaignMap.screen(board.spot(it.id), focus.value, size, distance()) }
                         .minByOrNull { (_, at) -> hypot(at.x - p.x, at.y - p.y) }
                         ?.takeIf { (_, at) -> hypot(at.x - p.x, at.y - p.y) < reach }
                         ?.let { pick(it.first) }
                 }
             },
     ) {
-        // Where each landmark's top shows now, for plaques that follow the map as it moves.
-        overlay { id -> CampaignMap.screen(board.spot(id), focus.value, size) }
+        // Where each landmark's top shows now, for plaques that follow the map as it moves. They
+        // come in over the second half of the pull, once the places have settled near their spots.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (pull.value * 2f - 1f).coerceIn(0f, 1f) }) {
+            overlay { id -> CampaignMap.screen(board.spot(id), focus.value, size, distance()) }
+        }
     }
 }
 
@@ -211,9 +227,14 @@ object CampaignMap {
     private const val PITCH = 41.5f
     private const val DISTANCE = 69.4f
     private const val FOV = 46.4f
+    /** How close the camera starts when the map opens, near enough to see the village's houses. */
+    private const val CLOSE = 28f
 
-    /** The floats Godot's camera takes (godot/main.gd apply_camera), looking at (0, 0, [z]). */
-    fun camera(z: Float) = floatArrayOf(0f, z, 0f, PITCH, 0f, DISTANCE, 0f, 0f, 1f, 1f, FOV)
+    /** The camera's distance at [pull], from 0 when the map opens to 1 once it has pulled back. */
+    fun distance(pull: Float) = CLOSE + (DISTANCE - CLOSE) * pull.coerceIn(0f, 1f)
+
+    /** The floats Godot's camera takes (godot/main.gd apply_camera), looking at (0, 0, [z]) from [distance]. */
+    fun camera(z: Float, distance: Float = DISTANCE) = floatArrayOf(0f, z, 0f, PITCH, 0f, distance, 0f, 0f, 1f, 1f, FOV)
 
     /** How far a one-pixel drag moves the ground under the finger, near the middle of the view. */
     fun worldPerPixel(height: Int): Float {
@@ -223,15 +244,15 @@ object CampaignMap {
     }
 
     /** Where the top of the landmark at [p] shows on a view of [size] pixels, with the target at z [focus]. */
-    fun screen(p: Spot, focus: Float, size: IntSize): Offset {
+    fun screen(p: Spot, focus: Float, size: IntSize, distance: Float = DISTANCE): Offset {
         if (size.height == 0) return Offset(-1e6f, -1e6f)
         val pitch = Math.toRadians(PITCH.toDouble())
         val sp = sin(pitch).toFloat()
         val cp = cos(pitch).toFloat()
         // The eye sits up and back along the view, which looks towards -z.
         val ex = 0f
-        val ey = DISTANCE * sp
-        val ez = focus + DISTANCE * cp
+        val ey = distance * sp
+        val ez = focus + distance * cp
         val rx = p.x - ex
         val ry = p.y + p.top * 0.5f * p.scale - ey
         val rz = p.z - ez

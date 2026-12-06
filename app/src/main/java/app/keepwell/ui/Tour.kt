@@ -190,7 +190,7 @@ fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: ()
 
 private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStage?, onNewHabit: () -> Unit): Coach? {
     val s = vm.state
-    val sheet = o.today || o.building || o.battle || o.trading || o.growth || vm.selected != null || vm.selectedWall != null
+    val sheet = o.today || o.building || o.trading || o.growth || vm.selected != null || vm.selectedWall != null
     return when (s.tour) {
         Tour.Habit -> if (o.editing != null || screen != TourScreen.Village) null else Coach(
             "Make your first habit",
@@ -288,14 +288,10 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
         FightStage.Attack -> when {
             screen == TourScreen.Army -> Coach("Your army is ready", "Close the army and tap Battle.", Place.Bottom)
             screen == TourScreen.Campaign -> Coach(
-                "Attack the $target", "Then pick clay brutes and tap the grass to send them in, all from one side.",
-                Place.Top, target = "attack",
-            )
-            screen != TourScreen.Village -> null
-            o.battle -> Coach(
                 "Attack the $target", "Fog wolves hold it. In the fight, pick clay brutes and tap the grass to send them in, all from one side.",
                 Place.Top, target = "attack",
             )
+            screen != TourScreen.Village -> null
             sheet -> null
             else -> Coach("Your army is ready", "Tap Battle and attack the $target.", target = "battle")
         }

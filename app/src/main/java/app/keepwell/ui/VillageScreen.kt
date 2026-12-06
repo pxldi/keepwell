@@ -110,14 +110,13 @@ class Overlays {
     var buildTab by mutableIntStateOf(0)
     var today by mutableStateOf(false)
     var todayTab by mutableIntStateOf(0)
-    var battle by mutableStateOf(false)
     var trading by mutableStateOf(false)
     var growth by mutableStateOf(false)
     var sound by mutableStateOf(false)
 }
 
 @Composable
-fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -> Unit) {
+fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -> Unit, onBattle: () -> Unit = {}) {
     val s = vm.state
     // The village sits in the open band between the header and the bottom row, so the camera looks
     // a little past the middle of the plot, towards the near corner. It pans as far as the fog.
@@ -144,7 +143,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
             )
         }
         Mist()
-        VillageHud(vm, overlays, onArmy, onFocus)
+        VillageHud(vm, overlays, onArmy, onFocus, onBattle)
     }
 }
 
@@ -166,7 +165,6 @@ private fun hudKeys(vm: GameUi, o: Overlays): List<Res> {
         b != null -> BarsOn.Building.bars(s.store, if (b.level < b.kind.levels.size && s.sites.none { it.upgrade && it.id == b.id }) b.kind.levels[b.level].cost else app.keepwell.core.Stock())
         site != null -> BarsOn.Site.bars(s.store)
         o.building -> (if (o.buildTab == 1) BarsOn.Walls else BarsOn.Build).bars(s.store)
-        o.battle -> BarsOn.Battle.bars(s.store)
         vm.wallDraft != null -> BarsOn.Walls.bars(s.store)
         vm.placing?.moving == null && vm.placing != null -> BarsOn.Placing.bars(s.store, vm.placing!!.kind.levels[0].cost)
         else -> BarsOn.Village.bars(s.store)
@@ -187,7 +185,7 @@ fun traderUntil(s: GameState, at: LocalTime): LocalTime? {
  * Battle and Build tiles with the start banner between them, or the placement bar while placing.
  */
 @Composable
-fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -> Unit) {
+fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -> Unit, onBattle: () -> Unit = {}) {
     val s = vm.state
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 12.dp)) {
@@ -268,7 +266,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     ) {
                         // The pip says today's defence still pays.
                         CornerTile(
-                            "Battle", KwIcon.Battle, TileTone.Battle, { overlays.battle = true },
+                            "Battle", KwIcon.Battle, TileTone.Battle, onBattle,
                             Modifier.coachTarget("battle").semantics { role = Role.Button },
                             pipIcon = if (s.defendedOn != vm.today) KwIcon.Flame else null,
                         )

@@ -108,6 +108,7 @@ func _process(delta: float) -> void:
 			var s = JSON.parse_string(bridge.scene())
 			if not (s is Dictionary):
 				have = v
+				bridge.shown(v)
 			else:
 				# The clouds and the sky go up at once, so their shaders compile while the models
 				# load on other threads. The scene itself waits until every model it needs is in.
@@ -117,6 +118,7 @@ func _process(delta: float) -> void:
 					# Set after the scene is in: a script error inside apply_scene leaves this
 					# version unapplied, so the next frame tries again instead of keeping half a scene.
 					have = v
+					_shown_after_draw(v)
 					if not reported and not items.is_empty():
 						bridge.mark("loaded")
 		apply_camera(bridge.camera())
@@ -127,6 +129,13 @@ func _process(delta: float) -> void:
 		# Tells the app once the first real scene is on screen, for the time to first frame.
 		await RenderingServer.frame_post_draw
 		bridge.firstFrame()
+
+
+## Tells the app that scene version [param v] is on screen, once the frame with it is drawn. The
+## first frame of a new map can stall while its shaders compile, and the app holds its veil until then.
+func _shown_after_draw(v: int) -> void:
+	await RenderingServer.frame_post_draw
+	bridge.shown(v)
 
 
 ## Camera floats: target x, target z, yaw, pitch, half height, distance, and the rectangle of the
