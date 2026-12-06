@@ -80,6 +80,8 @@ Kotlin, Jetpack Compose and Material 3. 3D runs on an embedded [Godot](https://g
 
 ## Contributing
 
+Saves from 0.5.0 on are played for real, so a new version must never lose one. The save is versioned JSON (`core/Save.kt`): a change to a field's meaning bumps `Save.CURRENT` and migrates the old JSON in `Save.decode`. Frozen 0.5.0 saves in `app/src/test/resources/saves/v7-*.json` are loaded by `SaveFixturesTest` in every build; those files are never edited.
+
 Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org) (`feat(scope): summary`). Release notes are generated from them with [git-cliff](https://git-cliff.org), and CI rejects pull requests whose commits don't follow the format.
 
 ## License
