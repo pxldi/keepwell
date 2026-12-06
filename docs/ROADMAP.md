@@ -59,7 +59,7 @@ Four phases. Each is about one PR and keeps the save backwards-compatible as now
 6. **Endless content (G8):** blight incursions. Each week a few generated camps appear at the fog
    edge of the map, scaled to the Hearth and the army, and pay iron and embers. That gives a
    reason to attack between drops and keeps iron flowing after the campaign.
-7. **Goal buildings keep growing (H9):** their maximum level follows the Hearth like everything
+7. **Goal buildings keep growing (H9), built 2026-12-06:** their maximum level follows the Hearth like everything
    else, with each level needing more days kept (7, 21, 45, 90…). Growth still raises the cap
    early.
 

@@ -41,8 +41,9 @@ MODELS["hall_5"] = lambda: buildings.hall(5)
 # Goal buildings (core/Goals.kt), named as core's Models.model names them: the kind in lower case.
 GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "scriptorium": habits.scriptorium,
          "standingstone": habits.standing_stone}
-LEVELS.update({kind: 3 for kind in GOALS})
-MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in GOALS.items() for n in range(1, 4)})
+# Goal buildings grow with the Hearth to level 5; levels 4 and 5 keep the level 3 shape in the stone band.
+LEVELS.update({kind: 5 for kind in GOALS})
+MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(min(n, BAND))) for kind, f in GOALS.items() for n in range(1, 6)})
 MODELS.update({
     "watermill": buildings.watermill, "lantern": buildings.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
