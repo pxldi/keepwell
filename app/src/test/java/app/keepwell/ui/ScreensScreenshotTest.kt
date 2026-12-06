@@ -363,6 +363,8 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "campaign" to { CampaignScreen(FakeGame(), {}, {}) },
     "campaign_open" to { CampaignScreen(FakeGame(), {}, {}, expanded = true) },
     "campaign_defend" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home, expanded = true) },
+    // The raider camp's crimson plaque above the closed card, as a tap on the camp leaves it.
+    "campaign_siege" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home) },
     "army" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame()) {} } },
     "focus" to { OverScene { Mist(); FocusHud(FakeGame()) {} } },
     "focus_running" to {

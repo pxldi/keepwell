@@ -225,23 +225,29 @@ enum class PlaceState { Taken, Again, Next }
  * The plaque that names a place on the campaign map. Taken places show their stars, Again adds
  * a raid-again line, and Next is the crimson plaque with an arrow pointing at the place.
  * A [compact] plaque shows only the stars, with an iron chip for a place to raid again: the map
- * keeps the names for the place that is picked, so a crowded map stays readable.
+ * keeps the names for the place that is picked, so a crowded map stays readable. A compact plaque
+ * with a [glyph] shows that icon in place of the stars, on [crimson] for a fight that waits and
+ * [dull] for one that is done, as the raider camp at the Hearth has it.
  */
 @Composable
-fun PlaceMarker(name: String, state: PlaceState, modifier: Modifier = Modifier, stars: Int = 0, againLabel: String = "Raid again", nextLabel: String = "Next", compact: Boolean = false) {
+fun PlaceMarker(
+    name: String, state: PlaceState, modifier: Modifier = Modifier, stars: Int = 0, againLabel: String = "Raid again", nextLabel: String = "Next",
+    compact: Boolean = false, glyph: KwIcon? = null, crimson: Boolean = false, dull: Boolean = false,
+) {
     if (compact && state != PlaceState.Next) {
         Row(
             modifier
                 .kwFrame(
-                    Corners(8.dp), KwBrush.vertical(KwColors.WoodHi, KwColors.Wood),
-                    rings = listOf(Ring(1.dp, KwColors.Bronze), Ring(2.dp, KwColors.OutlineDeep)),
+                    Corners(8.dp),
+                    if (crimson) KwBrush.vertical(Color(0xFFC9473E), Color(0xFF7A1C1E)) else KwBrush.vertical(KwColors.WoodHi, KwColors.Wood),
+                    rings = listOf(Ring(1.dp, if (crimson) KwColors.BronzeHi else KwColors.Bronze), Ring(2.dp, KwColors.OutlineDeep)),
                     shadows = listOf(BoxShadow(y = 3.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.45f))),
                 )
                 .padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            StarRating(stars, size = 12.dp)
+            if (glyph != null) KwIconImage(glyph, 18.dp, dull = dull) else StarRating(stars, size = 12.dp)
             if (state == PlaceState.Again) KwIconImage(KwIcon.Iron, 13.dp)
         }
         return

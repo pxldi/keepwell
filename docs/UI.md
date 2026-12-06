@@ -16,9 +16,11 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
 - Iron stays hidden on every screen until the store holds some, so a new owner meets it with the
   first raid. Costs that cannot be paid are red anyway.
 - Every fight starts on the campaign map: the village Battle button opens it. The map keeps its
-  chrome to the edges: a thin title bar, glass chips for the village's own fights (Defend,
-  Raiders, an outpost raid), and a card at the foot that is one row with the main button until a
-  tap opens the details.
+  chrome to the edges: a thin title bar, a chip for an outpost raid, and a card at the foot that
+  is one row with the main button until a tap opens the details. The village's own fights have
+  no chip: a raider camp besieges the Hearth on the map while today's defence is open, grows
+  under crimson banners while raiders wait, and burns out once the day is held. Its compact
+  plaque (a shield, or crossed swords on crimson) and the camp itself open the defence card.
 - Locked campaign places are fully hidden: no marker, no name, no lock. `PlaceMarker` has no
   locked state for that reason.
 
@@ -86,7 +88,7 @@ comes back on a spring with one small overshoot.
 - Between Godot scenes: a move between the village and the campaign map passes under `Veil`
   (`ui/Veil.kt`). The cloud comes in on `Base`, stays until Godot reports the new scene drawn
   (`Feed.awaitSwap`; a cold map can take seconds to load), then lifts on `Slow`. The map then
-  pulls its camera back from the home village over `Travel`.
+  pulls its camera back from the Hearth over `Travel`.
 - Reduced motion: when the system's animator duration scale is 0 (Remove animations),
   `kwReducedMotion()` is true. Compose then ends timed animations at once, and the kit skips the
   decoration: rows arriving, flights, stars popping, seal stamps, sparks, glows and embers.

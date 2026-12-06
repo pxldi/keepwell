@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,17 +99,27 @@ fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit, card: Map
     // The map shown is the picked place's campaign; the header switches between opened campaigns.
     val map = target.campaign
     val places = Campaign.places(s, vm.today, map)
-    val pick = { id: String -> picked = id; shown = MapCard.Place }
+    // The raider camp at the Hearth's gate stands for the village's own fights and shows their card.
+    // A tap there leaves a closed card closed, so the camp the camera glides to stays in view above it.
+    val pick = { id: String ->
+        if (id == CampaignMap.SIEGE) shown = MapCard.Home else {
+            picked = id
+            shown = MapCard.Place
+        }
+    }
+    val siege = Siege.of(s, vm.today, vm.raiders)
+    val focus = if (shown == MapCard.Home) CampaignMap.SIEGE else target.id
 
     Box(Modifier.fillMaxSize()) {
-        CampaignScene(s, map, target.id, pick, vm.today) { at -> Plaques(s, places, target.id, at, pick) }
+        CampaignScene(s, map, focus, pick, vm.today, siege) { at -> Plaques(s, places, target.id, at, pick, siege, shown == MapCard.Home) }
         CampaignChrome(vm, target, shown, open, onBack, onArmy, onCard = { shown = it; open = true }, onOpen = { open = it }, onPick = pick)
     }
 }
 
 /**
- * A thin title bar, the chips for the village's own fights, and the card for the place or the
- * defence, all kept to the edges so the map shows between them.
+ * A thin title bar, a chip for an outpost under attack, and the card for the place or the
+ * defence, all kept to the edges so the map shows between them. The defence and the raiders have
+ * no chip: the raider camp on the map opens their card.
  */
 @Composable
 fun CampaignChrome(
@@ -152,10 +164,10 @@ fun CampaignChrome(
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MapChip(KwIcon.Defend, "Defend", card == MapCard.Home, dot = s.defendedOn != vm.today) { onCard(if (card == MapCard.Home) MapCard.Place else MapCard.Home) }
-                if (vm.raiders) MapChip(KwIcon.Battle, "Raiders", card == MapCard.Home, crimson = true) { onCard(MapCard.Home) }
-                vm.outpostRaid?.let { t -> MapChip(KwIcon.Battle, "Outpost", false, crimson = true) { onPick(t.id); onCard(MapCard.Place) } }
+            vm.outpostRaid?.let { t ->
+                Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
+                    MapChip(KwIcon.Battle, "Outpost") { onPick(t.id); onCard(MapCard.Place) }
+                }
             }
             when (card) {
                 MapCard.Place -> PlaceCard(vm, target, open, onOpen, onArmy)
@@ -168,15 +180,14 @@ fun CampaignChrome(
 /** The dark glass the map's labels sit on. */
 private fun Modifier.glass() = kwFrame(Corners(14.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
 
-/** A glass chip over the map's foot for a fight at home. [dot] marks one that pays today. */
+/** A crimson chip over the map's foot for a taken place under attack. */
 @Composable
-private fun MapChip(icon: KwIcon, label: String, selected: Boolean, crimson: Boolean = false, dot: Boolean = false, onClick: () -> Unit) {
+private fun MapChip(icon: KwIcon, label: String, onClick: () -> Unit) {
     Row(
         Modifier.kwClickable(onClickLabel = label, onClick = onClick)
             .kwFrame(
-                Corners(16.dp),
-                if (crimson) KwBrush.vertical(Color(0xE6A3302B), Color(0xE66A1719)) else KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep),
-                rings = listOf(Ring(if (selected) 2.dp else 1.5.dp, if (selected) KwColors.GoldHi else KwColors.GlassRingStrong)),
+                Corners(16.dp), KwBrush.vertical(Color(0xE6A3302B), Color(0xE66A1719)),
+                rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)),
             )
             .padding(start = 6.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -184,7 +195,6 @@ private fun MapChip(icon: KwIcon, label: String, selected: Boolean, crimson: Boo
     ) {
         KwIconImage(icon, 26.dp)
         BasicText(label, style = Kw.type.titleSmall.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark))
-        if (dot) Box(Modifier.size(8.dp).kwFrame(Corners.Circle, KwBrush.vertical(KwColors.GoldHi, KwColors.GoldLo)))
     }
 }
 
@@ -401,9 +411,16 @@ fun defenders(t: Target): String {
 
 // The plaques.
 
-/** The name plaques over the open places. Hidden places get none. */
+/**
+ * The name plaques over the open places, and the raider camp's plaque at the Hearth, which shows a
+ * shield while today's defence is open, crossed swords on crimson while raiders wait and a dull
+ * shield once the day is held. Hidden places get none.
+ */
 @Composable
-private fun Plaques(s: GameState, places: List<Target>, picked: String, place: (String) -> Offset, onPick: (String) -> Unit) {
+private fun Plaques(
+    s: GameState, places: List<Target>, picked: String, place: (String) -> Offset, onPick: (String) -> Unit,
+    siege: Siege, home: Boolean,
+) {
     val goal = nextGoal(s, places.firstOrNull()?.campaign)?.id
     val open = places.filter { Campaign.open(s, it) }
     val gap = with(LocalDensity.current) { 12.dp.toPx() }
@@ -416,6 +433,9 @@ private fun Plaques(s: GameState, places: List<Target>, picked: String, place: (
             else -> PlaceState.Taken
         }
     }
+    // The camp's plaque is laid out like a taken place's, after the places.
+    val ids = open.map { it.id } + CampaignMap.SIEGE
+    val kinds = states + PlaceState.Taken
     Layout(
         {
             for ((t, state) in open.zip(states)) {
@@ -423,9 +443,20 @@ private fun Plaques(s: GameState, places: List<Target>, picked: String, place: (
                     t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0,
                     againLabel = if (Incursions.isOne(t.id)) "Until Monday" else "Raid again",
                     // Only the picked place shows its name; the card under the map holds the rest.
-                    compact = t.id != picked,
+                    compact = t.id != picked || home,
                 )
             }
+            val said = when (siege) {
+                Siege.Raid -> "Raider camp at the Hearth. Raiders wait at the fog edge."
+                Siege.Camp -> "Raider camp at the Hearth. Today's defence is open."
+                Siege.Ash -> "Burnt-out raider camp at the Hearth. Today's defence is done."
+            }
+            PlaceMarker(
+                "Raider camp", PlaceState.Taken,
+                Modifier.kwClickable(onClickLabel = "Defend the village") { onPick(CampaignMap.SIEGE) }.semantics { contentDescription = said },
+                compact = true, glyph = if (siege == Siege.Raid) KwIcon.Battle else KwIcon.Defend,
+                crimson = siege == Siege.Raid, dull = siege == Siege.Ash,
+            )
         },
         Modifier.fillMaxSize(),
     ) { ms, c ->
@@ -433,17 +464,17 @@ private fun Plaques(s: GameState, places: List<Target>, picked: String, place: (
         layout(c.maxWidth, c.maxHeight) {
             // Every place's marker is kept clear, then each plaque takes the first free spot.
             val dot = 16.dp.toPx()
-            val taken = open.map { Rect(place(it.id), dot) }.toMutableList()
+            val taken = ids.map { Rect(place(it), dot) }.toMutableList()
             fun clampX(x: Float, w: Int) = x.coerceIn(edge, (c.maxWidth - w - edge).coerceAtLeast(edge))
             // The Next plaque points at its place from the right, so it goes first, then the picked
             // place's full plaque; the others sit
             // above their place, or below or beside it when that spot is already taken.
-            val order = ps.indices.sortedBy { if (states[it] == PlaceState.Next) 0 else if (open[it].id == picked) 1 else 2 }
+            val order = ps.indices.sortedBy { if (kinds[it] == PlaceState.Next) 0 else if (ids[it] == picked) 1 else 2 }
             for (i in order) {
                 val pl = ps[i]
-                val p = place(open[i].id)
+                val p = place(ids[i])
                 val size = Size(pl.width.toFloat(), pl.height.toFloat())
-                val r = if (states[i] == PlaceState.Next) {
+                val r = if (kinds[i] == PlaceState.Next) {
                     Rect(Offset(clampX(p.x + gap, pl.width), p.y - pl.height / 2f), size)
                 } else {
                     val x = clampX(p.x - pl.width / 2f, pl.width)

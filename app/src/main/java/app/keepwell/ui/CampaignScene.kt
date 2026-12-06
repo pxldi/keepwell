@@ -42,16 +42,35 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * A campaign map as Godot draws it (godot/main.gd): the land, a landmark on every open place and
- * cloud over the rest. Only open places are sent, so nothing of a locked one shows. One finger
- * drags the map up and down; a tap picks the open place nearest to it, worked out from the same
- * camera Godot is given. [overlay] draws over the map and is told where each place shows.
+ * How the raider camp outside the Hearth stands (CampaignMap.SIEGE): it besieges the village while
+ * today's defence is open, grows under crimson banners while raiders wait at the fog edge, and is
+ * a cold campfire once the day is held.
+ */
+enum class Siege {
+    Ash, Camp, Raid;
+
+    companion object {
+        fun of(s: GameState, today: java.time.LocalDate, raiders: Boolean) = when {
+            raiders -> Raid
+            s.defendedOn != today -> Camp
+            else -> Ash
+        }
+    }
+}
+
+/**
+ * A campaign map as Godot draws it (godot/main.gd): the land, the Hearth with the raider camp at
+ * its gate, a landmark on every open place and cloud over the rest. Only open places are sent, so
+ * nothing of a locked one shows. One finger drags the map up and down; a tap picks the open place
+ * nearest to it, or [CampaignMap.SIEGE] for the camp, worked out from the same camera Godot is
+ * given. [overlay] draws over the map and is told where each place shows.
  */
 @Composable
 fun CampaignScene(
     s: GameState, map: Int, picked: String, onPick: (String) -> Unit,
     /** The day, for this week's blight camps ([app.keepwell.core.Incursions]). */
     day: java.time.LocalDate = java.time.LocalDate.now(),
+    siege: Siege = Siege.Camp,
     overlay: @Composable (place: (String) -> Offset) -> Unit = {},
 ) {
     val owner = remember { Any() }
@@ -59,7 +78,7 @@ fun CampaignScene(
         Feed.open(owner)
         onDispose { Feed.close(owner) }
     }
-    val scene = remember(s, map, picked, day) { campaignScene(s, map, picked, day) }
+    val scene = remember(s, map, picked, day, siege) { campaignScene(s, map, picked, day, siege) }
     val json = remember(scene) { scene.json() }
     SideEffect { Feed.scene(owner, json) }
 
@@ -95,8 +114,8 @@ fun CampaignScene(
             .pointerInput(map, s, day) {
                 detectTapGestures { p ->
                     val reach = 56.dp.toPx()
-                    Campaign.places(s, day, map).filter { Campaign.open(s, it) }
-                        .map { it.id to CampaignMap.screen(board.spot(it.id), focus.value, size, distance()) }
+                    (Campaign.places(s, day, map).filter { Campaign.open(s, it) }.map { it.id } + CampaignMap.SIEGE)
+                        .map { it to CampaignMap.screen(board.spot(it), focus.value, size, distance()) }
                         .minByOrNull { (_, at) -> hypot(at.x - p.x, at.y - p.y) }
                         ?.takeIf { (_, at) -> hypot(at.x - p.x, at.y - p.y) < reach }
                         ?.let { pick(it.first) }
@@ -111,21 +130,28 @@ fun CampaignScene(
     }
 }
 
-/** What Godot draws for campaign [map]: the board, the home village and every open place. */
-fun campaignScene(s: GameState, map: Int, picked: String, day: java.time.LocalDate = java.time.LocalDate.now()): Scene {
+/** What Godot draws for campaign [map]: the board, the Hearth and its raider camp, and every open place. */
+fun campaignScene(
+    s: GameState, map: Int, picked: String, day: java.time.LocalDate = java.time.LocalDate.now(), siege: Siege = Siege.Camp,
+): Scene {
     val board = CampaignMap.board(map)
     val items = ArrayList<Item>()
     items += Item("board", listOf(0f, 0f, 0f), m = "${board.name}_ground")
     items += Item("trees", listOf(0f, 0f, 0f), m = "${board.name}_trees")
     items += Item("clouds", listOf(0f, 0f, 0f), m = "${board.name}_clouds")
-    if (map == 1) {
-        // Home: the Hearth at its own level among a few houses, as the village stands in the Vale.
-        val (hx, hy, hz) = board.home
-        val hearth = Models.model(Kind.Hall, Village.hearth(s))
-        items += Item("home.hearth", listOf(hx, hy, hz), m = hearth, s = listOf(1.4f, 1.4f, 1.4f), f = Models.fire(hearth))
-        for ((i, h) in HOME.withIndex()) {
-            items += Item("home.$i", listOf(hx + h.dx * 1.15f, hy, hz + h.dz * 1.15f), m = h.model, s = listOf(1.15f, 1.15f, 1.15f))
-        }
+    // Home: the Hearth alone at its own level, standing on the land like a landmark. A small ring
+    // is drawn larger, so home reads at about the same size at every level and still grows.
+    val (hx, hy, hz) = board.home
+    val level = Village.hearth(s)
+    val hearth = Models.model(Kind.Hall, level)
+    val k = HEARTH_SCALE[(level - 1).coerceIn(0, HEARTH_SCALE.lastIndex)]
+    items += Item("home.hearth", listOf(hx, hy, hz), m = hearth, s = listOf(k, k, k), f = Models.fire(hearth), bare = true)
+    val camp = board.siege
+    for ((i, p) in SIEGE_CAMP.getValue(siege).withIndex()) {
+        items += Item(
+            "siege.$i", listOf(camp.x + p.dx, camp.y, camp.z + p.dz), m = p.model, r = p.yaw,
+            s = listOf(p.scale, p.scale, p.scale), f = p.fire, bare = true,
+        )
     }
     val open = Campaign.places(s, day, map).filter { Campaign.open(s, it) }
     for (t in open) {
@@ -146,19 +172,35 @@ fun campaignScene(s: GameState, map: Int, picked: String, day: java.time.LocalDa
             items += Item("lm.${t.id}.flag", listOf(at.x + x, at.y + f[1] * at.scale, at.z + z), m = "lm_flag", r = at.yaw, s = listOf(k, k, k))
         }
     }
-    board.spots[picked]?.takeIf { open.any { it.id == picked } }?.let { at ->
+    (if (picked == CampaignMap.SIEGE) camp else board.spots[picked]?.takeIf { open.any { it.id == picked } })?.let { at ->
         items += Item("ring", listOf(at.x, at.y + 0.02f, at.z), m = "lm_ring")
     }
     return Scene(items, clear = open.filterNot { Incursions.isOne(it.id) }.map { it.id }, bg = board.sky)
 }
 
-private data class HomePiece(val model: String, val dx: Float, val dz: Float)
+/** The Hearth's size on the map by level: its ring is drawn for the village and widens with the level. */
+private val HEARTH_SCALE = floatArrayOf(3f, 2.6f, 2.3f, 2.1f, 2.1f)
 
-// The houses round the Hearth on the Vale map, as in the approved mockup.
-private val HOME = listOf(
-    HomePiece("house_2", -3.2f, -1.2f), HomePiece("house_3", 3.2f, -1.0f), HomePiece("house_1_b", -3.0f, 2.6f),
-    HomePiece("house_2_b", 3.4f, 2.4f), HomePiece("library_1", -5.6f, 0.8f), HomePiece("tower_1", 5.6f, -2.8f),
-    HomePiece("lumber_2", 6.0f, 1.6f), HomePiece("farm_2", -1.8f, 5.2f), HomePiece("farm_1_b", 2.6f, 5.4f),
+/** One piece of the raider camp, [dx] and [dz] from its spot, turned [yaw] degrees; [fire] lights a fire on it. */
+private data class CampPiece(val model: String, val dx: Float, val dz: Float, val yaw: Float, val scale: Float, val fire: Int = 0)
+
+// The camp is the sites' tents and the units' own models round lm_siege's fire and banner. The
+// village lies west of it on both maps, so the raiders face west and a little towards the viewer.
+private val CAMP = listOf(
+    CampPiece("lm_siege", 0f, 0f, 0f, 1.9f, fire = 1),
+    CampPiece("tent", 1.5f, -1.4f, -25f, 1.5f), CampPiece("tent_b", 1.8f, 0.7f, 15f, 1.5f),
+    CampPiece("rot_imp", -1.3f, -0.4f, -80f, 2.4f), CampPiece("rot_imp", -1.0f, 0.9f, -60f, 2.4f),
+    CampPiece("bog_slinger", -0.6f, -1.4f, -100f, 2.4f),
+)
+
+/** What stands at the camp's spot in each [Siege]: with raiders waiting, crimson banners, the chief's tent and more raiders. */
+private val SIEGE_CAMP = mapOf(
+    Siege.Ash to listOf(CampPiece("lm_siege_ash", 0f, 0f, 0f, 1.9f)),
+    Siege.Camp to CAMP,
+    Siege.Raid to listOf(CAMP[0].copy(model = "lm_siege_raid")) + CAMP.drop(1) + listOf(
+        CampPiece("bigtent", -0.2f, -2.9f, -10f, 1.5f), CampPiece("mire_troll", -1.8f, 0.4f, -75f, 2.4f),
+        CampPiece("rot_imp", -0.5f, 1.7f, -50f, 2.4f), CampPiece("bog_slinger", -1.7f, -1.3f, -95f, 2.4f),
+    ),
 )
 
 /**
@@ -169,9 +211,14 @@ private val HOME = listOf(
 object CampaignMap {
     data class Spot(val x: Float, val y: Float, val z: Float, val scale: Float = 1.9f, val yaw: Float = 0f, val top: Float = 2.5f)
 
+    /** The id a tap on the raider camp picks. */
+    const val SIEGE = "siege"
+
     class Board(
         val name: String,
         val home: Triple<Float, Float, Float>,
+        /** The raider camp just outside the Hearth, clear of its roads and of every place. */
+        val siege: Spot,
         val spots: Map<String, Spot>,
         /** The fog-edge spots of the blight camps, in the order of [Incursions.EDGES]. */
         val edges: List<Spot>,
@@ -182,7 +229,7 @@ object CampaignMap {
     ) {
         fun spot(id: String) = find(id) ?: error("no spot for $id")
 
-        private fun find(id: String) = spots[id] ?: Incursions.spot(id)?.let { edges.getOrNull(it.second) }
+        private fun find(id: String) = if (id == SIEGE) siege else spots[id] ?: Incursions.spot(id)?.let { edges.getOrNull(it.second) }
 
         /** The camera target that shows [id] in the open band between the header and the card; the home end for none. */
         fun focus(id: String) = ((find(id)?.z ?: home.third) + 7f).coerceIn(far, near)
@@ -191,7 +238,7 @@ object CampaignMap {
     private val SKY = listOf("#c6d6e6", "#b9c9dc", "#a9bcd2", "1500")
 
     val VALE = Board(
-        "vale", Triple(0f, 0.37f, 25f),
+        "vale", Triple(0f, 0.37f, 25f), Spot(5f, 0.37f, 24.5f, top = 2.4f),
         mapOf(
             "den" to Spot(-6.5f, 0.54f, 16f, yaw = 10f, top = 2.6f),
             "mill" to Spot(6f, 0.72f, 9.5f, yaw = -15f, top = 3.6f),
@@ -212,7 +259,7 @@ object CampaignMap {
     )
 
     val MARSH = Board(
-        "marsh", Triple(0f, -0.02f, 29f),
+        "marsh", Triple(0f, -0.02f, 29f), Spot(5f, 0.35f, 28.5f, top = 2.4f),
         mapOf(
             "reeds" to Spot(-5f, -0.07f, 17f, top = 3.2f),
             "bogcamp" to Spot(7.5f, 0.15f, 20f, yaw = -10f, top = 3.2f),
