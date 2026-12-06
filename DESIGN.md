@@ -249,6 +249,8 @@ Dark smoke tablets under the profile, each with a gold icon disc, a title and on
 The bell tower, training yard, scriptorium and standing stone share one sheet: the building in a brass medal with its level coin, what it does now, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept, the cap until a harder version is taken, and the Hearth's need.
 
 ### Placement
+The Build sheet lists buildings in a two-column grid of cards, grouped by role: homes and food, defence, army and magic, and goals. Each card leads with the building's icon on a parchment stage, with the build time on the stage and the count built of allowed in its corner, then the name, a line on what it does and the cost as chips that turn red where the store is short. A kind that is not open yet greys its icon, shows a lock and says which Hearth level opens it. Within a group, what can be built comes first. The Walls tab shows the wall as one wide card and the traps as a pair.
+
 Tapping a building in the Build sheet puts a ghost of it on the first free spot with a footprint frame. A tap on the ground moves it. An oak panel at the bottom confirms or cancels.
 
 ### Building Sites
@@ -301,9 +303,8 @@ A bronze lantern with a three-tongue flame on a teal night, rendered in Blender 
 ### Gaps (known, not built)
 - `KwButton` has no disabled state. Screens fake one with the Off tone.
 - A `KwButton` with a label, an icon and a cost wraps when three share a foot bar. The goal sheet moves Move into the body when Raise and Trader both show.
-- `BuildingCard` holds one cost. Most buildings cost two or three things, so the Build sheet uses its own row.
+- `BuildingCard` holds one cost. Most buildings cost two or three things, so the Build sheet draws its own cards (`ui/BuildSheet.kt`).
 - Kit rows have no long press and no semantics. The screens wrap them.
 - `KwFill` has no relic fill.
-- The building icons are still stand-ins from the kit's render set (`tools/ui/icons3d`), not renders of the game's models. The farm shows food, the standing stone and the watermill share the menhir, and the barracks and the training yard share the yard.
 - No troop portraits except the wisp. Every other troop shows the army helmet.
 - The screenshot goldens use the serif fallback, because Robolectric cannot reach the font provider.

@@ -1,0 +1,211 @@
+"""Renders one icon per building kind, wall and trap from the game's own models.
+
+    HEAVY_MEM=4 heavy blender -b --factory-startup --python tools/ui/building_icons.py -- <out-dir> [name ...]
+
+Writes <name>.png at 512 px on a transparent background, and small/<name>.png (twice the ink, for
+28 dp and under) for the icons in SMALL, then `python3 tools/ui/icons3d.py <out-dir>` installs them. The camera,
+the sun and the ink are those of the troop and resource icons (yaw 38, pitch 28, ink 0.035 of a
+model scaled to a largest side of 1), so the Build sheet and the army sheet read as one set. A
+building's icon comes from the model the village shows at level 1 (core/Campaign.kt, Models.model),
+without its ground patch and its own ink.
+
+With --check it renders every level of the given names at 256 px as <name>@<level>.png instead.
+"""
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/art'))
+import buildings  # noqa: E402
+import kit  # noqa: E402
+from kit import Model, g2b  # noqa: E402
+
+MODELS = ROOT / 'app/src/main/assets/models'
+INK = 0.035
+YAW, PITCH = 38, 28
+SIZE = 512
+
+# Icon name -> the pieces it is made of: (model, game x, game z). Names match KwIcon. The four goal
+# buildings keep the names they had as stand-ins (belltower, yard, scriptorium, menhir).
+ICONS = {
+    # Ember (level 3), the first ring of dressed stone: Spark's rough stones read as rubble at 48 dp.
+    'hall': [('hall_3', 0, 0)],
+    'house': [('house_1', 0, 0)],
+    'camp': [('camp_1', 0, 0)],
+    'farm': [('farm_1', 0, 0)],
+    'lumber': [('lumber_1', 0, 0)],
+    'workshop': [('barracks_1', 0, 0)],
+    'tower': [('tower_1', 0, 0)],
+    'mortar': [('mortar', 0, 0)],
+    'airpost': [('airpost_1', 0, 0)],
+    'forge': [('forge_1', 0, 0)],
+    'watermill': [('watermill', 0, 0)],
+    'shrine': [('shrine_1', 0, 0)],
+    'belltower': [('belltower_1', 0, 0)],
+    'yard': [('trainingyard_1', 0, 0)],
+    'scriptorium': [('scriptorium_1', 0, 0)],
+    'menhir': [('standingstone_1', 0, 0)],
+    # A short run of wall: three posts and the two pieces that join them, as the village lays it.
+    'wall': [('wall_1', 0, 0), ('wall_1_x', 0.5, 0), ('wall_1', 1, 0), ('wall_1_x', 1.5, 0), ('wall_1', 2, 0)],
+    # Armed, a spike pit is a mat of leaves that raiders cannot see; sprung, its stakes show, which
+    # is what the player has to recognise at a glance.
+    'spikepit': [('trap_spike_sprung', 0, 0)],
+    # Built by jar() below.
+    'firejar': [],
+}
+
+# belltower_1 is a log shed beside a small tower; with the shed in frame the bell is about 2 px at
+# 24 px, so the icon keeps only the faces inside the tower's footprint (model units).
+# camp_1 spreads a log seat and a spear rack over three tiles, which leaves the tent a speck; the
+# icon keeps the tent and its campfire.
+KEEP = {'belltower': ((-0.1, -0.1, -1.0), (0.72, 0.72, 2.0)), 'camp': ((-1.35, -0.4, -1.0), (0.6, 1.25, 3.0))}
+
+
+def hearth_flame():
+    """The game draws the Hearth's fire itself (godot/fire.gd), so hall_3 has none. This stands the
+    three-tongue flame of the launcher icon on its fire bed, turned to the icon camera."""
+    m = Model('flame')
+    buildings.lantern_flame(m, buildings.PAD + 0.12, 0.62, 0.95, facing=90 - YAW, tilt=PITCH)
+
+
+def jar():
+    """The fire jar of tools/art/traps.py lifted out of the ground. Buried to its shoulder, as the
+    village shows it, it reads as a clay mound at icon size. Same parts and colours, with the fuse
+    lit."""
+    m = Model('firejar')
+    m.cyl('dirt_dark', (0, 0.0, 0), 0.27, 0.02, n=14, bevel=0.0)
+    m.ball('clay', (0, 0.2, 0), 0.19, squash=(1, 1.0, 1), detail=2)
+    m.cyl('clay_dark', (0, 0.23, 0), 0.19, 0.025, n=14, bevel=0.008)
+    m.cyl('clay_dark', (0, 0.36, 0), 0.075, 0.07, n=10, bevel=0.012)
+    m.cyl('wood', (0, 0.42, 0), 0.06, 0.04, n=10, bevel=0.01)
+    m.cyl('leather_dark', (0.02, 0.46, 0), 0.012, 0.09, n=5, rot=(0, 0, -20), bevel=0.0)
+    m.ball('ember', (0.05, 0.55, 0), 0.03, detail=1)
+
+
+EXTRA = {'hall': hearth_flame, 'firejar': jar}
+
+# Only the goal buildings are drawn at 28 dp or less (the goal chips of the habit editor), so only
+# they get a small render; the others would add about 230 KB of WebP that nothing draws.
+SMALL = {'belltower', 'yard', 'scriptorium', 'menhir'}
+
+
+def load(pieces, keep=None, extra=None):
+    """Imports the pieces without ground patches or their own ink, joins them where the village
+    puts them, adds the kit-built extra, and scales the lot so its largest side is 1, the size of the
+    kit-built icons."""
+    obs = []
+    for model, x, z in pieces:
+        before = set(bpy.context.scene.objects)
+        bpy.ops.import_scene.gltf(filepath=str(MODELS / f'{model}.glb'), merge_vertices=True)
+        new = [o for o in bpy.context.scene.objects if o not in before]
+        bpy.context.view_layer.update()
+        for o in new:
+            if o.type != 'MESH' or o.name.endswith('.ink') or o.name.endswith('.patch'):
+                continue
+            o.data = o.data.copy()
+            o.data.transform(Matrix.Translation(g2b(x, 0, z)) @ o.matrix_world)
+            obs.append(o)
+        for o in new:
+            if o not in obs:
+                bpy.data.objects.remove(o, do_unlink=True)
+    for o in obs:
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+    if keep:
+        for o in obs:
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            out = [f for f in bm.faces if not all(keep[0][i] <= f.calc_center_median()[i] <= keep[1][i] for i in range(3))]
+            bmesh.ops.delete(bm, geom=out, context='FACES')
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+            bm.to_mesh(o.data)
+            bm.free()
+    if extra:
+        before = set(bpy.context.scene.objects)
+        extra()
+        bpy.context.view_layer.update()
+        built = [o for o in bpy.context.scene.objects if o not in before and o.type == 'MESH']
+        for o in built:
+            o.data.transform(o.matrix_world)
+            o.matrix_world = Matrix.Identity(4)
+        # The game's models carry their cel bands baked in; the kit-built parts get theirs here.
+        kit.cel(skip=[o.name for o in obs])
+        obs += built
+    pts = [v.co for o in obs for v in o.data.vertices]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)])
+    hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    k = 1.0 / max(hi - lo)
+    for o in obs:
+        o.data.transform(Matrix.Scale(k, 4))
+        o.data.update()
+    bpy.context.view_layer.update()
+
+
+def render(path, size):
+    sc = bpy.context.scene
+    sc.render.engine = 'BLENDER_EEVEE'
+    sc.render.resolution_x = sc.render.resolution_y = size
+    sc.render.film_transparent = True
+    sc.render.image_settings.color_mode = 'RGBA'
+    sc.view_settings.view_transform = 'Standard'
+    world = bpy.data.worlds.new('w')
+    world.use_nodes = True
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.55, 0.6, 0.7, 1)
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.9
+    sc.world = world
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+    sun.data.energy = 3.5
+    sc.collection.objects.link(sun)
+    d = g2b(0.45, -1, -0.75)
+    sun.rotation_euler = (-d).to_track_quat('Z', 'Y').to_euler()
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    cam.data.type = 'ORTHO'
+    sc.collection.objects.link(cam)
+    yaw, pitch = math.radians(YAW), math.radians(PITCH)
+    back = g2b(math.cos(pitch) * math.sin(yaw), math.sin(pitch), math.cos(pitch) * math.cos(yaw))
+    cam.location = back * 20
+    cam.rotation_euler = (-back).to_track_quat('-Z', 'Y').to_euler()
+    sc.camera = cam
+    bpy.context.view_layer.update()
+    inv = cam.matrix_world.inverted()
+    pts = [inv @ (o.matrix_world @ v.co) for o in sc.objects if o.type == 'MESH' for v in o.data.vertices]
+    xs, ys = [p.x for p in pts], [p.y for p in pts]
+    cam.location = cam.matrix_world @ Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, 0))
+    cam.data.ortho_scale = max(max(xs) - min(xs), max(ys) - min(ys)) * 1.1
+    sc.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+
+
+def one(pieces, keep, ink, path, size, extra=None):
+    kit.reset()
+    load(pieces, keep, extra)
+    kit.ink(INK * ink)
+    render(path, size)
+    print('rendered', path)
+
+
+def main():
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    check = '--check' in args
+    args = [a for a in args if a != '--check']
+    out = Path(args[0])
+    names = args[1:] or list(ICONS)
+    (out / 'small').mkdir(parents=True, exist_ok=True)
+    for name in names:
+        if check:
+            base = ICONS[name][0][0].rsplit('_', 1)[0]
+            for level in range(1, 6):
+                if (MODELS / f'{base}_{level}.glb').exists():
+                    one([(f'{base}_{level}', 0, 0)], KEEP.get(name) if level == 1 else None, 1, out / f'{name}@{level}.png', 256)
+            continue
+        one(ICONS[name], KEEP.get(name), 1, out / f'{name}.png', SIZE, EXTRA.get(name))
+        if name in SMALL:
+            one(ICONS[name], KEEP.get(name), 2, out / 'small' / f'{name}.png', SIZE, EXTRA.get(name))
+
+
+main()

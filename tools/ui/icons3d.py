@@ -5,6 +5,7 @@
 
 Things in the world (resources, items, units, buildings) are 3D renders; UI glyphs stay vector.
 For each <name>.png whose name is a world icon, this writes res/drawable-<density>/kw_icon_<name>.webp
+(for a 48 dp base, or 96 dp for a render of 512 px or more)
 and deletes the vector res/drawable/kw_icon_<name>.xml, so KwIcon.<Name> keeps its resource id and
 every component picks up the bitmap without a code change.
 
@@ -35,6 +36,9 @@ GLYPHS = {'close', 'back', 'forward', 'plus', 'info', 'settings', 'edit', 'lock'
 # The base size the bitmaps are made for. Spoils and portraits draw icons up to about 46 dp, so
 # 48 dp keeps them sharp there; xxxhdpi then needs 192 px, still under the 256 px renders.
 BASE_DP = 48
+# Building icons (tools/ui/building_icons.py) are rendered at 512 px: the Build sheet draws them at
+# about 84 dp, so a render of 512 px or more installs for a 96 dp base (384 px at xxxhdpi).
+LARGE_PX, LARGE_DP = 512, 96
 # The small set is only drawn at 28 dp or less (KwIconImage.kt), so it needs no more than that.
 SMALL_DP = 28
 DENSITIES = {'mdpi': 1.0, 'hdpi': 1.5, 'xhdpi': 2.0, 'xxhdpi': 3.0, 'xxxhdpi': 4.0}
@@ -84,7 +88,9 @@ def main():
         name = png.stem.replace('-', '_')
         if name in GLYPHS:
             continue
-        install(png, f'kw_icon_{name}', BASE_DP)
+        with Image.open(png) as im:
+            dp = LARGE_DP if im.width >= LARGE_PX else BASE_DP
+        install(png, f'kw_icon_{name}', dp)
         vector = RES / 'drawable' / f'kw_icon_{name}.xml'
         if vector.exists():
             vector.unlink()
