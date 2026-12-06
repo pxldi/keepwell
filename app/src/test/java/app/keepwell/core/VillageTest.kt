@@ -82,11 +82,14 @@ class VillageTest {
     @Test fun theVillageYieldsOnceADay() {
         var s = built(start, Kind.Farm, o, o)
         val food = s.store.food
+        // No habit is due, so showing up brings in the whole harvest: the farm's 12 and the Hearth's garden.
+        val crop = Village.harvest(s).food
+        assertEquals(12 + Village.BASE_HARVEST.food, crop)
         s = Actions.markActive(s, day)
-        assertEquals("the farm's food waits in its pile", 12, s.pile.food)
+        assertEquals("the food waits in the farm's pile", crop, s.pile.food)
         s = Actions.markActive(s, day)
-        assertEquals(12, s.pile.food)
-        assertEquals(food + 12, Piles.collect(s).store.food)
+        assertEquals(crop, s.pile.food)
+        assertEquals(food + crop, Piles.collect(s).store.food)
     }
 
     @Test fun buildingTakesTimeAndFocusSpeedsItUp() {
@@ -139,7 +142,7 @@ class VillageTest {
 
     @Test fun takenTargetsPayTribute() {
         val s = start.copy(taken = setOf("mill"))
-        assertEquals(Campaign.target("mill")!!.tribute, Village.dailyYield(s))
+        assertEquals(Campaign.target("mill")!!.tribute, Village.tribute(s))
     }
 
     @Test fun troopsSentIntoAnAttackAreSpent() {
@@ -166,8 +169,9 @@ class VillageTest {
         assertEquals("No room. Build or upgrade an army camp", Actions.blockedTrain(s, Troop.Warden))
         val camp = built(s, Kind.Camp, o + 3, o)
         assertEquals(Village.BASE_SPACE + 6, Village.space(camp))
-        assertNotNull(Actions.train(camp, Troop.Warden))
-        assertEquals("Needs workshop level 2", Actions.blockedTrain(camp, Troop.Rider))
+        assertNotNull(Actions.train(camp, Troop.Warden, t0))
+        assertEquals("Needs workshop level 2", Actions.blockedTrain(camp, Troop.Shield))
+        assertEquals("Build a stoneworks first", Actions.blockedTrain(camp, Troop.Rider))
     }
 
     @Test fun aRaidPaysItsShare() {

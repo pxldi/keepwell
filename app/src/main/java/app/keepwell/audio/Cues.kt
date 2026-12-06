@@ -93,7 +93,11 @@ object Cues {
      */
     fun select(kind: Kind): Voice = when (kind) {
         Kind.Hall -> Voice(Sfx.HearthRoar, 1.3f, 0.35f)
-        Kind.Camp, Kind.Barracks -> Voice(Sfx.TroopTrained, 0.9f, 0.6f)
+        Kind.Camp, Kind.Barracks, Kind.Stoneworks -> Voice(Sfx.TroopTrained, 0.9f, 0.6f)
+        Kind.Loft -> Voice(Sfx.Wisps, 1.1f, 0.45f)
+        Kind.Granary -> Voice(Sfx.FarmTap, 0.9f, 0.5f)
+        Kind.TimberYard -> Voice(Sfx.AxeChop, 0.85f, 0.45f)
+        Kind.EmberChest -> Voice(Sfx.Coins, 1.1f, 0.4f)
         Kind.Tower -> Voice(Sfx.TowerShot, 1.1f, 0.4f)
         Kind.Mortar -> Voice(Sfx.BlowThud, 0.6f, 0.7f)
         Kind.AirPost -> Voice(Sfx.Wings, 0.9f, 0.5f)

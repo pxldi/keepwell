@@ -147,6 +147,10 @@ data class GameState(
      * from before this field count all four as seen ([Save.decode]), since their owner knows them.
      */
     val seen: Set<Res> = emptySet(),
+    /** Troops and spells waiting to be trained, per training building ([Training]). */
+    val queues: Map<Kind, Queue> = emptyMap(),
+    /** When [queues] last moved on, in epoch milliseconds. */
+    val trainedAt: Long = 0,
 )
 
 /**
@@ -154,9 +158,13 @@ data class GameState(
  * without a device. Principle from PRODUCT.md: nothing earned is ever taken away.
  */
 object Rules {
-    const val HABIT_BASE = 10
     const val MOMENTUM_CAP = 10
-    const val COMEBACK_BONUS = 5
+
+    /** A habit's share of the harvest grows this many percent per point of momentum. */
+    const val MOMENTUM_PERCENT = 2
+
+    /** Coming back after a miss adds this many percent to a habit's share. */
+    const val COMEBACK_PERCENT = 10
     const val FOCUS_FINISH_BONUS_PERCENT = 20
     /** Embers for keeping a timed habit inside its window, on top of its own resource. */
     const val TIMED_EMBERS = 9
@@ -231,18 +239,39 @@ object Rules {
         return if (today.isAfter(now)) today else ZonedDateTime.of(now.toLocalDate().plusDays(1), at, now.zone)
     }
 
-    /** How much of its resource a habit brings. Coming back after a miss pays extra: coming back is what counts. */
-    fun habitReward(habit: Habit, day: LocalDate): Int =
-        HABIT_BASE + momentum(habit, day) + if (comeback(habit, day)) COMEBACK_BONUS else 0
+    /** How many percent a habit's share of the harvest grows: momentum, and coming back after a miss. */
+    fun bonusPercent(habit: Habit, day: LocalDate): Int =
+        momentum(habit, day) * MOMENTUM_PERCENT + if (comeback(habit, day)) COMEBACK_PERCENT else 0
 
-    /**
-     * What keeping [habit] on [day] pays: its reward while it is due, nothing once its weekly count
-     * is met. Ticking it then still counts for the record and for its goal building.
-     */
     /** The habits [day]'s count is out of: those still due, and those already kept on it. */
     fun forToday(habits: List<Habit>, day: LocalDate): List<Habit> = habits.filter { day in it.doneOn || isDue(it, day) }
 
-    fun pays(habit: Habit, day: LocalDate): Int = if (isDue(habit, day)) habitReward(habit, day) else 0
+    /**
+     * How many habits [day]'s harvest is shared among: those due or kept that day, [habit] counted
+     * even when it is no longer in the list, as after the keep step's undo.
+     */
+    fun shares(s: GameState, habit: Habit, day: LocalDate): Int =
+        Rules.forToday(s.habits.filter { it.id != habit.id } + habit, day).size.coerceAtLeast(1)
+
+    /**
+     * What keeping [habit] on [day] brings in: its share of the day's harvest ([Village.harvest]),
+     * one part for each habit due that day, grown by [bonusPercent]. Keeping every habit brings in
+     * the whole harvest. Each resource rounds up, so no habit ever brings nothing. Once a weekly
+     * habit's count is met it brings nothing; ticking it still counts for the record and its goal.
+     */
+    fun harvestShare(s: GameState, habit: Habit, day: LocalDate): Stock {
+        if (!isDue(habit, day)) return Stock()
+        val n = shares(s, habit, day)
+        val pct = 100 + bonusPercent(habit, day)
+        val h = Village.harvest(s)
+        return Res.entries.fold(Stock()) { a, r -> a + Stock.of(r, ((h[r].toLong() * pct + 100L * n - 1) / (100L * n)).toInt()) }
+    }
+
+    /** Everything keeping [habit] on [day] pays: its share of the harvest, and embers when it is timed and in its window. */
+    fun pays(s: GameState, habit: Habit, day: LocalDate): Stock {
+        val share = harvestShare(s, habit, day)
+        return if (habit.window != null && isDue(habit, day)) share + Stock(embers = TIMED_EMBERS) else share
+    }
 
     /** Embers from a session. Leaving early keeps half the minutes done; nothing is confiscated. */
     fun focusReward(r: FocusResult): Int {
@@ -264,28 +293,34 @@ object Rules {
 
 /** State transitions, one per player action. A function that cannot act returns the state unchanged or null. */
 object Actions {
+    /** What the first action of [day] brings in: the tribute, and the whole harvest when no habit is due that day. */
+    fun arrival(s: GameState, day: LocalDate): Stock =
+        Village.tribute(s) + if (Rules.forToday(s.habits, day).isEmpty()) Village.harvest(s) else Stock()
+
     /**
-     * The first action of a day makes it active: the village yields and tribute comes in.
+     * The first action of a day makes it active and tribute comes in. The harvest comes in with the
+     * habits kept that day; on a day with no habit due, showing up brings it all in.
      */
     fun markActive(s: GameState, day: LocalDate): GameState {
         if (day in s.activeDays) return s
-        return Piles.receive(s.copy(activeDays = s.activeDays + day), Village.dailyYield(s))
+        return Piles.receive(s.copy(activeDays = s.activeDays + day), arrival(s, day))
     }
 
     /**
      * Ticks a habit for [day] at the time [at]. A timed habit outside its window stays open: a missed
-     * window is a missed day, for momentum and the comeback bonus alike. One kept in its window pays
-     * [Rules.TIMED_EMBERS] embers besides. A habit past its weekly count can still be ticked, for the
-     * record and its goal, but pays nothing ([Rules.pays]).
+     * window is a missed day, for momentum and the comeback bonus alike. A kept habit brings in its
+     * share of the day's harvest, [Rules.TIMED_EMBERS] embers besides when kept in its window, and
+     * moves every training queue on by [Training.HABIT_MS]. A habit past its weekly count can still
+     * be ticked, for the record and its goal, but pays nothing ([Rules.pays]).
      */
     fun checkHabit(s: GameState, habitId: String, day: LocalDate, at: LocalTime? = null, now: Long? = null): GameState {
         val habit = s.habits.firstOrNull { it.id == habitId } ?: return s
         if (day in habit.doneOn || !Rules.canCheck(habit, at)) return s
         val due = Rules.isDue(habit, day)
-        val reward = if (!due) Stock()
-        else Stock.of(habit.yields, Rules.habitReward(habit, day)) + if (habit.window != null) Stock(embers = Rules.TIMED_EMBERS) else Stock()
+        val reward = Rules.pays(s, habit, day)
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
-        val kept = Piles.receive(markActive(s, day), reward).copy(habits = habits)
+        val paid = Piles.receive(markActive(s, day), reward).copy(habits = habits)
+        val kept = if (due) Training.hurry(if (now != null) Training.advance(paid, now) else paid, Training.HABIT_MS) else paid
         return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day), habitId, day, at, now)
     }
 
@@ -295,7 +330,7 @@ object Actions {
 
     /** Focus minutes become embers. */
     fun finishFocus(s: GameState, result: FocusResult, day: LocalDate): GameState {
-        val next = s.copy(focus = null, store = s.store + Stock(embers = Rules.focusReward(result)))
+        val next = Piles.receive(s.copy(focus = null), Stock(embers = Rules.focusReward(result)))
         return if (result.minutesDone > 0) markActive(next, day) else next
     }
 
@@ -327,9 +362,10 @@ object Actions {
     /**
      * Moves every site on to [now]. Builders work in real time, and [Village.FOCUS_BUILD_SPEED]
      * times faster for the part of the time a focus session ran. Upgraded houses add
-     * [Village.buildPercent] on top. Finished sites become buildings.
+     * [Village.buildPercent] on top. Finished sites become buildings. The training queues move on too.
      */
-    fun advance(s: GameState, now: Long): GameState {
+    fun advance(start: GameState, now: Long): GameState {
+        val s = Training.advance(start, now)
         if (s.sites.isEmpty() || now <= s.clock) return s
         val f = s.focus
         val focused = if (f == null) 0L else (minOf(now, f.endsAt) - maxOf(s.clock, f.startedAt)).coerceAtLeast(0L)
@@ -402,20 +438,11 @@ object Actions {
         )
     }
 
-    /** Why [t] cannot be trained now, or null. */
-    fun blockedTrain(s: GameState, t: Troop): String? = when {
-        Village.hearth(s) < t.hearth -> "Opens at ${Village.hearthTitle(t.hearth)}"
-        Village.level(s, Kind.Barracks) < t.barracks ->
-            if (t.barracks == 1) "Build a workshop first" else "Needs workshop level ${t.barracks}"
-        Village.used(s) + t.space > Village.space(s) -> "No room. Build or upgrade an army camp"
-        !s.store.covers(t.cost) -> "Not enough ${t.cost.parts.first { (r, n) -> s.store[r] < n }.first.label}"
-        else -> null
-    }
+    /** Why [t] cannot be queued now, or null ([Training.blocked]). */
+    fun blockedTrain(s: GameState, t: Troop): String? = Training.blocked(s, t)
 
-    fun train(s: GameState, t: Troop): GameState? {
-        if (blockedTrain(s, t) != null) return null
-        return s.copy(store = s.store - t.cost, army = s.army + (t to (s.army[t] ?: 0) + 1))
-    }
+    /** Pays for [t] and queues it at its building; it reaches the camps after its training time. */
+    fun train(s: GameState, t: Troop, now: Long): GameState? = Training.train(s, t, now)
 
     fun blockedResearch(s: GameState, t: Troop): String? {
         val now = Village.troopLevel(s, t)
@@ -432,23 +459,28 @@ object Actions {
         return s.copy(store = s.store - Village.research(t, now), troopLevels = s.troopLevels + (t to now + 1))
     }
 
-    /** After an attack: spoils, stars, the target taken, and every troop sent in gone from the camps. */
+    /**
+     * After an attack: spoils, stars, the target taken, and every troop sent in gone from the camps.
+     * Spoils that do not fit the store wait in the piles ([Piles.receive]).
+     */
     fun settleRaid(s: GameState, targetId: String, r: BattleResult): GameState {
         val t = Campaign.target(targetId) ?: return s
         val spoils = Campaign.spoils(s, t, r)
         if (Incursions.isOne(targetId)) {
             // A blight camp leaves no mark on the campaign: no stars, nothing taken, only broken for the week.
             val army = Troop.entries.associateWith { ((s.army[it] ?: 0) - (r.spent[it] ?: 0)).coerceAtLeast(0) }.filterValues { it > 0 }
-            return Incursions.settle(s.copy(store = s.store + spoils, army = army, spells = Spells.spend(s, r.cast).spells), targetId, r.stars)
+            return Incursions.settle(Piles.receive(s.copy(army = army, spells = Spells.spend(s, r.cast).spells), spoils), targetId, r.stars)
         }
         val best = maxOf(s.stars[targetId] ?: 0, r.stars)
         val army = Troop.entries.associateWith { ((s.army[it] ?: 0) - (r.spent[it] ?: 0)).coerceAtLeast(0) }.filterValues { it > 0 }
-        return s.copy(
-            store = s.store + spoils,
-            stars = s.stars + (targetId to best),
-            taken = if (r.stars > 0 && !t.repeatable) s.taken + targetId else s.taken,
-            army = army,
-            spells = Spells.spend(s, r.cast).spells,
+        return Piles.receive(
+            s.copy(
+                stars = s.stars + (targetId to best),
+                taken = if (r.stars > 0 && !t.repeatable) s.taken + targetId else s.taken,
+                army = army,
+                spells = Spells.spend(s, r.cast).spells,
+            ),
+            spoils,
         )
     }
 

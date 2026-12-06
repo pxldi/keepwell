@@ -59,8 +59,9 @@ import app.keepwell.ui.kit.rowCard
  */
 enum class BuildRole(val title: String, val kinds: List<Kind>) {
     Homes("Homes and food", listOf(Kind.House, Kind.Farm, Kind.Lumber, Kind.Watermill)),
+    Storage("Storage", listOf(Kind.Granary, Kind.TimberYard, Kind.EmberChest)),
     Defence("Defence", listOf(Kind.Tower, Kind.Mortar, Kind.AirPost)),
-    Army("Army and magic", listOf(Kind.Camp, Kind.Barracks, Kind.Forge, Kind.Shrine)),
+    Army("Army and magic", listOf(Kind.Camp, Kind.Barracks, Kind.Stoneworks, Kind.Loft, Kind.Shrine, Kind.Forge)),
     Goals("Goals", listOf(Kind.BellTower, Kind.TrainingYard, Kind.Scriptorium, Kind.StandingStone)),
 }
 
@@ -72,8 +73,11 @@ val Kind.tagline: String
             Kind.Hall -> "Opens more buildings and levels"
             Kind.House -> "Gives the village one more builder"
             Kind.Camp -> "Room for ${l.space} more troops"
-            Kind.Farm, Kind.Lumber -> "${l.yields.describe()} each day you show up"
-            Kind.Barracks -> "Wakes brutes and archers"
+            Kind.Farm, Kind.Lumber -> "${l.yields.describe()} a day, by habits"
+            Kind.Barracks -> "Trains brutes and archers"
+            Kind.Stoneworks -> "Raises moss colossi"
+            Kind.Loft -> "Lights lantern wisps"
+            Kind.Granary, Kind.TimberYard, Kind.EmberChest -> "Holds ${l.holds.describe()} more"
             Kind.Tower -> "Shoots raiders for ${l.damage}"
             Kind.Mortar -> "Lobs embers far over the walls"
             Kind.AirPost -> "Shoots fliers, far and fast"

@@ -48,7 +48,7 @@ class IncursionsTest {
             val r = Playthrough.attackWest(camps[0], army, s.troopLevels, seed = 1)
             assertTrue("Hearth $h: the scouts fall to a full army (${r.stars} stars)", r.stars > 0)
             val raided = Actions.settleRaid(s.copy(army = army), camps[0].id, r)
-            assertTrue(raided.store.iron > s.store.iron)
+            assertTrue(raided.store.iron + raided.pile.iron > s.store.iron + s.pile.iron)
             assertTrue(Campaign.taken(raided, camps[0]))
             assertEquals("no star or place is recorded", s.stars, raided.stars)
             assertEquals(s.taken, raided.taken)

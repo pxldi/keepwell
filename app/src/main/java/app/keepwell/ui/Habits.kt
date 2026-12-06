@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.describe
 import app.keepwell.core.Habit
 import app.keepwell.core.Routines
 import app.keepwell.core.Rules
@@ -210,10 +211,13 @@ private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boo
     // A habit kept while the owner watches: the seal stamps, sparks fly in its resource's colour,
     // the amount counts up and the gain flies to its pile (a gain for the store flies from its bar).
     val cheer = rememberCheer(done)
-    val n = Rules.pays(h, today)
+    // A kept habit brings in its share of the day's harvest: some of every resource the yards yield.
+    val pay = Rules.harvestShare(vm.state, h, today)
+    val n = pay.parts.sumOf { it.second }
+    val main = pay.parts.maxByOrNull { it.second }?.first ?: h.yields
     val streak = if (cheer > 0) Streaks.milestone(h, today) else null
     val flights = LocalFlights.current
-    val piled = Piles.yard(h.yields)?.let { y -> vm.state.buildings.any { it.kind == y } } == true
+    val piled = Piles.yard(main)?.let { y -> vm.state.buildings.any { it.kind == y } } == true
     val density = LocalDensity.current
     LaunchedEffect(cheer) {
         if (cheer == 0 || n == 0 || flights == null) return@LaunchedEffect
@@ -222,9 +226,9 @@ private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boo
         // The storage bars hide while Today is open, and the sheet may cover the pile: then the
         // gain flies up out of the sheet and fades into the village.
         val edge = sheetTop() - with(density) { 64.dp.toPx() }
-        val pile = if (piled) flights.target("pile:${h.yields.name}") else null
-        if (pile != null && pile.y < edge) flights.launch(h.yields.icon, pile, 2)
-        else if (!edge.isNaN()) flights.launchUp(h.yields.icon, edge, 2)
+        val pile = if (piled) flights.target("pile:${main.name}") else null
+        if (pile != null && pile.y < edge) flights.launch(main.icon, pile, 2)
+        else if (!edge.isNaN()) flights.launchUp(main.icon, edge, 2)
     }
     Box {
         TapRow(
@@ -244,11 +248,13 @@ private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boo
             }
             RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || met || closed) KwColors.InkFaint else KwColors.Ink)
             // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
-            if (n > 0) Amount(
+            if (n > 0) Column(
+                Modifier.kwPop(cheer, delay = KwMotion.Stamp + KwMotion.Count).clearAndSetSemantics { contentDescription = "brings ${pay.describe()}" },
+                horizontalAlignment = Alignment.End,
+            ) {
                 // The count starts with the stamp and from 1, so it never reads "+0".
-                h.yields.icon, "+${countUp(n, cheer, from = minOf(1, n))}",
-                Modifier.kwPop(cheer, delay = KwMotion.Stamp + KwMotion.Count).clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" },
-            )
+                for ((r, k) in pay.parts) Amount(r.icon, "+${countUp(k, cheer, from = minOf(1, k))}")
+            }
         }
         // Inside the kept row, left of its amount, so it covers no other row.
         if (streak != null) KwToast("$streak days in a row", KwIcon.Flame, cheer, Modifier.align(Alignment.CenterEnd).offset(x = (-72).dp))
@@ -304,9 +310,9 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
             Medal(KwIcon.Timer)
             RowText(h.name, "Open ${clockText(w.opens)} to ${clockText(w.closes)} · $left min left", Modifier.weight(1f), large = true)
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val n = Rules.pays(h, vm.today)
-                if (n > 0) {
-                    Amount(h.yields.icon, "+$n", Modifier.clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" })
+                val pay = Rules.harvestShare(vm.state, h, vm.today)
+                if (!pay.isEmpty) {
+                    for ((r, k) in pay.parts) Amount(r.icon, "+$k", Modifier.clearAndSetSemantics { contentDescription = "brings $k ${r.label}" })
                     Amount(KwIcon.Embers, "+${Rules.TIMED_EMBERS}", Modifier.clearAndSetSemantics { contentDescription = "and ${Rules.TIMED_EMBERS} embers for keeping it in its window" })
                 }
             }

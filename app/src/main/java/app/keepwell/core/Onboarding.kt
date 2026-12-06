@@ -34,13 +34,16 @@ data class Starter(val name: String, val yields: Res, val goal: Goal?)
 sealed interface KeepStage {
     data class Open(val habit: Habit) : KeepStage
     data class Shut(val habit: Habit, val opens: LocalTime, val closed: Boolean) : KeepStage
-    data class Kept(val habit: Habit, val amount: Int) : KeepStage
+    data class Kept(val habit: Habit, val amount: Stock) : KeepStage
 }
 
 /** Where the fight step stands: a workshop to build first, troops to train, or the attack. */
 sealed interface FightStage {
     data object Workshop : FightStage
     data class Train(val more: Int) : FightStage
+
+    /** Enough troops are queued; [queued] of them are still training ([Training.QUICK_MS] each). */
+    data class Waiting(val queued: Int) : FightStage
     data object Attack : FightStage
 }
 
@@ -52,7 +55,8 @@ sealed interface FightStage {
  * Rule changes the tour needs, all only while it runs:
  * - The tour's village starts with [START_ARMY] clay brutes instead of four, so the player has room
  *   to train some. Leaving the tour before the fight step gives the other two back.
- * - Its first workshop is built in [QUICK_MS] instead of 10 minutes.
+ * - Its first workshop is built in [QUICK_MS] instead of 10 minutes, and its troops train in
+ *   [Training.QUICK_MS] each.
  * - Raiders do not gather at noon ([Nudges.observe]).
  */
 object Onboarding {
@@ -116,7 +120,7 @@ object Onboarding {
         if (s.tour == Tour.Done) return s
         val start = Start.village().army[Troop.Warden] ?: 0
         val have = s.army[Troop.Warden] ?: 0
-        val room = Village.space(s) - Village.used(s)
+        val room = Village.space(s) - Village.used(s) - Training.queuedSpace(s)
         val back = if (s.tour < Tour.Fight) (start - have).coerceIn(0, room) else 0
         return s.copy(tour = Tour.Done, army = if (back > 0) s.army + (Troop.Warden to have + back) else s.army)
     }
@@ -130,7 +134,7 @@ object Onboarding {
     /** The habit the keep step is about: the first one made. */
     fun keep(s: GameState, day: LocalDate, at: LocalTime): KeepStage? {
         val h = s.habits.firstOrNull() ?: return null
-        if (day in h.doneOn) return KeepStage.Kept(h, Rules.habitReward(h.copy(doneOn = h.doneOn - day), day))
+        if (day in h.doneOn) return KeepStage.Kept(h, Rules.harvestShare(s, h.copy(doneOn = h.doneOn - day), day))
         val w = h.window
         if (w != null && !w.contains(at)) return KeepStage.Shut(h, w.opens, closed = at.isAfter(w.closes))
         return KeepStage.Open(h)
@@ -138,13 +142,16 @@ object Onboarding {
 
     fun fight(s: GameState): FightStage {
         val ready = Troop.entries.sumOf { Village.ready(s, it) }
-        val room = Village.space(s) - Village.used(s)
+        val queued = Training.queue(s, Kind.Barracks).troops.size
+        val room = Village.space(s) - Village.used(s) - Training.queuedSpace(s)
         val canTrain = Actions.blockedTrain(s, Troop.Warden) == null
         return when {
-            ready >= ARMY || room <= 0 -> FightStage.Attack
+            ready >= ARMY || (room <= 0 && queued == 0) -> FightStage.Attack
             Village.level(s, Kind.Barracks) == 0 -> if (ready > 0) FightStage.Attack else FightStage.Workshop
+            ready + queued >= ARMY || (room <= 0 && queued > 0) -> FightStage.Waiting(queued)
+            !canTrain && queued > 0 -> FightStage.Waiting(queued)
             !canTrain && ready > 0 -> FightStage.Attack
-            else -> FightStage.Train(minOf(ARMY - ready, room))
+            else -> FightStage.Train(minOf(ARMY - ready - queued, room))
         }
     }
 }

@@ -95,9 +95,7 @@ object Defence {
             return if (l.step == 0 || l.fellOn == day) s else s.copy(ladder = Ladder(l.step - 1, day))
         }
         val pay = reward(Village.hearth(s), l.step, o.standing, o.whole)
-        return s.copy(
-            store = s.store + pay, defendedOn = day, banners = s.banners + 1,
-            ladder = l.copy(step = minOf(TOP, l.step + 1)),
-        )
+        // What the store cannot hold waits in a pile ([Piles]).
+        return Piles.receive(s, pay).copy(defendedOn = day, banners = s.banners + 1, ladder = l.copy(step = minOf(TOP, l.step + 1)))
     }
 }

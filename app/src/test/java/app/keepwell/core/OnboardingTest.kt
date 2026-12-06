@@ -34,11 +34,13 @@ class OnboardingTest {
         assertEquals(KeepStage.Open(s.habits[0]), Onboarding.keep(s, day, evening))
         assertTrue("a goal places its building", s.buildings.any { it.kind == Kind.TrainingYard })
 
+        val before = s
         s = act(Actions.checkHabit(s, "walk", day, evening))
         assertEquals("the keep step waits for a tap", Tour.Keep, s.tour)
         val kept = Onboarding.keep(s, day, evening) as KeepStage.Kept
-        assertEquals(Rules.HABIT_BASE, kept.amount)
-        assertEquals(Start.village().store.timber + Rules.HABIT_BASE, s.store.timber)
+        // The only habit brings in the whole harvest: the Hearth's garden, as no yard stands yet.
+        assertEquals(Village.harvest(before), kept.amount)
+        assertEquals(before.store + kept.amount, s.store)
 
         s = Onboarding.next(s)
         assertEquals(Tour.Build, s.tour)
@@ -54,9 +56,13 @@ class OnboardingTest {
         assertEquals(Tour.Fight, s.tour)
 
         assertEquals(FightStage.Train(2), Onboarding.fight(s))
-        s = act(Actions.train(s, Troop.Warden)!!)
+        val t1 = t0 + Onboarding.QUICK_MS
+        s = act(Actions.train(s, Troop.Warden, t1)!!)
         assertEquals(FightStage.Train(1), Onboarding.fight(s))
-        s = act(Actions.train(s, Troop.Warden)!!)
+        s = act(Actions.train(s, Troop.Warden, t1)!!)
+        assertEquals("the troops still train", FightStage.Waiting(2), Onboarding.fight(s))
+        // The tour's troops train within seconds.
+        s = act(Actions.advance(s, t1 + 2 * Training.QUICK_MS))
         assertEquals(FightStage.Attack, Onboarding.fight(s))
 
         val den = Campaign.target(Onboarding.TARGET)!!

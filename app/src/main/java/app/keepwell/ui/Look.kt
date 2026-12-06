@@ -62,6 +62,7 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Stock
+import app.keepwell.core.Storage
 import app.keepwell.core.TrapKind
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
@@ -128,6 +129,11 @@ val Kind.icon: KwIcon
         Kind.Farm -> KwIcon.Farm
         Kind.Lumber -> KwIcon.Lumber
         Kind.Barracks -> KwIcon.Workshop
+        Kind.Stoneworks -> KwIcon.Stoneworks
+        Kind.Loft -> KwIcon.Loft
+        Kind.Granary -> KwIcon.Granary
+        Kind.TimberYard -> KwIcon.Timberyard
+        Kind.EmberChest -> KwIcon.Emberchest
         Kind.Tower -> KwIcon.Tower
         Kind.Mortar -> KwIcon.Mortar
         Kind.AirPost -> KwIcon.Airpost
@@ -167,19 +173,8 @@ fun String.capitalised() = replaceFirstChar { it.uppercase() }
 
 // Storage bars.
 
-/**
- * How full a storage chip's line looks. The game has no storage cap, so a line is full when the store
- * covers the dearest next build: the next level of every building and every building still open.
- * This is display only and changes no rule.
- */
-fun storeFraction(s: GameState, r: Res): Float {
-    val next = buildList {
-        for (b in s.buildings) if (b.level < b.kind.levels.size) add(b.kind.levels[b.level].cost[r])
-        for (k in Kind.entries) if (Village.count(s, k) < Village.maxCount(s, k)) add(k.levels[0].cost[r])
-    }
-    val dearest = next.maxOrNull() ?: 0
-    return if (dearest <= 0) 1f else (s.store[r].toFloat() / dearest).coerceIn(0.04f, 1f)
-}
+/** How full a storage chip's line looks: the store against what it holds ([Storage]), never quite empty. */
+fun storeFraction(s: GameState, r: Res): Float = Storage.fill(s, r).coerceAtLeast(0.04f)
 
 /**
  * The storage chips in the HUD's top right, for the resources [keys] lists ([BarsOn]): food and
@@ -205,8 +200,8 @@ fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSe
         val from = remember { seen[r] }
         StorageChip(
             r.icon, s.store[r], storeFraction(s, r), r.fill,
-            modifier.coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} ${r.label}" },
-            large = large, fresh = r == fresh, key = r.name, from = from, format = ::compact,
+            modifier.coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} of ${Storage.cap(s)[r]} ${r.label}" + if (Storage.full(s, r)) ", store full" else "" },
+            large = large, fresh = r == fresh, full = Storage.full(s, r), key = r.name, from = from, format = ::compact,
         )
         SideEffect { seen[r] = s.store[r] }
     }

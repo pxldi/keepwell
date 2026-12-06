@@ -67,8 +67,8 @@ object Trader {
         val paid = s.copy(store = s.store - o.cost, trade = sold(s, day).copy(offer = true))
         return when (o) {
             Offer.Brute -> paid.copy(army = paid.army + (Troop.Warden to (paid.army[Troop.Warden] ?: 0) + 1))
-            Offer.Iron -> paid.copy(store = paid.store + Stock(iron = 5))
-            Offer.Grain -> paid.copy(store = paid.store + Stock(food = 20))
+            Offer.Iron -> Piles.receive(paid, Stock(iron = 5))
+            Offer.Grain -> Piles.receive(paid, Stock(food = 20))
             Offer.BuildersHour -> Actions.hurry(Actions.advance(paid, now), HOUR)
         }
     }

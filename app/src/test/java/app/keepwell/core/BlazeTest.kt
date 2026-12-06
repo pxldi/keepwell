@@ -135,7 +135,7 @@ class BlazeTest {
         val s = Outposts.build(blaze(), "ford")!!
         val day = (0L until 3L).map { today.plusDays(it) }.first { Outposts.underAttack(s, it) != null }
         val held = Outposts.settle(s, day, held = true)
-        assertTrue(held.store.iron > s.store.iron)
+        assertTrue(held.store.iron + held.pile.iron > s.store.iron + s.pile.iron)
         assertNull(Outposts.underAttack(held, day))
         assertEquals("no second reward", held, Outposts.settle(held, day, held = true))
     }

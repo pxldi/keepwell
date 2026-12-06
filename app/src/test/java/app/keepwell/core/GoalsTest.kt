@@ -130,8 +130,11 @@ class GoalsTest {
         val farm = Building(50, Kind.Farm, 3, 2, 2)
         val plain = Start.village().copy(buildings = Start.village().buildings + farm)
         val stone = Actions.saveHabit(plain, Habit("tidy", "Tidy", goal = Goal.Other))
-        assertEquals(30, Village.dailyYield(plain).food)
-        assertEquals(31, Village.dailyYield(stone).food)
+        // The farm's 30 and the Hearth's garden.
+        assertEquals(30 + Village.BASE_HARVEST.food, Village.dailyYield(plain).food)
+        val plainFood = 30 + Village.BASE_HARVEST.food
+        assertEquals(plainFood + (plainFood * Goals.boost(stone)).toInt(), Village.dailyYield(stone).food)
+        assertTrue(Village.dailyYield(stone).food > Village.dailyYield(plain).food)
     }
 
     @Test fun theTrainingYardGivesTroopsHealth() {

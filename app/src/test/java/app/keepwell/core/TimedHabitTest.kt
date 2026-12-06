@@ -16,7 +16,7 @@ class TimedHabitTest {
     private fun t(h: Int, m: Int) = LocalTime.of(h, m)
     private fun days(vararg back: Long) = back.map { today.minusDays(it) }.toSet()
     private val wake = Habit("wake", "Get up", window = seven, yields = Res.Food)
-    private fun state(vararg habits: Habit) = Start.village().copy(habits = habits.toList(), store = Stock(food = 200, timber = 400))
+    private fun state(vararg habits: Habit) = Start.village().copy(habits = habits.toList(), store = Stock(food = 50, timber = 100))
 
     @Test fun theWindowRunsFromEarlyToLate() {
         assertEquals(t(6, 45), seven.opens)
@@ -54,7 +54,9 @@ class TimedHabitTest {
     @Test fun theComebackBonusComesAfterAMissedWindow() {
         val s = state(wake.copy(doneOn = days(2, 3)))
         val after = Actions.checkHabit(s, "wake", today, t(7, 0))
-        assertEquals(Rules.HABIT_BASE + 2 + Rules.COMEBACK_BONUS, after.store.food - s.store.food - Village.dailyYield(s).food)
+        // Momentum of 2 adds 4 percent and coming back 10 more, on the habit's whole share of the harvest.
+        val food = Village.harvest(s).food
+        assertEquals((food * (100 + 2 * Rules.MOMENTUM_PERCENT + Rules.COMEBACK_PERCENT) + 99) / 100, after.store.food - s.store.food)
     }
 
     @Test fun aWindowIsTrimmedToTheDay() {
