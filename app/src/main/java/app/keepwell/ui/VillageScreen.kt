@@ -136,6 +136,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 s, Modifier.fillMaxSize(), cam,
                 placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
                 wallDraft = vm.wallDraft?.tiles.orEmpty(),
+                walling = vm.wallDraft != null,
                 wallFits = vm.wallDraft?.tiles?.let { Walls.blockedLine(s, it) == null } ?: true,
                 selectedWall = vm.selectedWall,
                 props = vm.props,
