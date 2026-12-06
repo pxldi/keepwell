@@ -71,6 +71,8 @@ MODELS.update({f"tuft_{k}": (lambda k=k: terrain.tuft(k)) for k in terrain.TUFTS
 # of its woods and its cloud. The first place of each map is open from the start, so it gets no cloud.
 MODELS.update({f"lm_{n}": (lambda n=n: landmarks.landmark(n, False)) for n in landmarks.NAMES})
 MODELS.update({"lm_flag": landmarks.flag, "lm_ring": landmarks.ring, "map_puff": campaign.puff})
+# The raider camp outside the Hearth on both maps: open, with raiders waiting, and burnt out.
+MODELS.update({"lm_siege": landmarks.siege, "lm_siege_raid": lambda: landmarks.siege(True), "lm_siege_ash": landmarks.siege_ash})
 MODELS.update({f"map_tree_{k}": (lambda k=k: campaign.map_tree(k)) for k in campaign.TREES})
 for _map, _first in (("vale", "den"), ("marsh", "reeds")):
     MODELS.update({

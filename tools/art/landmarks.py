@@ -23,6 +23,14 @@ The Drowned Marsh (campaign 2):
     stilts     a long hall high on stilts with a ladder and a crooked roof
     nest       a mound of roots and web with glowing egg sacs and an eye in its mouth
 
+The raider camp that besieges the Hearth while a defence is open (CampaignMap.SIEGE):
+
+    siege      a campfire the game lights, a war banner with a horned skull, a spear rack, stakes
+               and a scaling ladder; the tents and the raiders round it are the sites' and the
+               units' own models
+    siege_raid the same under two crimson banners, for raiders at the fog edge
+    siege_ash  what is left once the defence is won: cold ash, charred logs and the banner thrown down
+
 The landmarks stand on the map, not on the village grid, so they keep no footprint rule. They use
 the same palette, cel bands and ink as the village.
 """
@@ -399,6 +407,118 @@ def nest(m, taken):
 
 
 BUILD = {name: globals()[name] for name in NAMES}
+
+
+# The raider camp.
+
+
+def fire_pit(m, x, z, lit=True):
+    """A ring of stones round a bed of ash with logs laid across it. A lit one marks where the game
+    lights a small fire (godot/fire.gd); a cold one has charred logs and a last wisp of smoke."""
+    for i in range(8):
+        a = i / 8 * 2 * math.pi
+        m.rock("rock" if i % 3 else "rock_dark", (x + math.cos(a) * 0.3, 0.05, z + math.sin(a) * 0.3), 0.1, seed=70 + i)
+    m.cyl("black" if lit else "rock_dark", (x, 0, z), 0.26, 0.04, n=12, bevel=0.0)
+    for i in range(3 if lit else 2):
+        yaw = i * 60 + 15
+        for half in (0, 180):
+            m.cyl("trunk" if lit else "black", (x, 0.07, z), 0.05, 0.28, n=7, rot=(90 - (6 if lit else 0), yaw + half, 0), bevel=0.0)
+    if lit:
+        m.cyl("ember", (x, 0.03, z), 0.16, 0.03, n=10, bevel=0.0)
+        mark("flame", (x, 0.08, z), 0.55)
+    else:
+        for i in range(2):
+            m.ball("fog", (x + 0.05 * i, 0.3 + i * 0.22, z - 0.04 * i), 0.05 + 0.02 * i, detail=1)
+
+
+def mark(name, at, scale):
+    """An empty the game hangs something on, such as the fire on [name] flame."""
+    import bpy
+    from kit import g2b
+    ob = bpy.data.objects.new(name, None)
+    ob.location = g2b(*at)
+    ob.scale = (scale, scale, scale)
+    bpy.context.scene.collection.objects.link(ob)
+
+
+def war_banner(m, at, cloth, h=1.7):
+    """A tall pole with a horned skull on top and a long cloth hanging from a crossbar."""
+    x, y, z = at
+    dark = cloth + "_dark"
+    m.cyl("darkwood", (x, y, z), 0.05, h, n=8, rot=(0, 0, -3), bevel=0.0)
+    m.box("darkwood", (x, y + h - 0.2, z), (0.62, 0.06, 0.06), bevel=0.015)
+    m.box(cloth, (x, y + h - 0.62, z + 0.07), (0.52, 0.8, 0.04), bevel=0.01)
+    # A ragged foot: three tongues of cloth.
+    for i in (-1, 0, 1):
+        m.cone(dark, (x + i * 0.17, y + h - 1.02, z + 0.07), 0.09, 0.2, n=4, rot=(180, 45, 0))
+    m.ball("bone", (x, y + h - 0.6, z + 0.1), 0.1, squash=(1, 0.9, 0.5), detail=1)
+    for side in (-1, 1):
+        m.ball("black", (x + side * 0.035, y + h - 0.59, z + 0.145), 0.025, detail=1)
+    m.ball("bone", (x, y + h + 0.08, z), 0.12, squash=(1.1, 0.95, 1), detail=1)
+    for side in (-1, 1):
+        m.ball("blight", (x + side * 0.045, y + h + 0.09, z + 0.1), 0.025, detail=1)
+        m.cone("bone", (x + side * 0.1, y + h + 0.12, z), 0.04, 0.24, n=6, rot=(0, 0, side * -55))
+
+
+def spear_rack(m, x, z):
+    """Spears leant on a crossbar between two posts."""
+    for side in (-1, 1):
+        m.cyl("darkwood", (x + side * 0.22, 0, z), 0.03, 0.42, n=6, bevel=0.0)
+    m.box("darkwood", (x, 0.38, z), (0.5, 0.05, 0.05), bevel=0.01)
+    for i in range(4):
+        sx = x - 0.18 + i * 0.12
+        m.cyl("darkwood", (sx, 0, z + 0.12), 0.018, 0.78, n=5, rot=(-12, 0, (i - 1.5) * 4), bevel=0.0)
+        m.cone("steel", (sx + (i - 1.5) * 0.05, 0.75, z - 0.04), 0.035, 0.13, n=5, rot=(-12, 0, (i - 1.5) * 4))
+
+
+def ladder(m, at, yaw):
+    """A scaling ladder lying on the ground, ready for the wall."""
+    with m.at(*at):
+        a = math.radians(yaw)
+        for side in (-1, 1):
+            ox, oz = math.cos(a) * 0.14 * side, -math.sin(a) * 0.14 * side
+            m.box("wood", (ox, 0.03, oz), (0.05, 0.05, 1.1), rot=(0, yaw, 0), bevel=0.01)
+        for k in range(5):
+            t = (k - 2) * 0.22
+            m.box("darkwood", (math.sin(a) * t, 0.04, math.cos(a) * t), (0.3, 0.035, 0.04), rot=(0, yaw, 0), bevel=0.0)
+
+
+def stakes(m, pts, h=0.42):
+    """Sharpened stakes driven in at a lean, the camp's own fence."""
+    for i, (x, z, lean) in enumerate(pts):
+        hh = h * (0.85 + 0.15 * (i % 3) / 2)
+        m.cyl("darkwood", (x, 0, z), 0.035, hh, n=7, rot=(lean, 0, 0), bevel=0.0)
+        m.cone("bone", (x, hh * math.cos(math.radians(lean)) - 0.01, z + hh * math.sin(math.radians(lean))), 0.035, 0.1, n=7, rot=(lean, 0, 0))
+
+
+def siege(raid=False):
+    """The middle of the raider camp outside the Hearth: the campfire, the war banner, the weapons
+    and the ladders for the wall. With [raid] the banners turn crimson and a second one goes up."""
+    m = Model("lm_siege_raid" if raid else "lm_siege")
+    fire_pit(m, 0, 0.25)
+    war_banner(m, (0.45, 0, -0.45), "crimson" if raid else "rot")
+    if raid:
+        war_banner(m, (-0.5, 0, -0.6), "crimson", h=1.45)
+    spear_rack(m, -0.1, -0.7)
+    ladder(m, (-0.65, 0, 0.6), 70)
+    if raid:
+        ladder(m, (0.15, 0, 1.0), 100)
+    stakes(m, [(0.85, -0.1, -14), (0.95, 0.25, -10), (0.9, 0.6, -6), (0.75, -0.45, -16)])
+    for i, (x, y, z) in enumerate(((0.35, 0.04, 0.7), (0.5, 0.04, 0.62), (0.42, 0.12, 0.66))):
+        m.box("iron", (x, y, z), (0.16, 0.08, 0.09), rot=(0, 25, 0), bevel=0.02)
+    m.join()
+
+
+def siege_ash():
+    """The camp once the village has held: the fire gone cold, the banner thrown down and broken."""
+    m = Model("lm_siege_ash")
+    fire_pit(m, 0, 0.25, lit=False)
+    m.cyl("darkwood", (0.2, 0.05, -0.45), 0.05, 1.3, n=8, rot=(90, 75, 0), bevel=0.0)
+    m.box("rot", (-0.7, 0.03, -0.35), (0.5, 0.04, 0.42), rot=(0, 18, 4), bevel=0.01)
+    m.ball("bone", (-0.75, 0.08, -0.12), 0.1, squash=(1.1, 0.9, 1), detail=1)
+    for i, (x, z, lean) in enumerate(((0.85, -0.1, 40), (0.95, 0.35, -25))):
+        m.cyl("darkwood", (x, 0, z), 0.045, 0.24, n=7, rot=(lean, 30 * i, 0), bevel=0.0)
+    m.join()
 
 
 def landmark(name, taken=False):

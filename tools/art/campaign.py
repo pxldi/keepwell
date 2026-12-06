@@ -3,10 +3,11 @@ place (landmarks.py) and a bank of cloud over every place not yet open. godot/ma
 ui/CampaignScene.kt holds the same place positions for the taps, from print_places.
 
 Each map is three models and a picture: <map>_ground (the land and the water, lit) with
-<map>_ground.png (the land's colours and how far each point lies from a road, land()), <map>_trees (the bridge, and an empty per tree) and <map>_clouds (an empty per place,
+<map>_ground.png (the land's colours and how far each point lies from a road, land()), <map>_trees (the bridge, and an empty per tree and per tuft of grass) and <map>_clouds (an empty per place,
 named cloud_<place>, with an empty per puff under it, which the game hides when that place
-opens). Godot draws the trees and puffs from the small shared models map_tree_<kind> and
-map_puff, so no map carries a baked forest.
+opens). Godot draws the trees, tufts and puffs from the small shared models map_tree_<kind>,
+tuft_<kind> (terrain.py) and map_puff, so no map carries a baked forest or meadow. Each map also
+keeps a flat spot east of home for the raider camp that besieges the Hearth (SIEGE).
 
 The Vale is campaign 1 and the Drowned Marsh campaign 2. They are two maps, not one long one,
 because the campaign screen already shows one campaign at a time and the marsh has its own land.
@@ -75,6 +76,9 @@ class Vale:
         [(-6, -13), (-3, -15.5), (1.5, -17), (5.5, -20.5), (4.5, -24.5), (1.5, -27), (-0.5, -30)],
     ]
     BRIDGE = ((-1.15, 2.2), (-1.85, -3.6))
+    # The raider camp that besieges the Hearth while a defence is open (ui/CampaignScene.kt), east
+    # of home and clear of its roads, the imp camp and the fog-edge camps.
+    SIEGE = (5.0, 24.5)
     COLOURS = {"g1": "#76a04f", "g2": "#5f8b45", "g3": "#93b263", "road": "#c9a167", "road_edge": "#8f6b3c",
                "bed": "#55705a", "rock": "#8f8a80", "cliff": "#a39a88", "snow": "#f1f2f4", "sand": "#d3bf90",
                "haze": "#b9c6d6"}
@@ -125,6 +129,7 @@ class Marsh(Vale):
         [(5, -21), (3.5, -26.5), (-0.5, -31)],
     ]
     BRIDGE = ((-0.6, 0.6), (-1.4, -6.6))
+    SIEGE = (5.0, 28.5)
     COLOURS = {"g1": "#6f8a4f", "g2": "#56713f", "g3": "#8c9a5a", "road": "#a8875a", "road_edge": "#6b5236",
                "bed": "#3f5a52", "rock": "#7c7a6c", "cliff": "#857f6c", "snow": "#e9ecef", "sand": "#a9a45a",
                "haze": "#b4b8c8"}
@@ -144,7 +149,7 @@ class Marsh(Vale):
         # Pools all over the marsh, where the noise dips, but not on the roads or the places.
         pool = smooth(-0.26, -0.4, n2(x, z, 0.16, 7.7))
         pool *= smooth(0.9, 2.2, road_dist(self, (x, z)))
-        pool *= smooth(3.5, 5.0, min(math.hypot(x - px, z - pz) for px, pz in self.PLACES.values()))
+        pool *= smooth(3.5, 5.0, min(math.hypot(x - px, z - pz) for px, pz in list(self.PLACES.values()) + [self.SIEGE]))
         return max(deep, pool)
 
     def trees_here(self, x, z, rnd):
@@ -155,15 +160,31 @@ class Marsh(Vale):
 MAPS = {"vale": Vale(), "marsh": Marsh()}
 
 
-def height(mp, x, z):
+# How far round the raider camp the ground lies flat.
+SIEGE_FLAT = 2.4
+
+
+def _flat(mp, x, z):
+    """The land with every place on flat ground."""
     h = mp.height_raw(x, z)
-    # Places sit on flat ground, then the water cuts its channel through all of it.
     for k, (px, pz) in mp.PLACES.items():
         d = math.hypot(x - px, z - pz)
         flat = mp.HOME_FLAT if k == "home" else 3.0
         if d < flat + 2:
             t = smooth(0, 1, (d - flat) / 2)
             h = mp.height_raw(px, pz) * (1 - t) + h * t
+    return h
+
+
+def height(mp, x, z):
+    # Places sit on flat ground, and so does the raider camp at the height the places leave there,
+    # since it may stand inside home's flat. Then the water cuts its channel through all of it.
+    h = _flat(mp, x, z)
+    sx, sz = mp.SIEGE
+    d = math.hypot(x - sx, z - sz)
+    if d < SIEGE_FLAT + 2:
+        t = smooth(0, 1, (d - SIEGE_FLAT) / 2)
+        h = _flat(mp, sx, sz) * (1 - t) + h * t
     w = mp.wet(x, z)
     if w > 0:
         h = h * (1 - w) + (WATER - 0.6) * w
@@ -297,24 +318,59 @@ def ground(name):
 
 
 def bridge(name):
-    """A timber bridge where the road crosses the deep water, cel and inked like a model."""
+    """A timber bridge where the road crosses the deep water, cel and inked like a model: a deck of
+    loose planks that sags a little between the banks, two beams under it, posts and rails along
+    both sides, and two stone piers in the water."""
     mp = MAPS[name]
     a, b = mp.BRIDGE
+    rnd = random.Random(17)
     cx, cz = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
     length = math.hypot(b[0] - a[0], b[1] - a[1]) + 0.6
     yaw = math.degrees(math.atan2(-(b[0] - a[0]), -(b[1] - a[1])))
-    y = max(height(mp, *a), height(mp, *b), WATER + 0.3) + 0.18
+    y0 = max(height(mp, *a), height(mp, *b), WATER + 0.3) + 0.18
+    sag = 0.13
+    # Along the bridge from a (t = -0.5) to b (t = 0.5), and across it.
+    ux, uz = (b[0] - a[0]) / (length - 0.6), (b[1] - a[1]) / (length - 0.6)
+    vx, vz = math.cos(math.radians(yaw)), -math.sin(math.radians(yaw))
+
+    def deck(t, side=0.0, up=0.0):
+        """A point on the deck's top at t along it, side units across it and up over it."""
+        return (cx + ux * length * t + vx * side, y0 - sag * (1 - 4 * t * t) + up, cz + uz * length * t + vz * side)
+
     m = Model(f"{name}_bridge")
-    m.box("wood", (cx, y, cz), (1.5, 0.22, length), rot=(0, yaw, 0), bevel=0.05)
+    planks = round(length / 0.27)
+    for i in range(planks):
+        t = (i + 0.5) / planks - 0.5
+        x, y, z = deck(t, rnd.uniform(-0.04, 0.04))
+        pitch = math.degrees(math.atan(8 * sag * t / length))
+        m.box("wood" if i % 3 else "shingle", (x, y - 0.05, z), (rnd.uniform(1.42, 1.56), 0.09, length / planks - 0.035),
+              rot=(pitch, yaw + rnd.uniform(-2.5, 2.5), 0), bevel=0.025, seg=1)
+    posts = 5
     for side in (-1, 1):
-        ox, oz = math.cos(math.radians(yaw)) * 0.7 * side, -math.sin(math.radians(yaw)) * 0.7 * side
-        m.box("darkwood", (cx + ox, y + 0.42, cz + oz), (0.12, 0.12, length - 0.2), rot=(0, yaw, 0), bevel=0.03)
-        for t in (-0.45, -0.15, 0.15, 0.45):
-            px, pz = cx + (b[0] - a[0]) * t + ox, cz + (b[1] - a[1]) * t + oz
-            m.box("darkwood", (px, y + 0.22, pz), (0.14, 0.5, 0.14), bevel=0.03)
+        # A beam under each edge of the deck, in straight lengths between the posts.
+        for i in range(posts - 1):
+            t0, t1 = i / (posts - 1) - 0.5, (i + 1) / (posts - 1) - 0.5
+            m.strut("darkwood", deck(t0 - (0.02 if i == 0 else 0), side * 0.55, -0.14), deck(t1 + (0.02 if i == posts - 2 else 0), side * 0.55, -0.14), 0.13)
+        tops = []
+        for i in range(posts):
+            t = i / (posts - 1) * 0.96 - 0.48
+            x, y, z = deck(t, side * 0.72)
+            end = i in (0, posts - 1)
+            h = 0.62 if end else 0.5
+            m.box("darkwood", (x, y + h / 2 - 0.16, z), (0.13, h + 0.16, 0.13), rot=(0, yaw, 0), bevel=0.03, seg=1)
+            if end:
+                m.box("beam", (x, y + h + 0.02, z), (0.18, 0.06, 0.18), rot=(0, yaw, 0), bevel=0.02, seg=1)
+            tops.append((t, h))
+        # The top rail and a lower one, post to post, so they follow the deck's sag.
+        for (t0, h0), (t1, h1) in zip(tops, tops[1:]):
+            m.strut("wood", deck(t0, side * 0.72, min(h0, 0.5) - 0.06), deck(t1, side * 0.72, min(h1, 0.5) - 0.06), 0.08)
+            m.strut("darkwood", deck(t0, side * 0.72, 0.2), deck(t1, side * 0.72, 0.2), 0.06)
     for t in (-0.18, 0.18):
-        px, pz = cx + (b[0] - a[0]) * t, cz + (b[1] - a[1]) * t
-        m.cyl("stone", (px, -0.9, pz), 0.42, y + 0.8, n=10)
+        x, y, z = deck(t)
+        m.cyl("stone", (x, -0.9, z), 0.42, y + 0.6, n=10)
+        m.cyl("stone_dark", (x, y - 0.4, z), 0.48, 0.1, n=10, bevel=0.02)
+        # A cross beam on each pier carries the deck's beams.
+        m.box("beam", (x, y - 0.25, z), (1.6, 0.12, 0.16), rot=(0, yaw, 0), bevel=0.02, seg=1)
 
 
 def near_feature(mp, x, z):
@@ -365,9 +421,48 @@ def _empty(name, at, scale, parent=None):
     return ob
 
 
+# The tufts of grass and flowers (terrain.tuft) the map's meadows are planted with: how many at
+# most, and how much larger than in the village, to go with the map's larger trees.
+TUFT_COUNT = 900
+TUFT_SCALE = 2.2
+
+
+def tufts(mp):
+    """Sparse tufts over the open meadows, as empties named tuft_<kind>_<n> that Godot plants and
+    sways like the village's grass. None stands on or by a road, in or by the water, on a steep or
+    rocky slope, or where a landmark, the Hearth or the raider camp stands, and they thin out into
+    the haze. They draw from their own random numbers, so the woods stay where they stood."""
+    rnd = random.Random(23)
+    spots = [(p, 3.4 if k == "home" else 2.8) for k, p in mp.PLACES.items()] + [(mp.SIEGE, 3.4)]
+    n = 0
+    for _ in range(TUFT_COUNT * 15):
+        if n >= TUFT_COUNT:
+            break
+        x, z = rnd.uniform(X0 + 1, X1 - 1), rnd.uniform(-36, 40)
+        if road_dist(mp, (x, z)) < 1.15 or any(math.hypot(x - px, z - pz) < r for (px, pz), r in spots):
+            continue
+        y = height(mp, x, z)
+        if y < WATER + 0.3 or y > 4.5 or mp.wet(x, z) > 0:
+            continue
+        e = 0.3
+        slope = math.hypot(height(mp, x + e, z) - height(mp, x - e, z), height(mp, x, z + e) - height(mp, x, z - e)) / (2 * e)
+        if slope > 0.45:
+            continue
+        # In clumps over the meadow, fewer towards the far end.
+        if n2(x, z, 0.22, 13.0) < -0.05 or rnd.random() > 0.35 + 0.65 * smooth(-30, 0, z):
+            continue
+        r = rnd.random()
+        kind = "flower" if r < 0.05 else "flower_red" if r < 0.08 else "white" if r < 0.11 else "grass_" + "ab"[n % 2]
+        k = TUFT_SCALE * rnd.uniform(0.85, 1.3)
+        ob = _empty(f"tuft_{kind}_{n}", g2b(x, y - 0.03, z), (k, k, k))
+        ob.rotation_euler = (0, 0, rnd.uniform(0, 2 * math.pi))
+        n += 1
+    print(f"TUFTS {mp.name} {n}")
+
+
 def trees(name):
     """Where the woods stand, everywhere the map has no road, water or place, as empties named
-    tree_<kind>_<n> that Godot plants a map_tree_<kind> at, and the bridge."""
+    tree_<kind>_<n> that Godot plants a map_tree_<kind> at, the tufts in the meadows, and the bridge."""
     mp = MAPS[name]
     rnd = random.Random(7)
     n = 0
@@ -393,6 +488,7 @@ def trees(name):
         n += 1
         if n >= 420:
             break
+    tufts(mp)
     bridge(name)
     m = Model(f"{name}_trees")
     m.parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -464,3 +560,5 @@ def print_places(name):
     mp = MAPS[name]
     for k, (x, z) in mp.PLACES.items():
         print(f"PLACE {name} {k} {x} {place_height(mp, k):.2f} {z}")
+    x, z = mp.SIEGE
+    print(f"PLACE {name} siege {x} {max(height(mp, x, z), WATER):.2f} {z}")

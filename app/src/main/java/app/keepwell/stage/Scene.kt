@@ -9,7 +9,8 @@ import kotlinx.serialization.json.Json
  * One thing in a scene, keyed so Godot keeps it between scenes and only moves or swaps it. Either
  * a model [m] by its asset name, or an unlit box of size [b] in colour [c]. [r] and [rx] turn it
  * about y and x in degrees, [d] drops it in with a bounce when it first shows or its model
- * changes, and [f] lights the Hearth's fire of that level on it.
+ * changes, and [f] lights the Hearth's fire of that level on it. A [bare] model leaves its ground
+ * patch out, as a building standing on the campaign land does.
  */
 @Serializable
 data class Item(
@@ -23,6 +24,7 @@ data class Item(
     val s: List<Float>? = null,
     val d: Boolean = false,
     val f: Int = 0,
+    val bare: Boolean = false,
 )
 
 /** A model the app poses every frame, by id (see [Poses]). */

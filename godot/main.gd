@@ -22,13 +22,13 @@ var colours := {}
 var fixed := {}
 var cel := ShaderMaterial.new()
 ## The models a campaign map's woods and cloud are planted from (_plant), by the part after the map's name.
+const TUFTS := ["tuft_grass_a", "tuft_grass_b", "tuft_flower", "tuft_flower_red", "tuft_white"]
 const PLANTED := {
-	"trees": ["map_tree_leaf_a", "map_tree_leaf_b", "map_tree_leaf_c", "map_tree_pine_a", "map_tree_pine_b"],
+	"trees": ["map_tree_leaf_a", "map_tree_leaf_b", "map_tree_leaf_c", "map_tree_pine_a", "map_tree_pine_b"] + TUFTS,
 	"clouds": ["map_puff"],
 }
 ## The grounds of the village and the battles, which are planted with tufts of grass and flowers.
 const GROUNDS := ["ground", "field"]
-const TUFTS := ["tuft_grass_a", "tuft_grass_b", "tuft_flower", "tuft_flower_red", "tuft_white"]
 ## The tile materials of those grounds, drawn with godot/grass.gdshader.
 const GRASS := ["turf", "turf_dark", "plot", "plot_dark"]
 ## The colours of a battle field by the palette the app names (core/Terrain.kt), over [GROUND]. Colours
@@ -93,6 +93,9 @@ var grass := {}
 ## The tufts and their ink, swaying (godot/sway.gdshader).
 var sway := ShaderMaterial.new()
 var sway_ink := ShaderMaterial.new()
+## The tufts on a campaign map, which no building hides, so they take no map of tiles.
+var map_sway := ShaderMaterial.new()
+var map_sway_ink := ShaderMaterial.new()
 var blocked := Image.create(int(BLOCKED_AT.z), int(BLOCKED_AT.w), false, Image.FORMAT_R8)
 var blocked_tex: ImageTexture
 ## The battle field's own materials, which take its palette (_ground). The village's ground never
@@ -123,6 +126,9 @@ func _stage() -> void:
 		m.set_shader_parameter("blocked_at", BLOCKED_AT)
 	for m in [sway_ink, field_sway_ink]:
 		m.set_shader_parameter("ink", true)
+	for m in [map_sway, map_sway_ink]:
+		m.shader = sway.shader
+	map_sway_ink.set_shader_parameter("ink", true)
 	for name in ["terrain", "mapcloud"]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://%s.gdshader" % name)
@@ -520,6 +526,10 @@ func _sig(it: Dictionary) -> String:
 func _make(it: Dictionary) -> Node3D:
 	if it.has("m"):
 		var n := _instance(it["m"])
+		if n != null and it.get("bare", false):
+			# Standing on the campaign land, a building or a site leaves its ground patch behind.
+			for patch in n.find_children("*patch", "Node3D", true, false):
+				patch.free()
 		if n != null and int(it.get("f", 0)) > 0:
 			var fire := Fire.new()
 			fire.level = int(it["f"])
@@ -564,7 +574,7 @@ func _springs(dt: float) -> void:
 ## model map_tree_<kind>) or puff_<place>_<n> (map_puff), as tools/art/campaign.py lays out the
 ## campaign maps' woods and cloud, or tuft_<kind>_<n> (tuft_<kind>), as tools/art/terrain.py lays
 ## out the grass. One small model per kind draws a whole forest in a few calls.
-func _plant(root: Node, field := false) -> void:
+func _plant(root: Node, field := false, map := false) -> void:
 	var groups := {}
 	var found := root.find_children("tree_*", "Node3D", true, false) + root.find_children("puff_*", "Node3D", true, false)
 	found += root.find_children("tuft_*", "Node3D", true, false)
@@ -602,7 +612,12 @@ func _plant(root: Node, field := false) -> void:
 				# Tufts sway, so they draw with their own shader; they are too small to cast a shadow.
 				var m := mm.mesh.surface_get_material(0)
 				var ink := m != null and m.resource_name == "ink"
-				mmi.material_override = (field_sway_ink if ink else field_sway) if field else (sway_ink if ink else sway)
+				if field:
+					mmi.material_override = field_sway_ink if ink else field_sway
+				elif map:
+					mmi.material_override = map_sway_ink if ink else map_sway
+				else:
+					mmi.material_override = sway_ink if ink else sway
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			key[0].add_child(mmi)
 		tree.free()
@@ -623,7 +638,7 @@ func _instance(model: String) -> Node3D:
 	if model.ends_with("_ground"):
 		_land(n, model)
 	if model.ends_with("_trees") or model.ends_with("_clouds") or GROUNDS.has(model):
-		_plant(n, model == "field")
+		_plant(n, model == "field", not GROUNDS.has(model))
 	return n
 
 
