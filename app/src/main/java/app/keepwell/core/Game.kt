@@ -155,6 +155,8 @@ data class GameState(
     val ledger: Ledger = Ledger(),
     /** Steady days, which level the Keeper ([Keeper]). */
     val steady: Steady = Steady(),
+    /** Iron gear rank forged for the Keeper ([Keeper]). */
+    val keeperGear: Int = 0,
     /** Spells brewed at the ember shrine and not used yet ([Spells]). */
     val spells: Map<Spell, Int> = emptyMap(),
     /** The village event of the last day a whole routine was kept ([Festivals]). */

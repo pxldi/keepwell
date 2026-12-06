@@ -677,6 +677,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         message = "${t.plural.replaceFirstChar { it.uppercase() }} reach level ${Village.troopLevel(state, t)}"
     }
 
+    override fun temperKeeper() {
+        tick()
+        Keeper.blockedTemper(state)?.let { fail(it); return }
+        update(Keeper.temper(state) ?: return)
+        Audio.play(Sfx.BuildDone)
+        message = "Keeper's gear forged to rank ${state.keeperGear}."
+    }
+
     /** "Needs 20 more timber". */
     fun short(cost: Stock): String {
         val missing = cost.parts.filter { (r, n) -> state.store[r] < n }.map { (r, n) -> "${n - state.store[r]} more ${r.label}" }
@@ -697,7 +705,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         fight = Fight(
             Battle(
                 t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state),
-                keeper = Keeper.fighting(state), spells = state.spells,
+                keeper = Keeper.fighting(state), keeperGear = state.keeperGear, spells = state.spells,
             ),
             t,
         )
