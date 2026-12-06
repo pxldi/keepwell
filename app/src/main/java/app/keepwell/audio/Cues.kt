@@ -39,6 +39,7 @@ object Cues {
             e.mortar -> Sfx.Mortar
             e.tower -> Sfx.TowerShot
             (e.by?.web ?: 0f) > 0f -> Sfx.SpellWeb
+            e.by == UnitKind.Slinger || e.by == UnitKind.Bowman -> Sfx.SlingThrow
             else -> Sfx.ArrowShot
         }
         is BattleEvent.Blow -> when (val k = e.by) {
@@ -59,13 +60,14 @@ object Cues {
 
     /**
      * How a fallen fighter sounds: the owner's constructs crumble a little higher than raiders, big
-     * ones low and heavy, and a boss comes down like a building.
+     * ones low and heavy, fliers flap off, and a boss comes down like a building.
      */
     fun fell(kind: UnitKind, side: Side): Voice = when {
         kind == UnitKind.BlightKing || kind == UnitKind.MireMother -> Voice(Sfx.Collapse, 0.8f)
         kind in HEAVY -> Voice(Sfx.UnitFall, 0.75f, 1.2f)
-        kind == UnitKind.Bats || kind == UnitKind.Spiderling -> Voice(Sfx.UnitFall, 1.5f, 0.6f)
         kind == UnitKind.Wisp -> Voice(Sfx.Wisps, 1.4f, 0.5f)
+        kind.flies -> Voice(Sfx.Wings, 1.3f, 0.7f)
+        kind == UnitKind.Spiderling -> Voice(Sfx.UnitFall, 1.5f, 0.6f)
         side == Side.Attack -> Voice(Sfx.UnitFall, 1.15f)
         else -> Voice(Sfx.UnitFall)
     }
@@ -76,9 +78,9 @@ object Cues {
     fun troop(t: Troop): Voice = when (t) {
         Troop.Warden -> Voice(Sfx.BlowThud, 0.8f, 0.8f)
         Troop.Archer -> Voice(Sfx.ArrowShot, 1.2f, 0.7f)
-        Troop.Shield -> Voice(Sfx.BlowThud, 0.65f, 0.9f)
-        Troop.Slinger -> Voice(Sfx.ArrowShot, 0.8f, 0.7f)
-        Troop.Rider -> Voice(Sfx.TroopTrained, 0.65f, 1.2f)
+        Troop.Shield -> Voice(Sfx.ShieldBlock)
+        Troop.Slinger -> Voice(Sfx.SlingThrow, 1f, 0.8f)
+        Troop.Rider -> Voice(Sfx.Gallop, 0.85f)
         Troop.Wisp -> Voice(Sfx.Wisps, 1.25f, 0.6f)
         Troop.Ram -> Voice(Sfx.RamWall, 1.3f, 0.6f)
     }
@@ -92,10 +94,11 @@ object Cues {
         Kind.Camp, Kind.Barracks -> Voice(Sfx.TroopTrained, 0.9f, 0.6f)
         Kind.Tower -> Voice(Sfx.TowerShot, 1.1f, 0.4f)
         Kind.Mortar -> Voice(Sfx.BlowThud, 0.6f, 0.7f)
-        Kind.AirPost -> Voice(Sfx.ArrowShot, 0.85f, 0.45f)
+        Kind.AirPost -> Voice(Sfx.Wings, 0.9f, 0.5f)
         Kind.Forge -> Voice(Sfx.BuildWork, 1.2f, 0.4f)
-        Kind.Lumber -> Voice(Sfx.Timber, 1.1f, 0.5f)
-        Kind.Farm, Kind.Watermill -> Voice(Sfx.Coins, 1.2f, 0.35f)
+        Kind.Lumber -> Voice(Sfx.AxeChop, 1f, 0.5f)
+        Kind.Farm -> Voice(Sfx.FarmTap, 1f, 0.5f)
+        Kind.Watermill -> Voice(Sfx.Coins, 1.2f, 0.35f)
         Kind.BellTower -> Voice(Sfx.TraderBell, 0.8f, 0.45f)
         Kind.Scriptorium -> Voice(Sfx.Tab, 0.9f)
         Kind.StandingStone -> Voice(Sfx.Wisps, 0.8f, 0.5f)

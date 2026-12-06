@@ -46,6 +46,17 @@ enum class Sfx(val file: String, val volume: Float = 1f, val gapMs: Long = 60, v
     Wisps("wisps", 0.8f, gapMs = 1500),
     FocusStart("focus_start", 0.9f, gapMs = 1500),
     FocusEnd("focus_end", 0.9f, gapMs = 1500),
+    SlingThrow("sling_throw", 0.5f, gapMs = 130),
+    ShieldBlock("shield_block", 0.6f, gapMs = 110),
+    Wings("wings", 0.6f, gapMs = 200),
+    Gallop("gallop", 0.7f, gapMs = 200),
+    AxeChop("axe_chop", 0.8f, gapMs = 200),
+    FarmTap("farm_tap", 0.8f, gapMs = 200),
+    WarDrum("war_drum", 0.8f, gapMs = 1500),
+    TrapSpike("trap_spike", 0.7f, gapMs = 200),
+    FireJar("fire_jar", 0.8f, gapMs = 300),
+    Festival("festival", 0.9f, gapMs = 3000),
+    PileCollect("pile_collect", 0.8f, gapMs = 150),
     ;
 
     val path: String get() = "sfx/$file.ogg"

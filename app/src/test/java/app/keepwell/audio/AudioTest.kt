@@ -5,6 +5,7 @@ import app.keepwell.core.BattleEvent
 import app.keepwell.core.Campaign
 import app.keepwell.core.Kind
 import app.keepwell.core.Side
+import app.keepwell.core.Spell
 import app.keepwell.core.Troop
 import app.keepwell.core.UnitKind
 import java.io.File
@@ -121,6 +122,18 @@ class AudioTest {
         assertEquals(Troop.entries.size, Troop.entries.map(Cues::troop).toSet().size)
         // Stars climb.
         assertTrue(Cues.star(3).rate > Cues.star(1).rate)
+    }
+
+    @Test fun troopsAndBuildingsUseTheirOwnRecordings() {
+        assertEquals(Sfx.ShieldBlock, Cues.troop(Troop.Shield).sfx)
+        assertEquals(Sfx.SlingThrow, Cues.troop(Troop.Slinger).sfx)
+        assertEquals(Sfx.Gallop, Cues.troop(Troop.Rider).sfx)
+        assertEquals(Sfx.AxeChop, Cues.select(Kind.Lumber).sfx)
+        assertEquals(Sfx.FarmTap, Cues.select(Kind.Farm).sfx)
+        assertEquals(Sfx.Wings, Cues.select(Kind.AirPost).sfx)
+        assertEquals(Sfx.Wings, Cues.fell(UnitKind.Bats, Side.Defend).sfx)
+        assertEquals(Sfx.SlingThrow, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = false, by = UnitKind.Slinger)))
+        assertEquals("the rally is a horn, as its name says", Sfx.RaidersHorn, Cues.battle(BattleEvent.Cast(Spell.Rally, 0f, 0f)))
     }
 
     @Test fun buildersHammerOnlyWhileSomethingIsBuilt() {

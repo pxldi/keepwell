@@ -46,6 +46,20 @@ The music is not in this repository. It is licensed from ELV Games: Music by peg
 | wisps.ogg | Chimes "Dream" #8 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/chimes-dream-8-s2086.html | CC0 1.0 |
 | focus_start.ogg | Tibetan Bowl Struck #1 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/tibetan-bowl-struck-s1110.html | CC0 1.0 |
 | focus_end.ogg | Tibetan bowl struck #2 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/tibetan-bowl-struck-2-s2553.html | CC0 1.0 |
+| sling_throw.ogg | Lasso rope being spun, spinning through air then throw | zapsplat.com (Freesound) | https://freesound.org/people/zapsplat.com/sounds/719638/ | CC0 1.0 |
+| shield_block.ogg | Shield block-01 | DinisNakamura (Freesound) | https://freesound.org/people/DinisNakamura/sounds/812518/ | CC BY 4.0, modified |
+| wings.ogg | Flight bird #3 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/flight-bird-3-s2893.html | CC0 1.0 |
+| gallop.ogg | Horse Gallop | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/horse-gallop-s0611.html | CC0 1.0 |
+| axe_chop.ogg | chopping wood_medium [459] | ElSchorscho (Freesound) | https://freesound.org/people/ElSchorscho/sounds/847818/ | CC0 1.0 |
+| farm_tap.ogg | Annoyed Hen | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/annoyed-hen-s0453.html | CC0 1.0 |
+| war_drum.ogg | Christmas Drum Roll.wav | Teaganbear (Freesound) | https://freesound.org/people/Teaganbear/sounds/672596/ | CC0 1.0 |
+| trap_spike.ogg | Rat swatter #1 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/rat-swatter-1-s1235.html | CC0 1.0 |
+| trap_spike.ogg | Trap | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/trap-s1234.html | CC0 1.0 |
+| fire_jar.ogg | Breaking pot short | anna_bliss (Freesound) | https://freesound.org/people/anna_bliss/sounds/810043/ | CC0 1.0 |
+| fire_jar.ogg | flame burst ignite bbq barbecue.flac | kyles (Freesound) | https://freesound.org/people/kyles/sounds/637533/ | CC0 1.0 |
+| festival.ogg | yay.wav | dr_skitz (Freesound) | https://freesound.org/people/dr_skitz/sounds/353923/ | CC0 1.0 |
+| festival.ogg | mid low-tom tension hit sequence fx 12 inch Sonor Force 3007 Maple Rack.wav | CVLTIV8R (Freesound) | https://freesound.org/people/CVLTIV8R/sounds/809543/ | CC0 1.0 |
+| pile_collect.ogg | Shuffling Through Gold Coins on a Soft Surface.wav | The_Frisbee_of_Peace (Freesound) | https://freesound.org/people/The_Frisbee_of_Peace/sounds/575584/ | CC0 1.0 |
 | amb_day.ogg | Countryside | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/countryside-s0097.html | CC0 1.0 |
 | amb_wind.ogg | Wind in Tall Grass | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/wind-in-tall-grass-s0908.html | CC0 1.0 |
 | amb_forge.ogg | Anvil #1 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/anvil-1-s3589.html | CC0 1.0 |
