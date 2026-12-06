@@ -133,7 +133,7 @@ class AudioTest {
         assertEquals(Sfx.Wings, Cues.select(Kind.AirPost).sfx)
         assertEquals(Sfx.Wings, Cues.fell(UnitKind.Bats, Side.Defend).sfx)
         assertEquals(Sfx.SlingThrow, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = false, by = UnitKind.Slinger)))
-        assertEquals(Sfx.WarDrum, Cues.battle(BattleEvent.Cast(Spell.Rally, 0f, 0f)))
+        assertEquals("the rally is a horn, as its name says", Sfx.RaidersHorn, Cues.battle(BattleEvent.Cast(Spell.Rally, 0f, 0f)))
     }
 
     @Test fun buildersHammerOnlyWhileSomethingIsBuilt() {

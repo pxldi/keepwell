@@ -51,7 +51,7 @@ object Cues {
         is BattleEvent.Razed -> Sfx.Collapse
         is BattleEvent.Rallied -> Sfx.SpellHeal
         is BattleEvent.Cast -> when (e.spell) {
-            Spell.Rally -> Sfx.WarDrum
+            Spell.Rally -> Sfx.RaidersHorn
             Spell.Burst -> Sfx.Mortar
             Spell.Lift -> Sfx.Wisps
         }
