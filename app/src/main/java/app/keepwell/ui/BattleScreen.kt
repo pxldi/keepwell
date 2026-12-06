@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Battle
 import app.keepwell.core.Campaign
+import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
 import app.keepwell.audio.Audio
 import app.keepwell.audio.Cues
@@ -624,7 +625,9 @@ internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit,
     val raiders = b.fighters.count { it.side == Side.Attack && it.alive }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Tip(
-            if (b.time < 3f) Campaign.scoutLine(b.waves) + " Your troops and towers hold the hall. Nothing here stays broken."
+            if (b.time < 3f) Campaign.scoutLine(b.waves, b.edges.size.coerceAtLeast(1)) +
+                // Only the daily defence comes from set sides, and no troop fights in it.
+                (if (b.edges.isEmpty()) " Your troops and towers hold the hall." else " Towers, walls and traps hold the hall.") + " Nothing here stays broken."
             else if (raiders == 1) "1 raider on the field" else "$raiders raiders on the field",
             Modifier.padding(bottom = 12.dp),
         )
@@ -634,6 +637,10 @@ internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit,
         }
     }
 }
+
+/** After a lost daily defence: the ladder step it fell back to, if it fell. */
+private fun fell(f: Fight): String =
+    if (f.ladder.second < f.ladder.first) " The ladder steps back to ${f.ladder.second} of ${Defence.TOP}; nothing else is taken." else ""
 
 /**
  * The end of a fight, as the victory and defeat screens: an emblem, the verdict, the stars, then a
@@ -693,9 +700,15 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     f.outpost != null -> "${f.outpost.name} is still yours. Try again today, or let them leave at midnight."
                     f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
                     f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
-                    f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."
-                    !f.held -> "Build and raise towers, close the walls round the Hearth and set traps, then try again. Everything is already repaired."
-                    f.firstToday -> "Everything is repaired. You earned today's reward and a banner."
+                    f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward." + fell(f)
+                    !f.held -> "Raiders came from more than one side. Spread towers round the village, set air posts and traps, then try again. Everything is already repaired." + fell(f)
+                    f.firstToday -> {
+                        val o = Defence.outcome(f.battle)
+                        "Everything is repaired. ${Math.round(o.standing * 100)}% of the village stood" + (if (o.whole) " and the Hearth was untouched" else "") +
+                            ". You earned today's reward and a banner. " +
+                            if (f.ladder.second > f.ladder.first) "Ladder step ${f.ladder.second} of ${Defence.TOP}: the next raiders are stronger and pay more."
+                            else "The ladder is at its top step."
+                    }
                     else -> "Everything is repaired. Today's reward was already paid; come back tomorrow."
                 },
                 Modifier.padding(top = 4.dp),

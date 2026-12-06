@@ -434,6 +434,11 @@ enum class UnitKind(
     val draws: Boolean = false,
     /** Its blows on fliers do this many times their damage. */
     val vsAir: Float = 1f,
+    /**
+     * Blows itself up on the first wall it reaches: every wall tile within this many tiles takes
+     * [Battle.BURST_WALL] times its damage, and it falls.
+     */
+    val bursts: Float = 0f,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
@@ -455,6 +460,10 @@ enum class UnitKind(
     Keeper("the Keeper", "Keepers", 300, 15, 0.6f, 1.0f, 1.4f, girth = 0.3f, rally = 3f),
     Shield("Bark shield", "bark shields", 340, 7, 0.6f, 1.1f, 1.15f, girth = 0.3f, draws = true),
     Slinger("Wicker slinger", "wicker slingers", 70, 11, 4.4f, 1.3f, 1.3f, ranged = true, vsAir = 2f),
+    // The daily defence's answers to a village that leans on one kind of defence: sappers open the
+    // walls and are best met by traps and the mortar; hurlers outrange towers.
+    Sapper("Rot sapper", "rot sappers", 80, 20, 0.4f, 1.0f, 1.9f, rams = true, bursts = 1.1f),
+    Hurler("Bog hurler", "bog hurlers", 150, 26, 6.2f, 2.6f, 0.9f, ranged = true, prefersDefence = true, girth = 0.3f),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */

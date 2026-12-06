@@ -60,13 +60,15 @@ class Fighter(
     var z: Float,
     /** Health on top of the level's, from the village's training yard. */
     tough: Float = 1f,
+    /** Health and damage on top of the level's, from the defence ladder ([Defence.strength]). */
+    boost: Float = 1f,
 ) {
     // Raiders grow past the levels the forge can give troops; a troop's level stops at the forge's top.
     // The Keeper grows with steady days and has no top.
     private val mult = if (kind == UnitKind.Keeper) Keeper.mult(level)
     else (if (troop == null) Village.FOE_MULT else Village.LEVEL_MULT).let { it[(level - 1).coerceIn(0, it.lastIndex)] }
-    val maxHp = (kind.hp * mult * tough).toInt()
-    val damage = (kind.damage * mult).toInt()
+    val maxHp = (kind.hp * mult * tough * boost).toInt()
+    val damage = (kind.damage * mult * boost).toInt()
     val heal = (kind.heals * mult).toInt()
     var hp = maxHp
     var timer = 0f
@@ -161,6 +163,14 @@ class Battle(
     spells: Map<Spell, Int> = emptyMap(),
     /** Armed traps of the defending village ([Traps]). No one sees them; a raider on foot sets one off. */
     val traps: List<Trap> = emptyList(),
+    /**
+     * The sides of the field the raiders come from, 0 to 3, all at once with every wave split
+     * between them. Empty: each wave comes from one side the seed picks, as for the raiders at the
+     * fog edge and at an outpost.
+     */
+    val edges: List<Int> = emptyList(),
+    /** How much stronger every raider is than its level makes it ([Defence.strength]). */
+    private val strength: Float = 1f,
 ) {
     private val rng = Random(seed)
     val structures = sites.mapIndexed { i, s -> Structure(i, s) }
@@ -324,22 +334,37 @@ class Battle(
     /** In a defence: true while the main building stands. */
     val holding: Boolean get() = structures.none { it.site.main && !it.alive }
 
+    /** Where along each of [edges] the raiders gather, as an offset from the middle of the side. */
+    private val gathers = edges.map { (rng.nextFloat() - 0.5f) * (field - 2 * ring) * 0.5f }
+
     private fun sendWaves() {
         while (wavesSent < waves.size && time >= waves[wavesSent].at) {
             val w = waves[wavesSent++]
-            // Each wave comes from one side of the village, chosen by the seed.
-            val edge = rng.nextInt(4)
-            w.units.forEachIndexed { i, k ->
-                val along = field / 2f + (i - w.units.size / 2f) * 0.9f + rng.nextFloat() * 0.4f
-                val (x, z) = when (edge) {
-                    0 -> ring - 1.5f to along
-                    1 -> field - ring + 1.5f to along
-                    2 -> along to ring - 1.5f
-                    else -> along to field - ring + 1.5f
+            if (edges.isEmpty()) {
+                // Each wave comes from one side of the village, chosen by the seed.
+                val edge = rng.nextInt(4)
+                w.units.forEachIndexed { i, k -> arrive(k, w.level, edge, field / 2f + (i - w.units.size / 2f) * 0.9f + rng.nextFloat() * 0.4f) }
+            } else {
+                // Dealt out in turn, so every side gets some of each kind the wave brings.
+                val groups = w.units.withIndex().groupBy { it.index % edges.size }
+                for ((side, group) in groups) {
+                    group.forEachIndexed { i, (_, k) ->
+                        arrive(k, w.level, edges[side], field / 2f + gathers[side] + (i - group.size / 2f) * 0.9f + rng.nextFloat() * 0.4f)
+                    }
                 }
-                fighters += Fighter(nextId++, Side.Attack, k, null, w.level, x, z).also { it.timer = rng.nextFloat() * 0.6f }
             }
         }
+    }
+
+    /** One raider steps out of the fog at [along] on [edge]. */
+    private fun arrive(k: UnitKind, level: Int, edge: Int, along: Float) {
+        val (x, z) = when (edge) {
+            0 -> ring - 1.5f to along
+            1 -> field - ring + 1.5f to along
+            2 -> along to ring - 1.5f
+            else -> along to field - ring + 1.5f
+        }
+        fighters += Fighter(nextId++, Side.Attack, k, null, level, x, z, boost = strength).also { it.timer = rng.nextFloat() * 0.6f }
     }
 
     /** A healer stays by the hurt ally nearest it, or the nearest one, and mends every ally in reach. */
@@ -439,7 +464,7 @@ class Battle(
                         .sortedBy { hypot(it.x - t.x, it.z - t.z) }.take(f.kind.cleave - 1).forEach { hurt(it, f.damage) }
                 }
             }
-            is Structure -> {
+            is Structure -> if (t.site.wall && f.kind.bursts > 0f) burst(f, t) else {
                 t.hp -= if (t.site.wall && f.kind.rams) f.damage * RAM_WALL else f.damage
                 if (!t.alive) {
                     events += BattleEvent.Razed(t.id)
@@ -447,6 +472,15 @@ class Battle(
                 }
             }
         }
+    }
+
+    /** A sapper blows itself up on [wall]: every wall tile within its reach takes the blast, and it falls. */
+    private fun burst(f: Fighter, wall: Structure) {
+        for (w in walls.values) if (w.alive && hypot(w.x - wall.x, w.z - wall.z) <= f.kind.bursts) {
+            w.hp -= f.damage * BURST_WALL
+            if (!w.alive) { events += BattleEvent.Razed(w.id); wallsDown++ }
+        }
+        hurt(f, f.hp)
     }
 
     /** True when nothing but open ground lies on the straight line between the two points. */
@@ -641,6 +675,9 @@ class Battle(
 
         /** A ram's blow on a wall counts this many times over. */
         const val RAM_WALL = 5
+
+        /** A sapper's blast counts this many times its damage on every wall tile in its reach. */
+        const val BURST_WALL = 30
         const val AGGRO = 2.2f
         const val GUARD_REACH = 4.5f
         const val SPACING = 0.42f

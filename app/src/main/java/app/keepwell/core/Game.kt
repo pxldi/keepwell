@@ -117,6 +117,8 @@ data class GameState(
     /** The last day a defence was held; it pays once a day. */
     val defendedOn: LocalDate? = null,
     val banners: Int = 0,
+    /** The defence ladder: held defences in a row make the next raiders stronger and better paid ([Defence]). */
+    val ladder: Ladder = Ladder(),
     val nextId: Int = 1,
     /** Buildings and upgrades under way. */
     val sites: List<Construction> = emptyList(),
@@ -450,11 +452,18 @@ object Actions {
         )
     }
 
-    /** A held defence pays once a day. Nothing breaks and no troop is spent, win or lose. */
-    fun settleDefence(before: GameState, day: LocalDate, held: Boolean, sprung: Set<Int> = emptySet()): GameState {
-        val s = Traps.spend(NightWatch.spend(before), sprung)
-        if (!held || s.defendedOn == day) return s
-        return s.copy(store = s.store + Campaign.defenceReward(Village.hearth(s)), defendedOn = day, banners = s.banners + 1)
+    /**
+     * A held defence pays once a day, by how much of the village stands, and moves the ladder
+     * ([Defence.settle]). Nothing breaks and no troop is spent, win or lose.
+     */
+    fun settleDefence(
+        before: GameState, day: LocalDate, held: Boolean, sprung: Set<Int> = emptySet(), standing: Float = 1f, whole: Boolean = true,
+    ): GameState = Defence.settle(Traps.spend(NightWatch.spend(before), sprung), day, Outcome(held, standing, whole))
+
+    /** After the daily defence [b], held or not. */
+    fun settleDefence(before: GameState, day: LocalDate, b: Battle): GameState {
+        val o = Defence.outcome(b)
+        return settleDefence(before, day, o.held, b.sprung, o.standing, o.whole)
     }
 
     // Editing. None of these touch the village: a deleted habit keeps everything it already earned.

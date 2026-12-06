@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.KwButton
@@ -367,7 +368,7 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit, onArm
                 KwIconImage(KwIcon.Defend, 50.dp)
                 RowText(
                     "Hold the village",
-                    if (paid) "Today's reward is paid" else "Pays ${Campaign.defenceReward(Village.hearth(s)).describe()}",
+                    if (paid) "Today's reward is paid" else "Pays up to ${Defence.most(s).describe()}",
                     Modifier.weight(1f),
                 )
                 KwButton(if (paid) "Again" else "Defend", vm::defend, tone = ButtonTone.Blue)
@@ -381,15 +382,16 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit, onArm
     ) {
         // The scout reports, so the owner can place towers and pick troops for who is coming.
         Note(
-            "Defence: " + lower(Campaign.scoutLine(Campaign.waves(Village.hearth(s)))) + if (s.watch.wisp) " A wisp from the night watch joins you." else "",
+            "Defence: " + lower(Campaign.scoutLine(Campaign.waves(Village.hearth(s)), Defence.sides(Village.hearth(s)))) + if (s.watch.wisp) " A wisp from the night watch joins you." else "",
             Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft,
         )
         if (vm.raiders) Note(
             "Raiders, optional: ${lower(Nudges.scoutLine(s))} Or let them leave at midnight.",
             Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft,
         )
+        Note(ladderLine(s.ladder.step), Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         Note(
-            "Towers, walls and traps hold the village; your troops stay in camp. Whatever breaks is repaired at once, win or lose.",
+            "Towers, walls and traps hold the village; your troops stay in camp. The more of it stands, the more it pays. Whatever breaks is repaired at once, win or lose.",
             Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
         )
         // Only the raiders at the fog edge are fought with the troops in camp.
@@ -398,6 +400,13 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit, onArm
 }
 
 private fun lower(line: String) = line.replaceFirstChar { it.lowercaseChar() }
+
+/** Where the defence ladder stands and what the next step does. */
+internal fun ladderLine(step: Int): String = when (step) {
+    0 -> "Ladder: step 0 of ${Defence.TOP}. Each defence held raises the next raiders and their pay one step; a loss steps back one and takes nothing."
+    Defence.TOP -> "Ladder: top step. Raiders are ${Math.round(Defence.STEP_STRENGTH * step * 100)}% stronger and pay ${Math.round(Defence.STEP_PAY * step * 100)}% more. A loss steps back one and takes nothing."
+    else -> "Ladder: step $step of ${Defence.TOP}. Raiders are ${Math.round(Defence.STEP_STRENGTH * step * 100)}% stronger and pay ${Math.round(Defence.STEP_PAY * step * 100)}% more. A loss steps back one and takes nothing."
+}
 
 @Composable
 private fun PayBox(label: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
