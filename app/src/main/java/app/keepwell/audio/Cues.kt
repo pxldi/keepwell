@@ -75,6 +75,8 @@ object Cues {
     fun troop(t: Troop): Voice = when (t) {
         Troop.Warden -> Voice(Sfx.BlowThud, 0.8f, 0.8f)
         Troop.Archer -> Voice(Sfx.ArrowShot, 1.2f, 0.7f)
+        Troop.Shield -> Voice(Sfx.BlowThud, 0.65f, 0.9f)
+        Troop.Slinger -> Voice(Sfx.ArrowShot, 0.8f, 0.7f)
         Troop.Rider -> Voice(Sfx.TroopTrained, 0.65f, 1.2f)
         Troop.Wisp -> Voice(Sfx.Wisps, 1.25f, 0.6f)
         Troop.Ram -> Voice(Sfx.RamWall, 1.3f, 0.6f)

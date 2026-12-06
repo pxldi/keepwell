@@ -26,12 +26,22 @@ def _clips(fig, build, idle, attack):
 def clay_brute():
     """A squat fired-clay golem with a hearth in its chest and a chimney on its back. It
     swings both fists down together."""
+    return _clay("clay_brute")
+
+
+def bark_shield():
+    """The shield-bearer: the clay body under a moss helm, with a tall shield of bark planks bound in
+    bronze on its left arm, which draws the towers' fire. It strikes like the brute."""
+    return _clay("bark_shield", shield=True)
+
+
+def _clay(name, shield=False):
     B = Biped(ankle=0.04, shin=0.10, thigh=0.09, socket=0.03, belly=0.07, chest=0.2, neck=0.0,
               hip_w=0.075, shoulder_w=0.17, shoulder_drop=0.05, upper=0.12, fore=0.13,
               stride=0.15, lift=0.045, dip=0.015, bob=0.014, sway=0.014, hip_yaw=8.0, foot_x=0.08,
               arm_swing=26.0, arm_out=14.0, elbow=18.0, counter=10.0, lean=8.0)
     j = B.joints()
-    fig = Figure("clay_brute", j)
+    fig = Figure(name, j)
     m = fig.m
     with fig.on("hips"):
         m.box("clay_dark", (0, 0.25, 0), (0.2, 0.1, 0.15), bevel=0.04)
@@ -52,6 +62,21 @@ def clay_brute():
         m.box("clay_dark", (0, 0.622, 0.1), (0.14, 0.028, 0.035), bevel=0.012)
         for sx in (1, -1):
             m.box("amber", (sx * 0.032, 0.594, 0.1), (0.032, 0.022, 0.02), bevel=0.006)
+        if shield:
+            # A moss helm with a bronze rim over the brow.
+            m.ball("moss", (0, 0.645, 0.03), 0.08, squash=(1.05, 0.55, 1.0))
+            m.cyl("bronze", (0, 0.632, 0.035), 0.08, 0.018, bevel=0.005, n=16)
+    if shield:
+        x, el = B.shoulder_w, j["fore_l"][1]
+        with fig.on("fore_l"):
+            # Bark planks standing side by side, bound by two bronze bands, held out from the forearm.
+            sx0 = x + 0.075
+            for k, dz in enumerate((-0.06, 0.0, 0.06)):
+                m.box("darkwood" if k == 1 else "wood", (sx0, el - 0.07, 0.03 + dz), (0.03, 0.3, 0.06), bevel=0.01)
+            for dy in (-0.14, 0.02):
+                m.box("bronze", (sx0 + 0.005, el - 0.07 + dy, 0.03), (0.036, 0.025, 0.19), bevel=0.006)
+            m.ball("amber", (sx0 + 0.022, el - 0.06, 0.03), 0.026, squash=(0.5, 1, 1))
+            m.ball("moss", (sx0 + 0.01, el + 0.07, -0.02), 0.03, squash=(0.6, 0.7, 1.2))
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * B.shoulder_w
         sh = j["upper_" + side][1]
@@ -252,12 +277,30 @@ def _bow(m, x, y, z, length=0.3):
 
 def wicker_archer():
     """A woven wicker figure with an amber ember in its basket head, a moss cape and a quiver."""
+    return _wicker("wicker_archer")
+
+
+def wicker_slinger():
+    """The sling thrower: the wicker body with a pouch of hearth-fired pebbles on its back instead
+    of the quiver, and a leather sling with a glowing stone in its right hand."""
+    return _wicker("wicker_slinger", sling=True)
+
+
+def _sling(m, x, y, z):
+    """Two cords down from the fist to a leather cradle holding an amber-hot pebble."""
+    for dx in (-0.012, 0.012):
+        m.cyl("cloth", (x + dx, y - 0.12, z), 0.006, 0.12, bevel=0.0, n=6)
+    m.box("leather", (x, y - 0.13, z), (0.05, 0.02, 0.04), bevel=0.008)
+    m.ball("ember", (x, y - 0.11, z), 0.022)
+
+
+def _wicker(name, sling=False):
     B = Biped(ankle=0.03, shin=0.10, thigh=0.10, socket=0.03, belly=0.06, chest=0.16, neck=0.03,
               hip_w=0.055, shoulder_w=0.105, shoulder_drop=0.035, upper=0.11, fore=0.1,
               stride=0.17, lift=0.05, dip=0.012, bob=0.012, sway=0.01, hip_yaw=7.0, foot_x=0.06,
               arm_swing=20.0, arm_out=10.0, elbow=16.0, counter=8.0, lean=5.0)
     j = B.joints()
-    fig = Figure("wicker_archer", j)
+    fig = Figure(name, j)
     m = fig.m
     hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
     with fig.on("hips"):
@@ -271,10 +314,17 @@ def wicker_archer():
         # The moss cape over the shoulders and down the back.
         m.box("moss", (0, ch + 0.12, -0.03), (0.2, 0.05, 0.13), bevel=0.02)
         m.box("moss_dark", (0, ch + 0.04, -0.085), (0.16, 0.16, 0.03), rot=(-8, 0, 0), bevel=0.012)
-        m.cyl("leather", (-0.04, ch - 0.01, -0.11), 0.03, 0.2, rot=(-14, 0, 20), bevel=0.008)
-        for k, dx in enumerate((-0.03, -0.045, -0.06)):
-            m.cyl("wood", (dx - 0.02, ch + 0.17, -0.14 - 0.008 * k), 0.012, 0.05, rot=(-14, 0, 20), bevel=0.0, n=6)
-            m.cone("moss", (dx - 0.035, ch + 0.21, -0.15 - 0.008 * k), 0.016, 0.03, rot=(-14, 0, 20))
+        if sling:
+            # A round pouch of pebbles on the back, a few showing at its mouth.
+            m.ball("leather", (-0.03, ch + 0.02, -0.12), 0.06, squash=(1, 1.1, 0.8))
+            m.cyl("leather_dark", (-0.03, ch + 0.08, -0.12), 0.04, 0.02, bevel=0.005)
+            for dx, dz in ((-0.045, -0.11), (-0.015, -0.13), (-0.03, -0.1)):
+                m.ball("granite", (dx, ch + 0.1, dz), 0.016)
+        else:
+            m.cyl("leather", (-0.04, ch - 0.01, -0.11), 0.03, 0.2, rot=(-14, 0, 20), bevel=0.008)
+            for k, dx in enumerate((-0.03, -0.045, -0.06)):
+                m.cyl("wood", (dx - 0.02, ch + 0.17, -0.14 - 0.008 * k), 0.012, 0.05, rot=(-14, 0, 20), bevel=0.0, n=6)
+                m.cone("moss", (dx - 0.035, ch + 0.21, -0.15 - 0.008 * k), 0.016, 0.03, rot=(-14, 0, 20))
     with fig.on("head"):
         m.ball("amber", (0, hd + 0.075, 0.005), 0.05)
         for y, r in ((hd + 0.02, 0.07), (hd + 0.06, 0.088), (hd + 0.1, 0.082)):
@@ -300,8 +350,12 @@ def wicker_archer():
             m.cyl("wicker", (hx, B.ankle + 0.05, 0), 0.042, 0.02, bevel=0.006)
         with fig.on("foot_" + side):
             m.box("clay_dark", (hx, 0.017, 0.018), (0.06, 0.034, 0.1), bevel=0.014)
-    with fig.on("hand_l"):
-        _bow(m, B.shoulder_w, j["hand_l"][1] - 0.012, 0.0)
+    if sling:
+        with fig.on("hand_r"):
+            _sling(m, -B.shoulder_w, j["hand_r"][1] - 0.012, 0.0)
+    else:
+        with fig.on("hand_l"):
+            _bow(m, B.shoulder_w, j["hand_l"][1] - 0.012, 0.0)
 
     def idle(u):
         s = math.sin(2 * math.pi * u)

@@ -355,6 +355,8 @@ object Walls {
 enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int, val hearth: Int = 1) {
     Warden("clay brute", "clay brutes", UnitKind.Warden, Stock(food = 12), 1, 1),
     Archer("wicker archer", "wicker archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, 1),
+    Shield("bark shield", "bark shields", UnitKind.Shield, Stock(food = 22, timber = 8), 2, 1, hearth = 2),
+    Slinger("wicker slinger", "wicker slingers", UnitKind.Slinger, Stock(food = 14, timber = 10), 1, 1, hearth = 3),
     Rider("moss colossus", "moss colossi", UnitKind.Rider, Stock(food = 25, iron = 2), 2, 2),
     Wisp("lantern wisp", "lantern wisps", UnitKind.Wisp, Stock(food = 28), 2, 2, hearth = 4),
     Ram("stone ram", "stone rams", UnitKind.Ram, Stock(food = 30, timber = 20, iron = 2), 3, 2, hearth = 5),
@@ -394,6 +396,10 @@ enum class UnitKind(
     val rams: Boolean = false,
     /** Every [Battle.RALLY_EVERY] seconds it heals and speeds up the allies within this many tiles. */
     val rally: Float = 0f,
+    /** Towers in reach aim at it before anything else, so it soaks their fire for the troops behind. */
+    val draws: Boolean = false,
+    /** Its blows on fliers do this many times their damage. */
+    val vsAir: Float = 1f,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
@@ -413,6 +419,8 @@ enum class UnitKind(
     Ram("Stone ram", "stone rams", 480, 16, 0.6f, 1.5f, 1.1f, girth = 0.35f, rams = true),
     /** The hero ([Keeper]). He grows with steady days, never with resources. */
     Keeper("the Keeper", "Keepers", 300, 15, 0.6f, 1.0f, 1.4f, girth = 0.3f, rally = 3f),
+    Shield("Bark shield", "bark shields", 340, 7, 0.6f, 1.1f, 1.15f, girth = 0.3f, draws = true),
+    Slinger("Wicker slinger", "wicker slingers", 70, 11, 4.4f, 1.3f, 1.3f, ranged = true, vsAir = 2f),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */

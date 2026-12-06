@@ -477,6 +477,8 @@ object Models {
         UnitKind.MireMother -> "mire_mother"
         UnitKind.Ram -> "stone_ram"
         UnitKind.Keeper -> Keeper.MODEL
+        UnitKind.Shield -> "bark_shield"
+        UnitKind.Slinger -> "wicker_slinger"
     }
 
     /** How tall a unit's model stands, in tiles; its health bar floats above. */
@@ -497,5 +499,7 @@ object Models {
         UnitKind.MireMother -> 0.75f
         UnitKind.Ram -> 0.6f
         UnitKind.Keeper -> 0.85f
+        UnitKind.Shield -> 0.72f
+        UnitKind.Slinger -> 0.75f
     }
 }

@@ -311,6 +311,8 @@ private fun paradeSpots(s: GameState): List<Spot> {
 private fun role(t: Troop) = when (t) {
     Troop.Warden -> "fights up close"
     Troop.Archer -> "shoots from range"
+    Troop.Shield -> "draws the towers' fire"
+    Troop.Slinger -> "long range, hits fliers twice as hard"
     Troop.Rider -> "fast, goes for towers"
     Troop.Wisp -> "flies, mends the troops near it"
     Troop.Ram -> "goes for walls first and breaks them fast"
