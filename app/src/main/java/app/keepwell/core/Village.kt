@@ -431,19 +431,19 @@ enum class Troop(
     val seconds: Int,
     val research: List<Stock> = BASE_RESEARCH,
 ) {
-    Warden("clay brute", "clay brutes", UnitKind.Warden, Stock(food = 12), 1, Kind.Barracks, 1, 180),
-    Archer("wicker archer", "wicker archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, Kind.Barracks, 1, 300),
+    Warden("clay brute", "clay brutes", UnitKind.Warden, Stock(food = 12), 1, Kind.Barracks, 1, 300),
+    Archer("wicker archer", "wicker archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, Kind.Barracks, 1, 360),
     Shield(
-        "bark shield", "bark shields", UnitKind.Shield, Stock(food = 22, timber = 8), 2, Kind.Barracks, 2, 480,
+        "bark shield", "bark shields", UnitKind.Shield, Stock(food = 22, timber = 8), 2, Kind.Barracks, 2, 600,
         research = listOf(Stock(food = 30, timber = 30, iron = 8), Stock(food = 60, timber = 60, iron = 20), Stock(food = 100, timber = 90, iron = 35)),
     ),
     Slinger(
-        "wicker slinger", "wicker slingers", UnitKind.Slinger, Stock(food = 14, timber = 10), 1, Kind.Barracks, 3, 360,
+        "wicker slinger", "wicker slingers", UnitKind.Slinger, Stock(food = 14, timber = 10), 1, Kind.Barracks, 3, 420,
         research = listOf(Stock(food = 25, timber = 40, iron = 10), Stock(food = 50, timber = 70, iron = 22), Stock(food = 90, timber = 100, iron = 38)),
     ),
-    Rider("moss colossus", "moss colossi", UnitKind.Rider, Stock(food = 25, iron = 2), 2, Kind.Stoneworks, 1, 600),
-    Wisp("lantern wisp", "lantern wisps", UnitKind.Wisp, Stock(food = 28), 2, Kind.Loft, 1, 720),
-    Ram("stone ram", "stone rams", UnitKind.Ram, Stock(food = 30, timber = 20, iron = 2), 3, Kind.Stoneworks, 2, 900);
+    Rider("moss colossus", "moss colossi", UnitKind.Rider, Stock(food = 25, iron = 2), 2, Kind.Stoneworks, 1, 900),
+    Wisp("lantern wisp", "lantern wisps", UnitKind.Wisp, Stock(food = 28), 2, Kind.Loft, 1, 1080),
+    Ram("stone ram", "stone rams", UnitKind.Ram, Stock(food = 30, timber = 20, iron = 2), 3, Kind.Stoneworks, 2, 1320);
 
     /** The first Hearth level at which [building] may reach [level]. */
     val hearth: Int get() = building.maxLevel.indexOfFirst { it >= level } + 1

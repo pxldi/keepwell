@@ -69,10 +69,12 @@ class TrainingTest {
     @Test fun aKeptHabitTakesAQuarterHourOffEveryQueue() {
         var s = village().copy(habits = listOf(Habit("a", "Read")), activeDays = setOf(day))
         s = Actions.train(s, Troop.Rider, t0)!!
+        s = Actions.train(s, Troop.Warden, t0)!!
         s = Actions.train(s, Troop.Wisp, t0)!!
         s = Actions.checkHabit(s, "a", day, now = t0)
-        // A colossus takes 10 minutes and a wisp 12, so 15 minutes finish both.
-        assertEquals(mapOf(Troop.Rider to 1, Troop.Wisp to 1), s.army)
+        // A colossus takes 15 minutes and a brute 5, so the quarter hour finishes both; the wisp takes 18.
+        assertEquals(mapOf(Troop.Rider to 1, Troop.Warden to 1), s.army)
+        assertEquals(3 * 60_000L, Training.queue(s, Kind.Loft).left)
     }
 
     @Test fun focusSpeedsTheQueuesUp() {
@@ -112,15 +114,15 @@ class TrainingTest {
         assertNull(Actions.blockedTrain(low, Troop.Rider))
     }
 
-    @Test fun aFullArmyAtBlazeTakesAnAfternoon() {
+    @Test fun aFullArmyAtBlazeTakesThreeToFourHours() {
         // A full Blaze army from the stoneworks, workshop and loft, the queues running side by side.
         var s = village()
         repeat(2) { s = Actions.train(s, Troop.Rider, t0)!! }
         repeat(4) { s = Actions.train(s, Troop.Wisp, t0)!! }
         while (Actions.blockedTrain(s, Troop.Archer) == null) s = Actions.train(s, Troop.Archer, t0)!!
         val hours = Training.allDone(s) / 3_600_000f
-        // The workshop's 32 archers set the time; the other queues finish well before.
-        assertTrue("$hours hours", hours in 2f..4f)
+        // The workshop's 32 archers set the time; the other queues finish well before. So two or three attacks fit a day.
+        assertTrue("$hours hours", hours in 3f..4f)
     }
 
     @Test fun theToursTroopsTrainInSeconds() {

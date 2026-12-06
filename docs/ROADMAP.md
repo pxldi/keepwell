@@ -52,7 +52,7 @@ list short; the row's amount already includes the momentum.
 3. **A troop at every Hearth level (G3), built 2026-12-06, with per-troop research costs (G9) since #64:** for example, a shield-bearer at Kindling that soaks
    tower fire, a sling thrower at Ember that hits fliers, then the wisp and ram as now. Research
    costs per troop (G9).
-4. **Real army costs (G4), training time built 2026-12-06 (`core/Training.kt`) with costs unchanged:** the workshop trains foot troops, the stoneworks colossi and rams, the lantern loft wisps, and the shrine brews spells, each with its own queue. A brute takes 3 minutes, a ram 15. Queues run while the app is closed, a kept habit takes 15 minutes off each and focus runs them 3 times as fast. Roughly 3× troop costs and a short training time (2–10 minutes) that
+4. **Real army costs (G4), training time built 2026-12-06 (`core/Training.kt`) with costs unchanged:** the workshop trains foot troops, the stoneworks colossi and rams, the lantern loft wisps, and the shrine brews spells, each with its own queue. A brute takes 5 minutes, a ram 22, and a full army at Hearth 4 or 5 about 3 to 4 hours, so 2 or 3 attacks fit a day. Queues run while the app is closed, a kept habit takes 15 minutes off each and focus runs them 3 times as fast. Roughly 3× troop costs and a short training time (2–10 minutes) that
    focus speeds up like building does, so focus pays twice.
 5. **More defences (G6), built 2026-12-06: the air post (#58) and traps (`core/Traps.kt`):** an air post against bats from Kindling, and hidden traps (a spike pit,
    a fire jar) that are cheap, placed and re-armed in one tap. Layout starts to matter. Since
