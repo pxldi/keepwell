@@ -148,6 +148,7 @@ object Incursions {
             advice = if (fliers) "Bats fly over the camp. Bring archers or slingers." else "The totem falls fast once the tents are down. A mixed army does well.",
             mix = if (h >= 3) mapOf(Troop.Warden to 40, Troop.Archer to 30, Troop.Rider to 30) else mapOf(Troop.Warden to 60, Troop.Archer to 40),
             campaign = map,
+            ground = Terrain.Blight,
         )
     }
 }

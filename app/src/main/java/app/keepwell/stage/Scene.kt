@@ -43,6 +43,8 @@ data class Scene(
     @EncodeDefault val bg: List<String> = listOf("#1d4a3b", "#0e2b23", "#081a15", "1500"),
     /** On a campaign map, the places whose cloud is gone (godot/main.gd _clear). */
     val clear: List<String>? = null,
+    /** On a battle field, the palette of its ground ([app.keepwell.core.Terrain.key]). Without one the field is a meadow. */
+    val ground: String? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 

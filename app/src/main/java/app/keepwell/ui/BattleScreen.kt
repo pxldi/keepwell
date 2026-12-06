@@ -56,6 +56,7 @@ import app.keepwell.audio.Cues
 import app.keepwell.audio.Sfx
 import app.keepwell.core.BattleEvent
 import app.keepwell.core.Fighter
+import app.keepwell.core.Terrain
 import app.keepwell.core.Models
 import app.keepwell.core.Side
 import app.keepwell.core.Troop
@@ -130,7 +131,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     // The structures, as they stand, and every fighter that has been on the field.
     val razedNow = razed.toMap()
     val sprungNow = sprung.toMap()
-    val scene = remember(razedNow, sprungNow, count) { battleScene(b, razedNow, sprungNow, count, defence) }
+    val scene = remember(razedNow, sprungNow, count) { battleScene(b, razedNow, sprungNow, count, defence, (f.target ?: f.outpost)?.ground) }
     Box(Modifier.fillMaxSize()) {
         IsoStage(
             cam, scene, Modifier.fillMaxSize(),
@@ -231,8 +232,11 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     }
 }
 
-/** The field, its structures (rubble where they fell) and the first [count] fighters as actors. */
-private fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, Boolean>, count: Int, defence: Boolean): Scene {
+/**
+ * The field in the colours of [ground], its structures (rubble where they fell) and the first
+ * [count] fighters as actors.
+ */
+private fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, Boolean>, count: Int, defence: Boolean, ground: Terrain?): Scene {
     val g = SceneBuilder()
     g.model("ground", if (defence && b.field == Village.SIZE) "ground" else "field", 0f, 0f, 0f)
     for (s in b.structures) if (!s.site.wall) {
@@ -248,7 +252,7 @@ private fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, Bo
     for ((i, t) in b.traps.withIndex()) g.model("trap:$i", if (sprung[i] == true) t.kind.sprungModel else t.kind.model, t.x + 0.5f, 0f, t.z + 0.5f)
     val actors = b.fighters.take(count).map { Actor(it.id, Models.unit(it.kind)) }
     val fog = if (b.ring > 0) Fog(b.field - 2 * b.ring, b.field) else null
-    return Scene(g.items, actors, fog)
+    return Scene(g.items, actors, fog, ground = ground?.key)
 }
 
 /** Moves a fighter between ticks: walking, fighting or standing; a fall tips it over and sinks it. */
