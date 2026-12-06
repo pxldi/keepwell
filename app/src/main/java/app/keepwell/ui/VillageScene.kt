@@ -264,6 +264,26 @@ fun pickAt(s: GameState, g: Ground): Int? {
     return null
 }
 
+/** How tall each keepsake model stands, in tiles (tools/art/keepsakes.py), so a tap on its top counts. */
+private fun keepsakeHeight(kind: KeepsakeKind) = when (kind) {
+    KeepsakeKind.Statue -> 1.25f
+    KeepsakeKind.Fountain -> 0.95f
+    KeepsakeKind.Banner -> 1.45f
+    KeepsakeKind.Arch -> 1.3f
+}
+
+/** The corner tile of the keepsake the owner tapped, walking back along the view ray as [pickAt] does. */
+fun pickKeepsake(s: GameState, g: Ground): Pair<Int, Int>? {
+    var t = 1.5f
+    while (t >= 0f) {
+        val x = kotlin.math.floor(g.x + t).toInt()
+        val z = kotlin.math.floor(g.z + t).toInt()
+        Keepsakes.at(s, x, z)?.takeIf { keepsakeHeight(it.kind) >= t }?.let { return it.x!! to it.z!! }
+        t -= 0.25f
+    }
+    return null
+}
+
 /** The wall tile the owner tapped. Walls are low, so the view ray is walked back only a little. */
 fun pickWall(s: GameState, g: Ground): Pair<Int, Int>? {
     var t = 0.5f

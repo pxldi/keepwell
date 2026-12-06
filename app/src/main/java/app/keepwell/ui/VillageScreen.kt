@@ -179,7 +179,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                                 vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null
                                 vm.selectedTrap = if (vm.selected == null && vm.selectedWall == null) Traps.at(s, x, z)?.let { it.x to it.z } else null
                                 vm.selectedKeepsake = if (vm.selected == null && vm.selectedWall == null && vm.selectedTrap == null) {
-                                    Keepsakes.at(s, x, z)?.let { x to z }
+                                    pickKeepsake(s, g)
                                 } else null
                             }
                         }
@@ -530,7 +530,7 @@ private fun TrapBar(vm: GameUi) {
 private fun KeepsakeBar(vm: GameUi) {
     val k = vm.placingKeepsake ?: return
     FramedPanel(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()) {
-        RowText("Place the ${keepsakeName(k.kind, k.name).lowercase()}", null)
+        RowText("Place the ${keepsakePlaceName(k.kind, k.name)}", null)
         Note(
             if (k.kind.size > 1) "Tap a free tile for its corner. It takes ${k.kind.size} by ${k.kind.size} tiles." else "Tap a free tile to set it down.",
             color = KwColors.InkMuted,
