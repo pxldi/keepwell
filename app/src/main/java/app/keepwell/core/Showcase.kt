@@ -33,6 +33,9 @@ object Showcase {
         p.b(Kind.Lumber, 1, 10, 13)
         p.b(Kind.House, 2, 11, 16)
         val house = p.b(Kind.House, 1, 16, 11)
+        // The first granary by the fields and the first timber yard by the lumber camps.
+        p.b(Kind.Granary, 1, 7, 14)
+        p.b(Kind.TimberYard, 1, 14, 7)
         // In front, the first camp between two towers, behind a palisade.
         p.b(Kind.Camp, 2, 18, 18)
         p.b(Kind.Tower, 2, 15, 20)
@@ -67,7 +70,8 @@ object Showcase {
         // Inside the ring: the crafts on the corners, four towers in a cross, the air post by the Hearth.
         p.b(Kind.Forge, 2, 11, 11)
         p.b(Kind.Shrine, 2, 18, 18)
-        p.b(Kind.Barracks, 2, 11, 18)
+        p.b(Kind.Barracks, 3, 11, 18)
+        p.b(Kind.EmberChest, 2, 12, 16)
         p.b(Kind.Tower, 3, 12, 15)
         p.b(Kind.Tower, 3, 15, 12)
         p.b(Kind.Tower, 3, 18, 15)
@@ -88,6 +92,9 @@ object Showcase {
         p.b(Kind.Camp, 2, 23, 11)
         p.b(Kind.House, 3, 12, 23)
         p.b(Kind.House, 2, 24, 7)
+        p.b(Kind.Granary, 2, 5, 14)
+        p.b(Kind.TimberYard, 2, 14, 25)
+        p.b(Kind.Stoneworks, 1, 8, 23)
         val bell = p.b(Kind.BellTower, 1, 18, 11)
         // The first full ring, stone, with the near side already dressed.
         p.ring(2, 10, 20)
@@ -107,8 +114,10 @@ object Showcase {
 
         return finish(
             p, today, now, habits,
-            store = Stock(food = 410, timber = 560, iron = 38, embers = 96),
-            army = mapOf(Troop.Warden to 8, Troop.Archer to 8, Troop.Shield to 2, Troop.Slinger to 2),
+            store = Stock(food = 410, timber = 520, iron = 38, embers = 96),
+            army = mapOf(Troop.Warden to 6, Troop.Archer to 8, Troop.Shield to 2, Troop.Slinger to 2),
+            // Two more brutes in the workshop and a rally horn at the shrine, so the queues show.
+            queues = mapOf(Kind.Barracks to Queue(troops = listOf(Troop.Warden, Troop.Warden), left = 70_000L), Kind.Shrine to Queue(spells = listOf(Spell.Rally), left = 50_000L)),
             troopLevels = mapOf(Troop.Warden to 3, Troop.Archer to 3, Troop.Shield to 2),
             taken = setOf("den", "mill", "ford", "hill"),
             stars = mapOf("den" to 3, "mill" to 3, "camp" to 3, "ford" to 3, "hill" to 2),
@@ -147,7 +156,8 @@ object Showcase {
         p.b(Kind.House, 4, 20, 18)
         // The right compartment.
         p.b(Kind.Tower, 4, 21, 9)
-        p.b(Kind.Barracks, 2, 16, 9)
+        p.b(Kind.Barracks, 3, 16, 9)
+        p.b(Kind.EmberChest, 4, 14, 12)
         p.b(Kind.AirPost, 3, 20, 11)
         p.b(Kind.Scriptorium, 1, 20, 13)
         // The left compartment.
@@ -168,6 +178,14 @@ object Showcase {
         p.b(Kind.Lumber, 4, 12, 24)
         p.b(Kind.Lumber, 4, 17, 24)
         p.b(Kind.Lumber, 3, 20, 24)
+        // Storage on the far sides and the near ones, by the fields and the lumber yards; the heavy
+        // troops and the wisps train on the flanks.
+        p.b(Kind.Granary, 4, 9, 5)
+        p.b(Kind.Granary, 4, 5, 9)
+        p.b(Kind.TimberYard, 4, 24, 9)
+        p.b(Kind.TimberYard, 4, 9, 24)
+        p.b(Kind.Stoneworks, 2, 24, 20)
+        p.b(Kind.Loft, 1, 5, 20)
         // Marble round the core and on the spokes, marble on the outer ring.
         p.ring(4, 11, 19)
         p.ring(4, 8, 22)
@@ -199,7 +217,7 @@ object Showcase {
         val all = setOf("den", "mill", "ford", "hill", "abbey", "varn", "reeds", "farmstead", "causeway", "chapel", "stilts", "nest")
         return finish(
             p, today, now, habits,
-            store = Stock(food = 1240, timber = 1860, iron = 146, embers = 212),
+            store = Stock(food = 1240, timber = 1700, iron = 146, embers = 212),
             army = mapOf(
                 Troop.Warden to 8, Troop.Archer to 8, Troop.Shield to 2, Troop.Slinger to 4,
                 Troop.Rider to 4, Troop.Wisp to 3, Troop.Ram to 2,
@@ -264,6 +282,7 @@ object Showcase {
         levels: Map<Int, Int> = emptyMap(),
         raised: Map<Goal, Int> = emptyMap(),
         sites: List<Construction> = emptyList(),
+        queues: Map<Kind, Queue> = emptyMap(),
     ): GameState {
         val days = habits.flatMap { it.doneOn }.toSortedSet()
         val goals = Goal.entries.mapNotNull { g ->
@@ -291,6 +310,8 @@ object Showcase {
             spells = spells,
             traps = p.traps.toList(),
             hints = Hint.entries.toSet(),
+            queues = queues,
+            trainedAt = now,
         )
         val steady = days.filter { Keeper.steady(s, it) }
         return Goals.levelUp(s).copy(

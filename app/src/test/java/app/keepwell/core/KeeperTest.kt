@@ -79,9 +79,14 @@ class KeeperTest {
         assertNotNull(Spells.blocked(s, Spell.Rally))
         s = s.copy(buildings = s.buildings + Building(50, Kind.Shrine, 1, 4, 4))
         assertNull(Spells.blocked(s, Spell.Rally))
-        s = Spells.brew(Spells.brew(s, Spell.Rally)!!, Spell.Burst)!!
-        assertEquals("level 1 holds two", "The shrine is full. Upgrade it to hold more", Spells.blocked(s, Spell.Rally))
-        assertEquals(embers - Spell.Rally.cost - Spell.Burst.cost, s.store.embers)
+        assertEquals("the burst needs a level 2 shrine", "Needs ember shrine level 2", Spells.blocked(s, Spell.Burst))
+        s = s.copy(buildings = s.buildings.map { if (it.kind == Kind.Shrine) it.copy(level = 2) else it })
+        s = Spells.brew(Spells.brew(Spells.brew(s, Spell.Rally, 0L)!!, Spell.Burst, 0L)!!, Spell.Rally, 0L)!!
+        assertEquals("level 2 holds three, brewing or not", "The shrine is full. Upgrade it to hold more", Spells.blocked(s, Spell.Rally))
+        assertTrue("they brew first", s.spells.isEmpty())
+        s = Actions.advance(s, (2 * Spell.Rally.seconds + Spell.Burst.seconds) * 1000L)
+        assertEquals(mapOf(Spell.Rally to 2, Spell.Burst to 1), s.spells)
+        assertEquals(embers - 2 * Spell.Rally.cost - Spell.Burst.cost, s.store.embers)
         assertNotNull("fog lift opens at Flame", Spells.blocked(s.copy(spells = emptyMap()), Spell.Lift))
 
         val t = Campaign.TARGETS.first()
@@ -95,7 +100,7 @@ class KeeperTest {
         val r = b.run()
         assertEquals(mapOf(Spell.Burst to 1), r.cast)
         val after = Actions.settleRaid(s, t.id, r)
-        assertEquals(mapOf(Spell.Rally to 1), after.spells)
+        assertEquals(mapOf(Spell.Rally to 2), after.spells)
     }
 
     @Test fun aFogLiftClearsWebs() {

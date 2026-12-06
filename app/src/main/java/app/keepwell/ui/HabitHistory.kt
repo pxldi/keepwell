@@ -70,8 +70,9 @@ fun HabitHistory(h: Habit, today: LocalDate) {
     val asked = Rules.asked(h)
     val kept = Rules.keptBefore(h, today).coerceAtMost(asked)
     Note(
-        "Momentum +${Rules.momentum(h, today)}: kept $kept of the $asked days it asked for in the last ${Rules.LOOKBACK}." +
-            if (today !in h.doneOn && Rules.comeback(h, today)) " Keeping it today is a comeback and brings +${Rules.COMEBACK_BONUS} more." else "",
+        "Momentum ${Rules.momentum(h, today)}: kept $kept of the $asked days it asked for in the last ${Rules.LOOKBACK}, " +
+            "so its share of the harvest is ${Rules.momentum(h, today) * Rules.MOMENTUM_PERCENT}% bigger." +
+            if (today !in h.doneOn && Rules.comeback(h, today)) " Keeping it today is a comeback and adds ${Rules.COMEBACK_PERCENT}% more." else "",
         Modifier.padding(top = 6.dp, start = 4.dp), small = true,
     )
 }

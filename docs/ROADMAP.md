@@ -23,11 +23,11 @@ list short; the row's amount already includes the momentum.
 1. **Collect (G1), built 2026-12-06 (`core/Piles.kt`):** a kept habit fills a visible pile at its farm or lumber camp, and the
    buildings' daily yield fills too. Tapping collects it, with a sound and a number flying to the
    HUD. Nothing is lost if you never tap; it collects on the next one.
-2. **Storages (G2):** add a granary and a timber yard. Their level sets a limit that grows with the
+2. **Storages (G2), built 2026-12-06 (`core/Storage.kt`): the Hearth holds a base of everything, the granary, timber yard and ember chest add food, timber and embers, and the forge adds iron. From Ember on, a Hearth level costs more than the level before holds alone.** Add a granary and a timber yard. Their level sets a limit that grows with the
    Hearth, and an ember chest holds embers. Anything over the limit stays in the pile until there's
    room, so nothing is ever taken. This gives every Hearth level a storage upgrade, and spending a
    real decision.
-3. **Habit slots (H1):** the number of habits that pay grows with the Hearth: 3 at Spark, 4 at
+3. **Habit slots (H1), replaced 2026-12-06 by the daily harvest (`Rules.harvestShare`): the day's harvest is what the yards yield, and each kept habit brings in its share (1 / habits due that day). No habit pays a flat amount any more; momentum and coming back add 2 percent a point and 10 percent. A day with no habit due brings in the whole harvest on showing up.** The number of habits that pay grows with the Hearth: 3 at Spark, 4 at
    Kindling, 5 at Ember, then +1 every other level. You can track any number of habits, but only
    that many pay, and you choose which. This builds "start small" into the progression, and a new
    slot becomes a Hearth reward.
@@ -52,7 +52,7 @@ list short; the row's amount already includes the momentum.
 3. **A troop at every Hearth level (G3), built 2026-12-06, with per-troop research costs (G9) since #64:** for example, a shield-bearer at Kindling that soaks
    tower fire, a sling thrower at Ember that hits fliers, then the wisp and ram as now. Research
    costs per troop (G9).
-4. **Real army costs (G4):** roughly 3× troop costs and a short training time (2–10 minutes) that
+4. **Real army costs (G4), training time built 2026-12-06 (`core/Training.kt`) with costs unchanged:** the workshop trains foot troops, the stoneworks colossi and rams, the lantern loft wisps, and the shrine brews spells, each with its own queue. A brute takes 5 minutes, a ram 22, and a full army at Hearth 4 or 5 about 3 to 4 hours, so 2 or 3 attacks fit a day. Queues run while the app is closed, a kept habit takes 15 minutes off each and focus runs them 3 times as fast. Roughly 3× troop costs and a short training time (2–10 minutes) that
    focus speeds up like building does, so focus pays twice.
 5. **More defences (G6), built 2026-12-06: the air post (#58) and traps (`core/Traps.kt`):** an air post against bats from Kindling, and hidden traps (a spike pit,
    a fire jar) that are cheap, placed and re-armed in one tap. Layout starts to matter. Since
@@ -120,17 +120,15 @@ Small, separate PRs that each make the game feel better without changing a rule.
    system font size up to 1.3×.
 
 ## Decided by the owner
+- **2026-12-06: storage caps like Clash of Clans (B2).** Whatever does not fit waits in a pile.
+- **2026-12-06: no habit slots (B3).** The day's harvest is the yards' yield, shared among the habits due that day.
+- **2026-12-06: training takes real time (C4)** at one building per troop kind, and troops stay cheap.
 - **2026-12-06: habits only.** The game has no tasks or to-do list, and no easier version of a
   habit. Tasks, their steps and the 2-minute start are removed, which settles H4. The easier
   version (H7, once Phase B item 5) is dropped.
 
 ## Decisions for the owner
-1. Habit slots (B3). Limiting how many habits pay is the biggest change to how habits work.
-   Alternative: every habit pays, but the 4th and later pay half.
-2. Storage limits (B2). Does a limit go against "nothing is taken away", even though overflow
-   waits in piles?
-3. Should the Keeper count all habit slots kept, or "most of them" (for example ≥ 75 %)?
-4. Training time for troops (C4). Is it worth the friction?
-5. Order of work. My recommendation is A, then B1–B4, then C1–C2, then the rest.
-6. Phase E: the three new Hearth levels and the Ashen Peaks, or a smaller drop of one level first.
-7. Phase F: which polish items first. My recommendation is 5 (tutorial for the new systems), then 1 and 2.
+1. Should the Keeper count all habits kept, or "most of them" (for example ≥ 75 %)?
+2. Order of work. My recommendation is A, then B1–B4, then C1–C2, then the rest.
+3. Phase E: the three new Hearth levels and the Ashen Peaks, or a smaller drop of one level first.
+4. Phase F: which polish items first. My recommendation is 5 (tutorial for the new systems), then 1 and 2.

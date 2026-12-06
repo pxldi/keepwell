@@ -57,7 +57,8 @@ class GrowthTest {
         s = Goals.levelUp(s)
         assertEquals(2, Goals.level(s, Goal.Study))
         val after = Growth.accept(s, "read", today, Growth.suggest(s.habits.single(), today)!!.next!!)
-        assertEquals(s.store.embers + Growth.EMBERS, after.store.embers)
+        // What the ember store cannot hold waits in a pile.
+        assertEquals(s.store.embers + s.pile.embers + Growth.EMBERS, after.store.embers + after.pile.embers)
         assertEquals(3, Goals.cap(after, Goal.Study))
         assertEquals("25 days kept already earn level 3", 3, Goals.level(after, Goal.Study))
         val h = after.habits.single()

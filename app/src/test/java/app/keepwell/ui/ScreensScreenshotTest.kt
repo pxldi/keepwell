@@ -29,6 +29,7 @@ import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
 import app.keepwell.core.Target
 import app.keepwell.core.Troop
+import app.keepwell.core.Training
 import app.keepwell.core.Village
 import app.keepwell.core.Wall
 import app.keepwell.core.Battle
@@ -239,7 +240,7 @@ private val TourSpot = Village.freeSpot(TourBuild, Onboarding.BUILD)!!
 private val TourSite: GameState = Onboarding.quick(Actions.build(TourBuild, Onboarding.BUILD, TourSpot.first, TourSpot.second, 0L)!!)
     .let { it.copy(sites = it.sites.map { c -> c.copy(left = c.left / 3) }) }
 private val TourFight: GameState = Onboarding.advance(Actions.advance(TourSite, Onboarding.QUICK_MS))
-private val TourReady: GameState = Actions.train(Actions.train(TourFight, Troop.Warden)!!, Troop.Warden)!!
+private val TourReady: GameState = Training.finishAll(Actions.train(Actions.train(TourFight, Troop.Warden, Onboarding.QUICK_MS)!!, Troop.Warden, Onboarding.QUICK_MS)!!)
 private val TourWon: GameState = Onboarding.advance(Actions.settleRaid(TourReady, "den", Playthrough.attackWest(Den, TourReady.army, emptyMap(), seed = 7)))
 
 /** The village HUD with [sheet] and the tour's coach mark over it, pointers and all. */

@@ -39,7 +39,9 @@ class FestivalsTest {
         val s = keepRoutine(before, LocalTime.of(13, 0))
         assertEquals(Feast.Market, Festivals.today(s, day))
         val market = Festivals.market(s)
-        assertEquals(before.store.timber + market.timber, s.store.timber)
+        // The same routine in the morning rings the bell instead; the difference is the market's.
+        val bell = keepRoutine(before, LocalTime.of(7, 30))
+        assertEquals(bell.store.timber + market.timber, s.store.timber)
     }
 
     @Test fun aFestivalFireWithoutAShrineGivesEmbers() {

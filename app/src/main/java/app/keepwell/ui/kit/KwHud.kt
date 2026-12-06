@@ -61,7 +61,8 @@ import androidx.compose.ui.unit.sp
  * A storage chip from the HUD's top right: the resource icon and the amount on dark glass. A
  * [large] chip (food and timber, the resources habits pay) also has a thin line under the number
  * for how full the store is; a small one (embers, iron) has only the number. A [fresh] chip, a
- * resource the owner has just met, gets a gold rim and a glow.
+ * resource the owner has just met, gets a gold rim and a glow. A [full] chip, a store at its limit,
+ * gets a bright rim and its line turns gold, so the owner sees at once that more will wait in the piles.
  *
  * When [amount] grows, the gain flies to the icon from where it was earned (inside a
  * [FlightLayer]), the number counts up as it lands, the line follows and the icon bumps. [from] is
@@ -77,6 +78,7 @@ fun StorageChip(
     modifier: Modifier = Modifier,
     large: Boolean = true,
     fresh: Boolean = false,
+    full: Boolean = false,
     key: String? = null,
     from: Int? = null,
     format: (Int) -> String = { it.toString() },
@@ -113,7 +115,7 @@ fun StorageChip(
             .width(if (large) LargeChipWidth else SmallChipWidth)
             .height(if (large) 42.dp else 30.dp)
             .kwFrame(Corners(r), KwBrush.vertical(KwColors.Glass, KwColors.Glass), shadows = listOf(BoxShadow(y = 2.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.35f))))
-            .glassRing(r, if (fresh) KwColors.GoldHi else KwColors.GlassRing, if (fresh) 2.dp else 1.dp)
+            .glassRing(r, if (fresh || full) KwColors.GoldHi else KwColors.GlassRing, if (fresh || full) 2.dp else 1.dp)
             .padding(start = if (large) 6.dp else 4.dp, end = if (large) 10.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -133,7 +135,7 @@ fun StorageChip(
             Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF), RoundedCornerShape(2.dp))) {
                 Box(
                     Modifier.fillMaxHeight().fillMaxWidth(fillTo.value)
-                        .background(Brush.horizontalGradient(listOf(fill.bottom, fill.top)), RoundedCornerShape(2.dp)),
+                        .background(Brush.horizontalGradient(if (full) listOf(KwColors.GoldLo, KwColors.GoldHi) else listOf(fill.bottom, fill.top)), RoundedCornerShape(2.dp)),
                 )
             }
         } else OutlinedNumber(format(shown.value.roundToInt()), 15.sp, outline = 3.dp)

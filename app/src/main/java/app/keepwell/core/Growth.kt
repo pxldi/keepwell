@@ -70,7 +70,7 @@ object Growth {
     fun accept(s: GameState, id: String, day: LocalDate, next: Habit): GameState {
         val old = s.habits.firstOrNull { it.id == id } ?: return s
         val grown = next.copy(id = id, doneOn = old.doneOn, grown = old.grown + 1, askedOn = day, name = next.name.trim(), window = next.window?.fitted())
-        var after = s.copy(habits = s.habits.map { if (it.id == id) grown else it }, store = s.store + Stock(embers = EMBERS))
+        var after = Piles.receive(s.copy(habits = s.habits.map { if (it.id == id) grown else it }), Stock(embers = EMBERS))
         val g = grown.goal
         if (g != null) {
             val d = after.goals[g] ?: GoalDays()

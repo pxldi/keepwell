@@ -47,6 +47,8 @@ import app.keepwell.core.Piles
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
 import app.keepwell.core.Stock
+import app.keepwell.core.Storage
+import app.keepwell.core.Training
 import app.keepwell.core.TrapKind
 import app.keepwell.core.Traps
 import app.keepwell.core.Target
@@ -141,12 +143,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (hint != null) hintMessage = hint.text
         if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
         val newDay = next.activeDays.size > state.activeDays.size
-        val yielded = Village.dailyYield(state)
+        val yielded = Actions.arrival(state, today)
         val piled = !(next.pile - state.pile).isEmpty
         state = next
         saves.trySend(next)
         if (newDay && !yielded.isEmpty) {
-            dayMessage = "A new day in the village: ${yielded.describe()} came in." + if (piled) " Tap the piles at the farms and lumber camps to collect." else ""
+            dayMessage = "A new day in the village: ${yielded.describe()} came in." + if (piled) " Tap the piles to collect." else ""
             Audio.playLater(Sfx.Coins, 700)
         }
     }
@@ -248,8 +250,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             fail(if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window.")
             return
         }
-        val reward = Rules.pays(habit, today)
         tick()
+        val reward = Rules.harvestShare(state, habit, today)
+        val shares = Rules.shares(state, habit, today)
         val before = state
         update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
         Reminders.dismiss(app, id)
@@ -265,12 +268,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
                 (feast?.let { " ${it.label}: ${it.blurb}" } ?: "")
             return
         }
-        if (reward == 0) {
+        if (!Rules.isDue(habit, today)) {
             message = "${habit.name}: kept. This week's count is already met, so it brings nothing more."
             return
         }
-        val yard = Piles.yard(habit.yields)?.takeIf { y -> state.pile[habit.yields] > before.pile[habit.yields] }
-        message = "${habit.name}: +$reward ${habit.yields.label}" + (yard?.let { " in the ${it.label.lowercase()}'s pile" } ?: "") + when {
+        val share = if (shares == 1) "today's whole harvest" else "1/$shares of today's harvest"
+        val piled = reward.parts.any { (r, _) -> state.pile[r] > before.pile[r] }
+        message = "${habit.name}: brought in $share: " + reward.parts.joinToString(", ") { (r, n) -> "+$n ${r.label}" } +
+            (if (piled) ", waiting in the piles" else "") + when {
             grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
             habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
             w != null -> ", +${Rules.TIMED_EMBERS} embers for keeping it in its window."
@@ -499,9 +504,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         private set
 
     override fun collect() {
-        val got = state.pile
-        if (got.isEmpty) return
+        if (state.pile.isEmpty) return
+        val got = Piles.takes(state)
+        if (got.isEmpty) {
+            val full = state.pile.parts.map { it.first }.filter { Storage.full(state, it) }
+            fail("The store is full of ${full.joinToString(" and ") { it.label }}. Spend some, or build or upgrade storage. The pile waits.")
+            return
+        }
         update(Piles.collect(state))
+        if (!state.pile.isEmpty) message = "The store is full. The rest waits in the piles."
         collected = Collect(got, (collected?.n ?: 0) + 1)
         Audio.play(Sfx.PileCollect)
         got.parts.forEachIndexed { i, (r, _) -> Audio.playLater(Cues.income(r), 160L + i * 160L) }
@@ -529,14 +540,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** Moves the builders on to now and says what they finished. */
     fun tick() {
-        if (!loaded || state.sites.isEmpty()) return
+        if (!loaded || (state.sites.isEmpty() && !Training.busy(state))) return
+        val was = state
         val before = state.sites
         val next = Actions.advance(state, System.currentTimeMillis())
         if (next === state) return
-        // Only a finished site is worth a save; progress alone is recomputed from the clock.
+        // Only a finished site or a trained troop is worth a save; progress alone is recomputed from the clock.
         val done = before.filter { c -> next.sites.none { it.id == c.id && it.upgrade == c.upgrade } }
-        if (done.isEmpty()) { state = next; return }
+        val trained = next.army != was.army || next.spells != was.spells
+        if (done.isEmpty() && !trained) { state = next; return }
         update(next)
+        if (done.isEmpty()) {
+            val ready = Training.armyReady(state) && !Training.armyReady(was)
+            if (ready) {
+                Audio.play(Sfx.TroopTrained)
+                message = "The army is ready. Tap Battle."
+            } else if (!Training.busy(state)) {
+                Audio.play(Sfx.TroopTrained)
+                message = if (next.spells != was.spells && next.army == was.army) "The shrine has brewed every spell" else "Every troop is trained"
+            }
+            return
+        }
         val hall = done.firstOrNull { it.kind == Kind.Hall }
         if (hall != null) {
             Audio.play(Sfx.HearthRoar)
@@ -552,9 +576,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** Runs [tick] every second while anything is being built. */
     private fun keepBuilding() {
-        if (buildJob?.isActive == true || state.sites.isEmpty()) return
+        if (buildJob?.isActive == true || (state.sites.isEmpty() && !Training.busy(state))) return
         buildJob = viewModelScope.launch {
-            while (state.sites.isNotEmpty()) {
+            while (state.sites.isNotEmpty() || Training.busy(state)) {
                 delay(1000)
                 tick()
             }
@@ -562,10 +586,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     }
 
     override fun train(t: Troop) {
+        tick()
         Actions.blockedTrain(state, t)?.let { fail(it); return }
-        update(Actions.train(state, t) ?: return)
+        update(Actions.train(state, t, System.currentTimeMillis()) ?: return)
         Audio.play(Sfx.TroopTrained)
         Audio.playLater(Cues.troop(t), 120)
+        keepBuilding()
+    }
+
+    override fun untrain(t: Troop) {
+        tick()
+        update(Training.cancel(state, t, System.currentTimeMillis()) ?: return)
+        Audio.play(Sfx.Tab)
+    }
+
+    override fun unbrew(spell: Spell) {
+        tick()
+        update(Training.cancel(state, spell, System.currentTimeMillis()) ?: return)
+        Audio.play(Sfx.Tab)
     }
 
     override fun seeResource(r: Res) {
@@ -573,10 +611,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     }
 
     override fun brew(spell: Spell) {
+        tick()
         Spells.blocked(state, spell)?.let { fail(it); return }
-        update(Spells.brew(state, spell) ?: return)
+        update(Spells.brew(state, spell, System.currentTimeMillis()) ?: return)
         Audio.play(Sfx.SpellHeal)
-        message = "${spell.label} brewed"
+        message = "${spell.label} is brewing: ready in ${shortTime(Training.timeLeft(state, Kind.Shrine))}"
+        keepBuilding()
     }
 
     override fun research(t: Troop) {
@@ -730,8 +770,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun debugGrant() {
         val finished = state.sites.size
-        update(Actions.finishAll(state.copy(store = state.store + Stock(food = 800, timber = 1000, iron = 125, embers = 300)), System.currentTimeMillis()))
-        message = "Granted a pile of everything" + if (finished > 0) " and finished $finished buildings" else ""
+        val built = Training.finishAll(Actions.finishAll(state, System.currentTimeMillis()))
+        // Fills the store to what it holds; a store already over that keeps what it has.
+        val cap = Storage.cap(built)
+        val full = Res.entries.fold(Stock()) { a, r -> a + Stock.of(r, maxOf(built.store[r], cap[r])) }
+        update(built.copy(store = full))
+        message = "Filled the store" + if (finished > 0) " and finished $finished buildings" else ""
     }
 
     override fun debugAddDay() {
@@ -742,8 +786,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun debugJump(age: Int) {
         val reached = Actions.finishAll(Playthrough.villageAt(age), System.currentTimeMillis())
-        // The scripted player has often just spent its army, so the camps are filled for testing.
-        val s = Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)))
+        // The scripted player has often just spent its army, so the camps are filled for testing. The
+        // troops come free, so the store stays what the player had and within what it holds.
+        val now = System.currentTimeMillis()
+        val s = Training.finishAll(Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)), now = now))
+            .copy(trainedAt = now, store = reached.store)
         update(s.copy(habits = state.habits, focus = state.focus, activeDays = s.activeDays + state.activeDays, army = s.army))
         message = "Jumped to ${Village.hearthTitle(age)}"
     }

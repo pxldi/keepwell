@@ -62,6 +62,7 @@ import app.keepwell.core.Outposts
 import app.keepwell.core.describe
 import app.keepwell.core.Target
 import app.keepwell.core.Troop
+import app.keepwell.core.Training
 import app.keepwell.core.Village
 import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.BackButton
@@ -436,7 +437,14 @@ fun Chip(text: String, crimson: Boolean = true) {
 fun ArmyLine(vm: GameUi, onArmy: () -> Unit, modifier: Modifier = Modifier) {
     val s = vm.state
     Column(modifier) {
-        SectionLabel("Your army · ${Village.used(s)} of ${Village.space(s)}")
+        val training = Training.queuedSpace(s)
+        SectionLabel(
+            "Your army · ${Village.used(s)} of ${Village.space(s)}" + when {
+                Training.armyReady(s) -> " · ready"
+                training > 0 -> " · $training training, all in ${shortTime(Training.allDone(s))}"
+                else -> ""
+            },
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             val have = Troop.entries.filter { Village.ready(s, it) > 0 }
             // The names fit beside two tiles at most. With more kinds they took no width and stood

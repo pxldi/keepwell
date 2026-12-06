@@ -216,7 +216,7 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
     return when (keep) {
         null -> null
         is KeepStage.Open -> if (o.today) Coach(
-            "Tap ${keep.habit.name}", "Do this once you have done it today. Its seal turns red and its ${keep.habit.yields.label} comes in.",
+            "Tap ${keep.habit.name}", "Do this once you have done it today. Its seal turns red and it brings in the day's harvest.",
             Place.Top, target = "habit:${keep.habit.id}",
         ) else Coach(
             "Keep it for today", "Done ${keep.habit.name} today? Open Today and tap it. Not yet? Do it now; the tour waits.",
@@ -229,9 +229,9 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
             action = "Next", onAction = vm::tourNext,
         )
         is KeepStage.Kept -> if (o.today) null else Coach(
-            "+${keep.amount} ${keep.habit.yields.label}",
-            "It went to the store, top right. Buildings and troops are paid from there. Every habit you keep fills it.",
-            target = "bar:${keep.habit.yields.name}", action = "Next", onAction = vm::tourNext,
+            keep.amount.parts.joinToString("  ") { (r, n) -> "+$n ${r.label}" },
+            "The day's harvest went to the store, top right. Each habit you keep brings in its share of it, and farms and lumber camps make the harvest grow.",
+            target = "bar:${(keep.amount.parts.firstOrNull()?.first ?: keep.habit.yields).name}", action = "Next", onAction = vm::tourNext,
         )
     }
 }
@@ -276,7 +276,7 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
             val what = if (n == 1) "1 clay brute" else "$n clay brutes"
             when (screen) {
                 TourScreen.Army -> Coach(
-                    "Train $what", "Tap the plus${if (n > 1) " $n times" else ""}. Each costs ${Troop.Warden.cost.food} food and waits in camp.",
+                    "Train $what", "Tap the plus${if (n > 1) " $n times" else ""}. Each costs ${Troop.Warden.cost.food} food, trains at the workshop and then waits in camp.",
                     Place.Top, target = "train:${Troop.Warden.name}",
                 )
                 TourScreen.Village -> if (sheet) null else Coach(
@@ -284,6 +284,14 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
                 )
                 else -> null
             }
+        }
+        is FightStage.Waiting -> when (screen) {
+            TourScreen.Army -> Coach(
+                "Training", "Today each troop takes a few seconds. Later ones take minutes, and every habit you keep trains them faster.",
+                Place.Bottom,
+            )
+            TourScreen.Village -> if (sheet) null else Coach("Training", "Your clay brutes are nearly ready.", target = "army")
+            else -> null
         }
         FightStage.Attack -> when {
             screen == TourScreen.Army -> Coach("Your army is ready", "Close the army and tap Battle.", Place.Bottom)

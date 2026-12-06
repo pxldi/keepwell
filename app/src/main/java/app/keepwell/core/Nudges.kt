@@ -75,7 +75,7 @@ object Nudges {
         // The night watch's wisp fights once, whichever fight comes first.
         val s = NightWatch.spend(before)
         if (!held) return s
-        return s.copy(nudge = s.nudge.copy(held = true), store = s.store + reward(Village.hearth(s), standing))
+        return Piles.receive(s.copy(nudge = s.nudge.copy(held = true)), reward(Village.hearth(s), standing))
     }
 
     /** The raiders standing just inside the fog edge, on the far side, facing the village. */

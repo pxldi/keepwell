@@ -43,6 +43,8 @@ interface GameUi {
 
     // The ember shrine.
     fun brew(spell: Spell)
+    /** Takes the last [spell] off the shrine's queue and pays it back. */
+    fun unbrew(spell: Spell) {}
 
     // The weekly chronicle, on the first open of a week.
     val chronicle: Week?
@@ -89,7 +91,10 @@ interface GameUi {
 
     // Army and war.
     val fight: Fight?
+    /** Queues [t] at its training building ([app.keepwell.core.Training]). */
     fun train(t: Troop)
+    /** Takes the last [t] off its queue and pays it back. */
+    fun untrain(t: Troop) {}
     fun research(t: Troop)
     fun attack(t: Target)
     fun defend()

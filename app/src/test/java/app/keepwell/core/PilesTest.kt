@@ -37,10 +37,11 @@ class PilesTest {
     }
 
     @Test fun nothingIsLostAndOneTapCollectsEverything() {
-        var s = withYards(Kind.Farm, Kind.Lumber)
+        // An empty store, so three days of harvest fit and the tap takes it all.
+        var s = withYards(Kind.Farm, Kind.Lumber).copy(store = Stock())
         val start = s.store + s.pile
         var paid = Stock()
-        for (n in 0L until 5) {
+        for (n in 0L until 3) {
             val d = day.plusDays(n)
             val before = s.store + s.pile
             s = Actions.checkHabit(Actions.checkHabit(s, "cook", d), "walk", d)
@@ -50,6 +51,22 @@ class PilesTest {
         assertEquals(start + paid, collected.store)
         assertTrue(collected.pile.isEmpty)
         assertEquals("a second tap changes nothing", collected, Piles.collect(collected))
+    }
+
+    @Test fun aTapTakesOnlyWhatFitsAndTheRestWaits() {
+        val s = withYards(Kind.Farm).copy(store = Stock(food = 190), pile = Stock(food = 30))
+        assertEquals(200, Storage.cap(s).food)
+        val collected = Piles.collect(s)
+        assertEquals(200, collected.store.food)
+        assertEquals("the rest stays in the pile", 20, collected.pile.food)
+        assertEquals("a full store takes nothing more", collected, Piles.collect(collected))
+    }
+
+    @Test fun incomeWithoutAYardFillsTheStoreAndPilesTheRest() {
+        val s = Start.village().copy(store = Stock(embers = 50))
+        val after = Piles.receive(s, Stock(embers = 30))
+        assertEquals(Storage.cap(s).embers, after.store.embers)
+        assertEquals(50 + 30 - Storage.cap(s).embers, after.pile.embers)
     }
 
     @Test fun twoFarmsShareThePile() {

@@ -37,7 +37,7 @@ object Routines {
     fun kept(before: GameState, after: GameState, habitId: String, day: LocalDate, at: LocalTime? = null, now: Long? = null): GameState {
         val cue = after.habits.firstOrNull { it.id == habitId }?.routine ?: return after
         if (complete(before, cue, day) || !complete(after, cue, day)) return after
-        return Festivals.hold(after.copy(store = after.store + Stock(embers = bonus(after, cue))), day, at, now)
+        return Festivals.hold(Piles.receive(after, Stock(embers = bonus(after, cue))), day, at, now)
     }
 
     /** A cue as the editor saves it: trimmed, and null when empty. */

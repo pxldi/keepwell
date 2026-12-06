@@ -48,6 +48,7 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Models
 import app.keepwell.core.Res
 import app.keepwell.core.Troop
+import app.keepwell.core.Training
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
 import app.keepwell.stage.Item
@@ -114,7 +115,7 @@ fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
                         listOf(
                             SheetTab("${Village.used(s)}/${Village.space(s)}", "Troops"),
                             SheetTab("Lv ${Village.level(s, Kind.Forge)}", "Forge"),
-                            SheetTab("${Spells.held(s)}/${Spells.capacity(s)}", "Shrine"),
+                            SheetTab("${Spells.held(s) + Training.queuedSpells(s)}/${Spells.capacity(s)}", "Shrine"),
                         ),
                         tab, { tab = it },
                     )
@@ -135,23 +136,61 @@ fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
 @Composable
 private fun ColumnScope.Troops(vm: GameUi) {
     val s = vm.state
+    val queued = Training.queuedSpace(s)
     Spacer(Modifier.height(12.dp))
     LabeledProgressBar(
         Village.used(s).toFloat() / Village.space(s).coerceAtLeast(1),
-        "${Village.used(s)} of ${Village.space(s)} in the camps", fill = KwFill.Work, height = 24.dp,
+        "${Village.used(s)} of ${Village.space(s)} in the camps" + if (queued > 0) " · $queued training" else "", fill = KwFill.Work, height = 24.dp,
     )
     Spacer(Modifier.height(6.dp))
     KeeperRow(s)
-    Spacer(Modifier.height(6.dp))
-    for (t in Troop.entries) {
-        TroopRow(vm, t)
-        Spacer(Modifier.height(6.dp))
+    for (k in Training.TROOP_KINDS) {
+        Spacer(Modifier.height(4.dp))
+        QueueHeader(s, k)
+        Spacer(Modifier.height(4.dp))
+        for (t in Troop.entries.filter { it.building == k }) {
+            TroopRow(vm, t)
+            Spacer(Modifier.height(6.dp))
+        }
     }
     Note(
-        "Troops you send into an attack are spent, win or lose. Those you keep back stay in camp.",
+        "Each building trains one troop at a time, all of them at once. Every habit you keep takes ${Training.HABIT_MS / 60_000} minutes off each queue, " +
+            "and they train ${Training.FOCUS_SPEED} times faster while you focus. Troops you send into an attack are spent, win or lose.",
         Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
+
+/** A training building's name and level, and its queue: how many wait and when the last is done. */
+@Composable
+private fun QueueHeader(s: GameState, k: Kind) {
+    val level = Village.level(s, k)
+    val q = Training.queue(s, k)
+    SectionLabel(if (level == 0) k.label else "${k.label} · level $level")
+    if (level == 0) {
+        val opens = k.counts.indexOfFirst { it > 0 } + 1
+        Note(
+            if (Village.hearth(s) < opens) "Opens at ${Village.hearthTitle(opens)}." else "Build ${aOrAn(k.label.lowercase())} to train these.",
+            Modifier.padding(horizontal = 4.dp), small = true,
+        )
+        return
+    }
+    if (q.isEmpty) {
+        Note("Nothing in training.", Modifier.padding(horizontal = 4.dp), small = true)
+        return
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((i, t) in q.troops.take(8).withIndex()) Portrait(t, if (i == 0) 36.dp else 28.dp)
+        if (q.size > 8) BasicText("+${q.size - 8}", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
+        Spacer(Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            BasicText("next in ${shortTime(q.left)}", style = Kw.type.bodySmall.copy(color = KwColors.Ink))
+            BasicText("all in ${shortTime(Training.timeLeft(s, k))}", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
+        }
+    }
+}
+
+/** "3 min", "1 h 20 min": a training time. */
+private fun trainTime(seconds: Int): String = shortTime(seconds * 1000L)
 
 /** A troop's portrait: its own icon on a parchment tile. */
 @Composable
@@ -167,22 +206,27 @@ fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolea
 private fun TroopRow(vm: GameUi, t: Troop) {
     val s = vm.state
     val trainBlock = Actions.blockedTrain(s, t)
-    val needsBarracks = Village.level(s, Kind.Barracks) < t.barracks || Village.hearth(s) < t.hearth
-    TapRow(null, faded = needsBarracks, vertical = 6.dp) {
-        Portrait(t, locked = needsBarracks)
+    val locked = Village.level(s, t.building) < t.level
+    val queued = Training.queued(s, t)
+    TapRow(null, faded = locked, vertical = 6.dp) {
+        Portrait(t, locked = locked)
         Column(Modifier.weight(1f)) {
             // Level and health are on the Forge tab; here the role is what helps pick a troop.
             RowText(t.label.capitalised(), role(t).capitalised())
-            if (needsBarracks) Warning(trainBlock ?: "", Modifier.padding(top = 2.dp))
+            if (locked) Warning(trainBlock ?: "", Modifier.padding(top = 2.dp))
             else Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 CostRow(t.cost, s.store, iconSize = 15.dp)
-                BasicText(" each · ${t.space} space", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
+                BasicText(" · ${trainTime(t.seconds)} · ${t.space} space", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
             }
-            if (!needsBarracks && trainBlock != null) Warning(trainBlock, Modifier.padding(top = 2.dp))
+            if (!locked && trainBlock != null) Warning(trainBlock, Modifier.padding(top = 2.dp))
         }
-        if (needsBarracks) LockBadge(null, size = 30.dp)
-        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
+        if (locked) LockBadge(null, size = 30.dp)
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (queued > 0) StepButton(false, { vm.untrain(t) }, Modifier.semantics { role = Role.Button; contentDescription = "Take ${aOrAn(t.label)} off the queue" }, size = 26.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
+                if (queued > 0) BasicText("+$queued", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
+            }
             StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train ${aOrAn(t.label)}" })
         }
     }
@@ -211,23 +255,33 @@ private fun KeeperRow(s: GameState) {
     }
 }
 
-/** The ember shrine: brew spells with embers, each used once in an attack. */
+/** The ember shrine: brew spells with embers, each used once in an attack. Each takes its brew time. */
 @Composable
 private fun ColumnScope.Shrine(vm: GameUi) {
     val s = vm.state
     val shrine = Village.level(s, Kind.Shrine)
+    val q = Training.queue(s, Kind.Shrine)
     SectionLabel(if (shrine == 0) "No ember shrine yet" else "Ember shrine level $shrine · holds ${Spells.capacity(s)}")
     if (shrine == 0) Note("Build an ember shrine to brew spells from embers.", Modifier.padding(horizontal = 4.dp))
+    if (!q.isEmpty) Note(
+        "Brewing ${q.size}: the next is ready in ${shortTime(q.left)}, all in ${shortTime(Training.timeLeft(s, Kind.Shrine))}.",
+        Modifier.padding(horizontal = 4.dp), small = true,
+    )
     Spacer(Modifier.height(4.dp))
     for (sp in Spell.entries) {
         val block = Spells.blocked(s, sp)
-        TapRow(null, faded = Village.hearth(s) < sp.hearth, vertical = 6.dp) {
+        val brewing = q.spells.count { it == sp }
+        TapRow(null, faded = shrine < sp.shrine, vertical = 6.dp) {
             Medal(KwIcon.Embers, 48.dp)
             Column(Modifier.weight(1f)) {
-                RowText("${sp.label} · ${s.spells[sp] ?: 0} ready", sp.blurb)
-                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { CostRow(Stock(embers = sp.cost), s.store, iconSize = 15.dp) }
+                RowText("${sp.label} · ${s.spells[sp] ?: 0} ready" + if (brewing > 0) ", $brewing brewing" else "", sp.blurb)
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CostRow(Stock(embers = sp.cost), s.store, iconSize = 15.dp)
+                    BasicText(" · ${trainTime(sp.seconds)}", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
+                }
                 if (block != null) Warning(block, Modifier.padding(top = 2.dp))
             }
+            if (brewing > 0) StepButton(false, { vm.unbrew(sp) }, Modifier.semantics { role = Role.Button; contentDescription = "Stop brewing ${aOrAn(sp.label.lowercase())}" }, size = 26.dp)
             ActButton("Brew", { vm.brew(sp) }, enabled = block == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
         }
         Spacer(Modifier.height(6.dp))

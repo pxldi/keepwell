@@ -120,9 +120,10 @@ fun VillageScene(
             BuildPuffs(cam, size, s)
             if (onCollect != null && placing == null) {
                 for (b in s.buildings) {
-                    val r = Res.entries.firstOrNull { Piles.yard(it) == b.kind } ?: continue
-                    key("pile", b.id) {
-                        PileChip(cam, size, b, r, Piles.at(s, b.kind), onCollect)
+                    // A building can show more than one pile, as the Hearth does before any storage stands.
+                    val here = Res.entries.filter { Piles.spot(s, it) == b.kind }
+                    for ((i, r) in here.withIndex()) key("pile", b.id, r) {
+                        PileChip(cam, size, b, r, Piles.at(s, b.kind, r), onCollect, stack = i)
                         CollectFly(cam, size, b, r, collected)
                     }
                 }
@@ -285,7 +286,7 @@ private fun IsoCam.over(b: Building, size: IntSize) = screen(b.cx, minOf(heightO
  * a tap collects every pile at once.
  */
 @Composable
-private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: Int, onCollect: () -> Unit) {
+private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: Int, onCollect: () -> Unit, stack: Int = 0) {
     if (amount <= 0 || size.width == 0) return
     val haptics = LocalHapticFeedback.current
     // A gain for the pile flies here from the Today list (HabitLine), and the bubble bumps as it lands.
@@ -299,7 +300,7 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
                 val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
                 layout(p.width, p.height) {
                     val at = cam.over(b, size)
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height - bob * 6.dp.toPx()).toInt())
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height * (1 + stack) - bob * 6.dp.toPx()).toInt())
                 }
             }
             .flightTarget("pile:${r.name}")

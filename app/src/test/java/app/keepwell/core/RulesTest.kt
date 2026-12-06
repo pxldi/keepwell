@@ -10,8 +10,25 @@ class RulesTest {
     private val today = LocalDate.of(2026, 12, 4)
     private fun days(vararg back: Long) = back.map { today.minusDays(it) }.toSet()
 
-    @Test fun firstCheckPaysBase() {
-        assertEquals(Rules.HABIT_BASE, Rules.habitReward(Habit("a", "Read"), today))
+    @Test fun aKeptHabitBringsInItsShareOfTheHarvest() {
+        // Two habits due and no yards: each brings in half of the Hearth's garden, rounded up.
+        val s = GameState(habits = listOf(Habit("a", "Read"), Habit("b", "Walk")))
+        assertEquals(Village.BASE_HARVEST, Village.harvest(s))
+        assertEquals(Stock(food = 13, timber = 13), Rules.harvestShare(s, s.habits[0], today))
+        val after = Actions.checkHabit(s, "a", today)
+        assertEquals(Stock(food = 13, timber = 13), after.store - s.store)
+    }
+
+    @Test fun keepingEveryHabitBringsInTheWholeHarvest() {
+        val farm = Building(1, Kind.Farm, 2, 4, 4)
+        val camp = Building(2, Kind.Lumber, 1, 8, 4)
+        var s = GameState(buildings = listOf(farm, camp), habits = listOf(Habit("a", "Read"), Habit("b", "Walk"), Habit("c", "Stretch")))
+        val harvest = Village.harvest(s)
+        assertEquals(Village.BASE_HARVEST + farm.spec.yields + camp.spec.yields, harvest)
+        for (id in listOf("a", "b", "c")) s = Actions.checkHabit(s, id, today)
+        val got = s.store + s.pile - GameState().store
+        // Each share rounds up, so three thirds can come to a little more than the whole.
+        for (r in listOf(Res.Food, Res.Timber)) assertTrue("$r: ${got[r]} of ${harvest[r]}", got[r] in harvest[r]..harvest[r] + 2)
     }
 
     @Test fun momentumGrowsAndCaps() {
@@ -27,7 +44,9 @@ class RulesTest {
 
     @Test fun dayAfterAMissPaysTheComebackBonus() {
         val h = Habit("a", "Read", doneOn = days(2, 3))
-        assertEquals(Rules.HABIT_BASE + 2 + Rules.COMEBACK_BONUS, Rules.habitReward(h, today))
+        // Two days of momentum add 4 percent, coming back 10 more: 114 percent of 25 is 28.5, rounded up.
+        assertEquals(2 * Rules.MOMENTUM_PERCENT + Rules.COMEBACK_PERCENT, Rules.bonusPercent(h, today))
+        assertEquals(Stock(food = 29, timber = 29), Rules.harvestShare(GameState(habits = listOf(h)), h, today))
     }
 
     @Test fun timesPerWeekStopsBeingDueOnceMet() {
@@ -59,12 +78,13 @@ class RulesTest {
 
     @Test fun aWeeklyHabitPastItsCountPaysNothingButIsStillKept() {
         val h = Habit("r", "Run", Schedule.TimesPerWeek(2), doneOn = days(1, 3))
-        assertEquals(0, Rules.pays(h, today))
-        val s = GameState(habits = listOf(h))
+        // Already active today, so showing up brings nothing in either.
+        val s = GameState(habits = listOf(h), activeDays = setOf(today))
+        assertTrue(Rules.pays(s, h, today).isEmpty)
         val after = Actions.checkHabit(s, "r", today)
         assertEquals("nothing paid once the count is met", s.store.food, after.store.food)
         assertTrue("the day is still on the record", today in after.habits.single().doneOn)
-        assertTrue(Rules.pays(h.copy(doneOn = days(1)), today) > 0)
+        assertTrue(!Rules.pays(s, h.copy(doneOn = days(1)), today).isEmpty)
     }
 
     @Test fun leavingFocusEarlyKeepsHalfAndTakesNothing() {
@@ -85,10 +105,10 @@ class RulesTest {
         assertEquals(listOf(keptToday, open), Rules.forToday(listOf(met, keptToday, open), today))
     }
 
-    @Test fun aHabitPaysTheResourceItYields() {
-        val s = GameState(habits = listOf(Habit("a", "Walk", yields = Res.Timber)))
-        val after = Actions.checkHabit(s, "a", today)
-        assertEquals(Rules.HABIT_BASE, after.store.timber)
-        assertEquals(0, after.store.food)
+    @Test fun aDayWithNothingDueBringsInTheWholeHarvestOnShowingUp() {
+        val met = Habit("r", "Run", Schedule.TimesPerWeek(2), doneOn = days(1, 3))
+        val s = GameState(habits = listOf(met))
+        assertEquals(Village.harvest(s), Actions.arrival(s, today))
+        assertTrue(Actions.arrival(GameState(habits = listOf(Habit("a", "Read"))), today).isEmpty)
     }
 }

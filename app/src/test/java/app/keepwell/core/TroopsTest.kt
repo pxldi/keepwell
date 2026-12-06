@@ -13,11 +13,17 @@ class TroopsTest {
         return s.copy(buildings = s.buildings.map { if (it.kind == Kind.Hall) it.copy(level = hearth) else it })
     }
 
-    @Test fun eachOpensAtItsHearthLevel() {
-        assertNotNull(Actions.blockedTrain(village(1), Troop.Shield))
-        assertEquals(null, Actions.blockedTrain(village(2), Troop.Shield)?.takeIf { it.startsWith("Opens") })
-        assertNotNull(Actions.blockedTrain(village(2), Troop.Slinger))
-        assertEquals(null, Actions.blockedTrain(village(3), Troop.Slinger)?.takeIf { it.startsWith("Opens") })
+    @Test fun eachOpensWithItsWorkshopLevel() {
+        fun with(hearth: Int, workshop: Int) = village(hearth).let {
+            it.copy(buildings = it.buildings + Building(90, Kind.Barracks, workshop, 4, 4) + Building(91, Kind.Camp, 1, 8, 4))
+        }
+        assertEquals("Needs workshop level 2", Actions.blockedTrain(with(1, 1), Troop.Shield))
+        assertNull(Actions.blockedTrain(with(2, 2), Troop.Shield))
+        assertEquals("Needs workshop level 3", Actions.blockedTrain(with(2, 2), Troop.Slinger))
+        assertNull(Actions.blockedTrain(with(3, 3), Troop.Slinger))
+        // The Hearth gates the workshop's levels, so each still opens at its Hearth level.
+        assertEquals(2, Troop.Shield.hearth)
+        assertEquals(3, Troop.Slinger.hearth)
     }
 
     @Test fun aTowerAimsAtTheShieldFirst() {

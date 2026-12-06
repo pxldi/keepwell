@@ -94,6 +94,6 @@ object Outposts {
     fun settle(s: GameState, day: LocalDate, held: Boolean, standing: Float = 1f): GameState {
         val t = underAttack(s, day) ?: return s
         if (!held) return s
-        return s.copy(retake = Retake(day, held = true), store = s.store + reward(t, standing))
+        return Piles.receive(s.copy(retake = Retake(day, held = true)), reward(t, standing))
     }
 }

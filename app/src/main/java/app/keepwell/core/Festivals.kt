@@ -50,9 +50,9 @@ object Festivals {
             Feast.Bell -> if (now != null) held.copy(bellAt = now) else held
             Feast.Market -> Piles.receive(held, market(held))
             Feast.Fire ->
-                if (Village.level(held, Kind.Shrine) > 0 && Spells.held(held) < Spells.capacity(held))
+                if (Village.level(held, Kind.Shrine) > 0 && Spells.held(held) + Training.queuedSpells(held) < Spells.capacity(held))
                     held.copy(spells = held.spells + (Spell.Rally to (held.spells[Spell.Rally] ?: 0) + 1))
-                else held.copy(store = held.store + Stock(embers = FIRE_EMBERS))
+                else Piles.receive(held, Stock(embers = FIRE_EMBERS))
         }
     }
 
