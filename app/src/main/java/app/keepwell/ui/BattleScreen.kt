@@ -1,5 +1,7 @@
 package app.keepwell.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import app.keepwell.ui.kit.kwClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -100,6 +102,7 @@ private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
  */
 @Composable
 fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
+    val haptics = LocalHapticFeedback.current
     val b = f.battle
     val defence = f.target == null
     val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f - b.ring + 1f)
@@ -148,7 +151,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                             }
                             if (e is BattleEvent.Razed && !defence) {
                                 val stars = b.result().stars
-                                if (stars > chimed[0]) { chimed[0] = stars; Audio.playLater(Cues.star(stars), 250) }
+                                if (stars > chimed[0]) { chimed[0] = stars; Audio.playLater(Cues.star(stars), 250); haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
                             }
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true

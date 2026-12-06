@@ -1,5 +1,8 @@
 package app.keepwell.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import app.keepwell.ui.kit.kwClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.AnimatedContent
@@ -123,6 +126,18 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
     val s = vm.state
     // The village sits in the open band between the header and the bottom row, so the camera looks
     // a little past the middle of the plot, towards the near corner. It pans as far as the fog.
+    val haptics = LocalHapticFeedback.current
+    // A new Hearth level is felt as well as heard.
+    val hearth = Village.hearth(s)
+    var shownHearth by remember { mutableIntStateOf(hearth) }
+    LaunchedEffect(hearth) {
+        if (hearth > shownHearth) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            kotlinx.coroutines.delay(180)
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        shownHearth = hearth
+    }
     val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
@@ -140,7 +155,10 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                         else -> {
                             val hit = pickAt(s, g)?.let { id -> s.buildings.firstOrNull { it.id == id } }
                             // A farm or a lumber camp with a pile collects on the first tap and opens its card on the next.
-                            if (hit != null && Piles.ready(s, hit.kind) && vm.selected != hit.id) vm.collect()
+                            if (hit != null && Piles.ready(s, hit.kind) && vm.selected != hit.id) {
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                vm.collect()
+                            }
                             else {
                                 vm.selected = pickAt(s, g)
                                 vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null

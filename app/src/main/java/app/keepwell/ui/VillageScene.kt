@@ -1,5 +1,7 @@
 package app.keepwell.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -262,6 +264,7 @@ private fun IsoCam.over(b: Building, size: IntSize) = screen(b.cx, minOf(heightO
 @Composable
 private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: Int, onCollect: () -> Unit) {
     if (amount <= 0 || size.width == 0) return
+    val haptics = LocalHapticFeedback.current
     val bob by rememberInfiniteTransition(label = "pile").animateFloat(
         0f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
     )
@@ -277,7 +280,7 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
             .clip(RoundedCornerShape(50))
             .background(KwColors.GlassDeep)
             .border(1.dp, KwColors.GoldHi.copy(alpha = 0.7f), RoundedCornerShape(50))
-            .clickable(onClickLabel = "Collect") { onCollect() }
+            .clickable(onClickLabel = "Collect") { haptics.performHapticFeedback(HapticFeedbackType.Confirm); onCollect() }
             .semantics { contentDescription = "$amount ${r.label} waiting. Tap to collect." }
             .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
