@@ -234,7 +234,26 @@ fun PlaceMarker(
     name: String, state: PlaceState, modifier: Modifier = Modifier, stars: Int = 0, againLabel: String = "Raid again", nextLabel: String = "Next",
     compact: Boolean = false, glyph: KwIcon? = null, crimson: Boolean = false, dull: Boolean = false,
 ) {
-    if (compact && state != PlaceState.Next) {
+    if (compact && state == PlaceState.Next) {
+        // As small as the star plaques and standing above its place like them; the card under
+        // the map names the place.
+        BasicText(
+            nextLabel,
+            modifier
+                .kwFrame(
+                    Corners(8.dp), KwBrush.vertical(Color(0xFFC9473E), Color(0xFF7A1C1E)),
+                    rings = listOf(Ring(1.5.dp, KwColors.BronzeHi), Ring(2.5.dp, KwColors.Outline)),
+                    shadows = listOf(
+                        BoxShadow(y = 0.dp, blur = 14.dp, color = Color(0x99FFBE5A)),
+                        BoxShadow(y = 3.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.45f)),
+                    ),
+                )
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+            style = Kw.type.caption.copy(color = Color(0xFFFFD98A), letterSpacing = Kw.type.caption.letterSpacing * 1.6f),
+        )
+        return
+    }
+    if (compact) {
         Row(
             modifier
                 .kwFrame(
