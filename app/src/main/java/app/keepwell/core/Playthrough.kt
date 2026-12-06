@@ -162,7 +162,10 @@ object Playthrough {
             if (changed) continue
             // Research the troops the next place needs most first.
             val goal = Campaign.TARGETS.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
-            for (t in Troop.entries.sortedByDescending { goal?.mix?.get(it) ?: 0 }) spare(Actions.research(s, t))?.let { s = it; changed = true }
+            // The plain player keeps to the troops the campaign was paced with and never trains the
+            // shield or the slinger, so it spends nothing on their research.
+            val used = Troop.entries - setOf(Troop.Shield, Troop.Slinger)
+            for (t in used.sortedByDescending { goal?.mix?.get(it) ?: 0 }) spare(Actions.research(s, t))?.let { s = it; changed = true }
             if (changed) continue
             // Camps first: the later places need every place in them. A camp that could go up but
             // is short of something is saved for.

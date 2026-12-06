@@ -405,7 +405,7 @@ class Battle(
         else events += BattleEvent.Blow((f.x + tx) / 2, (f.z + tz) / 2, by = f.kind, wall = t is Structure && t.site.wall)
         when (t) {
             is Fighter -> {
-                hurt(t, f.damage)
+                hurt(t, if (t.kind.flies) (f.damage * f.kind.vsAir).toInt() else f.damage)
                 if (f.kind.web > 0f) t.webbedUntil = time + f.kind.web
                 // A sweeping blow also hits the closest others standing by the target.
                 if (f.kind.cleave > 1) {
@@ -560,8 +560,9 @@ class Battle(
         if (s.timer > 0f) return
         val mortar = s.site.splash > 0f
         // A mortar lobs over the near ground and cannot reach anything in the air.
+        // A shield-bearer in reach takes the tower's aim before anything nearer.
         val t = fighters.filter { it.alive && it.side == Side.Attack && dist2(s, it) <= s.site.range && (!mortar || (!it.kind.flies && dist2(s, it) >= s.site.blind)) }
-            .minByOrNull { dist2(s, it) } ?: return
+            .minWithOrNull(compareBy<Fighter>({ !it.kind.draws }, { dist2(s, it) })) ?: return
         s.timer = s.site.cooldown
         events += BattleEvent.Shot(s.x, s.z, 1.6f, t.x, t.z, tower = true, mortar = mortar)
         if (!mortar) return hurt(t, s.site.damage)

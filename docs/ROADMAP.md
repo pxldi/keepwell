@@ -49,7 +49,7 @@ list short; the row's amount already includes the momentum.
    from embers: a rally horn (faster troops), an ember burst (area damage) and later a fog lift
    (cancels a boss's aura). That turns focus minutes into tactical power and gives embers a
    regular use.
-3. **A troop at every Hearth level (G3):** for example, a shield-bearer at Kindling that soaks
+3. **A troop at every Hearth level (G3), built 2026-12-06 without the per-troop research costs (G9):** for example, a shield-bearer at Kindling that soaks
    tower fire, a sling thrower at Ember that hits fliers, then the wisp and ram as now. Research
    costs per troop (G9).
 4. **Real army costs (G4):** roughly 3× troop costs and a short training time (2–10 minutes) that

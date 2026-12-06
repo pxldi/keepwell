@@ -56,7 +56,7 @@ MODELS.update({
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_champion": units.blight_champion, "blight_king": units.blight_king,
     "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm, "bog_spiderling": units.bog_spiderling,
-    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram, "keeper": units.keeper,
+    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram, "keeper": units.keeper, "bark_shield": units.bark_shield, "wicker_slinger": units.wicker_slinger,
     "mortar": buildings.mortar, "outpost": buildings.outpost,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
@@ -103,7 +103,7 @@ VARIANTS = {
 }
 ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp", "bog_slinger", "mire_troll",
             "blight_champion", "blight_king", "bog_spider", "bat_swarm",
-            "bog_spiderling", "mire_mother", "lantern_wisp", "stone_ram", "keeper"}
+            "bog_spiderling", "mire_mother", "lantern_wisp", "stone_ram", "keeper", "bark_shield", "wicker_slinger"}
 
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
