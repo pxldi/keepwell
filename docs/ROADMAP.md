@@ -36,7 +36,7 @@ list short; the row's amount already includes the momentum.
    village event, such as the bell, a market or a festival fire, depending on the routine. A
    routine counts as one slot, so stacking habits is rewarded instead of spreading them out. The
    existing timed-habit window, trader and night watch move up to the routine.
-5. **Resources follow goals (H10):** sleep pays timber, exercise timber, study food and other food,
+5. **Resources follow goals (H10), built 2026-12-06:** sleep pays timber, exercise timber, study food and other food,
    with an override in the editor. One less decision when adding a habit.
 
 ## Phase C: army and war depth (where the CoC fun is)
