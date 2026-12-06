@@ -188,93 +188,280 @@ def hall(level):
     return m
 
 
+def _dew_drop(m, x, y, z, r=0.07):
+    """A plump shimmering teal dew drop with a bright highlight bead."""
+    m.ball("dew", (x, y, z), r, squash=(0.9, 1.3, 0.9), detail=2)
+    m.cone("dew", (x, y + r * 0.48, z), r * 0.7, r * 1.1, n=10)
+    m.ball("dew_light", (x + r * 0.34, y + r * 0.12, z + r * 0.34), r * 0.38, detail=1)
+
+
+def _hanging_lantern(m, x, y, z):
+    """A cozy Keepwell bronze lantern hanging down from (x, y, z) with a warm-orange glow."""
+    m.cyl("iron", (x, y - 0.08, z), 0.03, 0.09, n=6, bevel=0.0)
+    m.cone("bronze_dark", (x, y - 0.14, z), 0.1, 0.08, n=8)
+    m.box("amber", (x, y - 0.21, z), (0.11, 0.13, 0.11), rot=(0, 45, 0), bevel=0.02)
+    m.ball("fire", (x, y - 0.21, z), 0.055, detail=1)
+    m.box("bronze", (x, y - 0.285, z), (0.12, 0.04, 0.12), rot=(0, 45, 0), bevel=0.01)
+
+
+def _ingot_stack(m, x, y, z, rows=(3, 2, 1), yaw=0, s=1.0):
+    """A pyramid of gleaming warm-gold ingots with bright glints on top."""
+    bw, bh, bd = 0.13 * s, 0.07 * s, 0.22 * s
+    ry = math.radians(yaw)
+    cx, sx = math.cos(ry), math.sin(ry)
+    cur_y = y + bh / 2
+    for row_i, k in enumerate(rows):
+        for i in range(k):
+            o = (i - (k - 1) / 2) * (bw + 0.015 * s)
+            px, pz = x + o * cx, z - o * sx
+            mat = "gold_bright" if (row_i == len(rows) - 1 and i == k // 2) else ("gold_ore" if (i + row_i) % 2 == 0 else "gold")
+            m.box(mat, (px, cur_y, pz), (bw, bh, bd), rot=(0, yaw, 0), bevel=0.015 * s)
+        cur_y += bh * 0.96
+
+
 def farm(level):
-    """A wheat field and a granary that grows with the farm; level 3 fences the field all round.
-    Level 4 opens the stone band: a slate roof and one banner (the build turns timber to stone)."""
+    """Dew Catcher: a Grounded-style silk spider-web dew collector straddling a stone-rimmed basin
+    of glowing teal dew. Sturdy timber A-frames hold taut crisscrossed ivory silk strands studded
+    with hanging dew drops. Higher levels add a cross-arch, brass fittings, a grander basin and
+    more dew drops; level 4 opens the stone band with a slate ridge cap and moss banner."""
     m = Model(f"farm_{level}")
-    pad(m, 2, mat="dirt", edge="dirt_dark")
-    rnd = random.Random(31)
+    pad(m, 2)
     band, level = level, min(level, 3)
-    t = tier(level)
-    eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t] - 0.04
+    peak = {1: 1.03, 2: 1.23, 3: 1.43}[level]
+    hood_h = {1: 0.15, 2: 0.15, 3: 0.15}[level]
+    br = {1: 0.48, 2: 0.54, 3: 0.58}[level]  # basin radius
+    span = {1: 0.62, 2: 0.66, 3: 0.70}[level]  # half-span along diagonal
+    spread = 0.22  # A-frame leg splay perpendicular to frame
+    ux, uz = math.sqrt(0.5), -math.sqrt(0.5)  # along (-x,+z) -> (+x,-z) so web faces +x/+z camera
+    nx, nz = math.sqrt(0.5), math.sqrt(0.5)   # perpendicular, towards camera
+
+    def web_panel(ax, az, top_y, half_s, drop_scale=1.0):
+        """Stretched pale-ivory silk spider-web inside an A-frame along unit vector (ax, az)."""
+        bot_y = 0.34
+        cy = bot_y + (top_y - bot_y) * 0.52
+        # 6 radial spokes meeting at the hub, anchored to the timber legs and ridge.
+        anchors = [
+            (-half_s * 0.88 * ax, bot_y + 0.04, -half_s * 0.88 * az),
+            (-half_s * 0.76 * ax, cy + 0.08, -half_s * 0.76 * az),
+            (-half_s * 0.48 * ax, top_y - 0.05, -half_s * 0.48 * az),
+            (half_s * 0.48 * ax, top_y - 0.05, half_s * 0.48 * az),
+            (half_s * 0.76 * ax, cy + 0.08, half_s * 0.76 * az),
+            (half_s * 0.88 * ax, bot_y + 0.04, half_s * 0.88 * az),
+        ]
+        hub = (0.0, cy, 0.0)
+        for p in anchors:
+            m.strut("silk", hub, p, 0.062, bevel=0.014)
+        # Two concentric silk web rings connecting adjacent spokes.
+        for t in (0.46, 0.78):
+            ring_pts = [(hub[0] + (p[0] - hub[0]) * t, hub[1] + (p[1] - hub[1]) * t, hub[2] + (p[2] - hub[2]) * t)
+                        for p in anchors]
+            for a, b in zip(ring_pts, ring_pts[1:]):
+                m.strut("silk", a, b, 0.062, bevel=0.014)
+            m.strut("silk", ring_pts[-1], ring_pts[0], 0.062, bevel=0.014)
+        # Hanging shimmering dew drops at key silk intersections.
+        r0 = 0.065 * drop_scale
+        _dew_drop(m, 0.0, cy - 0.08, 0.0, r=r0 * 1.18)
+        for idx in (0, 2, 3, 5):
+            p = anchors[idx]
+            dx = hub[0] + (p[0] - hub[0]) * 0.52
+            dy = hub[1] + (p[1] - hub[1]) * 0.52 - 0.05
+            dz = hub[2] + (p[2] - hub[2]) * 0.52
+            _dew_drop(m, dx, dy, dz, r=r0 * (0.95 if idx in (2, 3) else 0.85))
+
     with m.at(0, PAD, 0):
-        rows = [(x, -0.68, 0.68) for x in (-0.66, -0.43, -0.2)] + [(x, 0.14, 0.68) for x in (0.04, 0.26, 0.47, 0.68)]
-        for x, z0, z1 in rows:
-            m.box("dirt_dark", (x, 0.02, (z0 + z1) / 2), (0.18, 0.04, z1 - z0 + 0.06), bevel=0.02)
-            n = round((z1 - z0) / 0.22) + 1
-            for j in range(n):
-                z = z0 + j * (z1 - z0) / (n - 1)
-                h = rnd.uniform(0.9, 1.1) * (0.8 + 0.1 * level)
-                m.ball("wheat_dark", (x, 0.1, z), 0.08, squash=(1, 0.9, 1), detail=1)
-                m.ball("wheat", (x + rnd.uniform(-0.02, 0.02), 0.2 * h, z), 0.085, squash=(0.9, 1.5 * h, 0.9), detail=1)
-        fence(m, -0.79, 0.79, 0.79, 0.79, posts=6)
-        fence(m, 0.79, 0.79, 0.79, 0.04, posts=4)
-        if level == 3:
-            fence(m, -0.79, 0.79, -0.79, -0.72, posts=7)
+        # Stone-rimmed collecting basin at the base, brimming with glowing teal dew.
+        m.cyl("stone_dark", (0, 0, 0), br + 0.08, 0.09, n=12, bevel=0.03)
+        m.cyl("stone", (0, 0.08, 0), br + 0.04, 0.17, n=12, bevel=0.03)
+        m.cyl("stone_dark", (0, 0.24, 0), br + 0.06, 0.055, n=12, bevel=0.018)
+        m.cyl("dew", (0, 0.12, 0), br - 0.06, 0.185, n=12, bevel=0.01)
+        m.cyl("dew_light", (0.04, 0.302, 0.04), br * 0.48, 0.018, n=12, bevel=0.0)
+        m.ball("dew_light", (-0.14, 0.31, 0.14), 0.055, squash=(1.2, 0.35, 1.2), detail=1)
         if level >= 2:
-            with m.at(-0.1, 0, 0.45):
-                m.cyl("darkwood", (0, 0, 0), 0.035, 0.66, n=8, bevel=0.0)
-                m.box("darkwood", (0, 0.52, 0), (0.44, 0.05, 0.05), bevel=0.015)
-                m.box("moss_dark", (0, 0.44, 0), (0.2, 0.22, 0.12), bevel=0.04)
-                m.ball("wicker", (0, 0.68, 0), 0.09, detail=1)
-                m.cone("thatch_dark", (0, 0.74, 0), 0.15, 0.12, n=10)
-        sack(m, 0.58, 0.0)
-    with m.at(0.33, 0, -0.34):
-        footing = 0.12 if level >= 2 else 0.0
-        if footing:
-            for sx in (-1, 1):
-                for sz in (-1, 1):
-                    m.box("stone_dark", (sx * 0.3, PAD + 0.06, sz * 0.26), (0.14, 0.12, 0.14), bevel=0.03)
-        plank_walls(m, 0.78, 0.68, PAD + footing, eave - PAD - footing)
+            m.cyl("brass", (0, 0.18, 0), br + 0.055, 0.045, n=12, bevel=0.01)
+            for i in range(4):
+                a = i / 4 * 2 * math.pi + math.pi / 4
+                m.box("stone_dark", (math.cos(a) * (br + 0.04), 0.14, math.sin(a) * (br + 0.04)),
+                      (0.14, 0.24, 0.14), rot=(0, -math.degrees(a), 0), bevel=0.03)
+        if level >= 3:
+            for i in range(4):
+                a = i / 4 * 2 * math.pi
+                m.ball("brass", (math.cos(a) * (br + 0.06), 0.27, math.sin(a) * (br + 0.06)), 0.045, detail=1)
+
+        # Primary sturdy timber A-frame straddling the basin, facing the camera.
+        top_half = span * 0.58
+        for side in (-1, 1):
+            tx, tz = side * top_half * ux, side * top_half * uz
+            for leg in (-1, 1):
+                bx = side * span * ux + leg * spread * nx
+                bz = side * span * uz + leg * spread * nz
+                if level >= 3:
+                    m.box("stone_dark", (bx, 0.08, bz), (0.15, 0.16, 0.15), rot=(0, 45, 0), bevel=0.03)
+                m.strut("darkwood", (bx, 0.04, bz), (tx, peak - 0.02, tz), 0.09, bevel=0.02)
+            # Horizontal tie-bar between each A-frame leg pair.
+            m.strut("wood",
+                    (side * (span * 0.85) * ux - spread * 0.72 * nx, 0.36, side * (span * 0.85) * uz - spread * 0.72 * nz),
+                    (side * (span * 0.85) * ux + spread * 0.72 * nx, 0.36, side * (span * 0.85) * uz + spread * 0.72 * nz),
+                    0.075, bevel=0.018)
+            if level >= 2:
+                m.ball("brass", (tx, peak - 0.02, tz), 0.065, detail=1)
+        # Main ridge beam & lower silk-anchor crossbar.
+        m.strut("darkwood", (-top_half * 1.12 * ux, peak - 0.02, -top_half * 1.12 * uz),
+                (top_half * 1.12 * ux, peak - 0.02, top_half * 1.12 * uz), 0.095, bevel=0.02)
+        m.strut("wood", (-span * 0.88 * ux, 0.34, -span * 0.88 * uz),
+                (span * 0.88 * ux, 0.34, span * 0.88 * uz), 0.07, bevel=0.015)
+
+        # Compact pitched timber/slate ridge hood crowning the A-frame (gives crisp silhouette & level mass).
+        hood_mat = "slate" if band >= 4 else "wood"
+        hood_edge = "slate_dark" if band >= 4 else "darkwood"
+        hood_len = top_half * 2 + 0.28
+        m.prism(hood_mat, (0, peak - 0.03, 0), hood_len, 0.34, hood_h, rot=(0, 45, 0), overhang=0.08, thick=0.08, bevel=0.025)
+        m.strut(hood_edge, (-hood_len * 0.5 * ux, peak - 0.03 + hood_h, -hood_len * 0.5 * uz),
+                (hood_len * 0.5 * ux, peak - 0.03 + hood_h, hood_len * 0.5 * uz), 0.085, bevel=0.02)
+
+        # Primary silk spider-web & hanging dew drops.
+        web_panel(ux, uz, peak - 0.04, span, drop_scale=0.95 + 0.12 * level)
+
+        # Level 2+: second perpendicular cross-arch and secondary silk web panel.
+        if level >= 2:
+            sub_peak = peak - 0.14
+            sub_span = span * 0.88
+            sub_top = sub_span * 0.52
+            for side in (-1, 1):
+                tx, tz = side * sub_top * nx, side * sub_top * nz
+                bx, bz = side * sub_span * nx, side * sub_span * nz
+                m.strut("darkwood", (bx, 0.04, bz), (tx, sub_peak, tz), 0.08, bevel=0.018)
+                if level >= 3:
+                    m.ball("brass", (tx, sub_peak, tz), 0.055, detail=1)
+            m.strut("darkwood", (-sub_top * 1.08 * nx, sub_peak, -sub_top * 1.08 * nz),
+                    (sub_top * 1.08 * nx, sub_peak, sub_top * 1.08 * nz), 0.08, bevel=0.018)
+            web_panel(nx, nz, sub_peak - 0.02, sub_span * 0.92, drop_scale=0.88 + 0.08 * level)
+
+        # Level 3+: brass-and-dew finial at the apex.
+        if level >= 3:
+            m.cyl("brass", (0, peak + hood_h - 0.03, 0), 0.04, 0.12, n=8, bevel=0.0)
+            m.ball("dew_light", (0, peak + hood_h + 0.12, 0), 0.075, detail=2)
         if band >= 4:
-            tile_roof(m, (0, eave, 0), 0.78, 0.68, rh, kind="slate", overhang=0.12)
-            banner(m, 0.4, eave - 0.1, 0.05, facing="x", h=0.3, w=0.16)
-        else:
-            thatch_roof(m, (0, eave, 0), 0.78, 0.68, rh, overhang=0.12)
-        door(m, 0.0, PAD + footing + 0.02, 0.36, w=0.26, h=min(0.36, eave - PAD - footing - 0.1), step=False)
-        if level == 3:
-            finial(m, 0, eave + rh + 0.04, 0)
+            banner(m, span * 0.72 * ux + 0.14, peak - 0.24, span * 0.72 * uz + 0.14, facing="x", h=0.3, w=0.16)
+
+        # Small woven collector basket & dew flask beside the basin (recolored on _c variant).
+        with m.at(0.56, 0, 0.56):
+            m.cyl("thatch", (0, 0, 0), 0.14, 0.16, n=10, bevel=0.025)
+            m.cyl("thatch_dark", (0, 0.14, 0), 0.15, 0.045, n=10, bevel=0.01)
+            m.cyl("dew", (0, 0.15, 0), 0.105, 0.04, n=10, bevel=0.0)
     m.join()
     return m
 
 
 def lumber(level):
-    """An open shed over a log stack that grows, a chopping block, and a sawhorse from level 2.
-    Level 4 opens the stone band: stone posts under a slate roof. The logs stay wood."""
+    """Gold Mine: a cozy Keepwell lantern mine carved into a rocky dark-stone hillside, with a heavy
+    timber-framed shaft entrance, a glowing warm-orange bronze lantern hanging from the lintel,
+    wooden track rails and a mine cart brimming with gleaming gold nuggets and ingots.
+    Level 4 opens the stone band: a slate portal roof and moss banner."""
     m = Model(f"lumber_{level}")
     pad(m, 2, mat="dirt", edge="dirt_dark")
     band, level = level, min(level, 3)
-    t = tier(level)
-    eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t]
-    rows = {1: (4, 3, 2), 2: (5, 4, 3, 2), 3: (5, 4, 3, 2, 1)}[level]
+    hill_top = {1: 1.14, 2: 1.34, 3: 1.36}[level]
+    portal_h = {1: 0.66, 2: 0.76, 3: 0.86}[level]
+    portal_z = 0.20 if level >= 2 else 0.13
+
     with m.at(0, PAD, 0):
-        post = "stone_dark" if level == 3 else "darkwood"
-        for x in (-0.62, 0.62):
-            for z in (-0.66, 0.0):
-                if level == 3:
-                    m.box(post, (x, 0.07, z), (0.16, 0.14, 0.16), bevel=0.03)
-                m.box("darkwood", (x, (eave - PAD) / 2, z), (0.1, eave - PAD, 0.1), bevel=0.025)
-        m.box("darkwood", (0, eave - PAD - 0.05, 0.0), (1.34, 0.1, 0.1), bevel=0.025)
-        log_pile(m, 0.0, -0.33, length=1.1, along="x", rows=rows, r=0.075)
-        m.cyl("trunk", (0.45, 0, 0.45), 0.16, 0.22, n=12, bevel=0.035)
-        m.cyl("cutwood", (0.45, 0.22, 0.45), 0.13, 0.02, n=12, bevel=0.0)
-        m.box("darkwood", (0.42, 0.36, 0.47), (0.06, 0.34, 0.06), rot=(22, 30, 0), bevel=0.015)
-        m.box("steel", (0.45, 0.25, 0.43), (0.16, 0.1, 0.05), rot=(22, 30, 0), bevel=0.015)
+        # Rocky dark-stone hillside mound at the back, growing with level.
+        rocks = [
+            ("rock_dark", (-0.16, hill_top * 0.50, -0.28), 0.45, (1.12, hill_top / 0.84, 0.84), 41),
+            ("rock", (0.26, hill_top * 0.44, -0.30), 0.40, (1.02, hill_top / 0.90, 0.82), 42),
+            ("rock_dark", (-0.46, hill_top * 0.36, -0.12), 0.30, (0.95, hill_top / 0.96, 0.90), 43),
+            ("rock", (0.44, hill_top * 0.32, -0.12), 0.28, (0.95, hill_top / 1.02, 0.88), 44),
+            ("rock", (-0.04, hill_top * 0.76, -0.28), 0.35, (1.10, 0.86, 0.82), 45),
+        ]
+        for mat, pos, r, sq, seed in rocks:
+            m.rock(mat, pos, r, squash=sq, seed=seed)
+
+        # Gleaming gold-ore veins embedded in the visible hillside rock faces.
+        veins = [(-0.44, 0.42, 0.06, 0.09), (0.36, 0.44, 0.02, 0.085), (0.18, hill_top * 0.70, -0.06, 0.08)]
         if level >= 2:
-            with m.at(-0.42, 0, 0.5):
-                for x in (-0.2, 0.2):
-                    for side in (-1, 1):
-                        m.box("darkwood", (x, 0.15, side * 0.06), (0.06, 0.34, 0.06), rot=(side * 18, 0, 0),
-                              bevel=0.015)
-                m.box("darkwood", (0, 0.3, 0), (0.52, 0.07, 0.07), bevel=0.015)
-                m.cyl("trunk", (-0.32, 0.41, 0), 0.075, 0.64, n=10, rot=(0, 0, 90), bevel=0.02)
-        if level == 3:
-            m.cyl("trunk", (0.72, 0, -0.02), 0.13, 0.14, n=10, bevel=0.035)
-            m.cyl("cutwood", (0.72, 0.14, -0.02), 0.1, 0.02, n=10, bevel=0.0)
-            banner(m, 0.68, eave - PAD - 0.1, 0.0, facing="x", h=0.3, w=0.16)
-    roof, ridge = ("slate", "slate_dark") if band >= 4 else ("wood", "darkwood")
-    m.prism(roof, (0, eave, -0.33), 1.44, 0.84, rh, overhang=0.1, thick=0.1, bevel=0.035)
-    m.cyl(ridge, (-0.72, eave + rh, -0.33), 0.07, 1.44, n=10, rot=(0, 0, 90), bevel=0.02)
+            veins += [(-0.26, hill_top * 0.80, -0.08, 0.085), (0.46, 0.28, -0.04, 0.08)]
+        for i, (vx, vy, vz, vr) in enumerate(veins):
+            m.rock("gold_ore" if i % 2 == 0 else "gold", (vx, vy, vz), vr, squash=(1.1, 0.85, 0.9), seed=70 + i)
+            m.ball("gold_bright", (vx + 0.03, vy + 0.03, vz + 0.04), vr * 0.42, detail=1)
+
+        # Dark recessed mine shaft opening.
+        mx = -0.06
+        m.box("black", (mx, portal_h * 0.45, portal_z - 0.14), (0.46, portal_h * 0.84, 0.26), bevel=0.02)
+
+        # Heavy timber-framed mine shaft portal (deeper double bay from level 2).
+        bays = [portal_z] if level == 1 else [portal_z - 0.16, portal_z + 0.06]
+        front_z = bays[-1]
+        for bz in bays:
+            for sx in (-1, 1):
+                px = mx + sx * 0.28
+                if level >= 2:
+                    m.box("stone_dark", (px, 0.06, bz), (0.16, 0.12, 0.16), bevel=0.025)
+                m.box("darkwood", (px, portal_h / 2, bz), (0.11, portal_h, 0.11), bevel=0.025)
+                m.strut("wood", (px, portal_h - 0.24, bz), (mx + sx * 0.12, portal_h - 0.04, bz), 0.07, bevel=0.015)
+            m.box("beam", (mx, portal_h + 0.04, bz), (0.74, 0.12, 0.14), bevel=0.025)
+        if level >= 2:
+            for sx in (-1, 1):
+                m.box("wood", (mx + sx * 0.28, portal_h + 0.04, (bays[0] + bays[1]) / 2), (0.1, 0.1, 0.34), bevel=0.02)
+            # Timber awning over the protruding portal.
+            roof_mat = "slate" if band >= 4 else "wood"
+            m.prism(roof_mat, (mx, portal_h + 0.08, (bays[0] + bays[1]) / 2), 0.78, 0.34, 0.22, overhang=0.08, thick=0.08, bevel=0.025)
+        if level >= 3:
+            for sx in (-1, 1):
+                m.box("bronze", (mx + sx * 0.28, portal_h + 0.04, front_z + 0.04), (0.13, 0.13, 0.08), bevel=0.015)
+
+        # Glowing warm-orange Keepwell bronze lantern hanging from the top lintel.
+        _hanging_lantern(m, mx, portal_h, front_z + 0.06)
+
+        # Level 2+: timber lantern post beside the tracks.
+        if level >= 2:
+            m.box("darkwood", (0.54, 0.34, 0.34), (0.08, 0.68, 0.08), bevel=0.02)
+            m.box("darkwood", (0.46, 0.66, 0.34), (0.24, 0.07, 0.07), bevel=0.015)
+            _hanging_lantern(m, 0.38, 0.64, 0.34)
+
+        # Level 3+: golden timber hoist / ventilation frame on the hill crest.
+        if level >= 3:
+            hy = hill_top + 0.04
+            for sx in (-1, 1):
+                m.box("darkwood", (-0.10 + sx * 0.22, hy + 0.08, -0.26), (0.08, 0.34, 0.08), bevel=0.02)
+            m.box("beam", (-0.10, hy + 0.24, -0.26), (0.56, 0.09, 0.10), bevel=0.02)
+            m.cyl("bronze", (-0.10, hy + 0.15, -0.26), 0.085, 0.08, n=10, rot=(90, 0, 0), bevel=0.015)
+            m.ball("gold", (-0.10, hy + 0.32, -0.26), 0.065, detail=1)
+        if band >= 4:
+            banner(m, mx + 0.34, portal_h - 0.06, front_z + 0.02, facing="x", h=0.3, w=0.16)
+
+        # Wooden track rails leading out of the mine entrance.
+        for tz in (0.18, 0.34, 0.50, 0.66):
+            m.box("darkwood", (mx, 0.03, tz), (0.44, 0.06, 0.07), bevel=0.015)
+        for sx in (-1, 1):
+            m.box("iron", (mx + sx * 0.14, 0.06, 0.42), (0.06, 0.06, 0.66), bevel=0.012)
+
+        # Mine cart / ore trough brimming with gleaming warm-gold nuggets & ingots.
+        cw, ch, cd = {1: (0.34, 0.20, 0.34), 2: (0.40, 0.24, 0.38), 3: (0.44, 0.27, 0.40)}[level]
+        cz = 0.54
+        with m.at(mx, 0.08, cz):
+            for sx in (-1, 1):
+                for sz in (-1, 1):
+                    m.cyl("iron", (sx * (cw * 0.46), 0.07, sz * (cd * 0.32)), 0.075, 0.06, n=10, rot=(0, 0, 90), bevel=0.012)
+            m.box("wood", (0, 0.09 + ch / 2, 0), (cw, ch, cd), bevel=0.03)
+            m.box("darkwood", (0, 0.09 + ch, 0), (cw + 0.04, 0.05, cd + 0.04), bevel=0.015)
+            for sx in (-1, 1):
+                m.box("iron", (sx * (cw * 0.42), 0.09 + ch / 2, 0), (0.06, ch + 0.02, cd + 0.03), bevel=0.01)
+            # Gleaming gold ore mound overflowing the cart.
+            m.ball("gold_ore", (0, 0.09 + ch + 0.04, 0), cw * 0.42, squash=(1.05, 0.62, 1.05), detail=2)
+            nuggets = [(-0.08, 0.08, 0.07), (0.09, 0.09, 0.05), (0.0, 0.13, -0.02), (-0.06, 0.07, -0.08), (0.08, 0.08, -0.07)]
+            for i, (nx0, ny0, nz0) in enumerate(nuggets):
+                m.rock("gold_bright" if i == 2 else ("gold_ore" if i % 2 == 0 else "gold"),
+                       (nx0, 0.09 + ch + ny0, nz0), 0.065 + 0.008 * level, squash=(1.1, 0.85, 1.0), seed=90 + i)
+
+        # Scattered gold-veined rocks & side ingot pile.
+        m.rock("rock_dark", (-0.56, 0.10, 0.56), 0.16, squash=(1.1, 0.75, 1.0), seed=55)
+        m.rock("gold_ore", (-0.50, 0.16, 0.62), 0.075, seed=56)
+        m.ball("gold_bright", (-0.48, 0.20, 0.64), 0.035, detail=1)
+        if level >= 2:
+            _ingot_stack(m, 0.50, 0.0, 0.60, rows=(2, 1) if level == 2 else (3, 2, 1), yaw=-20, s=0.85)
+        else:
+            m.rock("rock", (0.50, 0.09, 0.58), 0.14, squash=(1.1, 0.7, 1.0), seed=57)
+            m.rock("gold", (0.48, 0.15, 0.62), 0.065, seed=58)
     m.join()
     return m
 
@@ -839,91 +1026,166 @@ def outpost():
 
 
 def granary(level):
-    """The granary that holds the village's food: a round crib on staddle stones under a cone of thatch,
-    with sacks and a grain bin at its foot. Level 2 stands on a stone footing and is wider; level 3 is
-    a stone-footed plaster silo under a tiled cone with a gold finial and a second crib."""
+    """Dew Basin: a carved pale-stone and timber-banded octagonal cistern filled to the brim with
+    luminous teal dew, fed by brass intake spouts under a raised open canopy that grows taller with
+    level (level 4 inherits level 3 in the stone band)."""
     m = Model(f"granary_{level}")
-    pad(m, 2, mat="dirt", edge="dirt_dark")
-    t = tier(level)
-    eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t] + {1: 0.1, 2: 0.1, 3: 0.02}[level]
-    r = {1: 0.4, 2: 0.46, 3: 0.5}[level]
-    with m.at(-0.18, PAD, -0.18):
-        foot = 0.16 if level >= 2 else 0.12
-        for a in range(5):
-            ang = a / 5 * 2 * math.pi + 0.3
-            m.cyl("stone_dark", (math.cos(ang) * r * 0.7, 0, math.sin(ang) * r * 0.7), 0.07, foot, n=8, bevel=0.02)
-        m.cyl("stone" if level >= 2 else "darkwood", (0, foot, 0), r + 0.04, 0.06, n=16, bevel=0.02)
-        wall = "plaster" if level == 3 else "wicker"
-        m.cyl(wall, (0, foot + 0.06, 0), r, eave - foot - 0.06 - PAD + {1: 0.16, 2: 0.22, 3: 0.3}[level], n=16, bevel=0.03)
-        for y in (0.3, 0.55):
-            if foot + y < eave - PAD - 0.08:
-                m.cyl("wicker_dark" if level < 3 else "plaster_shade", (0, foot + y, 0), r + 0.015, 0.05, n=16, bevel=0.0)
-        top = eave - PAD + {1: 0.16, 2: 0.22, 3: 0.3}[level]
-        cap = "tile" if level == 3 else "thatch"
-        m.cyl(cap + "_dark", (0, top, 0), r + 0.12, 0.08, n=16, bevel=0.03)
-        m.cone(cap, (0, top + 0.06, 0), r + 0.14, rh, n=16)
-        if level == 3:
-            m.ball("gold", (0, top + 0.06 + rh + 0.02, 0), 0.06, detail=1)
-        else:
-            m.ball(cap + "_dark", (0, top + 0.06 + rh - 0.03, 0), 0.07, detail=1)
-        door(m, 0.0, foot + 0.04, r + 0.02, w=0.24, h=min(0.34, top - foot - 0.12), step=False)
+    pad(m, 2)
+    rim_y = {1: 0.54, 2: 0.64, 3: 0.72}[level]
+    eave = {1: 0.88, 2: 1.04, 3: 1.20}[level]
+    rh = {1: 0.30, 2: 0.34, 3: 0.38}[level]
+    r = {1: 0.52, 2: 0.57, 3: 0.61}[level]
+
     with m.at(0, PAD, 0):
-        sack(m, 0.42, 0.5, cloth="cloth")
-        sack(m, 0.6, 0.36, cloth="cloth")
-        if level >= 2:
-            sack(m, 0.52, 0.44, y=0.16, cloth="cloth")
-            m.box("wood", (-0.55, 0.12, 0.55), (0.34, 0.24, 0.26), bevel=0.03)
-            m.ball("wheat", (-0.55, 0.26, 0.55), 0.13, squash=(1.2, 0.5, 0.9), detail=1)
+        # Stepped stone base plinth & carved pale-stone octagonal vat.
+        m.cyl("stone_dark", (0, 0, 0), r + 0.09, 0.11, n=8, bevel=0.03)
+        vat_mat = "marble" if level == 3 else "stone"
+        m.cyl(vat_mat, (0, 0.10, 0), r, rim_y - 0.10, n=8, bevel=0.03)
+        # Chunky timber hoop bands & octagonal corner ribs.
+        for hy in (0.20, rim_y - 0.18):
+            m.cyl("darkwood", (0, hy, 0), r + 0.03, 0.065, n=8, bevel=0.015)
+        for i in range(8):
+            a = i / 8 * 2 * math.pi + math.pi / 8
+            m.box("stone_dark", (math.cos(a) * (r - 0.01), rim_y * 0.52, math.sin(a) * (r - 0.01)),
+                  (0.09, rim_y - 0.08, 0.09), rot=(0, -math.degrees(a), 0), bevel=0.02)
+        # Carved coping rim.
+        m.cyl("stone_dark", (0, rim_y - 0.06, 0), r + 0.05, 0.065, n=8, bevel=0.02)
+
+        # Luminous teal dew reservoir filling the basin to the brim (sits cleanly above the stone core).
+        m.cyl("dew", (0, 0.14, 0), r - 0.075, rim_y - 0.12, n=8, bevel=0.015)
+        m.cyl("dew_light", (0.04, rim_y + 0.022, 0.04), r * 0.48, 0.018, n=12, bevel=0.0)
+        m.ball("dew_light", (-0.14, rim_y + 0.032, 0.16), 0.06, squash=(1.3, 0.35, 1.3), detail=1)
+
+        # Brass intake spouts pouring luminous teal streams into the basin.
+        spout_angles = {1: (0, 90), 2: (0, 90, 180), 3: (0, 90, 180, 270)}[level]
+        for deg in spout_angles:
+            a = math.radians(deg + 22.5)
+            cx, cz = math.cos(a), math.sin(a)
+            # Outer brass pipe rising up the side and arcing over the rim.
+            m.cyl("bronze", (cx * (r + 0.06), 0.10, cz * (r + 0.06)), 0.045, rim_y + 0.09, n=8, bevel=0.01)
+            m.strut("brass", (cx * (r + 0.06), rim_y + 0.17, cz * (r + 0.06)),
+                    (cx * (r - 0.16), rim_y + 0.11, cz * (r - 0.16)), 0.07, bevel=0.015)
+            # Glowing dew pour stream & splash bead.
+            m.cyl("dew_light", (cx * (r - 0.16), rim_y + 0.01, cz * (r - 0.16)), 0.032, 0.12, n=8, bevel=0.0)
+            m.ball("dew_light", (cx * (r - 0.16), rim_y + 0.03, cz * (r - 0.16)), 0.058, squash=(1.2, 0.45, 1.2), detail=1)
+
+        # Raised compact pavilion canopy on 4 posts (narrower than the basin so the glowing dew shines clearly).
+        post_mat = "stone" if level == 3 else "darkwood"
+        post_r = r * 0.74
+        for i in range(4):
+            a = i / 4 * 2 * math.pi + math.pi / 4
+            px, pz = math.cos(a) * post_r, math.sin(a) * post_r
+            m.box(post_mat, (px, (rim_y + eave) / 2, pz), (0.085, eave - rim_y + 0.06, 0.085), rot=(0, 45, 0), bevel=0.02)
+            if level >= 2:
+                m.box("brass", (px, rim_y + 0.04, pz), (0.105, 0.06, 0.105), rot=(0, 45, 0), bevel=0.015)
+        cap_r = r * 0.82
+        cap_mat = "shingle" if level == 1 else "verdigris"
+        m.cyl("darkwood" if level == 1 else "brass", (0, eave - 0.05, 0), cap_r - 0.03, 0.06, n=8, bevel=0.015)
+        m.cyl(cap_mat + "_dark", (0, eave, 0), cap_r + 0.05, 0.065, n=8, bevel=0.02)
+        m.cone(cap_mat, (0, eave + 0.05, 0), cap_r + 0.06, rh, n=8)
         if level == 3:
-            with m.at(0.5, 0, -0.5):
-                for sx in (-1, 1):
-                    for sz in (-1, 1):
-                        m.cyl("stone_dark", (sx * 0.14, 0, sz * 0.14), 0.05, 0.12, n=8, bevel=0.015)
-                m.box("wood", (0, 0.32, 0), (0.42, 0.4, 0.42), bevel=0.03)
-                m.pyramid("thatch", (0, 0.52, 0), 0.6, 0.6, 0.3)
-            banner(m, 0.28, 0.5, 0.2, facing="z", h=0.3, w=0.16)
+            m.cyl("brass", (0, eave + 0.05 + rh - 0.02, 0), 0.045, 0.10, n=8, bevel=0.0)
+            m.ball("dew_light", (0, eave + 0.05 + rh + 0.11, 0), 0.075, detail=2)
+            banner(m, post_r * 0.72, eave - 0.06, post_r * 0.72 + 0.10, facing="z", h=0.28, w=0.16)
+        else:
+            m.ball("brass", (0, eave + 0.05 + rh + 0.01, 0), 0.06, detail=1)
+
+        # Front tap / overflow catch-trough on the +z/+x corner.
+        if level >= 2:
+            with m.at(0.56, 0, 0.56):
+                m.cyl("stone_dark", (0, 0, 0), 0.16, 0.16, n=10, bevel=0.025)
+                m.cyl("dew", (0, 0.13, 0), 0.12, 0.05, n=10, bevel=0.0)
     m.join()
     return m
 
 
 def timberyard(level):
-    """The timber yard that holds the village's timber: sawn planks stacked in a covered rack. Level 2
-    sets the rack on stone footings and adds a second stack under the sky; level 3 adds a hoist with a
-    hanging bundle and the village's banner."""
+    """Gold Vault: a heavy stone-and-oak stronghouse treasury with thick timber bands, an arched
+    brass-studded vault door and an open treasury alcove stacked with gleaming gold coins and
+    ingots, topped by a peaked roof that gains slate and bronze trim at higher levels."""
     m = Model(f"timberyard_{level}")
-    pad(m, 2, mat="dirt", edge="dirt_dark")
-    t = tier(level)
-    eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t]
-    w, d = 1.3, 0.72
-    with m.at(0, PAD, -0.32):
-        for x in (-w / 2 + 0.05, 0, w / 2 - 0.05):
-            for z in (-d / 2 + 0.05, d / 2 - 0.05):
-                if level >= 2:
-                    m.box("stone_dark", (x, 0.06, z), (0.15, 0.12, 0.15), bevel=0.03)
-                m.box("darkwood", (x, (eave - PAD) / 2, z), (0.09, eave - PAD, 0.09), bevel=0.02)
-        m.box("darkwood", (0, eave - PAD - 0.05, d / 2 - 0.05), (w + 0.04, 0.09, 0.09), bevel=0.02)
-        # Plank stacks: boards laid in courses, each a little offset, pale ends to the camera.
-        rows = {1: 4, 2: 5, 3: 6}[level]
-        for side in (-1, 1):
-            for i in range(rows):
-                y = 0.04 + i * 0.075
-                m.box("wood" if i % 2 else "cutwood", (side * 0.31 + (i % 2) * 0.02, y, 0.0), (0.5, 0.06, 0.5), bevel=0.015)
-            m.box("darkwood", (side * 0.31, 0.02, 0), (0.56, 0.04, 0.08), bevel=0.01)
-    tile_roof(m, (0, eave, -0.32), w + 0.06, d + 0.04, rh, kind="shingle", overhang=0.1)
-    with m.at(0, PAD, 0):
+    pad(m, 2)
+    eave = {1: 0.68, 2: 0.80, 3: 0.92}[level]
+    rh = {1: 0.48, 2: 0.54, 3: 0.62}[level]
+    w = {1: 1.12, 2: 1.22, 3: 1.30}[level]
+    d = {1: 0.84, 2: 0.90, 3: 0.94}[level]
+    vz = -0.16  # vault center z, leaving room in front for the gold treasury threshold
+
+    with m.at(0, 0, vz):
+        # Heavy stone plinth & reinforced stone-and-oak vault walls.
+        foot = 0.14 if level >= 2 else 0.10
+        m.box("stone_dark", (0, PAD + foot / 2, 0), (w + 0.10, foot, d + 0.10), bevel=0.03)
+        wall_h = eave - PAD - foot
         if level >= 2:
-            for i in range(3):
-                m.box("cutwood" if i % 2 else "wood", (-0.42, 0.04 + i * 0.075, 0.5), (0.5, 0.06, 0.3), rot=(0, 8, 0), bevel=0.015)
-        m.cyl("trunk", (0.5, 0, 0.52), 0.12, 0.18, n=10, bevel=0.03)
-        m.cyl("cutwood", (0.5, 0.18, 0.52), 0.1, 0.02, n=10, bevel=0.0)
-        m.box("steel", (0.5, 0.24, 0.52), (0.18, 0.05, 0.06), rot=(0, 30, 0), bevel=0.012)
+            stone_walls(m, w, d, PAD + foot, wall_h, seed=91, mats=("stone", "stone_dark"), course=0.18, size=0.30)
+        else:
+            m.box("stone", (0, PAD + foot + wall_h / 2, 0), (w, wall_h, d), bevel=0.04)
+            for sx in (-1, 1):
+                for sz in (-1, 1):
+                    m.box("stone_dark", (sx * w / 2, PAD + foot + wall_h / 2, sz * d / 2), (0.14, wall_h - 0.04, 0.14), bevel=0.03)
+
+        # Thick oak timber bands & iron corner straps wrapping the stronghouse.
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                m.box("darkwood", (sx * (w / 2 + 0.01), PAD + foot + (wall_h - 0.06) / 2, sz * (d / 2 + 0.01)),
+                      (0.11, wall_h - 0.04, 0.11), bevel=0.025)
+        for hy in (PAD + foot + wall_h * 0.46, eave - 0.10):
+            m.box("beam", (0, hy, d / 2 + 0.015), (w + 0.08, 0.085, 0.07), bevel=0.02)
+            m.box("beam", (w / 2 + 0.015, hy, 0), (0.07, 0.085, d + 0.08), bevel=0.02)
+        if level >= 2:
+            for sx in (-1, 1):
+                m.box("iron", (sx * (w / 2 + 0.03), eave - 0.10, d / 2 + 0.03), (0.12, 0.11, 0.12), bevel=0.015)
+
+        # Peaked roof: shingle at L1, slate with bronze ridge at L2-L3.
+        m.prism("stone_dark", (0, eave, 0), w - 0.02, d, rh - 0.04, bevel=0.0)
+        roof_kind = "shingle" if level == 1 else "slate"
+        tile_roof(m, (0, eave, 0), w, d, rh, kind=roof_kind, overhang=0.08)
+        if level >= 2:
+            m.cyl("bronze", (-w / 2 - 0.08, eave + rh + 0.01, 0), 0.075, w + 0.16, n=10, rot=(0, 0, 90), bevel=0.02)
         if level == 3:
-            with m.at(0.66, 0, 0.1):
-                m.box("darkwood", (0, 0.5, 0), (0.09, 1.0, 0.09), bevel=0.02)
-                m.box("darkwood", (-0.12, 0.96, 0.0), (0.4, 0.08, 0.08), bevel=0.02)
-                m.cyl("leather", (-0.28, 0.66, 0), 0.015 + 0.02, 0.3, n=6, bevel=0.0)
-                m.box("wood", (-0.28, 0.58, 0), (0.12, 0.12, 0.34), bevel=0.02)
-            banner(m, 0.0, eave - 0.12, d / 2 - 0.32 + 0.06, facing="z", h=0.3, w=0.16)
+            finial(m, 0, eave + rh + 0.06, 0)
+            banner(m, w / 2 + 0.05, eave - 0.12, 0.0, facing="x", h=0.32, w=0.18)
+
+        # Arched brass-studded vault door on the front-left (+z face), tucked cleanly below the eaves.
+        dx = -0.26
+        dh = min(0.36, wall_h + foot - 0.24)
+        dw = 0.32
+        m.box("iron", (dx, PAD + dh / 2, d / 2 + 0.02), (dw + 0.10, dh, 0.08), bevel=0.02)
+        m.cyl("iron", (dx, PAD + dh - 0.02, d / 2 - 0.02), dw / 2 + 0.05, 0.08, n=12, rot=(90, 0, 0), bevel=0.015)
+        m.box("darkwood", (dx, PAD + dh / 2 - 0.02, d / 2 + 0.04), (dw, dh - 0.04, 0.07), bevel=0.015)
+        m.cyl("darkwood", (dx, PAD + dh - 0.04, d / 2 + 0.005), dw / 2, 0.07, n=12, rot=(90, 0, 0), bevel=0.01)
+        # Brass locking wheel & studs on the vault door.
+        m.ring("gold", (dx, PAD + dh * 0.48, d / 2 + 0.085), 0.07, 0.022, n=12, m_tube=6)
+        m.ball("brass", (dx, PAD + dh * 0.48, d / 2 + 0.085), 0.035, detail=1)
+        for sx in (-1, 1):
+            for sy in (0.24, 0.72):
+                m.ball("brass", (dx + sx * (dw * 0.36), PAD + dh * sy, d / 2 + 0.08), 0.028, detail=1)
+
+        # Open treasury alcove on the front-right showing stacked gleaming gold inside.
+        ax = 0.28
+        ah = min(0.38, wall_h + foot - 0.16)
+        aw = 0.38
+        m.box("stone_dark", (ax, PAD + ah / 2, d / 2 + 0.02), (aw + 0.10, ah + 0.06, 0.09), bevel=0.02)
+        m.box("black", (ax, PAD + ah / 2 - 0.01, d / 2 + 0.04), (aw, ah - 0.04, 0.07), bevel=0.01)
+        _ingot_stack(m, ax, PAD + 0.06, d / 2 + 0.09, rows=(2, 1), yaw=0, s=0.88)
+        m.ball("gold_bright", (ax, PAD + 0.23, d / 2 + 0.10), 0.05, detail=1)
+
+    # Front stone threshold & gleaming outdoor treasury display (gold ingots & open coin chest).
+    with m.at(0, PAD, 0):
+        front_z = vz + d / 2
+        m.box("stone_dark", (0.0, 0.04, front_z + 0.22), (w * 0.92, 0.08, 0.44), bevel=0.025)
+        # Gleaming gold ingot stack on the front-right threshold.
+        _ingot_stack(m, 0.34, 0.08, front_z + 0.28, rows=(3, 2, 1) if level >= 2 else (2, 1), yaw=-15, s=0.92)
+        # Open iron-bound strongbox brimming with gold coins on the front-left.
+        with m.at(-0.32, 0.08, front_z + 0.28):
+            m.box("darkwood", (0, 0.09, 0), (0.30, 0.18, 0.22), rot=(0, 12, 0), bevel=0.025)
+            m.box("iron", (0, 0.09, 0), (0.32, 0.06, 0.24), rot=(0, 12, 0), bevel=0.012)
+            m.ball("gold_ore", (0, 0.19, 0), 0.11, squash=(1.2, 0.55, 0.9), detail=2)
+            m.ball("gold_bright", (0.04, 0.23, 0.03), 0.05, detail=1)
+        if level >= 3:
+            for sx in (-1, 1):
+                m.box("stone", (sx * 0.56, 0.14, front_z + 0.36), (0.12, 0.28, 0.12), bevel=0.025)
+                m.ball("brass", (sx * 0.56, 0.31, front_z + 0.36), 0.055, detail=1)
     m.join()
     return m
 
