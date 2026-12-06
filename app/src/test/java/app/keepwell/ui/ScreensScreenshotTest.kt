@@ -118,12 +118,43 @@ private val Kept: GameState = Actions.checkHabit(Timed, "wake", Today, LocalTime
 /** The harder version the game would suggest for stretching. */
 private val Stretch: Suggestion = Village3.habits.first { it.name == "Stretch" }.let { Suggestion(it.id, "Stretch for 10 minutes", it.copy(name = "Stretch for 10 minutes")) }
 
+/** Installed apps for the screen time shots. Fakes have no icons, so each shows its letter. */
+private val Apps = listOf(
+    "Chess" to "com.chess", "Instagram" to "com.instagram.android", "Maps" to "com.google.android.apps.maps",
+    "Reddit" to "com.reddit.frontpage", "TikTok" to "com.zhiliaoapp.musically", "YouTube" to "com.google.android.youtube",
+).map { (label, pkg) -> app.keepwell.core.LockableApp(pkg, label) }
+
+/** The lock on with Instagram and TikTok; removing TikTok and raising the minutes wait for tomorrow. */
+private val Plan: app.keepwell.core.LockPlan = app.keepwell.core.ScreenLock.change(
+    app.keepwell.core.LockPlan(app.keepwell.core.LockSettings(true, setOf("com.instagram.android", "com.zhiliaoapp.musically"))),
+    app.keepwell.core.LockSettings(true, setOf("com.instagram.android", "com.reddit.frontpage"), perHabit = 25),
+    Today,
+)
+
+internal class FakeScreen(
+    override val plan: app.keepwell.core.LockPlan = Plan,
+    override val usage: Boolean = true,
+    override val overlay: Boolean = false,
+    override val usedMinutes: Int = 14,
+    override val focusMinutes: Int = 0,
+) : ScreenTimeUi {
+    override val apps: List<app.keepwell.core.LockableApp> = Apps
+    override fun icon(pkg: String): androidx.compose.ui.graphics.ImageBitmap? = null
+    override fun label(pkg: String) = Apps.firstOrNull { it.pkg == pkg }?.label ?: pkg
+    override fun refresh() {}
+    override fun change(wanted: app.keepwell.core.LockSettings) {}
+    override fun loadApps() {}
+    override fun grantUsage() {}
+    override fun grantOverlay() {}
+}
+
 internal class FakeGame(
     override var state: GameState = Village3,
     override val focusSecondsLeft: Int? = null,
     override val fight: Fight? = null,
     override val suggestion: Suggestion? = null,
     override val raiders: Boolean = false,
+    override val screen: ScreenTimeUi? = null,
 ) : GameUi {
     override val today: LocalDate = Today
     override val debug = false
@@ -327,8 +358,25 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "sound" to {
         val vm = FakeGame(Kept)
-        Village(vm, Overlays().apply { sound = true }) { SoundSheet(true) {} }
+        Village(vm, Overlays().apply { sound = true }) { SoundSheet(true, {}) }
     },
+    "screen_time" to {
+        val vm = FakeGame(Kept, screen = FakeScreen())
+        Village(vm, Overlays().apply { screen = true }) { ScreenTimeSheet(vm.screen, vm.state.habits.size, Today, true, {}, {}) }
+    },
+    "screen_apps" to {
+        val vm = FakeGame(Kept, screen = FakeScreen())
+        Village(vm, Overlays().apply { apps = true }) { AppPickerSheet(vm.screen, Today, true) {} }
+    },
+    "screen_today" to {
+        val vm = FakeGame(screen = FakeScreen(overlay = true, usedMinutes = 14, focusMinutes = 25))
+        Village(vm, Overlays().apply { today = true }) { TodaySheet(vm, true, 0, {}, {}, {}, {}) }
+    },
+    "screen_today_off" to {
+        val vm = FakeGame(screen = FakeScreen(usage = false, overlay = true))
+        Village(vm, Overlays().apply { today = true }) { TodaySheet(vm, true, 0, {}, {}, {}, {}) }
+    },
+    "lock_screen" to { LockScreen("Instagram", bankMinutes = 20, perHabit = 20, open = listOf("Read", "Stretch", "Wake by 7:00"), onOpen = {}) },
     "belltower" to {
         val vm = FakeGame(Timed)
         val bell = Timed.buildings.first { it.kind == Kind.BellTower }
