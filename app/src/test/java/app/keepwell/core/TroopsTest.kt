@@ -50,4 +50,19 @@ class TroopsTest {
     @Test fun everyTroopHasAModelAndARole() {
         for (t in Troop.entries) assertNull("${t.name} has a unit", Models.unit(t.unit).takeIf { it.isBlank() })
     }
+
+    @Test fun eachTroopResearchesOnItsOwnLadder() {
+        for (t in Troop.entries) assertEquals("${t.name} has a cost per level", Village.LEVEL_MULT.size - 1, t.research.size)
+        // The late troops lean on timber and leave the campaign's iron alone.
+        assertTrue(Troop.Shield.research.all { it.timber > 0 && it.iron < Troop.Warden.research[0].iron * 2 })
+        assertTrue(Troop.Slinger.research.all { it.timber > it.food / 2 })
+
+        val start = village(3).let { it.copy(store = Stock(food = 500, timber = 500, iron = 500)) }
+        val spot = Village.freeSpot(start, Kind.Forge)!!
+        val withForge = start.copy(buildings = start.buildings + Building(999, Kind.Forge, 1, spot.first, spot.second))
+        val after = Actions.research(withForge, Troop.Slinger)
+        assertNotNull(after)
+        assertEquals(withForge.store - Troop.Slinger.research[0], after!!.store)
+        assertEquals(2, Village.troopLevel(after, Troop.Slinger))
+    }
 }

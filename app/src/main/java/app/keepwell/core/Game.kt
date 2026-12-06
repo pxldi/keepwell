@@ -404,7 +404,7 @@ object Actions {
         val now = Village.troopLevel(s, t)
         return when {
             Village.researchGate(s, t, now) != null -> Village.researchGate(s, t, now)
-            !s.store.covers(Village.RESEARCH[now - 1]) -> "Needs ${Village.RESEARCH[now - 1].describe()}"
+            !s.store.covers(Village.research(t, now)) -> "Needs ${Village.research(t, now).describe()}"
             else -> null
         }
     }
@@ -412,7 +412,7 @@ object Actions {
     fun research(s: GameState, t: Troop): GameState? {
         if (blockedResearch(s, t) != null) return null
         val now = Village.troopLevel(s, t)
-        return s.copy(store = s.store - Village.RESEARCH[now - 1], troopLevels = s.troopLevels + (t to now + 1))
+        return s.copy(store = s.store - Village.research(t, now), troopLevels = s.troopLevels + (t to now + 1))
     }
 
     /** After an attack: spoils, stars, the target taken, and every troop sent in gone from the camps. */

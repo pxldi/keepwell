@@ -257,7 +257,7 @@ private fun ColumnScope.Forge(vm: GameUi) {
                 when {
                     level >= Village.LEVEL_MULT.size -> Note("Highest level reached", small = true)
                     gate != null -> Warning(gate)
-                    else -> CostRow(Village.RESEARCH[level - 1], s.store, Modifier.padding(top = 2.dp), iconSize = 15.dp)
+                    else -> CostRow(Village.research(t, level), s.store, Modifier.padding(top = 2.dp), iconSize = 15.dp)
                 }
             }
             if (level < Village.LEVEL_MULT.size) {
