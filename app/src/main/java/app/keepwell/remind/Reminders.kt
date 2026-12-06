@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import app.keepwell.MainActivity
 import app.keepwell.R
@@ -119,8 +120,16 @@ object Reminders {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)
-            .build()
-        nm.notify(noteId(habit.id), note)
+        // A habit with a window is kept in the app, where the window is checked; any other can be kept from here.
+        if (habit.window == null) {
+            val kept = PendingIntent.getBroadcast(
+                context, 0,
+                Intent(context, KeptReceiver::class.java).setData(Uri.parse("keepwell://kept/${Uri.encode(habit.id)}")).putExtra(EXTRA_ID, habit.id),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            note.addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_notify), "Kept", kept).build())
+        }
+        nm.notify(noteId(habit.id), note.build())
     }
 
     private fun text(habit: Habit): String {
@@ -176,7 +185,7 @@ class NudgeReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val s = StateStore(context.filesDir).load() ?: return@launch
-                if (s.habits.isNotEmpty() && LocalDate.now() !in s.activeDays) Reminders.notifyRaiders(context)
+                if (s.habits.isNotEmpty() && LocalDate.now() !in s.activeDays && !KeptInbox.has(context, LocalDate.now())) Reminders.notifyRaiders(context)
                 if (s.habits.isNotEmpty()) Reminders.scheduleNoon(context, ZonedDateTime.now().plusMinutes(1))
             } finally {
                 pending.finish()

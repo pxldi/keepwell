@@ -142,9 +142,47 @@ object Rules {
     /** Embers for keeping a timed habit inside its window, on top of its own resource. */
     const val TIMED_EMBERS = 9
 
-    /** Days kept in the 14 days before [day]. A miss dents it by one; it never drops to zero at once. */
-    fun momentum(habit: Habit, day: LocalDate): Int =
-        (1..14).count { habit.doneOn.contains(day.minusDays(it.toLong())) }.coerceAtMost(MOMENTUM_CAP)
+    /** The days momentum looks back on. */
+    const val LOOKBACK = 14
+
+    /** Days [habit] asks for in [LOOKBACK] days: every day, or its weekly count twice. */
+    fun asked(habit: Habit): Int = when (val s = habit.schedule) {
+        Schedule.Daily -> LOOKBACK
+        is Schedule.TimesPerWeek -> (s.times * LOOKBACK / 7).coerceAtLeast(1)
+    }
+
+    /** Days kept in the [LOOKBACK] days before [day]. */
+    fun keptBefore(habit: Habit, day: LocalDate): Int = (1..LOOKBACK).count { habit.doneOn.contains(day.minusDays(it.toLong())) }
+
+    /**
+     * Momentum measures a habit against what it asks: the share of its asked days kept in the last
+     * [LOOKBACK], scaled to [LOOKBACK] and capped at [MOMENTUM_CAP]. A daily habit's momentum is its
+     * days kept, as before; a 3-a-week habit kept on all 6 of its days reaches the cap too, so a
+     * weekly schedule is never paid less for being weekly. A miss dents it; it never drops to zero at once.
+     */
+    fun momentum(habit: Habit, day: LocalDate): Int {
+        val a = asked(habit)
+        val k = keptBefore(habit, day).coerceAtMost(a)
+        return ((k * LOOKBACK + a / 2) / a).coerceAtMost(MOMENTUM_CAP)
+    }
+
+    /**
+     * True when keeping [habit] on [day] comes back after a miss: a daily habit missed yesterday, or
+     * the first keep of the week for a weekly habit that fell short of its count last week.
+     */
+    fun comeback(habit: Habit, day: LocalDate): Boolean {
+        if (habit.doneOn.isEmpty()) return false
+        return when (val s = habit.schedule) {
+            Schedule.Daily -> !habit.doneOn.contains(day.minusDays(1))
+            is Schedule.TimesPerWeek -> {
+                val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                val last = monday.minusDays(7)
+                habit.doneOn.any { it.isBefore(monday) } &&
+                    habit.doneOn.none { !it.isBefore(monday) && it.isBefore(day) } &&
+                    habit.doneOn.count { !it.isBefore(last) && it.isBefore(monday) } < s.times
+            }
+        }
+    }
 
     fun isDue(habit: Habit, day: LocalDate): Boolean = when (val s = habit.schedule) {
         Schedule.Daily -> true
@@ -174,12 +212,15 @@ object Rules {
         return if (today.isAfter(now)) today else ZonedDateTime.of(now.toLocalDate().plusDays(1), at, now.zone)
     }
 
-    /** How much of its resource a habit brings. The day after a miss pays extra: coming back is what counts. */
-    fun habitReward(habit: Habit, day: LocalDate): Int {
-        val missedYesterday = habit.schedule == Schedule.Daily &&
-            habit.doneOn.isNotEmpty() && !habit.doneOn.contains(day.minusDays(1))
-        return HABIT_BASE + momentum(habit, day) + if (missedYesterday) COMEBACK_BONUS else 0
-    }
+    /** How much of its resource a habit brings. Coming back after a miss pays extra: coming back is what counts. */
+    fun habitReward(habit: Habit, day: LocalDate): Int =
+        HABIT_BASE + momentum(habit, day) + if (comeback(habit, day)) COMEBACK_BONUS else 0
+
+    /**
+     * What keeping [habit] on [day] pays: its reward while it is due, nothing once its weekly count
+     * is met. Ticking it then still counts for the record and for its goal building.
+     */
+    fun pays(habit: Habit, day: LocalDate): Int = if (isDue(habit, day)) habitReward(habit, day) else 0
 
     /** Embers from a session. Leaving early keeps half the minutes done; nothing is confiscated. */
     fun focusReward(r: FocusResult): Int {
@@ -212,12 +253,15 @@ object Actions {
     /**
      * Ticks a habit for [day] at the time [at]. A timed habit outside its window stays open: a missed
      * window is a missed day, for momentum and the comeback bonus alike. One kept in its window pays
-     * [Rules.TIMED_EMBERS] embers besides.
+     * [Rules.TIMED_EMBERS] embers besides. A habit past its weekly count can still be ticked, for the
+     * record and its goal, but pays nothing ([Rules.pays]).
      */
     fun checkHabit(s: GameState, habitId: String, day: LocalDate, at: LocalTime? = null, now: Long? = null): GameState {
         val habit = s.habits.firstOrNull { it.id == habitId } ?: return s
         if (day in habit.doneOn || !Rules.canCheck(habit, at)) return s
-        val reward = Stock.of(habit.yields, Rules.habitReward(habit, day)) + if (habit.window != null) Stock(embers = Rules.TIMED_EMBERS) else Stock()
+        val due = Rules.isDue(habit, day)
+        val reward = if (!due) Stock()
+        else Stock.of(habit.yields, Rules.habitReward(habit, day)) + if (habit.window != null) Stock(embers = Rules.TIMED_EMBERS) else Stock()
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val kept = markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
         return Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day)

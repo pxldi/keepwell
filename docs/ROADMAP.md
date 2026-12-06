@@ -5,6 +5,11 @@ Written on 2026-12-05 from the findings in [REVIEW.md](REVIEW.md); the G and H n
 Four phases. Each is about one PR and keeps the save backwards-compatible as now.
 
 ## Phase A: make the rules honest (small, do first)
+
+Built 2026-12-06. H2, H3 and H8 as written. H4 fell away with tasks. H5 is in the editor only: the
+8-week history and the momentum in words. The 14-seal strip stayed off the row to keep the Today
+list short; the row's amount already includes the momentum.
+
 1. **H2:** `checkHabit` pays only while a habit is due. Past its weekly count it can still be
    ticked, for the record and for goal days, but pays nothing.
 2. **H3:** count momentum against what the habit asks: days kept ÷ days asked in the last 14,

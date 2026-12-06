@@ -35,15 +35,16 @@ habit / focus minute ──► resources and embers ──► build, train, rese
 ### Earning (implemented in `core/Game.kt`, tested in `RulesTest.kt`)
 | Action | Pays |
 |---|---|
-| Habit done | 10 + momentum (days kept in the last 14, capped at 10) of the habit's resource: food or timber |
-| First habit after a missed day | +5 comeback bonus |
+| Habit done while it is due | 10 + momentum of the habit's resource: food or timber. Momentum is the share of the days the habit asked for in the last 14 that were kept, scaled to 14 and capped at 10 |
+| Habit done past its weekly count | Nothing. It still counts for the record, its goal building and the Keeper |
+| First keep after a miss | +5 comeback bonus: a daily habit missed yesterday, or a weekly habit's first keep after a short week |
 | Focus session finished | 1 ember per minute, +20% |
 | Focus session left early | half the minutes done |
 | Any focus time | builders work 5× faster while it runs |
 | Each active day | every building's yield, plus tribute from every place taken |
 | Timed habit kept in its window | +9 embers, and the trader's cart comes with one offer a day |
 
-Momentum loses one point per miss and never resets to zero. Nothing lowers your store except spending.
+Momentum loses one point per miss and never resets to zero. A habit without a window can be kept from its reminder's "Kept" button; the game takes it in on the next open. Nothing lowers your store except spending.
 
 ### The village (`core/Village.kt`)
 A 32 by 32 tile plot under the blight fog, which leaves 20 tiles across open at Hearth 1, 22 at Hearth 2 and 24 at Hearth 3. That is far more than the buildings need, so they stand apart on grass; when the game picks a spot it leaves a tile free all round. Dirt paths run from every door to the hall (`core/Paths.kt`). The town hall's level is the age: Hamlet, Town, Keep. Each age raises how many of each building you may have and how high they go. Reaching the Town age needs 3 active days and the Keep age 10, so ages follow showing up, not only resources.
