@@ -359,13 +359,35 @@ object Walls {
     }
 }
 
-/** A troop the workshop wakes. The serial names are part of the save format. */
+/** Forge research for the troops the campaign was paced with: food and iron to reach levels 2, 3 and 4. */
+val BASE_RESEARCH = listOf(Stock(food = 40, iron = 20), Stock(food = 80, iron = 40), Stock(food = 130, iron = 50))
+
+/**
+ * A troop the workshop wakes. The serial names are part of the save format. [research] is what the
+ * forge asks to take it to levels 2, 3 and 4. The troops the campaign was paced with share one
+ * ladder; the shield and the slinger come later and lean on timber, so they leave the campaign's iron.
+ */
 @Serializable
-enum class Troop(val label: String, val plural: String, val unit: UnitKind, val cost: Stock, val space: Int, val barracks: Int, val hearth: Int = 1) {
+enum class Troop(
+    val label: String,
+    val plural: String,
+    val unit: UnitKind,
+    val cost: Stock,
+    val space: Int,
+    val barracks: Int,
+    val hearth: Int = 1,
+    val research: List<Stock> = BASE_RESEARCH,
+) {
     Warden("clay brute", "clay brutes", UnitKind.Warden, Stock(food = 12), 1, 1),
     Archer("wicker archer", "wicker archers", UnitKind.Archer, Stock(food = 12, timber = 6), 1, 1),
-    Shield("bark shield", "bark shields", UnitKind.Shield, Stock(food = 22, timber = 8), 2, 1, hearth = 2),
-    Slinger("wicker slinger", "wicker slingers", UnitKind.Slinger, Stock(food = 14, timber = 10), 1, 1, hearth = 3),
+    Shield(
+        "bark shield", "bark shields", UnitKind.Shield, Stock(food = 22, timber = 8), 2, 1, hearth = 2,
+        research = listOf(Stock(food = 30, timber = 30, iron = 8), Stock(food = 60, timber = 60, iron = 20), Stock(food = 100, timber = 90, iron = 35)),
+    ),
+    Slinger(
+        "wicker slinger", "wicker slingers", UnitKind.Slinger, Stock(food = 14, timber = 10), 1, 1, hearth = 3,
+        research = listOf(Stock(food = 25, timber = 40, iron = 10), Stock(food = 50, timber = 70, iron = 22), Stock(food = 90, timber = 100, iron = 38)),
+    ),
     Rider("moss colossus", "moss colossi", UnitKind.Rider, Stock(food = 25, iron = 2), 2, 2),
     Wisp("lantern wisp", "lantern wisps", UnitKind.Wisp, Stock(food = 28), 2, 2, hearth = 4),
     Ram("stone ram", "stone rams", UnitKind.Ram, Stock(food = 30, timber = 20, iron = 2), 3, 2, hearth = 5),
@@ -473,8 +495,8 @@ object Village {
     /** Hit points and damage for raiders by level. Level 4 raiders guard the Drowned Marsh. */
     val FOE_MULT = listOf(1f, 1.3f, 1.6f, 2.5f)
 
-    /** Forge research: food and iron to reach troop levels 2, 3 and 4. */
-    val RESEARCH = listOf(Stock(food = 40, iron = 20), Stock(food = 80, iron = 40), Stock(food = 130, iron = 50))
+    /** What the forge asks to take troop [t] from level [now] to the next. */
+    fun research(t: Troop, now: Int): Stock = t.research[now - 1]
 
     /**
      * What stops research of troop [t] beyond level [now] other than its cost, or null. A level 2
