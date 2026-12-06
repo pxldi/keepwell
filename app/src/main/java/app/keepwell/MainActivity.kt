@@ -227,6 +227,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 visible = overlays.editing != null,
                 start = lastDraft,
                 today = vm.today,
+                cues = vm.state.habits.mapNotNull { it.routine }.distinct(),
                 onSaveHabit = { vm.saveHabit(it); overlays.editing = null },
                 onDelete = { vm.deleteHabit(it.id); overlays.editing = null },
                 // Closing the editor drops a harder version the owner was writing.

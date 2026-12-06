@@ -65,6 +65,8 @@ data class Habit(
     val grown: Int = 0,
     /** The last day the owner answered a harder-version suggestion, yes or no. */
     val askedOn: LocalDate? = null,
+    /** The cue of the routine it belongs to ([Routines]), or null when it stands alone. */
+    val routine: String? = null,
 )
 
 data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
@@ -264,7 +266,7 @@ object Actions {
         else Stock.of(habit.yields, Rules.habitReward(habit, day)) + if (habit.window != null) Stock(embers = Rules.TIMED_EMBERS) else Stock()
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val kept = markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
-        return Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day)
+        return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day), habitId, day)
     }
 
     /** A second start while one runs is ignored, so a double tap cannot reset the clock. */
@@ -437,9 +439,9 @@ object Actions {
     /** Adds or edits a habit. A new goal puts its building in the village at once. */
     fun saveHabit(s: GameState, habit: Habit): GameState {
         val old = s.habits.firstOrNull { it.id == habit.id }
-            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null)))
+            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null, routine = Routines.clean(habit.routine))))
         // The editor never carries history: the days already done stay with the habit.
-        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn, smallestVersion = null)
+        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn, smallestVersion = null, routine = Routines.clean(habit.routine))
         return Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it }))
     }
 

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Habit
+import app.keepwell.core.Routines
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
 import app.keepwell.core.Trader
@@ -129,28 +130,62 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
         Spacer(Modifier.height(10.dp))
     }
     SectionLabel("Habits · ${habits.count { today in it.doneOn }} of ${habits.size} kept")
+    // A routine's habits stand together under its cue, where its first habit stands in the list.
+    val cues = Routines.cues(vm.state)
+    val shown = mutableSetOf<String>()
     for (h in habits) {
         if (h in live) continue
-        val done = today in h.doneOn
-        val closed = !done && h.window != null && !h.window.contains(at)
-        TapRow(
-            onClick = { if (!done) { if (!closed) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
-            clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
-            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
-            longClickLabel = "Edit ${h.name}",
-            faded = done || closed, vertical = 6.dp,
-            modifier = Modifier.coachTarget("habit:${h.id}"),
-        ) {
-            WaxSeal(if (done) SealState.Kept else SealState.Open)
-            RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || closed) KwColors.InkFaint else KwColors.Ink)
-            // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
-            val n = Rules.pays(h, today)
-            if (n > 0) Amount(h.yields.icon, "+$n", Modifier.clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" })
-        }
-        Spacer(Modifier.height(6.dp))
+        val cue = h.routine?.takeIf { it in cues }
+        if (cue == null) { HabitLine(vm, h, onEdit); continue }
+        if (!shown.add(cue)) continue
+        val members = Routines.of(vm.state, cue)
+        val kept = members.count { today in it.doneOn }
+        RoutineHeader(cue, kept, members.size, Routines.bonus(vm.state, cue))
+        for (m in members) if (m !in live) HabitLine(vm, m, onEdit, indent = true)
     }
     AddRow(vm, onEdit)
     Note("Long press a habit to change it.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
+}
+
+/** One habit in the Today list: tap to keep it, long press to change it. */
+@Composable
+private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boolean = false) {
+    val today = vm.today
+    val at = vm.timeOfDay
+    val haptics = LocalHapticFeedback.current
+    val done = today in h.doneOn
+    val closed = !done && h.window != null && !h.window.contains(at)
+    TapRow(
+        onClick = { if (!done) { if (!closed) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
+        clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
+        onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
+        longClickLabel = "Edit ${h.name}",
+        faded = done || closed, vertical = 6.dp,
+        modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
+    ) {
+        WaxSeal(if (done) SealState.Kept else SealState.Open)
+        RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || closed) KwColors.InkFaint else KwColors.Ink)
+        // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
+        val n = Rules.pays(h, today)
+        if (n > 0) Amount(h.yields.icon, "+$n", Modifier.clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" })
+    }
+    Spacer(Modifier.height(6.dp))
+}
+
+/** A routine's cue over its habits, with how many are kept and the embers the whole routine brings. */
+@Composable
+private fun RoutineHeader(cue: String, kept: Int, of: Int, bonus: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)
+            .clearAndSetSemantics { contentDescription = "Routine $cue: $kept of $of kept. All of them bring $bonus embers." },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(cue, style = Kw.type.titleSmall.copy(color = KwColors.Ink))
+            BasicText(if (kept == of) "Routine kept today" else "Routine · $kept of $of", style = Kw.type.bodySmall.copy(color = KwColors.InkMuted))
+        }
+        Amount(KwIcon.Embers, if (kept == of) "Kept" else "+$bonus")
+    }
 }
 
 /**
