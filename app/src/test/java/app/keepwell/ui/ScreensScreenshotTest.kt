@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import app.keepwell.core.Actions
 import app.keepwell.core.Campaign
+import app.keepwell.core.Showcase
 import app.keepwell.core.Construction
 import app.keepwell.core.FocusSession
 import app.keepwell.core.GameState
@@ -173,6 +174,7 @@ internal class FakeGame(
     override fun debugGrant() {}
     override fun debugAddDay() {}
     override fun debugJump(age: Int) {}
+    override fun debugShowcase(stage: Showcase.Stage) {}
 }
 
 /** The village HUD with [sheet] drawn over it, as the app stacks them. */

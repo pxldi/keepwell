@@ -144,6 +144,9 @@ tasks.withType<Test>().configureEach { systemProperty("keepwell.audioDir", audio
 // RewardFramesTest draws the reward animations' key frames only when -Pkeepwell.frames names a folder.
 val framesDir: String? = providers.gradleProperty("keepwell.frames").orNull
 tasks.withType<Test>().configureEach { framesDir?.let { systemProperty("keepwell.frames", it) } }
+// ShowcaseScenesTest writes the showcase villages as Godot fixtures only when -Pkeepwell.showcase names a folder.
+val showcaseDir: String? = providers.gradleProperty("keepwell.showcase").orNull
+tasks.withType<Test>().configureEach { showcaseDir?.let { systemProperty("keepwell.showcase", it) } }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
