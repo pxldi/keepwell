@@ -1,9 +1,14 @@
 """The ground under the village and under every battle: a board of grass tiles with trees round
-it, thicker further out, and flowers and pebbles in the grass. The wild field has a stream."""
+it, thicker further out, and flowers, tufts and pebbles in the grass. The wild field has a stream.
+
+The tufts and flowers are empties named tuft_<kind>_<n>. Godot plants the small model tuft_<kind>
+at each one and sways it in the wind (godot/sway.gdshader), so the ground carries no baked grass.
+"""
 import math
 import random
 
 import bmesh
+import bpy
 
 from kit import Model, _object, g2b
 
@@ -66,6 +71,9 @@ def ground(village, seed):
     n = VILLAGE if village else FIELD
     HI = n + 20
     _tiles(m, village, rnd, n, HI)
+    # The flowers' turn and size come from their own draws, so the trees stand where they stood.
+    look = random.Random(seed + 2)
+    _planted[0] = 0
     # A skirt of earth under the edge, so the square reads as a raised board.
     m.box("soil", ((LO + HI) / 2, -0.3, (LO + HI) / 2), (HI - LO, 0.58, HI - LO), bevel=0.0)
     for _ in range(140 if not village else 200):
@@ -74,8 +82,7 @@ def ground(village, seed):
             continue
         if rnd.random() < 0.5:
             c = rnd.choice(["flower", "flower_red", "white"])
-            m.ball(c, (x, 0.05, z), 0.06, squash=(1, 0.6, 1), detail=1)
-            m.ball("leaf", (x + 0.06, 0.02, z + 0.04), 0.05, squash=(1, 0.4, 1), detail=1)
+            _plant(f"tuft_{c}_{_count()}", x, z, look.random)
         else:
             m.rock("rock", (x, 0.02, z), rnd.uniform(0.06, 0.12), seed=rnd.randrange(999))
     placed = 0
@@ -94,9 +101,72 @@ def ground(village, seed):
             m.box("water", (x, 0.01, z), (1.25, 0.03, 1.45), bevel=0.0)
             if i % 3 == 0:
                 m.ball("water_light", (x + rnd.uniform(-0.4, 0.4), 0.03, z), 0.08, squash=(1.6, 0.3, 1), detail=1)
+    tufts(n, village, random.Random(seed + 1))
     board = m.parts[:2]
     m.join(f"{m.name}.board", board)
     m.join(f"{m.name}.props", [p for p in m.parts if p.name != f"{m.name}.board"])
+
+
+# The tufts Godot plants on the ground, by kind: grass in two shapes, and the three flowers.
+TUFTS = ("grass_a", "grass_b", "flower", "flower_red", "white")
+
+
+def tuft(kind):
+    """One tuft at size 1: a fan of leaning blades, with a bloom on a taller stem for the flowers.
+    The blades get no ink, because a rim round a blade this thin would draw it as a black line;
+    the bloom keeps its rim like the flowers it replaces."""
+    rnd = random.Random(TUFTS.index(kind) + 1)
+    m = Model(f"tuft_{kind}")
+    flower = not kind.startswith("grass")
+    blades = 4 if flower else (5 if kind == "grass_a" else 6)
+    for i in range(blades):
+        a = 2 * math.pi * i / blades + rnd.uniform(-0.35, 0.35)
+        off = rnd.uniform(0.015, 0.05)
+        h = rnd.uniform(0.12, 0.2) * (0.8 if flower else 1)
+        lean = rnd.uniform(16, 30)
+        m.cone("leaf" if i % 2 == 0 else "leaf_dark", (math.cos(a) * off, 0, math.sin(a) * off), 0.032, h, n=3,
+               rot=(lean, 90 - math.degrees(a), 0))
+    if flower:
+        m.cyl("leaf_dark", (0, 0, 0), 0.018, 0.2, n=4, bevel=0)
+    m.join(f"tuft_{kind}.blades")
+    if flower:
+        m.parts = []
+        m.ball(kind, (0, 0.22, 0), 0.06, squash=(1, 0.6, 1), detail=1)
+        m.join(f"tuft_{kind}")
+
+
+_planted = [0]
+
+
+def _count():
+    _planted[0] += 1
+    return _planted[0]
+
+
+def _plant(name, x, z, draw):
+    """An empty where Godot plants a tuft, turned and sized a little differently each time."""
+    ob = bpy.data.objects.new(name, None)
+    ob.location = g2b(x, 0, z)
+    ob.rotation_euler = (0, 0, draw() * 2 * math.pi)
+    k = 0.9 + draw() * 0.6
+    ob.scale = (k, k, k)
+    bpy.context.scene.collection.objects.link(ob)
+
+
+def tufts(n, village, rnd):
+    """Grass tufts all over the board: about one on every tile of the plot, where the game is
+    played, and fewer on the wild grass round it. Godot hides the ones under a building."""
+    hi = n + 20
+    spots = [(rnd.uniform(0, n), rnd.uniform(0, n)) for _ in range(n * n)]
+    while len(spots) < int(n * n + ((hi - LO) ** 2 - n * n) * 0.12):
+        x, z = rnd.uniform(LO + 1, hi - 1), rnd.uniform(LO + 1, hi - 1)
+        if not (0 <= x < n and 0 <= z < n):
+            spots.append((x, z))
+    for i, (x, z) in enumerate(spots):
+        # Not in the field's stream.
+        if not village and -14.5 < z < 36.5 and abs(x - (-6 + (z + 14) / 50 * 4)) < 1.1:
+            continue
+        _plant(f"tuft_grass_{'ab'[i % 2]}_{_count()}", x, z, rnd.random)
 
 
 def village_ground():

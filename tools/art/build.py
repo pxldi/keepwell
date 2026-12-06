@@ -65,6 +65,7 @@ MODELS.update({
     "trap_spike": lambda: traps.spike(False), "trap_spike_sprung": lambda: traps.spike(True),
     "trap_fire": lambda: traps.fire_jar(False), "trap_fire_sprung": lambda: traps.fire_jar(True),
 })
+MODELS.update({f"tuft_{k}": (lambda k=k: terrain.tuft(k)) for k in terrain.TUFTS})
 # The campaign maps: a landmark per place, the banner of a taken one, the ring round the picked
 # one, the trees and the puff of cloud the maps are planted with, and per map its land, the places
 # of its woods and its cloud. The first place of each map is open from the start, so it gets no cloud.
@@ -225,7 +226,9 @@ def main(argv):
             kit.cel(upright=name in ANIMATED, skip=board)
             # Map trees are planted 1.6 times their size, so their ink is drawn thinner to match.
             ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith("map_tree_") else 1)
-            kit.ink(ink, skip=board)
+            # A tuft's blades are too thin for a rim (terrain.tuft).
+            blades = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith(".blades"))
+            kit.ink(ink, skip=board + blades)
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
             if preview:
                 import preview as pv

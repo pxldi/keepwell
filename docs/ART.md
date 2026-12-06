@@ -35,6 +35,10 @@ leaves a tile of grass round the new building.
   to fit and fail the check instead.
 - Walls, posts and doors line up with the tile grid: edges at whole or half tiles where the size
   allows.
+- The grass is one lit colour that `godot/grass.gdshader` breaks into soft patches of warmer and
+  cooler green, with bands of light that roll across it in the wind. Low tufts of grass and flowers
+  (`tuft_*`, `tools/art/terrain.py`), about one a tile, sway in the same wind. Their blades get no
+  ink, and the game hides every tuft on a tile where something stands.
 
 ## Height
 

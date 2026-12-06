@@ -25,6 +25,14 @@ const PLANTED := {
 	"trees": ["map_tree_leaf_a", "map_tree_leaf_b", "map_tree_leaf_c", "map_tree_pine_a", "map_tree_pine_b"],
 	"clouds": ["map_puff"],
 }
+## The grounds of the village and the battles, which are planted with tufts of grass and flowers.
+const GROUNDS := ["ground", "field"]
+const TUFTS := ["tuft_grass_a", "tuft_grass_b", "tuft_flower", "tuft_flower_red", "tuft_white"]
+## The tile materials of those grounds, drawn with godot/grass.gdshader.
+const GRASS := ["turf", "turf_dark", "plot", "plot_dark"]
+## The corner and size in tiles of the map of tiles the tufts hide on (_block): the village and
+## the battle fields with room round them.
+const BLOCKED_AT := Vector4(-16.0, -16.0, 64.0, 64.0)
 ## Per campaign map, the places whose cloud has been cleared while this process ran.
 var lifted := {}
 ## The campaign maps' land and cloud, which draw with their own shaders (tools/art/campaign.py).
@@ -36,6 +44,13 @@ var sky: ShaderMaterial
 var reported := false
 ## Imported materials by what they draw, so every model shares one ink and one material per colour.
 var shared := {}
+## The grass by the colour of the tile material it stands in for.
+var grass := {}
+## The tufts and their ink, swaying (godot/sway.gdshader).
+var sway := ShaderMaterial.new()
+var sway_ink := ShaderMaterial.new()
+var blocked := Image.create(int(BLOCKED_AT.z), int(BLOCKED_AT.w), false, Image.FORMAT_R8)
+var blocked_tex: ImageTexture
 
 
 func _ready() -> void:
@@ -49,6 +64,10 @@ func _ready() -> void:
 
 func _stage() -> void:
 	cel.shader = load("res://cel.gdshader")
+	for m in [sway, sway_ink]:
+		m.shader = load("res://sway.gdshader")
+		m.set_shader_parameter("blocked_at", BLOCKED_AT)
+	sway_ink.set_shader_parameter("ink", true)
 	for name in ["terrain", "mapcloud"]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://%s.gdshader" % name)
@@ -226,6 +245,7 @@ func apply_scene(s: Dictionary) -> void:
 			actors.erase(id)
 
 	_backdrop(s)
+	_block(s.get("fog"))
 	if OS.is_debug_build():
 		var wrong := _verify(s)
 		if not wrong.is_empty() and bridge != null:
@@ -278,7 +298,7 @@ func _loaded(s: Dictionary) -> bool:
 	for it in s.get("items", []):
 		if it.has("m"):
 			names.append(str(it["m"]))
-			names.append_array(PLANTED.get(str(it["m"]).get_slice("_", 1), []))
+			names.append_array(_planted(str(it["m"])))
 	for a in s.get("actors", []):
 		names.append(str(a["m"]))
 	for model in names:
@@ -294,6 +314,53 @@ func _loaded(s: Dictionary) -> bool:
 				if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
 					ready = false
 	return ready
+
+
+## The small models Godot plants on [model] (_plant).
+func _planted(model: String) -> Array:
+	if GROUNDS.has(model):
+		return TUFTS
+	return PLANTED.get(model.get_slice("_", 1), [])
+
+
+## Marks every tile where a building, a site, a wall or a prop stands, so the tufts there hide
+## (sway.gdshader). A tile counts when its centre lies inside a model's bounds. Tiles deep in the
+## [fog] are marked too, since a tuft there would poke up through the cloud's floor.
+func _block(fog) -> void:
+	if not items.values().any(func(e): return GROUNDS.has(e.sig.get_slice("|", 0))):
+		return
+	blocked.fill(Color.BLACK)
+	if fog is Dictionary:
+		var half := float(fog["open"]) / 2.0 + 1.5
+		var mid := float(fog["size"]) / 2.0
+		for x in blocked.get_width():
+			for z in blocked.get_height():
+				var at := Vector2(BLOCKED_AT.x + x + 0.5, BLOCKED_AT.y + z + 0.5) - Vector2(mid, mid)
+				if maxf(absf(at.x), absf(at.y)) > half:
+					blocked.set_pixel(x, z, Color.WHITE)
+	for e in items.values():
+		var root: Node3D = e.node
+		if e.sig.begins_with("box|") or GROUNDS.has(e.sig.get_slice("|", 0)):
+			continue
+		var parts: Array = root.find_children("*", "GeometryInstance3D", true, false)
+		parts.append(root)
+		for part in parts:
+			if not (part is MeshInstance3D or part is MultiMeshInstance3D):
+				continue
+			var box: AABB = (part as VisualInstance3D).global_transform * (part as VisualInstance3D).get_aabb()
+			var x0 := maxi(ceili(box.position.x - BLOCKED_AT.x - 0.5), 0)
+			var x1 := mini(floori(box.end.x - BLOCKED_AT.x - 0.5), blocked.get_width() - 1)
+			var z0 := maxi(ceili(box.position.z - BLOCKED_AT.y - 0.5), 0)
+			var z1 := mini(floori(box.end.z - BLOCKED_AT.y - 0.5), blocked.get_height() - 1)
+			for x in range(x0, x1 + 1):
+				for z in range(z0, z1 + 1):
+					blocked.set_pixel(x, z, Color.WHITE)
+	if blocked_tex == null:
+		blocked_tex = ImageTexture.create_from_image(blocked)
+		for m in [sway, sway_ink]:
+			m.set_shader_parameter("blocked", blocked_tex)
+	else:
+		blocked_tex.update(blocked)
 
 
 ## Checks in debug builds that every item of [s] has a live node in the tree with the item's model,
@@ -402,14 +469,18 @@ func _springs(dt: float) -> void:
 
 ## Puts a MultiMesh of the named model at every empty under [root] named tree_<kind>_<n> (the
 ## model map_tree_<kind>) or puff_<place>_<n> (map_puff), as tools/art/campaign.py lays out the
-## campaign maps' woods and cloud. One small model per kind draws a whole forest in a few calls.
+## campaign maps' woods and cloud, or tuft_<kind>_<n> (tuft_<kind>), as tools/art/terrain.py lays
+## out the grass. One small model per kind draws a whole forest in a few calls.
 func _plant(root: Node) -> void:
 	var groups := {}
-	for node in root.find_children("tree_*", "Node3D", true, false) + root.find_children("puff_*", "Node3D", true, false):
+	var found := root.find_children("tree_*", "Node3D", true, false) + root.find_children("puff_*", "Node3D", true, false)
+	found += root.find_children("tuft_*", "Node3D", true, false)
+	for node in found:
 		if node is MeshInstance3D:
 			continue
 		var nm := str(node.name)
-		var model := "map_puff" if nm.begins_with("puff_") else "map_" + nm.substr(0, nm.rfind("_"))
+		var model := nm.substr(0, nm.rfind("_"))
+		model = "map_puff" if nm.begins_with("puff_") else model if nm.begins_with("tuft_") else "map_" + model
 		var key := [node.get_parent(), model]
 		if not groups.has(key):
 			groups[key] = []
@@ -434,6 +505,11 @@ func _plant(root: Node) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.cast_shadow = (mi as MeshInstance3D).cast_shadow
+			if str(key[1]).begins_with("tuft_"):
+				# Tufts sway, so they draw with their own shader; they are too small to cast a shadow.
+				var m := mm.mesh.surface_get_material(0)
+				mmi.material_override = sway_ink if m != null and m.resource_name == "ink" else sway
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			key[0].add_child(mmi)
 		tree.free()
 
@@ -450,7 +526,7 @@ func _instance(model: String) -> Node3D:
 		scenes[model] = ps
 	var n := ps.instantiate() as Node3D
 	_fix(n)
-	if model.ends_with("_trees") or model.ends_with("_clouds"):
+	if model.ends_with("_trees") or model.ends_with("_clouds") or GROUNDS.has(model):
 		_plant(n)
 	return n
 
@@ -470,6 +546,15 @@ func _fix(n: Node) -> void:
 			if m.resource_name == "cel":
 				mesh.surface_set_material(i, cel)
 				lit = false
+				continue
+			if GRASS.has(m.resource_name):
+				# Lit like the tile it stands in for, so it keeps the shadows.
+				if not grass.has(m.resource_name):
+					var g := ShaderMaterial.new()
+					g.shader = load("res://grass.gdshader")
+					g.set_shader_parameter("base", m.albedo_color)
+					grass[m.resource_name] = g
+				mesh.surface_set_material(i, grass[m.resource_name])
 				continue
 			if swaps.has(m.resource_name):
 				# The campaign land keeps its shadow, since its hills are not flat; cloud casts none.
