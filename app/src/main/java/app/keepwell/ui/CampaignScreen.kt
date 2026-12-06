@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.core.Incursions
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.core.Nudges
@@ -95,11 +96,11 @@ fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit, card: Map
     val target = Campaign.target(picked)?.takeIf { Campaign.open(s, it) } ?: nextGoal(s) ?: Campaign.TARGETS.first()
     // The map shown is the picked place's campaign; the header switches between opened campaigns.
     val map = target.campaign
-    val places = Campaign.of(map)
+    val places = Campaign.places(s, vm.today, map)
     val pick = { id: String -> picked = id; shown = MapCard.Place }
 
     Box(Modifier.fillMaxSize()) {
-        CampaignScene(s, map, target.id, pick) { at -> Plaques(s, places, at, pick) }
+        CampaignScene(s, map, target.id, pick, vm.today) { at -> Plaques(s, places, at, pick) }
         CampaignChrome(vm, target, shown, open, onBack, onArmy, onCard = { shown = it; open = true }, onOpen = { open = it }, onPick = pick)
     }
 }
@@ -244,7 +245,7 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
                     BasicText(t.name, style = Kw.type.titleLarge.copy(color = KwColors.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (next) Chip(if (t.repeatable && stars > 0) "Again" else "Next")
-                        if (taken) Chip("Yours", crimson = false)
+                        if (taken) Chip(if (Incursions.isOne(t.id)) "Broken" else "Yours", crimson = false)
                         StarRating(stars, size = 16.dp)
                     }
                 }
@@ -263,7 +264,12 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val pays = if (t.repeatable && stars > 0) t.again else t.spoils
             PayBox(if (taken) "Taken" else "Spoils", Modifier.weight(1f)) {
-                if (taken) Note(if (t.id in s.outposts) "Yours, built up as an outpost. Double tribute." else "Yours.", color = KwColors.InkSoft) else CostRow(pays, null, iconSize = 20.dp)
+                val note = when {
+                    Incursions.isOne(t.id) -> "Broken this week. New camps come on Monday."
+                    t.id in s.outposts -> "Yours, built up as an outpost. Double tribute."
+                    else -> "Yours."
+                }
+                if (taken) Note(note, color = KwColors.InkSoft) else CostRow(pays, null, iconSize = 20.dp)
             }
             if (!t.tribute.isEmpty) PayBox(if (taken) "Each day" else "Then each day", Modifier.weight(1f)) { CostRow(t.tribute, null, iconSize = 20.dp) }
         }
@@ -406,14 +412,17 @@ private fun Plaques(s: GameState, places: List<Target>, place: (String) -> Offse
         val won = (s.stars[t.id] ?: 0) > 0
         when {
             t.id == goal -> PlaceState.Next
-            t.repeatable && won -> PlaceState.Again
+            Incursions.isOne(t.id) || t.repeatable && won -> PlaceState.Again
             else -> PlaceState.Taken
         }
     }
     Layout(
         {
             for ((t, state) in open.zip(states)) {
-                PlaceMarker(t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0)
+                PlaceMarker(
+                    t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0,
+                    againLabel = if (Incursions.isOne(t.id)) "Until Monday" else "Raid again",
+                )
             }
         },
         Modifier.fillMaxSize(),

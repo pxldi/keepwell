@@ -157,7 +157,12 @@ object Campaign {
         )
     }
 
-    fun target(id: String) = TARGETS.firstOrNull { it.id == id }
+    /** What campaign [map] shows on [day]: its places, then this week's blight camps not broken yet. */
+    fun places(s: GameState, day: java.time.LocalDate, map: Int): List<Target> =
+        of(map) + Incursions.of(s, day).filter { it.campaign == map && !Incursions.cleared(s, it) }
+
+    /** A fixed place, or one of the week's blight camps ([Incursions]). */
+    fun target(id: String) = TARGETS.firstOrNull { it.id == id } ?: Incursions.target(id)
 
     /** The campaigns by number, with their names. */
     val CAMPAIGNS = mapOf(1 to "The Blight Lands", 2 to "The Drowned Marsh")
@@ -306,7 +311,7 @@ object Campaign {
             // A later campaign also waits for the Hearth level its places fight at.
             (t.campaign == 1 || Village.hearth(s) >= t.age)
 
-    fun taken(s: GameState, t: Target): Boolean = !t.repeatable && t.id in s.taken
+    fun taken(s: GameState, t: Target): Boolean = !t.repeatable && (t.id in s.taken || Incursions.cleared(s, t))
 
     /**
      * What a battle with [r] pays at [t]: the destroyed share of the spoils. Places that once paid a

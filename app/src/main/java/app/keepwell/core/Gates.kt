@@ -26,7 +26,7 @@ object Gates {
      * True for the place that ends a campaign: no other place on its map follows it, and it can be
      * taken for good. The next campaign's first place follows Varn, so the map has to match.
      */
-    fun last(t: Target): Boolean = !t.repeatable && Campaign.TARGETS.none { it.after == t.id && it.campaign == t.campaign }
+    fun last(t: Target): Boolean = !t.repeatable && !Incursions.isOne(t.id) && Campaign.TARGETS.none { it.after == t.id && it.campaign == t.campaign }
 
     fun forTarget(t: Target): Gate? = if (last(t)) LAST_PLACE else null
 
