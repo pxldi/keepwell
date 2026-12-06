@@ -123,6 +123,8 @@ fun TodaySheet(
     onEdit: (Draft) -> Unit,
     onFocus: () -> Unit,
     onTrader: () -> Unit = {},
+    onBuild: (() -> Unit)? = null,
+    onTrain: (() -> Unit)? = null,
 ) {
     val s = vm.state
     val today = vm.today
@@ -141,7 +143,7 @@ fun TodaySheet(
     ) {
         when (tab) {
             0 -> HabitList(vm, onEdit, onTrader)
-            else -> FocusPicker(vm, onOpen = onFocus)
+            else -> FocusPicker(vm, onOpen = onFocus, onBuild = onBuild, onTrain = onTrain)
         }
     }
 }

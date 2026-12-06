@@ -74,6 +74,21 @@ data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
 }
 
 /**
+ * What a settled focus session did, for its result card: the [embers] it paid, the [sites] the
+ * builders worked on at focus speed, whether a training queue ran faster, and the minutes of
+ * screen time it [banked] for the lock.
+ */
+data class FocusOutcome(
+    val result: FocusResult,
+    val embers: Int,
+    val sites: List<Construction>,
+    val trained: Boolean,
+    val banked: Int,
+) {
+    val sped: Boolean get() = sites.isNotEmpty() || trained
+}
+
+/**
  * A running focus session. Times are epoch milliseconds and the session is saved, so it keeps
  * counting while the phone sleeps or the app is killed, and pays out when the app next runs.
  */
@@ -278,6 +293,15 @@ object Rules {
         val minutes = r.minutesDone.coerceAtMost(r.minutesPlanned)
         return if (r.finished) minutes + minutes * FOCUS_FINISH_BONUS_PERCENT / 100 else minutes / 2
     }
+
+    /**
+     * The result card for [result]. Only a session held to the end banks screen time, half its
+     * minutes as [ScreenLock.bank] counts them.
+     */
+    fun focusOutcome(result: FocusResult, sites: List<Construction>, trained: Boolean) = FocusOutcome(
+        result, focusReward(result), sites.distinctBy { it.id to it.level }, trained,
+        if (result.finished) ScreenLock.bank(0, 0, result.minutesDone) else 0,
+    )
 
     /**
      * What [f] has earned at [now]: null while it still runs. A session past its end counts as

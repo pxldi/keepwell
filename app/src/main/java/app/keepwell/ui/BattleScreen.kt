@@ -50,6 +50,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Battle
+import app.keepwell.core.BattleResult
+import app.keepwell.core.DeployStream
+import app.keepwell.core.GameState
+import app.keepwell.core.Ground
+import app.keepwell.core.Piles
+import app.keepwell.core.Stock
 import app.keepwell.core.Campaign
 import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
@@ -83,6 +89,7 @@ import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
+import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
@@ -160,10 +167,71 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val clock = remember { FloatArray(2) } // last frame time, time owed to the sim
     val reduced = kwReducedMotion()
     val fx = remember { BattleFx(b, motion = !reduced) }
+    // A finger held on the field streams troops to where it is ([DeployStream]).
+    val stream = remember { DeployStream() }
+    val holdAt = remember { arrayOfNulls<Ground>(1) }
+    // Asking whether to end the attack while troops are still on the field; the fight waits meanwhile.
+    var ending by remember { mutableStateOf(false) }
 
-    BackHandler { if (f.result != null) vm.closeFight() else if (started) b.retreat() else vm.closeFight() }
+    // Troops sent in never come back, so ending with some still fighting asks first.
+    fun end() {
+        stream.stop()
+        if (onField(b) > 0) ending = true else b.retreat()
+    }
+
+    BackHandler { if (f.result != null) vm.closeFight() else if (ending) ending = false else if (started) end() else vm.closeFight() }
 
     fun alpha() = (clock[1] / Battle.DT).coerceIn(0f, 1f)
+
+    /**
+     * Casts the picked spell or sends one of the picked troop at [g], from a tap or from a held
+     * finger's stream. False when a stream should stop: the troop ran out or nothing can be sent.
+     */
+    fun send(g: Ground, streaming: Boolean): Boolean {
+        val t = pick
+        val sp = spell
+        when {
+            defence || b.ended || ending -> return false
+            sp != null -> {
+                fx.before()
+                if (b.cast(sp, g.x, g.z)) {
+                    fx.after(b.events)
+                    spell = null
+                    hint = null
+                    started = true
+                    // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
+                    for (e in b.events) when (e) {
+                        is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
+                        is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
+                        is BattleEvent.Fell -> { tracks[e.id]?.diedAt = fx.fallsAt(e.id); b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
+                        else -> {}
+                    }
+                    b.events.clear()
+                } else hint = "No ${sp.label.lowercase()} left"
+                return false
+            }
+            t == null -> { hint = "Everyone is on the field"; return false }
+            // A stream goes on, since the finger may move off the building.
+            !b.canDeploy(g.x, g.z) -> { hint = "Too close to a building. Send them in from the open grass."; return streaming }
+            b.deploy(t, g.x, g.z) -> {
+                if (!started) Audio.play(Cues.ATTACK_HORN)
+                Audio.play(Sfx.TroopDeployed, if (streaming) 0.6f else 1f)
+                // A stream sends a troop every few frames; its call on each would be a din.
+                if (!streaming || b.fighters.size % 4 == 0) Audio.playLater(Cues.troop(t), 90)
+                started = true
+                hint = null
+                val fi = b.fighters.last()
+                tracks[fi.id] = Track(fi.x, fi.z)
+                count = b.fighters.size
+                if ((b.reserve[t] ?: 0) == 0) {
+                    pick = Troop.entries.firstOrNull { (b.reserve[it] ?: 0) > 0 }
+                    return false
+                }
+                return true
+            }
+            else -> return false
+        }
+    }
 
     // The structures, as they stand, and every fighter that has been on the field.
     val razedNow = razed.toMap()
@@ -176,7 +244,14 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 val t = nanos / 1e9f
                 val dt = if (clock[0] == 0f) 0f else (t - clock[0]).coerceAtMost(0.1f)
                 clock[0] = t
-                if (started && !b.ended) {
+                if (stream.on && !ending) {
+                    var due = stream.due(dt)
+                    while (due-- > 0 && stream.on) {
+                        val g = holdAt[0]
+                        if (g == null || !send(g, streaming = true)) stream.stop()
+                    }
+                }
+                if (started && !b.ended && !ending) {
                     // A hit stop: the fight holds for a moment when the main building falls.
                     if (fx.hold > 0f) fx.hold -= dt else clock[1] += dt * (if (fast) 2f else 1f)
                     while (clock[1] >= Battle.DT && !b.ended && fx.hold <= 0f) {
@@ -215,40 +290,18 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 flashes.removeAll { b.time - it.at > 0.6f }
                 tick++
             },
-            onTap = { _, _, g ->
-                val t = pick
-                val sp = spell
+            onTap = { _, _, g -> send(g, streaming = false) },
+            onHold = if (defence) null else { g ->
+                val was = holdAt[0]
+                holdAt[0] = g
                 when {
-                    defence || b.ended -> {}
-                    sp != null -> {
-                        fx.before()
-                        if (b.cast(sp, g.x, g.z)) {
-                            fx.after(b.events)
-                            spell = null
-                            hint = null
-                            started = true
-                            // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
-                            for (e in b.events) when (e) {
-                                is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
-                                is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
-                                is BattleEvent.Fell -> { tracks[e.id]?.diedAt = fx.fallsAt(e.id); b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
-                                else -> {}
-                            }
-                            b.events.clear()
-                        } else hint = "No ${sp.label.lowercase()} left"
-                    }
-                    t == null -> hint = "Everyone is on the field"
-                    !b.canDeploy(g.x, g.z) -> hint = "Too close to a building. Send them in from the open grass."
-                    b.deploy(t, g.x, g.z) -> {
-                        if (!started) Audio.play(Cues.ATTACK_HORN)
-                        Audio.play(Sfx.TroopDeployed)
-                        Audio.playLater(Cues.troop(t), 90)
-                        started = true
-                        hint = null
-                        val fi = b.fighters.last()
-                        tracks[fi.id] = Track(fi.x, fi.z)
-                        count = b.fighters.size
-                        if ((b.reserve[t] ?: 0) == 0) pick = Troop.entries.firstOrNull { (b.reserve[it] ?: 0) > 0 }
+                    g == null -> stream.stop()
+                    was != null || b.ended || ending -> {}
+                    // A spell is cast once, however long the finger stays.
+                    spell != null -> send(g, streaming = false)
+                    else -> {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        stream.start()
                     }
                 }
             },
@@ -265,9 +318,10 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
             }
             if (f.result == null) {
                 if (defence) DefenceBar(b, tick, fast, onFast = { fast = !fast }, onLeave = { b.retreat() })
+                else if (ending) EndConfirm(b, onKeep = { ending = false }, onEnd = { ending = false; b.retreat() })
                 else DeployBar(
                     b, tick, pick, started, fast, onPick = { pick = it; spell = null }, onFast = { fast = !fast },
-                    onEnd = { if (started) b.retreat() else vm.closeFight() },
+                    onEnd = { if (started) end() else vm.closeFight() },
                     spell = spell, onSpell = { spell = if (spell == it) null else it; if (spell != null) hint = "Tap the field to cast the ${it.label.lowercase()}" },
                 )
             }
@@ -498,7 +552,7 @@ internal fun DeployBar(
         named = false
     }
     Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!started) Tip("Pick a troop, then tap the grass to send it in. Each tap sends one.", Modifier.padding(bottom = 8.dp))
+        if (!started) Tip("Pick a troop and tap the grass to send one in. Hold your finger down to keep them coming where it goes.", Modifier.padding(bottom = 8.dp))
         AnimatedVisibility(named && name != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(400))) {
             FramedPanel(Modifier.padding(bottom = 6.dp), style = PanelStyle.Wood, contentPadding = 6.dp) {
                 BasicText(name.orEmpty(), Modifier.padding(horizontal = 6.dp), style = Kw.type.bodySmall.copy(color = KwColors.LightCream))
@@ -534,8 +588,42 @@ internal fun DeployBar(
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KwButton(if (started) "Call them back" else "Leave", onEnd, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
-                KwButton(if (fast) "Speed 2×" else "Speed 1×", onFast, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton(if (started) "End attack" else "Leave", onEnd, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton(speedLabel(fast), onFast, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+            }
+        }
+    }
+}
+
+/**
+ * The speed button toggles between normal and double speed. It names the speed in words: the
+ * button font has no "×", and the one Android drew in its place sat small and low.
+ */
+internal fun speedLabel(fast: Boolean) = if (fast) "Speed: double" else "Speed: normal"
+
+/** The attacking troops still alive on the field. */
+internal fun onField(b: Battle): Int = b.fighters.count { it.alive && it.side == Side.Attack && it.troop != null }
+
+/**
+ * Asks before an attack ends with troops still fighting: troops sent in never come back
+ * ([BattleResult.spent]), so ending now gives up the ones on the field. Those still in camp stay.
+ */
+@Composable
+internal fun EndConfirm(b: Battle, onKeep: () -> Unit, onEnd: () -> Unit) {
+    val out = onField(b)
+    val home = b.reserve.values.sum()
+    Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+        FramedPanel(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            BasicText("End the attack?", Modifier.fillMaxWidth(), style = Kw.type.title.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
+            Note(
+                (if (out == 1) "The troop on the field will not come back." else "The $out troops on the field will not come back.") +
+                    if (home > 0) " The $home you have not sent stay in camp." else "",
+                Modifier.padding(top = 6.dp).fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KwButton("Keep fighting", onKeep, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton("End it", onEnd, Modifier.weight(1f), tone = ButtonTone.Crimson, size = ButtonSize.Small)
             }
         }
     }
@@ -632,15 +720,60 @@ internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit,
             Modifier.padding(bottom = 12.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            KwButton("Stop", onLeave, Modifier.weight(1f), tone = ButtonTone.Gold)
-            KwButton(if (fast) "Speed 2×" else "Speed 1×", onFast, Modifier.weight(1f), tone = ButtonTone.Gold)
+            KwButton("Stop", onLeave, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+            KwButton(speedLabel(fast), onFast, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
         }
     }
 }
 
 /** After a lost daily defence: the ladder step it fell back to, if it fell. */
-private fun fell(f: Fight): String =
-    if (f.ladder.second < f.ladder.first) " The ladder steps back to ${f.ladder.second} of ${Defence.TOP}; nothing else is taken." else ""
+private fun fell(f: Fight): String? =
+    if (f.ladder.second < f.ladder.first) "The ladder steps back to ${f.ladder.second} of ${Defence.TOP}. Nothing else is taken." else null
+
+/** A defence leaves no damage behind, which a result that counts what stood should say. */
+private const val REPAIRED = "Nothing a defence breaks stays broken: the village is already rebuilt."
+
+/**
+ * Under the result's title: one short line, then the details as body text. The short line is
+ * small caps, which reads badly over more than a line.
+ */
+internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
+    val t = f.target
+    if (t != null) {
+        val what = when {
+            r.stars > 0 && t.repeatable -> "The camp is raided"
+            r.stars > 0 && Incursions.isOne(t.id) -> "${t.name} broken until Monday"
+            r.stars > 0 -> "${t.name} is yours"
+            else -> "${t.name} holds"
+        }
+        return "$what · ${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s" to emptyList()
+    }
+    val o = Defence.outcome(f.battle)
+    val stood = "${Math.round(o.standing * 100)}% of the village stood"
+    return when {
+        f.outpost != null && f.held -> "${f.outpost.name} is safe" to listOf("The more of it stood, the more they left behind.")
+        f.outpost != null -> "${f.outpost.name} is still yours" to listOf("Try again today, or let them leave at midnight.")
+        f.nudge && f.held -> "The raiders are gone" to listOf("The more of the village stood, the more iron they left.")
+        f.nudge -> "They wait at the fog edge" to listOf("Try again, or let them leave at midnight.", REPAIRED)
+        f.stopped -> "Nothing was paid" to listOfNotNull("Hold the hall to the end for today's reward.", fell(f), REPAIRED)
+        !f.held -> "Raiders came from more than one side" to
+            listOfNotNull("Spread towers round the village, set air posts and traps, then try again.", fell(f), REPAIRED)
+        f.firstToday -> (stood + if (o.whole) " · the Hearth untouched" else "") to listOf(
+            "Today's reward and a banner are yours.",
+            if (f.ladder.second > f.ladder.first) "Ladder step ${f.ladder.second} of ${Defence.TOP}: the next raiders are stronger and pay more."
+            else "The ladder is at its top step.",
+            REPAIRED,
+        )
+        else -> "Today's reward is already paid" to listOf("Come back tomorrow.", REPAIRED)
+    }
+}
+
+/** "51 food waits at the farm. Tap the pile in the village to collect it." */
+internal fun pileNote(s: GameState, piled: Stock): String {
+    val parts = piled.parts.map { (r, n) -> "$n ${r.label} at the ${Piles.spot(s, r).label.lowercase()}" }
+    val what = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+    return "Waiting in the piles: $what. Tap a pile in the village to collect it."
+}
 
 /**
  * The end of a fight, as the victory and defeat screens: an emblem, the verdict, the stars, then a
@@ -686,33 +819,16 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     shadow = Shadow(if (won) Color(0xFF3A1A0A) else Color(0xFF2A0A0A), Offset(0f, 6f), 0f),
                 ),
             )
+            val (line, details) = verdict(f, r)
             BasicText(
-                if (t != null) {
-                    val what = when {
-                        r.stars > 0 && t.repeatable -> "The camp is raided"
-                        r.stars > 0 && Incursions.isOne(t.id) -> "${t.name} broken until Monday"
-                        r.stars > 0 -> "${t.name} is yours"
-                        else -> "${t.name} holds"
-                    }
-                    "$what · ${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s"
-                } else when {
-                    f.outpost != null && f.held -> "${f.outpost.name} is safe. The more of it stood, the more they left behind."
-                    f.outpost != null -> "${f.outpost.name} is still yours. Try again today, or let them leave at midnight."
-                    f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
-                    f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
-                    f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward." + fell(f)
-                    !f.held -> "Raiders came from more than one side. Spread towers round the village, set air posts and traps, then try again. Everything is already repaired." + fell(f)
-                    f.firstToday -> {
-                        val o = Defence.outcome(f.battle)
-                        "Everything is repaired. ${Math.round(o.standing * 100)}% of the village stood" + (if (o.whole) " and the Hearth was untouched" else "") +
-                            ". You earned today's reward and a banner. " +
-                            if (f.ladder.second > f.ladder.first) "Ladder step ${f.ladder.second} of ${Defence.TOP}: the next raiders are stronger and pay more."
-                            else "The ladder is at its top step."
-                    }
-                    else -> "Everything is repaired. Today's reward was already paid; come back tomorrow."
-                },
+                line,
                 Modifier.padding(top = 4.dp),
                 style = Kw.type.section.copy(color = Color(0xFFF2C98A), textAlign = TextAlign.Center),
+            )
+            for (d in details) BasicText(
+                d,
+                Modifier.padding(top = 6.dp, start = 8.dp, end = 8.dp),
+                style = Kw.type.body.copy(color = KwColors.LightCream, textAlign = TextAlign.Center, shadow = KwTextShadow.OnDark),
             )
             if (t != null) StarRating(
                 r.stars, Modifier.padding(top = 8.dp), size = 58.dp, raisedMiddle = true,
@@ -733,6 +849,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                             )
                         }
                     }
+                    if (!f.piled.isEmpty) Note(pileNote(vm.state, f.piled), Modifier.padding(top = 10.dp).fillMaxWidth(), small = true)
                 }
                 if (t != null && r.stars > 0 && !t.repeatable && !t.tribute.isEmpty) {
                     Spacer(Modifier.height(8.dp))
