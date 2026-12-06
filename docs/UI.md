@@ -10,13 +10,67 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
 
 ## Screen rules
 
-- A screen shows only the currencies it can spend. The village HUD shows food, timber and embers,
-  plus iron once there is some. The trader shows the currencies it takes. The bell tower shows embers alone.
-  The army sheet shows food, timber and iron. If nothing on the screen costs a currency, its bar
-  is not there.
-- The Today screen shows no storage bars.
+- A screen shows a storage bar only for a resource something on that screen costs or pays. The
+  table below is the whole rule; in code it is `BarsOn` in `ui/Bars.kt`, and a new screen or sheet
+  gets a line there. When a sheet opens over the village, the bars of the sheet on top show.
+- Iron stays hidden on every screen until the store holds some, so a new owner meets it with the
+  first raid. Costs that cannot be paid are red anyway.
 - Locked campaign places are fully hidden: no marker, no name, no lock. `PlaceMarker` has no
   locked state for that reason.
+
+| Screen or sheet | Bars | Why |
+| --- | --- | --- |
+| Village, nothing open | food, timber, iron, embers | habits and buildings pay food, timber and embers; raids pay iron |
+| Today, editor, sound, weekly chronicle | none | they spend nothing; Today pays, but keeps its earlier rule of no bars |
+| Build, Buildings tab | food, timber, iron, embers | the buildings cost all four |
+| Build, Walls tab, and laying a wall | timber, iron | wall tiles |
+| Placing a new building | what it costs | |
+| A building | what its next level costs | none at the top level |
+| A building still going up | none | nothing to pay; the Focus button speeds it |
+| A goal building | embers | it is raised with embers |
+| A wall tile | timber, iron | its upgrades |
+| Trader | food, timber, iron | the offers cost food and timber and sell food and iron |
+| Ready for more | embers | saying yes pays embers |
+| Battle | food, timber, iron | raids and defences pay them |
+| Army camp, Troops tab | food, timber, iron | troops cost food, some also timber and iron |
+| Army camp, Forge tab | food, iron | research |
+| Campaign map, focus, battle | none | they draw their own HUD |
+
+## Motion
+
+Every animation takes its timing from `KwMotion` (`KwMotion.kt`). Kit components carry their own
+motion, so a screen built from the kit moves without extra code.
+
+| Token | ms | Use |
+| --- | --- | --- |
+| `Press` | 90 | a button sinking under the finger |
+| `Fast` | 150 | tab text, toggle knob, a panel leaving, a seal stamped |
+| `Base` | 220 | rows arriving, tablets sliding between tabs, a tab's body swapping, the village foot bar |
+| `Slow` | 300 | sheets and screens opening, bars filling, a star filling |
+| `Count` | 420 | a number counting to its new value; longer so the count can be followed |
+| `Flight` | 480 | a resource flying to its bar |
+| `Stagger` | 35 | between rows (at most 8) or stars arriving one after another |
+
+Easing: `Enter` (a fast start that settles, for things arriving), `Exit` (a slow start that
+leaves, for things going), `Move` (fast out, slow in, for things changing in place). A press
+comes back on a spring with one small overshoot.
+
+- Things arriving use `Enter` and `Base` or `Slow`; things leaving are quicker, with `Exit` and
+  `Fast` or `Base`.
+- Taps: `Modifier.kwClickable` (or `kwPress` with a shared interaction source) sinks the thing to
+  86 to 98 percent of its size, smaller things deeper. No ripples on painted parts.
+- Lists: `Modifier.kwAppear` fades a row in and lifts it 10 dp. A sheet provides `AppearOrder`,
+  so its rows come one after another. `ListRow`, `TapRow`, `BuildingCard`, `SectionLabel` and
+  `EventTray` use it.
+- Numbers and fills: `StorageBar` counts and fills; `LabeledProgressBar` and a busy
+  `BuildingCard` fill from empty when they first show (`animatedFill`).
+- Earning: inside a `FlightLayer` (the app root has one) a gain flies from the last tap to its
+  storage bar, the number counts up as it lands and the icon disc bumps. A bar hidden while the
+  owner earned counts up from its old value when it shows again.
+- Reduced motion: when the system's animator duration scale is 0 (Remove animations),
+  `kwReducedMotion()` is true. Compose then ends timed animations at once, and the kit skips the
+  decoration: rows arriving, flights, stars popping, seal stamps. Previews and screenshot tests
+  run this way, so goldens show everything at rest.
 
 ## Tokens
 
@@ -25,6 +79,8 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
 | `KwTokens.kt` | `KwColors` (palette by material: bronze, ink, parchment, wood, enamel, wax, coin, glass), `KwFill` (bar fills per resource), `KwSpace`, `KwRadius` |
 | `KwPaint.kt` | `Corners`, `Ring`, `BoxShadow`, `kwFrame` (CSS box-shadow lists: drop shadows, outer rings, fill, inset shadows), `CssRadial` (CSS radial gradients), `KwBrush`, `KwShadow` |
 | `KwType.kt` | `KwFonts`, `KwTypography`, `KwTheme`, `Kw.type` |
+| `KwMotion.kt` | `KwMotion` (durations, easing), `kwReducedMotion`, `kwClickable`, `kwPress`, `kwAppear`, `animatedFill` |
+| `KwFlight.kt` | `FlightLayer`, `Flights`: resources flying to their bar |
 | `KwIcon.kt` | The 43 hand-drawn icons, generated |
 
 Type:

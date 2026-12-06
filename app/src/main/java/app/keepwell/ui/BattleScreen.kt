@@ -1,5 +1,6 @@
 package app.keepwell.ui
 
+import app.keepwell.ui.kit.kwClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -378,8 +379,8 @@ internal fun DeployBar(
                     if (left == 0 && !b.fighters.any { it.troop == t }) continue
                     val on = pick == t
                     Row(
-                        Modifier.rowCard(selected = on)
-                            .clickable(enabled = left > 0, role = Role.RadioButton, onClickLabel = "Send ${t.plural}") { onPick(t) }
+                        Modifier.kwClickable(enabled = left > 0, role = Role.RadioButton, onClickLabel = "Send ${t.plural}", depth = 0.95f) { onPick(t) }
+                            .rowCard(selected = on)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

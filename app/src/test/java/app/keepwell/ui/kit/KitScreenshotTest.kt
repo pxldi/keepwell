@@ -1,6 +1,7 @@
 package app.keepwell.ui.kit
 
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -16,6 +17,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w420dp-h900dp-xhdpi")
 class KitScreenshotTest(private val name: String) {
+    @Before fun still() = stillMotion()
+
     @Test
     fun sample() {
         captureRoboImage("src/test/screenshots/kit/$name.png") { KitSampleFrame(KitSamples.named(name)) }

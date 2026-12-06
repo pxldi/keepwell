@@ -84,6 +84,20 @@ import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import app.keepwell.ui.kit.AppearOrder
+import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.LocalAppearOrder
+import app.keepwell.ui.kit.kwAppear
+import app.keepwell.ui.kit.kwPress
 
 // Icons. Things in the world use the kit's 3D renders; the kit has no building or troop
 // portraits yet, so those borrow the nearest world icon until it does.
@@ -152,18 +166,49 @@ fun storeFraction(s: GameState, r: Res): Float {
     return if (dearest <= 0) 1f else (s.store[r].toFloat() / dearest).coerceIn(0.04f, 1f)
 }
 
-/** The storage bars in the HUD's top right, for the resources this screen spends. */
+/**
+ * The storage bars in the HUD's top right, for the resources [keys] lists ([BarsOn]). Bars slide in
+ * and out as sheets open. A bar that comes back counts up from what it last showed, so what was
+ * earned while it was hidden flies in then.
+ */
 @Composable
 fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
-        for (r in keys) {
-            val shown by animateIntAsState(s.store[r], tween(700), label = r.name)
-            StorageBar(
-                r.icon, compact(shown), storeFraction(s, r), r.fill,
-                Modifier.coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} ${r.label}" },
-            )
+    // Every bar starts from the store as the HUD first saw it, so a bar shown for the first time
+    // (iron after the first raid) counts up too.
+    val seen = remember { Res.entries.associateWith { s.store[it] }.toMutableMap() }
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        for (r in Res.entries) {
+            AnimatedVisibility(
+                r in keys,
+                enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top) + slideInHorizontally(KwMotion.enter()) { it / 3 },
+                exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top) + slideOutHorizontally(KwMotion.exit()) { it / 3 },
+            ) {
+                val from = remember { seen[r] }
+                StorageBar(
+                    r.icon, s.store[r], storeFraction(s, r), r.fill,
+                    Modifier.padding(bottom = 6.dp).coachTarget("bar:${r.name}").clearAndSetSemantics { contentDescription = "${s.store[r]} ${r.label}" },
+                    from = from, format = ::compact,
+                )
+                SideEffect { seen[r] = s.store[r] }
+            }
         }
     }
+}
+
+/** A sheet's body that changes with its tabs: the new tab slides in from the side it is on. */
+@Composable
+fun TabSwap(tab: Int, content: @Composable ColumnScope.(Int) -> Unit) {
+    AnimatedContent(
+        tab,
+        transitionSpec = {
+            val way = if (targetState > initialState) 1 else -1
+            // The new tab waits until the old one is mostly gone, so the two never read on top of each other.
+            (fadeIn(KwMotion.enter(delay = KwMotion.Fast / 2)) + slideInHorizontally(KwMotion.enter(delay = KwMotion.Fast / 2)) { way * it / 6 }) togetherWith
+                (fadeOut(KwMotion.exit()) + slideOutHorizontally(KwMotion.exit()) { -way * it / 6 }) using
+                SizeTransform(clip = false) { _, _ -> KwMotion.move(KwMotion.Base) }
+        },
+        label = "tab",
+    ) { t -> Column(Modifier.fillMaxWidth()) { content(t) } }
 }
 
 /** Mist over the top and bottom of a full-bleed scene, so the HUD reads on bright grass and cloud. */
@@ -242,12 +287,17 @@ fun TapRow(
     vertical: Dp = 8.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val tappable = onClick != null || onLongClick != null
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier
+            .kwAppear()
+            .then(if (tappable) Modifier.kwPress(source, 0.98f) else Modifier)
             .fillMaxWidth()
             .then(if (faded) Modifier.kwFrame(Corners(12.dp), KwBrush.vertical(Color(0x66FFFAEC), Color(0x66FFFAEC))) else Modifier.rowCard(live = live))
             .then(
-                if (onClick != null || onLongClick != null) Modifier.combinedClickable(
+                if (tappable) Modifier.combinedClickable(
+                    interactionSource = source, indication = null,
                     role = Role.Button, onClickLabel = clickLabel, onClick = onClick ?: {},
                     onLongClickLabel = longClickLabel, onLongClick = onLongClick,
                 ) else Modifier,
@@ -288,7 +338,7 @@ fun Sheet(
         shown.value = visible
     }
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(visible, enter = fadeIn(KwMotion.enter(KwMotion.Slow)), exit = fadeOut(KwMotion.exit(KwMotion.Base))) {
             Box(
                 Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color(0x33000000), 1f to Color(0x990A0604)))
                     .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Close", onClick = onDismiss),
@@ -297,8 +347,8 @@ fun Sheet(
         AnimatedVisibility(
             visible,
             modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 500f)) { it },
-            exit = slideOutVertically(tween(220)) { it },
+            enter = slideInVertically(KwMotion.enter(KwMotion.Slow)) { it },
+            exit = slideOutVertically(KwMotion.exit(KwMotion.Base)) { it },
         ) {
             SheetBody(onDismiss, title, leading, closable, bottomBar, maxHeight, content)
         }
@@ -348,9 +398,12 @@ fun SheetBody(
             }
         },
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            content()
-            if (bottomBar == null) Spacer(Modifier.navigationBarsPadding())
+        // The rows of a sheet arrive one after another as it opens.
+        CompositionLocalProvider(LocalAppearOrder provides remember { AppearOrder() }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                content()
+                if (bottomBar == null) Spacer(Modifier.navigationBarsPadding())
+            }
         }
     }
 }

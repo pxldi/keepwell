@@ -108,11 +108,10 @@ object KitSamples {
         },
         KitSample("storage_bars", 180.dp, Backdrop.Village) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.End) {
-                StorageBar(KwIcon.Food, "352", 0.70f, KwFill.Food)
-                StorageBar(KwIcon.Timber, "179", 0.36f, KwFill.Timber)
-                StorageBar(KwIcon.Stone, "175", 0.35f, KwFill.Stone)
-                StorageBar(KwIcon.Work, "491", 0.82f, KwFill.Work)
-                StorageBar(KwIcon.Embers, "18", 0.30f, KwFill.Embers)
+                StorageBar(KwIcon.Food, 352, 0.70f, KwFill.Food)
+                StorageBar(KwIcon.Timber, 179, 0.36f, KwFill.Timber)
+                StorageBar(KwIcon.Iron, 24, 0.35f, KwFill.Iron)
+                StorageBar(KwIcon.Embers, 18, 0.30f, KwFill.Embers)
             }
         },
         KitSample("profile_badge", 260.dp, Backdrop.Village) {

@@ -56,6 +56,8 @@ import app.keepwell.ui.GameViewModel
 import app.keepwell.ui.ChronicleSheet
 import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.KeepwellTheme
+import app.keepwell.ui.kit.FlightLayer
+import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.SelectionSheet
@@ -184,12 +186,12 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val home = { screen = Screen.Village }
     val focus = { overlays.today = false; screen = Screen.Focus }
     val army = { screen = Screen.Army }
-    ProvideCoachTargets(targets) { Box(Modifier.fillMaxSize()) {
+    ProvideCoachTargets(targets) { FlightLayer {
         // A battle draws its own scene over everything; the app under it is hidden but stays composed.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f else 0f }) {
             // Godot draws every screen's scene under this window, so the window lets it through.
             Box(Modifier.fillMaxSize()) {
-                AnimatedContent(screen, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "screen") { t ->
+                AnimatedContent(screen, transitionSpec = { fadeIn(KwMotion.enter(KwMotion.Slow)) togetherWith fadeOut(KwMotion.exit(KwMotion.Base)) }, label = "screen") { t ->
                     when (t) {
                         Screen.Village -> VillageScreen(vm, overlays, onArmy = army, onFocus = focus)
                         Screen.Focus -> FocusScreen(vm, onBack = home)
@@ -210,7 +212,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onMap = { screen = Screen.Campaign },
                 onArmy = { overlays.battle = false; screen = Screen.Army },
             )
-            BuildSheet(vm, overlays.building, onClose = { overlays.building = false })
+            BuildSheet(vm, overlays.building, overlays.buildTab, { overlays.buildTab = it }, onClose = { overlays.building = false })
             SelectionSheet(
                 vm, lastBuilding, vm.selected != null, onClose = { vm.selected = null },
                 onFocus = { vm.selected = null; overlays.todayTab = 2; overlays.today = true },

@@ -1,7 +1,14 @@
 package app.keepwell.ui.kit
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,8 +132,8 @@ fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 3
     Box(
         modifier
             .size(size)
+            .kwClickable(onClickLabel = "Close", depth = 0.88f, onClick = onClick)
             .kwFrame(Corners(10.dp), KwBrush.vertical(KwColors.CloseHi, KwColors.CloseLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)))
-            .clickable(onClick = onClick)
             .drawBehind {
                 val s = this.size.minDimension
                 val a = s * 0.34f
@@ -143,8 +150,8 @@ fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(34.dp)
-            .kwFrame(Corners(10.dp), KwBrush.vertical(Color(0xFF6E4A2A), KwColors.Wood), rings = listOf(Ring(1.5.dp, KwColors.Bronze)))
-            .clickable(onClick = onClick),
+            .kwClickable(onClickLabel = "Back", depth = 0.88f, onClick = onClick)
+            .kwFrame(Corners(10.dp), KwBrush.vertical(Color(0xFF6E4A2A), KwColors.Wood), rings = listOf(Ring(1.5.dp, KwColors.Bronze))),
         contentAlignment = Alignment.Center,
     ) { KwIconImage(KwIcon.Back, 22.dp) }
 }
@@ -167,35 +174,43 @@ fun SheetFoot(modifier: Modifier = Modifier, content: @Composable RowScope.() ->
 /** One tab at the foot of a sheet: a big value over a small-caps label. */
 data class SheetTab(val value: String, val label: String)
 
-/** The tabs at the foot of a sheet. The selected one is a parchment tablet. */
+/** The tabs at the foot of a sheet. The selected one is a parchment tablet, which slides to the tab tapped. */
 @Composable
 fun SheetTabs(tabs: List<SheetTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(78.dp)
             .background(KwBrush.vertical(KwColors.WoodBarHi, KwColors.WoodBarLo))
             .drawBehind { drawLine(KwColors.Bronze, Offset(0f, 1.dp.toPx()), Offset(size.width, 1.dp.toPx()), 2.dp.toPx()) }
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        tabs.forEachIndexed { i, tab ->
-            val on = i == selected
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .then(
-                        if (on) Modifier.kwFrame(Corners(KwRadius.Row), KwBrush.vertical(KwColors.TabOnHi, KwColors.TabOnLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)))
-                        else Modifier
-                    )
-                    .clickable { if (i != selected) Audio.play(Sfx.Tab); onSelect(i) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                BasicText(tab.value, style = Kw.type.number.copy(color = if (on) KwColors.Ink else KwColors.LightCream))
-                BasicText(tab.label, style = Kw.type.label.copy(color = if (on) KwColors.InkSoft else KwColors.TabText))
+        val gap = 8.dp
+        val n = tabs.size.coerceAtLeast(1)
+        val w = (maxWidth - gap * (n - 1)) / n
+        val x by animateDpAsState((w + gap) * selected, KwMotion.move(KwMotion.Base), label = "tab")
+        Box(
+            Modifier
+                .offset(x = x)
+                .size(w, maxHeight)
+                .kwFrame(Corners(KwRadius.Row), KwBrush.vertical(KwColors.TabOnHi, KwColors.TabOnLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)))
+        )
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            tabs.forEachIndexed { i, tab ->
+                val on = i == selected
+                val ink by animateColorAsState(if (on) KwColors.Ink else KwColors.LightCream, KwMotion.move(KwMotion.Fast), label = "tabInk")
+                val note by animateColorAsState(if (on) KwColors.InkSoft else KwColors.TabText, KwMotion.move(KwMotion.Fast), label = "tabNote")
+                Column(
+                    Modifier
+                        .kwClickable(role = Role.Tab, depth = 0.95f) { if (i != selected) Audio.play(Sfx.Tab); onSelect(i) }
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    BasicText(tab.value, style = Kw.type.number.copy(color = ink))
+                    BasicText(tab.label, style = Kw.type.label.copy(color = note))
+                }
             }
         }
     }
@@ -206,7 +221,7 @@ fun SheetTabs(tabs: List<SheetTab>, selected: Int, onSelect: (Int) -> Unit, modi
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     BasicText(
         text,
-        modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+        modifier.kwAppear().fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
         style = Kw.type.section.copy(color = KwColors.Label, textAlign = TextAlign.Center),
     )
 }

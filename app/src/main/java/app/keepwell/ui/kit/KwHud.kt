@@ -3,6 +3,8 @@ package app.keepwell.ui.kit
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +19,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -31,9 +46,43 @@ import androidx.compose.ui.zIndex
 /**
  * A storage bar from the HUD's top right: dark glass, a fill for how full the store is, the
  * amount, and the resource icon in a bronze disc that overhangs the right end.
+ *
+ * When [amount] grows, the gain flies to the bar from where it was earned (inside a
+ * [FlightLayer]), the number counts up as it lands, the fill follows and the disc bumps. [from]
+ * is the amount to count up from when the bar first shows, for a bar that was hidden while the
+ * owner earned.
  */
 @Composable
-fun StorageBar(icon: KwIcon, amount: String, fraction: Float, fill: KwFill, modifier: Modifier = Modifier, width: Dp = 132.dp) {
+fun StorageBar(
+    icon: KwIcon,
+    amount: Int,
+    fraction: Float,
+    fill: KwFill,
+    modifier: Modifier = Modifier,
+    width: Dp = 132.dp,
+    from: Int? = null,
+    format: (Int) -> String = { it.toString() },
+) {
+    val reduced = kwReducedMotion()
+    val flights = LocalFlights.current
+    val shown = remember { Animatable((from ?: amount).toFloat()) }
+    val bump = remember { Animatable(1f) }
+    val fillTo = remember { Animatable(fraction.coerceIn(0f, 1f)) }
+    var disc by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(amount) {
+        val gain = amount > shown.targetValue
+        // The disc has a place only after the first layout.
+        if (gain && disc == Offset.Zero) withFrameNanos { }
+        // A gain waits for its flight to land; a spend counts down at once.
+        val wait = if (gain && flights != null && !reduced) { flights.launch(icon, disc); KwMotion.Flight - 80 } else 0
+        launch { shown.animateTo(amount.toFloat(), tween(KwMotion.Count, wait, KwMotion.Move)) }
+        if (gain && !reduced) launch {
+            bump.snapTo(1f)
+            bump.animateTo(1.22f, tween(KwMotion.Fast, wait + 60, KwMotion.Enter))
+            bump.animateTo(1f, KwMotion.release())
+        }
+    }
+    LaunchedEffect(fraction) { fillTo.animateTo(fraction.coerceIn(0f, 1f), KwMotion.move(KwMotion.Slow, if (from != null && from < amount) KwMotion.Flight else 0)) }
     Box(modifier.width(width + 6.dp).height(30.dp)) {
         Box(
             Modifier
@@ -47,16 +96,22 @@ fun StorageBar(icon: KwIcon, amount: String, fraction: Float, fill: KwFill, modi
             Box(
                 Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                    .fillMaxWidth(fillTo.value)
                     .kwFrame(Corners(9.dp), KwBrush.vertical(fill.top.copy(alpha = 0.9f), fill.bottom.copy(alpha = 0.9f)))
             )
             BasicText(
-                amount,
+                format(shown.value.roundToInt()),
                 Modifier.align(Alignment.CenterEnd).padding(end = 28.dp),
                 style = Kw.type.number.copy(color = Color(0xFFFFF6DF), shadow = Shadow(Color.Black, Offset(0f, 2f), 4f)),
             )
         }
-        IconDisc(icon, Modifier.align(Alignment.TopEnd))
+        IconDisc(
+            icon,
+            Modifier
+                .align(Alignment.TopEnd)
+                .onGloballyPositioned { disc = it.boundsInRoot().center }
+                .graphicsLayer { scaleX = bump.value; scaleY = bump.value },
+        )
     }
 }
 
@@ -92,7 +147,7 @@ private fun Modifier.glassRing(r: Dp, color: Color = KwColors.GlassRing): Modifi
  */
 @Composable
 fun ProfileBadge(name: String, title: String, level: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    Row(modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.then(if (onClick != null) Modifier.kwClickable(depth = 0.97f, onClick = onClick) else Modifier), verticalAlignment = Alignment.CenterVertically) {
         FlameMedallion(level, Modifier.zIndex(1f))
         Column(
             Modifier
@@ -178,10 +233,11 @@ fun Amount(icon: KwIcon, text: String, modifier: Modifier = Modifier, short: Boo
 fun EventTray(icon: KwIcon, title: String, detail: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
+            .kwAppear(AppearFrom.Start)
             .wrapContentSize()
             .kwFrame(Corners(14.dp), KwBrush.vertical(KwColors.Glass, KwColors.Glass))
             .glassRing(14.dp, KwColors.GlassRingStrong)
-            .clickable(onClick = onToggle)
+            .kwClickable(depth = 0.96f, onClick = onToggle)
             .padding(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -189,7 +245,7 @@ fun EventTray(icon: KwIcon, title: String, detail: String, expanded: Boolean, on
             Modifier.size(34.dp).kwFrame(Corners(10.dp), KwBrush.disc(KwColors.CoinHi, KwColors.Coin, KwColors.Coin, 0.7f)),
             contentAlignment = Alignment.Center,
         ) { KwIconImage(icon, 24.dp) }
-        AnimatedVisibility(expanded, enter = expandHorizontally(), exit = shrinkHorizontally()) {
+        AnimatedVisibility(expanded, enter = expandHorizontally(KwMotion.enter()) + fadeIn(KwMotion.enter()), exit = shrinkHorizontally(KwMotion.exit()) + fadeOut(KwMotion.exit())) {
             Column(Modifier.padding(start = 8.dp, end = 7.dp)) {
                 BasicText(title, style = Kw.type.number.copy(color = KwColors.LightCream))
                 BasicText(detail, style = Kw.type.bodySmall.copy(fontSize = Kw.type.bodySmall.fontSize * 0.93f, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = KwColors.Soft))

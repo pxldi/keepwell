@@ -1,7 +1,14 @@
 package app.keepwell.ui.kit
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,8 +48,26 @@ enum class SealState { Open, Kept, Missed, Now }
  */
 @Composable
 fun WaxSeal(state: SealState, modifier: Modifier = Modifier, size: Dp = 34.dp) {
+    // A seal pressed while the owner watches lands from above with a thump; one already kept just sits there.
+    val stamp = remember { Animatable(1f) }
+    var was by remember { mutableStateOf(state) }
+    val reduced = kwReducedMotion()
+    LaunchedEffect(state) {
+        if (state == SealState.Kept && was != SealState.Kept && !reduced) {
+            stamp.snapTo(1.6f)
+            stamp.animateTo(1f, tween(KwMotion.Base, easing = KwMotion.Enter))
+        }
+        was = state
+    }
     if (state == SealState.Kept) {
-        KwIconImage(KwIcon.Seal, size + 2.dp, modifier)
+        KwIconImage(
+            KwIcon.Seal, size + 2.dp,
+            modifier.graphicsLayer {
+                scaleX = stamp.value
+                scaleY = stamp.value
+                alpha = (2.2f - stamp.value * 1.2f).coerceIn(0f, 1f)
+            },
+        )
         return
     }
     Box(
@@ -102,9 +127,10 @@ fun ListRow(
 ) {
     Row(
         modifier
+            .kwAppear()
+            .then(if (onClick != null) Modifier.kwClickable(depth = 0.98f, onClick = onClick) else Modifier)
             .fillMaxWidth()
             .then(if (faded) Modifier.fadedCard() else Modifier.rowCard(live = live))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = vertical),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -153,7 +179,8 @@ fun BuildingCard(
     progress: Float = 0f,
     lockLabel: String? = null,
 ) {
-    Box(modifier.fillMaxWidth()) {
+    val busy = if (state == BuildingState.Busy) animatedFill(progress) else 0f
+    Box(modifier.kwAppear().kwClickable(depth = 0.98f, onClick = onClick).fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -161,12 +188,11 @@ fun BuildingCard(
                 .then(
                     if (state == BuildingState.Busy) Modifier.drawBehind {
                         drawRoundRect(
-                            Color(0x59A7D65A), size = size.copy(width = size.width * progress.coerceIn(0f, 1f)),
+                            Color(0x59A7D65A), size = size.copy(width = size.width * busy),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(KwRadius.Row.toPx()),
                         )
                     } else Modifier
                 )
-                .clickable(onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 8.dp)
                 .alpha(if (state == BuildingState.Locked) 0.75f else 1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -251,7 +277,7 @@ fun LabeledProgressBar(fraction: Float, label: String, modifier: Modifier = Modi
         Box(
             Modifier
                 .align(Alignment.CenterStart)
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .fillMaxWidth(animatedFill(fraction))
                 .height(height - 4.dp)
                 .kwFrame(Corners(height / 2 - 2.dp), KwBrush.vertical(fill.top, fill.bottom))
         )

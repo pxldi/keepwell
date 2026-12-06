@@ -1,7 +1,17 @@
 package app.keepwell.ui.kit
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,9 +42,10 @@ import androidx.compose.ui.unit.dp
 /** The toggle: a crimson track with a gold knob when on, a parchment track when off. */
 @Composable
 fun KwToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val knob by animateDpAsState(if (checked) 23.dp else 3.dp, label = "knob")
+    val knob by animateDpAsState(if (checked) 23.dp else 3.dp, KwMotion.move(KwMotion.Fast), label = "knob")
     Box(
         modifier
+            .kwClickable(role = Role.Switch, depth = 0.94f) { onCheckedChange(!checked) }
             .size(46.dp, 26.dp)
             .kwFrame(
                 Corners(13.dp),
@@ -42,7 +53,6 @@ fun KwToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
                 rings = listOf(Ring(1.5.dp, if (checked) KwColors.BannerLo else Color(0xFFA88A5A))),
                 shadows = listOf(BoxShadow(y = 2.dp, blur = 3.dp, color = Color.Black.copy(alpha = if (checked) 0.3f else 0.25f), inset = true)),
             )
-            .clickable { onCheckedChange(!checked) }
     ) {
         Box(
             Modifier
@@ -62,9 +72,9 @@ fun KwToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
 fun StepButton(plus: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 30.dp, enabled: Boolean = true) {
     Box(
         modifier
+            .kwClickable(enabled = enabled, depth = 0.86f, onClick = onClick)
             .size(size)
             .kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid)))
-            .clickable(enabled = enabled, onClick = onClick)
             .drawBehind {
                 val c = if (enabled) KwColors.InkSoft else KwColors.InkSoft.copy(alpha = 0.35f)
                 val half = this.size.minDimension * 0.22f
@@ -99,26 +109,38 @@ fun KwStepper(
     }
 }
 
-/** A segmented choice: the options share a sunken tray and the chosen one is a raised tablet. */
+/** A segmented choice: the options share a sunken tray and the chosen one is a raised tablet, which slides. */
 @Composable
 fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .kwFrame(Corners(KwRadius.Row), KwBrush.vertical(Color(0x2E7A5320), Color(0x2E7A5320)))
             .padding(3.dp)
     ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            BasicText(
-                label,
+        val w = maxWidth / options.size.coerceAtLeast(1)
+        val x by animateDpAsState(w * selected, KwMotion.move(KwMotion.Base), label = "segment")
+        Box(Modifier.matchParentSize()) {
+            Box(
                 Modifier
-                    .weight(1f)
-                    .then(if (on) Modifier.kwFrame(Corners(9.dp), KwBrush.Selected, rings = listOf(Ring(1.5.dp, KwColors.Bronze))) else Modifier)
-                    .clickable { onSelect(i) }
-                    .padding(vertical = 7.dp),
-                style = Kw.type.amount.copy(color = if (on) KwColors.Ink else KwColors.InkFaint, textAlign = TextAlign.Center),
+                    .offset(x = x)
+                    .width(w)
+                    .fillMaxHeight()
+                    .kwFrame(Corners(9.dp), KwBrush.Selected, rings = listOf(Ring(1.5.dp, KwColors.Bronze)))
             )
+        }
+        Row(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, label ->
+                val ink by animateColorAsState(if (i == selected) KwColors.Ink else KwColors.InkFaint, KwMotion.move(KwMotion.Fast), label = "segmentInk")
+                BasicText(
+                    label,
+                    Modifier
+                        .weight(1f)
+                        .kwClickable(role = Role.RadioButton, depth = 0.95f) { onSelect(i) }
+                        .padding(vertical = 7.dp),
+                    style = Kw.type.amount.copy(color = ink, textAlign = TextAlign.Center),
+                )
+            }
         }
     }
 }
@@ -128,8 +150,8 @@ fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Uni
 fun ChoiceCard(icon: KwIcon, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null) {
     Column(
         modifier
+            .kwClickable(depth = 0.95f, onClick = onClick)
             .rowCard(selected = selected)
-            .clickable(onClick = onClick)
             .padding(top = 5.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -146,13 +168,27 @@ fun ChoiceCard(icon: KwIcon, label: String, selected: Boolean, onClick: () -> Un
 @Composable
 fun StarRating(stars: Int, modifier: Modifier = Modifier, max: Int = 3, size: Dp = 18.dp, raisedMiddle: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (raisedMiddle) 4.dp else 1.dp)) {
+        val reduced = kwReducedMotion()
         for (i in 0 until max) {
             val middle = raisedMiddle && max == 3 && i == 1
-            KwIconImage(
-                KwIcon.Star, if (middle) size * 1.28f else size,
-                Modifier.padding(bottom = if (middle) size * 0.14f else 0.dp),
-                dull = i >= stars,
-            )
+            val s = if (middle) size * 1.28f else size
+            // An earned star fills over its dull slot, one after another, with a small overshoot.
+            val fill = remember { Animatable(if (reduced) 1f else 0f) }
+            LaunchedEffect(i < stars) {
+                if (i < stars) fill.animateTo(1f, tween(KwMotion.Slow, KwMotion.Fast + i * KwMotion.Slow / 2, OvershootEasing))
+                else fill.snapTo(0f)
+            }
+            Box(Modifier.padding(bottom = if (middle) size * 0.14f else 0.dp)) {
+                KwIconImage(KwIcon.Star, s, dull = true)
+                if (i < stars) KwIconImage(
+                    KwIcon.Star, s,
+                    Modifier.graphicsLayer {
+                        scaleX = fill.value
+                        scaleY = fill.value
+                        alpha = fill.value.coerceIn(0f, 1f)
+                    },
+                )
+            }
         }
     }
 }
@@ -246,4 +282,11 @@ fun FieldWell(text: String, modifier: Modifier = Modifier, emphasis: Boolean = f
     ) {
         BasicText(text, style = (if (emphasis) Kw.type.titleSmall else Kw.type.bodyLarge).copy(fontSize = Kw.type.title.fontSize * 0.95f, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = KwColors.Ink))
     }
+}
+
+/** Past the end and back, for a star popping into place. */
+private val OvershootEasing = Easing { t ->
+    val s = 2.2f
+    val u = t - 1f
+    u * u * ((s + 1) * u + s) + 1f
 }
