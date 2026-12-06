@@ -29,6 +29,8 @@ object Playthrough {
         return Actions.saveHabit(s, Habit("wake", "Get up", window = Window(LocalTime.of(8, 0)), goal = Goal.Sleep, yields = Res.Food))
     }
 
+    // No storage here: spend() builds one only when the next Hearth level needs the room, as each
+    // extra building also soaks up raiders in the daily defence.
     private val Order = listOf(
         Kind.Barracks, Kind.Camp, Kind.House, Kind.Farm, Kind.Lumber, Kind.Tower,
         Kind.Mortar, Kind.Forge, Kind.Watermill, Kind.AirPost,
@@ -56,8 +58,10 @@ object Playthrough {
             s = Actions.advance(s, t)
         }
         val target = goal(s, day)
-        // The army is trained to fit the place it goes to next, as the scouts advise.
-        s = fill(s, reserve(s), target)
+        // The army is queued to fit the place it goes to next, as the scouts advise, and trains
+        // until bedtime; troops still training then are in camp by the next day.
+        s = fill(s, reserve(s), target, t)
+        s = Actions.advance(s, sleep)
         // One attack a day, and only with full camps: a half army is spent for nothing. The places
         // of the campaign also wait until every camp the Hearth allows stands at its best level.
         val full = Village.used(s) >= Village.space(s) && (target == null || target.repeatable || Village.space(s) >= fullRoom(target.age))
@@ -143,13 +147,21 @@ object Playthrough {
         var changed = true
         while (changed) {
             changed = false
+            // The player taps the piles whenever spending has made room in the store.
+            s = Piles.collect(s)
             val hall = s.buildings.first { it.kind == Kind.Hall }
             val up = if (holdsHall(s)) null else Actions.upgrade(s, hall.id, now)
             if (up != null) { s = up; changed = true; continue }
             // Saving for the next Hearth level comes first once the days allow it. Only what is left
             // over the Hearth's cost is spent meanwhile, as a player keeps building with the surplus.
+            // A Hearth level the store cannot hold waits for storage, so storage comes first then.
             val nextHall = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) }
-            val saving = nextHall != null && s.activeDays.size >= nextHall.activeDays
+            val due = nextHall != null && s.activeDays.size >= nextHall.activeDays
+            if (due && Storage.tooBig(s, nextHall!!.cost) != null) {
+                store(s, nextHall.cost, now)?.let { s = it; changed = true }
+                if (changed) continue
+            }
+            val saving = due && Storage.tooBig(s, nextHall!!.cost) == null
             fun spare(next: GameState?) = next?.takeIf { !saving || it.store.covers(nextHall!!.cost) }
             for (k in Order) {
                 val spot = Village.freeSpot(s, k) ?: continue
@@ -177,9 +189,26 @@ object Playthrough {
             // Camps first: the later places need every place in them. A camp that could go up but
             // is short of something is saved for.
             var savingForCamp = false
-            for (b in s.buildings.sortedWith(compareBy({ it.kind != Kind.Camp }, { it.level }))) {
+            // The workshop's levels only open the shield and the slinger, which this player never
+            // trains, and storages go up only when a cost needs the room (store), so it skips both.
+            val upgradable = s.buildings.filter { it.kind != Kind.Barracks && it.kind !in Storage.KINDS }
+            // The stoneworks and the loft come once the camps stand, where the workshop's second level
+            // stood before: a colossus costs iron that research needs on the way to Varn.
+            val camps = upgradable.filter { it.kind == Kind.Camp }.sortedBy { it.level }
+            val campsDone = camps.none { Village.blockedUpgrade(s, it) == null }
+            val heavy = if (!campsDone) null else listOf(Kind.Stoneworks, Kind.Loft).firstNotNullOfOrNull { k ->
+                Village.freeSpot(s, k)?.let { spot -> spare(Actions.build(s, k, spot.first, spot.second, now)) }
+            }
+            if (heavy != null) { s = heavy; changed = true; continue }
+            for (b in camps + upgradable.filter { it.kind != Kind.Camp }.sortedBy { it.level }) {
                 val next = spare(Actions.upgrade(s, b.id, now))
                 if (next != null) { s = next; changed = true; break }
+                // An upgrade the store cannot hold waits for storage, so the storage goes up first.
+                val cost = b.kind.levels.getOrNull(b.level)?.cost
+                if (cost != null && b.level < Village.maxLevel(s, b.kind) && Storage.tooBig(s, cost) != null) {
+                    val stored = spare(store(s, cost, now))
+                    if (stored != null) { s = stored; changed = true; break }
+                }
                 if (b.kind == Kind.Camp && Village.blockedUpgrade(s, b) == null) { savingForCamp = true; break }
             }
             if (changed || savingForCamp) continue
@@ -187,6 +216,18 @@ object Playthrough {
             spare(fortify(s))?.let { s = it; changed = true }
         }
         return s
+    }
+
+    /** One storage step towards holding [cost]: a new storage for a resource it cannot hold, or an upgrade. Null when none is affordable. */
+    private fun store(s: GameState, cost: Stock, now: Long): GameState? {
+        val cap = Storage.cap(s)
+        for ((r, n) in cost.parts) {
+            if (n <= cap[r]) continue
+            val k = Storage.kindOf(r) ?: Kind.Forge
+            Village.freeSpot(s, k)?.let { spot -> Actions.build(s, k, spot.first, spot.second, now)?.let { return it } }
+            for (b in s.buildings.filter { it.kind == k }.sortedBy { it.level }) Actions.upgrade(s, b.id, now)?.let { return it }
+        }
+        return null
     }
 
     /**
@@ -198,8 +239,10 @@ object Playthrough {
         // The lowest walls go up first, a whole level at a time, while it costs only timber.
         val low = s.walls.minOfOrNull { it.level }
         if (low != null && low < Walls.maxLevel(s) && Walls.LEVELS[low].cost.iron == 0) {
-            val next = Actions.upgradeWalls(s, s.walls.filter { it.level == low })
-            if (next != null) return next
+            // A whole ring can cost more timber than the store holds, so it goes up as many tiles at a time as the store pays for.
+            val lows = s.walls.filter { it.level == low }
+            val n = minOf(lows.size, s.store.timber / Walls.LEVELS[low].cost.timber.coerceAtLeast(1))
+            if (n > 0) Actions.upgradeWalls(s, lows.take(n))?.let { return it }
         }
         for (k in TrapKind.entries) {
             if (Traps.blocked(s, k) != null) continue
@@ -250,12 +293,15 @@ object Playthrough {
      * Trains until the camps are full, keeping [keepFood] in store, towards the army that fits
      * [target] ([Campaign.fitArmy]). A troop it cannot train yet is made up with clay brutes.
      */
-    fun fill(start: GameState, keepFood: Int = 0, target: Target? = null): GameState {
+    fun fill(start: GameState, keepFood: Int = 0, target: Target? = null, now: Long = start.trainedAt): GameState {
         var s = start
         while (true) {
+            // A whole army can cost more food than the store holds, so the player taps the piles as it trains.
+            s = Piles.collect(s)
             val goal = target?.let { Campaign.fitArmy(it, Village.space(s)) } ?: mapOf(Troop.Warden to Village.space(s))
-            val want = goal.entries.sortedByDescending { it.key.ordinal }.firstOrNull { (t, n) -> (s.army[t] ?: 0) < n && Actions.blockedTrain(s, t) == null }?.key ?: Troop.Warden
-            val next = Actions.train(s, want) ?: Actions.train(s, Troop.Warden) ?: return s
+            fun has(t: Troop) = (s.army[t] ?: 0) + Training.queued(s, t)
+            val want = goal.entries.sortedByDescending { it.key.ordinal }.firstOrNull { (t, n) -> has(t) < n && Actions.blockedTrain(s, t) == null }?.key ?: Troop.Warden
+            val next = Actions.train(s, want, now) ?: Actions.train(s, Troop.Warden, now) ?: return s
             if (next.store.food < keepFood) return s
             s = next
         }
@@ -293,7 +339,7 @@ object Playthrough {
         if (laid > 0) out += "laid $laid tiles of wall"
         if (after.walls.sumOf { it.level } - before.walls.sumOf { it.level } > laid) out += "walls to level ${after.walls.maxOf { it.level }}"
         if (Village.hearth(after) > Village.hearth(before)) out += "Hearth ${Village.hearth(after)}"
-        fun open(s: GameState, t: Troop) = Village.level(s, Kind.Barracks) >= t.barracks && Village.hearth(s) >= t.hearth
+        fun open(s: GameState, t: Troop) = Village.level(s, t.building) >= t.level
         for (t in Troop.entries) {
             if (open(after, t) && !open(before, t)) out += "unlocked ${t.plural}"
             if (Village.troopLevel(after, t) > Village.troopLevel(before, t)) out += "${t.plural} to level ${Village.troopLevel(after, t)}"
