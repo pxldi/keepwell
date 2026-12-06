@@ -71,7 +71,6 @@ import app.keepwell.ui.kit.SheetTab
 import app.keepwell.ui.kit.SheetTabs
 import app.keepwell.ui.kit.StepButton
 import app.keepwell.ui.kit.kwFrame
-import kotlin.math.roundToInt
 
 /**
  * The army on parade: every troop in camp stands in ranks. Below, a sheet trains each troop and,
@@ -94,14 +93,14 @@ fun ArmyScreen(vm: GameUi, onClose: () -> Unit) {
             )
         }
         Mist(bottom = 0.dp)
-        ArmyHud(vm, onClose)
+        ArmyHud(vm, onClose = onClose)
     }
 }
 
 /** The storage bars and the army sheet, without the parade. */
 @Composable
-fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
-    var tab by remember { mutableIntStateOf(0) }
+fun ArmyHud(vm: GameUi, startTab: Int = 0, onClose: () -> Unit) {
+    var tab by remember { mutableIntStateOf(startTab) }
     val s = vm.state
     // The army's sheet comes with the screen, so it rustles open with it; its close button rustles it shut.
     LaunchedEffect(Unit) { Audio.play(Sfx.SheetOpen) }
@@ -142,6 +141,8 @@ private fun ColumnScope.Troops(vm: GameUi) {
         Village.used(s).toFloat() / Village.space(s).coerceAtLeast(1),
         "${Village.used(s)} of ${Village.space(s)} in the camps" + if (queued > 0) " · $queued training" else "", fill = KwFill.Work, height = 24.dp,
     )
+    // Said once here, not on every troop it stops.
+    Training.roomNote(s)?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)) }
     Spacer(Modifier.height(6.dp))
     KeeperRow(s)
     for (k in Training.TROOP_KINDS) {
@@ -218,7 +219,8 @@ private fun TroopRow(vm: GameUi, t: Troop) {
                 CostRow(t.cost, s.store, iconSize = 15.dp)
                 BasicText(" · ${trainTime(t.seconds)} · ${t.space} space", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
             }
-            if (!locked && trainBlock != null) Warning(trainBlock, Modifier.padding(top = 2.dp))
+            val saidAbove = Training.roomNote(s) != null && t.space > Training.freeSpace(s)
+            if (!locked && trainBlock != null && !saidAbove) Warning(trainBlock, Modifier.padding(top = 2.dp))
         }
         if (locked) LockBadge(null, size = 30.dp)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -227,12 +229,12 @@ private fun TroopRow(vm: GameUi, t: Troop) {
                 BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
                 if (queued > 0) BasicText("+$queued", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
             }
-            StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train ${aOrAn(t.label)}" })
+            StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train ${aOrAn(t.label)}" }, dim = trainBlock != null)
         }
     }
 }
 
-/** The Keeper: his level comes from steady days, so the row says how many more make the next one. */
+/** The Keeper: his level comes from steady days, so once awake the row says how many more make the next one. */
 @Composable
 private fun KeeperRow(s: GameState) {
     val awake = Keeper.awake(s)
@@ -244,10 +246,10 @@ private fun KeeperRow(s: GameState) {
             contentAlignment = Alignment.Center,
         ) { KwIconImage(KwIcon.Crown, 40.dp, dull = !awake) }
         Column(Modifier.weight(1f)) {
-            RowText("The Keeper · level $level", "Joins every attack and defence and rallies the troops round him")
+            RowText(if (awake) "The Keeper · level $level" else "The Keeper", "Joins every attack and defence and rallies the troops round him")
             val next = Keeper.toNext(s)
             if (!awake) Warning("Wakes at ${Village.hearthTitle(Keeper.HEARTH)}", Modifier.padding(top = 2.dp))
-            Note(
+            else Note(
                 "${if (next == 1) "1 more steady day" else "$next more steady days"} to level ${level + 1}. A steady day keeps every daily habit.",
                 Modifier.padding(top = 2.dp), small = true,
             )
@@ -263,6 +265,8 @@ private fun ColumnScope.Shrine(vm: GameUi) {
     val q = Training.queue(s, Kind.Shrine)
     SectionLabel(if (shrine == 0) "No ember shrine yet" else "Ember shrine level $shrine · holds ${Spells.capacity(s)}")
     if (shrine == 0) Note("Build an ember shrine to brew spells from embers.", Modifier.padding(horizontal = 4.dp))
+    val full = Spells.fullNote(s)
+    full?.let { Warning(it, Modifier.padding(horizontal = 4.dp)) }
     if (!q.isEmpty) Note(
         "Brewing ${q.size}: the next is ready in ${shortTime(q.left)}, all in ${shortTime(Training.timeLeft(s, Kind.Shrine))}.",
         Modifier.padding(horizontal = 4.dp), small = true,
@@ -272,14 +276,15 @@ private fun ColumnScope.Shrine(vm: GameUi) {
         val block = Spells.blocked(s, sp)
         val brewing = q.spells.count { it == sp }
         TapRow(null, faded = shrine < sp.shrine, vertical = 6.dp) {
-            Medal(KwIcon.Embers, 48.dp)
+            Medal(sp.icon, 48.dp)
             Column(Modifier.weight(1f)) {
                 RowText("${sp.label} · ${s.spells[sp] ?: 0} ready" + if (brewing > 0) ", $brewing brewing" else "", sp.blurb)
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     CostRow(Stock(embers = sp.cost), s.store, iconSize = 15.dp)
                     BasicText(" · ${trainTime(sp.seconds)}", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
                 }
-                if (block != null) Warning(block, Modifier.padding(top = 2.dp))
+                // A spell the shrine is too low for still says so; a full shrine is said once above.
+                if (block != null && (full == null || shrine < sp.shrine)) Warning(block, Modifier.padding(top = 2.dp))
             }
             if (brewing > 0) StepButton(false, { vm.unbrew(sp) }, Modifier.semantics { role = Role.Button; contentDescription = "Stop brewing ${aOrAn(sp.label.lowercase())}" }, size = 26.dp)
             ActButton("Brew", { vm.brew(sp) }, enabled = block == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
@@ -301,14 +306,11 @@ private fun ColumnScope.Forge(vm: GameUi) {
         TapRow(null, vertical = 6.dp) {
             Portrait(t, 48.dp)
             Column(Modifier.weight(1f)) {
-                val mult = Village.LEVEL_MULT[level - 1]
-                val u = t.unit
-                RowText(
-                    t.label.capitalised(),
-                    if (u.heals > 0) "Level $level · ${(u.hp * mult).roundToInt()} health · mends ${(u.heals * mult).roundToInt()} a second"
-                    else "Level $level · ${(u.hp * mult).roundToInt()} health",
-                )
+                RowText(t.label.capitalised(), "Level $level · ${troopStats(t, level)}")
                 val gate = if (level >= Village.LEVEL_MULT.size) null else Village.researchGate(s, t, level)
+                if (level < Village.LEVEL_MULT.size) {
+                    Note(troopGain(t, level), Modifier.padding(top = 2.dp), color = KwColors.InkSoft, small = true)
+                }
                 when {
                     level >= Village.LEVEL_MULT.size -> Note("Highest level reached", small = true)
                     gate != null -> Warning(gate)
@@ -321,6 +323,10 @@ private fun ColumnScope.Forge(vm: GameUi) {
         }
         Spacer(Modifier.height(6.dp))
     }
+    Note(
+        "Research raises a troop one level; the + line under it says what that level adds. It takes no builder and no time: the level is there as soon as it is paid.",
+        Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true,
+    )
 }
 
 @Composable
@@ -361,6 +367,18 @@ private fun paradeSpots(s: GameState): List<Spot> {
         rank++
     }
     return out
+}
+
+private fun mult(level: Int) = Village.LEVEL_MULT[(level - 1).coerceIn(0, Village.LEVEL_MULT.lastIndex)]
+
+/** What troop [t] has at [level], rounded as the battle rounds it: its health. */
+internal fun troopStats(t: Troop, level: Int): String = "${(t.unit.hp * mult(level)).toInt()} health"
+
+/** What the forge's next level adds to troop [t] at [level]: health, and damage or mending. */
+internal fun troopGain(t: Troop, level: Int): String {
+    val u = t.unit
+    fun gain(base: Int) = (base * mult(level + 1)).toInt() - (base * mult(level)).toInt()
+    return "+${gain(u.hp)} health, " + if (u.heals > 0) "mends +${gain(u.heals)}" else "+${gain(u.damage)} damage"
 }
 
 private fun role(t: Troop) = when (t) {

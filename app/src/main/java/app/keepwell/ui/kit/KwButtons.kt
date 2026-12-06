@@ -89,7 +89,8 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 
 /**
  * A square corner tile, as base builders put Battle and Build in the bottom corners. [pipIcon]
- * or [pipCount] adds the orange pip at the top right that says something waits there.
+ * or [pipCount] adds the orange pip at the top right that says something waits there; [pipText]
+ * puts a word in an orange tag there instead, for what a lone icon would not explain.
  */
 @Composable
 fun CornerTile(
@@ -100,7 +101,7 @@ fun CornerTile(
     modifier: Modifier = Modifier,
     pipIcon: KwIcon? = null,
     pipCount: Int? = null,
-    readyPip: KwIcon? = null,
+    pipText: String? = null,
 ) {
     Box(modifier.width(76.dp).height(80.dp)) {
         Column(
@@ -134,15 +135,14 @@ fun CornerTile(
             if (pipIcon != null) KwIconImage(pipIcon, 16.dp)
             else BasicText(pipCount.toString(), style = Kw.type.number.copy(color = Color.White))
         }
-        // A green pip on the other corner, so it reads apart from the orange one, such as a full army.
-        if (readyPip != null) Box(
+        if (pipText != null) Box(
             Modifier
-                .align(Alignment.TopStart)
-                .offset(x = (-7).dp, y = (-7).dp)
-                .size(26.dp)
-                .kwFrame(Corners.Circle, KwBrush.disc(Color(0xFFC6EC7A), Color(0xFF8BC34A), Color(0xFF4F8A1E), 0.5f), rings = listOf(Ring(2.dp, KwColors.Outline))),
+                .align(Alignment.TopEnd)
+                .offset(x = 10.dp, y = (-10).dp)
+                .kwFrame(Corners(10.dp), KwBrush.vertical(Color(0xFFFFB35A), Color(0xFFD9541C)), rings = listOf(Ring(2.dp, KwColors.Outline)))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
-        ) { KwIconImage(readyPip, 16.dp) }
+        ) { BasicText(pipText, style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.86f, color = Color.White, shadow = KwTextShadow.OnEnamel)) }
     }
 }
 

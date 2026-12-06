@@ -655,14 +655,6 @@ private fun Modifier.fadedEdges(scroll: ScrollState): Modifier =
             }
         }
 
-/** The icon each spell's tile shows. */
-private val Spell.icon: KwIcon
-    get() = when (this) {
-        Spell.Rally -> KwIcon.Belltower
-        Spell.Burst -> KwIcon.Flame
-        Spell.Lift -> KwIcon.Embers
-    }
-
 /**
  * One square tile of the attack's bar: [icon] with how many are [left] on a badge. A picked tile
  * sits raised in a gold ring; an empty one is greyed. [label] is what a screen reader says.

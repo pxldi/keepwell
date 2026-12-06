@@ -137,8 +137,8 @@ without Play services. `KwTheme` defaults to `KwFonts.Fallback` (serif only); sc
 | `SectionLabel`, `Modifier.rowCard` | `KwSurfaces.kt` | centred small caps; the card rows sit on (plain, selected, live) |
 | `KwButton` | `KwButtons.kt` | tones Crimson, Gold, Ember, Blue, Off; sizes Small, Regular, Large; leading icon and trailing cost |
 | `GhostButton` | `KwButtons.kt` | quiet text action such as Delete |
-| `CornerTile` | `KwButtons.kt` | Battle, Build, Army tiles with an optional pip |
-| `StorageChip`, `NewResourceBanner` | `KwHud.kt` | HUD storage chip (large with a storage line, or small); banner for a resource met for the first time |
+| `CornerTile` | `KwButtons.kt` | Battle, Build, Army tiles with an optional pip or word tag ("Defend") |
+| `StorageChip`, `NewResourceBanner` | `KwHud.kt` | HUD storage chip (large with a storage line, or small; a tap shows what holds it); banner for a resource met for the first time, also used for that breakdown |
 | `ProfileBadge`, `FlameMedallion`, `LevelCoin` | `KwHud.kt` | flame medallion, level coin, crimson name banner |
 | `ResourceChip`, `Amount` | `KwHud.kt` | chip on dark glass; icon and amount inline, red when short |
 | `EventTray` | `KwHud.kt` | collapsible tray under the profile; caller owns `expanded` |

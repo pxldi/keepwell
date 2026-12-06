@@ -101,7 +101,7 @@ class TrainingTest {
         var n = 0
         while (Actions.blockedTrain(s, Troop.Warden) == null) { s = Actions.train(s, Troop.Warden, t0)!!; n++ }
         assertEquals(room / Troop.Warden.space, n)
-        assertEquals("No room. Build or upgrade an army camp", Actions.blockedTrain(s, Troop.Warden))
+        assertEquals("No room in the camps", Actions.blockedTrain(s, Troop.Warden))
         assertFalse(Training.armyReady(s))
         assertTrue("the full camp is the ready army", Training.armyReady(Training.finishAll(s)))
     }

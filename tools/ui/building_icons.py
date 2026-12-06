@@ -57,11 +57,18 @@ ICONS = {
     'menhir': [('standingstone_1', 0, 0)],
     # A short run of wall: three posts and the two pieces that join them, as the village lays it.
     'wall': [('wall_1', 0, 0), ('wall_1_x', 0.5, 0), ('wall_1', 1, 0), ('wall_1_x', 1.5, 0), ('wall_1', 2, 0)],
+    # The same run at the three stone levels, so a card shows the wall the village has.
+    **{f'wall{n}': [(f'wall_{n}', 0, 0), (f'wall_{n}_x', 0.5, 0), (f'wall_{n}', 1, 0), (f'wall_{n}_x', 1.5, 0), (f'wall_{n}', 2, 0)]
+       for n in (2, 3, 4)},
     # Armed, a spike pit is a mat of leaves that raiders cannot see; sprung, its stakes show, which
     # is what the player has to recognise at a glance.
     'spikepit': [('trap_spike_sprung', 0, 0)],
     # Built by jar() below.
     'firejar': [],
+    # The three spells, built by rally_horn(), ember_burst() and fog_lift() below.
+    'rallyhorn': [],
+    'emberburst': [],
+    'foglift': [],
 }
 
 # belltower_1 is a log shed beside a small tower; with the shed in frame the bell is about 2 px at
@@ -92,7 +99,95 @@ def jar():
     m.ball('ember', (0.05, 0.55, 0), 0.03, detail=1)
 
 
-EXTRA = {'hall': hearth_flame, 'firejar': jar}
+def _tube(m, mat, path, radius, ts, n=16):
+    """One swept tube along path(t) in the game's x-y plane, radius(t) wide, sampled at ts, with
+    both ends capped. A single mesh, so the ink runs round it and not between pieces."""
+    rings = []
+    bm = bmesh.new()
+    for i, t in enumerate(ts):
+        a, b = path(ts[max(i - 1, 0)]), path(ts[min(i + 1, len(ts) - 1)])
+        tx, ty = b[0] - a[0], b[1] - a[1]
+        k = math.hypot(tx, ty)
+        nx, ny = -ty / k, tx / k
+        c, r = path(t), radius(t)
+        rings.append([bm.verts.new(g2b(c[0] + r * math.cos(q) * nx, c[1] + r * math.cos(q) * ny, r * math.sin(q)))
+                      for q in (2 * math.pi * j / n for j in range(n))])
+    for r0, r1 in zip(rings, rings[1:]):
+        for j in range(n):
+            bm.faces.new((r0[j], r0[(j + 1) % n], r1[(j + 1) % n], r1[j]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m._add('tube', bm, mat, smooth_angle=60)
+
+
+def rally_horn():
+    """A war horn of bone with gold bands and a leather strap, curved like a smile: mouthpiece up
+    at the left, bell up at the right."""
+    m = Model('rallyhorn')
+    def path(t):
+        a = math.radians(205 + 140 * t)
+        return (0.5 * math.cos(a), 0.5 + 0.5 * math.sin(a))
+    def r(t):
+        return 0.035 + 0.15 * t ** 2.2
+    def span(a, b, k=12):
+        return [a + (b - a) * i / k for i in range(k + 1)]
+    _tube(m, 'bone', path, r, span(0.0, 1.0, 40))
+    for t0 in (0.05, 0.45, 0.72):
+        _tube(m, 'gold', path, lambda t: r(t) * 1.12 + 0.012, span(t0, t0 + 0.04, 4))
+    _tube(m, 'gold', path, lambda t: r(t) * 1.1 + 0.015, span(0.95, 1.0, 4))
+    # The dark mouth inside the bell.
+    end, before = path(1.0), path(0.99)
+    d = (end[0] - before[0], end[1] - before[1])
+    _tube(m, 'leather_dark', lambda t: (end[0] + d[0] * t, end[1] + d[1] * t), lambda t: r(1.0) * 0.92, [0.2, 1.4], n=16)
+    # A strap hanging from the mouthpiece band to the middle band.
+    a, b = path(0.07), path(0.72)
+    _tube(m, 'leather', lambda u: (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 0.04 - 0.17 * math.sin(math.pi * u)),
+          lambda u: 0.02, span(0.0, 1.0, 16), n=8)
+
+
+def _toward_dir(d):
+    """(pitch, yaw) that turn a part's +y onto the game direction d."""
+    x, y, z = d
+    n = math.sqrt(x * x + y * y + z * z)
+    return math.degrees(math.acos(y / n)), math.degrees(math.atan2(x, z))
+
+
+def ember_burst():
+    """A ball of fire bursting: a gold core with a pale heart, spikes of flame all round and embers
+    flung clear. Painted in the flame icon's orange, gold and cream rather than glowing materials,
+    so it takes the ink like the rest of the set."""
+    m = Model('emberburst')
+    c = (0, 0.5, 0)
+    m.ball('embercloth', c, 0.25, detail=3)
+    m.ball('gold', (c[0] + 0.05, c[1] + 0.05, c[2] + 0.12), 0.18, detail=3)
+    m.ball('flower', (c[0] + 0.09, c[1] + 0.09, c[2] + 0.22), 0.08, detail=2)
+    n = 13
+    golden = math.pi * (3 - math.sqrt(5))
+    for i in range(n):
+        y = 1 - 2 * (i + 0.5) / n
+        rad = math.sqrt(1 - y * y)
+        a = golden * i
+        d = (rad * math.cos(a), y, rad * math.sin(a))
+        pitch, yaw = _toward_dir(d)
+        base = (c[0] + d[0] * 0.17, c[1] + d[1] * 0.17, c[2] + d[2] * 0.17)
+        m.cone('embercloth' if i % 2 else 'tile', base, 0.1, 0.3 if i % 3 else 0.24, n=8, rot=(pitch, yaw, 0))
+    for (x, y, z, r) in ((0.5, 0.86, 0.1, 0.05), (-0.48, 0.22, 0.05, 0.045), (0.42, 0.12, -0.1, 0.04), (-0.38, 0.9, -0.05, 0.04)):
+        m.ball('gold', (x, y, z), r, detail=1)
+
+
+def fog_lift():
+    """Fog parting: two banks of purple fog pushed apart, and a gold arrow rising out of the gap."""
+    m = Model('foglift')
+    m.cyl('gold', (0, 0.05, 0.1), 0.07, 0.6, n=12, bevel=0.02)
+    m.cone('gold', (0, 0.62, 0.1), 0.2, 0.3, n=12)
+    for side in (-1, 1):
+        for (x, y, z, r, mat) in ((0.36, 0.22, 0.12, 0.2, 'fog'), (0.58, 0.16, 0.0, 0.16, 'fog_dark'), (0.24, 0.1, 0.24, 0.13, 'fog'),
+                                  (0.48, 0.36, 0.02, 0.15, 'fog'), (0.74, 0.1, 0.08, 0.11, 'fog_dark')):
+            m.ball(mat, (side * x, y, z), r, squash=(1.15, 0.85, 1), detail=2)
+
+
+EXTRA = {'hall': hearth_flame, 'firejar': jar, 'rallyhorn': rally_horn, 'emberburst': ember_burst, 'foglift': fog_lift}
 
 # Only the goal buildings are drawn at 28 dp or less (the goal chips of the habit editor), so only
 # they get a small render; the others would add about 230 KB of WebP that nothing draws.

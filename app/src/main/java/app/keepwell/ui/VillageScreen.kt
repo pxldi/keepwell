@@ -311,7 +311,10 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         // Counted in camp places, as the army sheet counts them, so a shield counts twice.
                         val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
-                        ResourceChip(KwIcon.Army, "Army $ready", Modifier.coachTarget("army").kwClickable(onClickLabel = "Open the army", onClick = onArmy))
+                        ResourceChip(
+                            KwIcon.Army, if (Training.armyReady(s)) "Army $ready · ready" else "Army $ready",
+                            Modifier.coachTarget("army").kwClickable(onClickLabel = "Open the army", onClick = onArmy),
+                        )
                         Spacer(Modifier.weight(1f))
                         vm.focusSecondsLeft?.let { left ->
                             ResourceChip(KwIcon.Focus, "%d:%02d".format(left / 60, left % 60), Modifier.kwClickable(onClickLabel = "Open the focus session", onClick = onFocus))
@@ -325,12 +328,13 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        // The pip says today's defence still pays.
+                        // The tag says today's defence still pays, in the word the map's Defend button uses.
+                        // A full army shows on the Army chip above.
+                        val defend = s.defendedOn != vm.today
                         CornerTile(
                             "Battle", KwIcon.Battle, TileTone.Battle, onBattle,
-                            Modifier.coachTarget("battle").semantics { role = Role.Button; if (Training.armyReady(s)) stateDescription = "Army ready" },
-                            pipIcon = if (s.defendedOn != vm.today) KwIcon.Flame else null,
-                            readyPip = if (Training.armyReady(s)) KwIcon.Army else null,
+                            Modifier.coachTarget("battle").semantics { role = Role.Button; if (defend) stateDescription = "Today's defence still pays" },
+                            pipText = if (defend) "Defend" else null,
                         )
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.coachTarget("today")) { TodayChip(vm) { overlays.todayTab = 0; overlays.today = true } }
@@ -565,6 +569,13 @@ private fun BuildingSheet(vm: GameUi, b: Building, visible: Boolean, onClose: ()
                 CostRow(next.cost, s.store)
             }
             if (blocked != null) Warning(blocked, Modifier.padding(top = 6.dp, start = 4.dp))
+        } else {
+            SectionLabel("Top level")
+            Note(
+                if (b.kind == Kind.Hall) "${Village.hearthName(b.level)} is as far as the hearth goes for now. Later versions of Keepwell add more levels."
+                else "The ${b.kind.label.lowercase()} goes no higher for now.",
+                Modifier.padding(horizontal = 4.dp), small = true,
+            )
         }
     }
 }
@@ -638,7 +649,7 @@ fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
         },
     ) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Medal(KwIcon.Wall, 56.dp)
+            Medal(wallIcon(w.level), 56.dp)
             RowText("Level ${w.level} · ${spec.hp} hit points", "Raiders walk round a wall when the way round is short and break through when it is not.", Modifier.weight(1f))
         }
         if (next != null) {
@@ -677,7 +688,7 @@ private fun effect(s: GameState, b: Building): String? {
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
         b.kind == Kind.House -> "Gives one builder. Your ${Village.builders(s)} builders work at ${Village.buildPercent(s)}% speed."
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
-        b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
+        b.kind == Kind.Hall -> "Holds ${l.holds.describe()} itself; storages hold the rest. ${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
         b.kind == Kind.Shrine -> "Holds ${Spells.CAPACITY[b.level]} spells. ${Spells.held(s)} brewed. Brew them on the Army sheet."
         b.kind in Training.TROOP_KINDS -> "Trains " + Troop.entries.filter { it.building == b.kind && it.level <= b.level }.joinToString(" and ") { it.plural } + ". Queue them on the Army sheet."

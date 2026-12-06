@@ -62,6 +62,37 @@ object Training {
     /** True when the camps are full and the last troop is in: time to attack. */
     fun armyReady(s: GameState): Boolean = Village.used(s) > 0 && Village.used(s) >= Village.space(s)
 
+    /** Camp places left for new troops: the camps' space less the army and the troops in training. */
+    fun freeSpace(s: GameState): Int = Village.space(s) - Village.used(s) - queuedSpace(s)
+
+    /**
+     * What the Army sheet says once under its camp bar when no troop that can be trained fits, or
+     * null while one still does. The advice names what brings more room, and is left out when every
+     * camp is already at its best.
+     */
+    fun roomNote(s: GameState): String? {
+        val trainable = Troop.entries.filter { Village.level(s, it.building) >= it.level }
+        if (trainable.isEmpty() || trainable.any { it.space <= freeSpace(s) }) return null
+        return listOfNotNull("The camps are full.", campAdvice(s)).joinToString(" ")
+    }
+
+    /** What brings the army more room, or null when every camp the village may have stands at its best level. */
+    fun campAdvice(s: GameState): String? {
+        val camps = s.buildings.filter { it.kind == Kind.Camp }
+        val rising = s.sites.filter { it.kind == Kind.Camp }
+        return when {
+            rising.isNotEmpty() -> "The camp the builders are on brings more."
+            Village.count(s, Kind.Camp) < Village.maxCount(s, Kind.Camp) ->
+                if (camps.isEmpty()) "Build an army camp for more room." else "Build another army camp for more room."
+            camps.any { it.level < Village.maxLevel(s, Kind.Camp) } -> "Upgrade an army camp for more room."
+            else -> laterHearth(s, Kind.Camp, camps.size, camps.minOfOrNull { it.level } ?: 0)?.let { "More room at ${Village.hearthTitle(it)}." }
+        }
+    }
+
+    /** The first Hearth level above the village's that allows more than [count] of [k] or a level above [level], or null. */
+    fun laterHearth(s: GameState, k: Kind, count: Int, level: Int): Int? =
+        (Village.hearth(s) + 1..k.counts.size).firstOrNull { h -> k.counts[h - 1] > count || k.maxLevel[h - 1] > level }
+
     /** Why [t] cannot be queued now, or null. */
     fun blocked(s: GameState, t: Troop): String? {
         val have = Village.level(s, t.building)
@@ -69,7 +100,7 @@ object Training {
             have == 0 && t.level == 1 -> "Build ${aOrAn(t.building.label.lowercase())} first"
             have == 0 -> "Needs ${aOrAn(t.building.label.lowercase())} at level ${t.level}"
             have < t.level -> "Needs ${t.building.label.lowercase()} level ${t.level}"
-            Village.used(s) + queuedSpace(s) + t.space > Village.space(s) -> "No room. Build or upgrade an army camp"
+            t.space > freeSpace(s) -> if (freeSpace(s) <= 0) "No room in the camps" else "Needs ${t.space} camp places, ${freeSpace(s)} free"
             !s.store.covers(t.cost) -> "Not enough ${t.cost.parts.first { (r, n) -> s.store[r] < n }.first.label}"
             else -> null
         }

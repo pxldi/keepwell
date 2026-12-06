@@ -166,7 +166,7 @@ class VillageTest {
         assertEquals("Build a workshop first", Actions.blockedTrain(start, Troop.Warden))
         val s = built(start, Kind.Barracks, o, o)
         // Four wardens fill the four places there are before any camp.
-        assertEquals("No room. Build or upgrade an army camp", Actions.blockedTrain(s, Troop.Warden))
+        assertEquals("No room in the camps", Actions.blockedTrain(s, Troop.Warden))
         val camp = built(s, Kind.Camp, o + 3, o)
         assertEquals(Village.BASE_SPACE + 6, Village.space(camp))
         assertNotNull(Actions.train(camp, Troop.Warden, t0))
