@@ -165,6 +165,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     var started by remember { mutableStateOf(defence) }
     var hint by remember { mutableStateOf<String?>(null) }
     val clock = remember { FloatArray(2) } // last frame time, time owed to the sim
+    // Frame time elapsed since the battle ended, so final collapse effects and chimes land before ResultCard.
+    val endWait = remember { floatArrayOf(0f) }
     val reduced = kwReducedMotion()
     val fx = remember { BattleFx(b, motion = !reduced) }
     // A finger held on the field streams troops to where it is ([DeployStream]).
@@ -283,11 +285,18 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     }
                 }
                 // Also after a retreat, which ends the battle between ticks.
-                if (started && b.ended && f.result == null) vm.settleFight()
+                if (started && b.ended && f.result == null) {
+                    if (b.retreated) vm.settleFight()
+                    else {
+                        endWait[0] += dt
+                        if (endWait[0] >= 0.9f) vm.settleFight()
+                    }
+                }
                 val a = if (b.ended) 1f else alpha()
-                fx.frame(b.time + a * Battle.DT)
-                for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, b.time, t) }
-                flashes.removeAll { b.time - it.at > 0.6f }
+                val simTime = b.time + endWait[0]
+                fx.frame(simTime + a * Battle.DT)
+                for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, simTime, t) }
+                flashes.removeAll { simTime - it.at > 0.6f }
                 tick++
             },
             onTap = { _, _, g -> send(g, streaming = false) },

@@ -95,6 +95,27 @@ class TrainingTest {
         assertNull(Training.cancel(back, Troop.Warden, t0 + minute))
     }
 
+    @Test fun cancellingATroopOrSpellRefundsToTheStoreEvenWithYards() {
+        val base = village().let { v ->
+            val farmSpot = Village.freeSpot(v, Kind.Farm)!!
+            val withFarm = v.copy(buildings = v.buildings + Building(90, Kind.Farm, 1, farmSpot.first, farmSpot.second))
+            val lumberSpot = Village.freeSpot(withFarm, Kind.Lumber)!!
+            withFarm.copy(
+                buildings = withFarm.buildings + Building(91, Kind.Lumber, 1, lumberSpot.first, lumberSpot.second),
+                store = Stock(food = 100, timber = 100, embers = 50),
+            )
+        }
+        val queuedTroop = Actions.train(base, Troop.Archer, t0)!!
+        val cancelledTroop = Training.cancel(queuedTroop, Troop.Archer, t0)!!
+        assertEquals(base.store, cancelledTroop.store)
+        assertTrue(cancelledTroop.pile.isEmpty)
+
+        val queuedSpell = Spells.brew(base, Spell.Rally, t0)!!
+        val cancelledSpell = Training.cancel(queuedSpell, Spell.Rally, t0)!!
+        assertEquals(base.store, cancelledSpell.store)
+        assertTrue(cancelledSpell.pile.isEmpty)
+    }
+
     @Test fun queuedTroopsTakeTheirRoomInTheCamps() {
         var s = village()
         val room = Village.space(s)

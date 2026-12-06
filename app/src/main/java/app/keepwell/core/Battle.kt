@@ -511,11 +511,15 @@ class Battle(
         val r = f.route
         if (r == null) {
             f.breach = firstWall(f.x, f.z, tx, tz)
+            f.routeWalls = wallsDown
             return
         }
         // Head for the furthest point of the route in plain sight, so the walk does not zigzag tile by tile.
         while (r.size > 1 && clear(f.x, f.z, r[1].first, r[1].second)) r.removeAt(0)
-        if (r.isEmpty()) return walk(f, tx, tz, hypot(tx - f.x, tz - f.z))
+        if (r.isEmpty()) {
+            if (!walk(f, tx, tz, hypot(tx - f.x, tz - f.z))) f.breach = firstWall(f.x, f.z, tx, tz)
+            return
+        }
         val (wx, wz) = r[0]
         val d = hypot(wx - f.x, wz - f.z)
         if (d < 0.15f) r.removeAt(0) else walk(f, wx, wz, d)
@@ -538,7 +542,7 @@ class Battle(
         open += h(start) to start
         val limit = hypot(tx - x, tz - z) + DETOUR
         while (open.isNotEmpty()) {
-            val (_, t) = open.poll()
+            val (_, t) = open.poll() ?: break
             val c = cost[t] ?: continue
             if (c > limit) return null
             if (goal(t)) {
@@ -570,18 +574,19 @@ class Battle(
     /** True while [f] is in a foe's fog or caught in a web. */
     fun slowed(f: Fighter): Boolean = (time < f.webbedUntil && time >= liftedUntil) || fogged(f)
 
-    private fun walk(f: Fighter, tx: Float, tz: Float, d: Float) {
-        if (d < 1e-4f) return
+    private fun walk(f: Fighter, tx: Float, tz: Float, d: Float): Boolean {
+        if (d < 1e-4f) return true
         val haste = if (time < f.hastedUntil) HASTE else 1f
         val stepLen = minOf(f.kind.speed * haste * DT / if (slowed(f)) FOG_SLOW else 1f, d)
         val nx = f.x + (tx - f.x) / d * stepLen
         val nz = f.z + (tz - f.z) / d * stepLen
         f.facing = atan2(tx - f.x, tz - f.z)
         // Attackers cannot step onto a standing wall; flyers pass over it.
-        if (f.side == Side.Attack && !f.kind.flies && wallAt(nx, nz) != null) { f.moving = false; return }
+        if (f.side == Side.Attack && !f.kind.flies && wallAt(nx, nz) != null) { f.moving = false; return false }
         f.x = nx
         f.z = nz
         f.moving = true
+        return true
     }
 
     private fun hurt(t: Fighter, dmg: Int) {

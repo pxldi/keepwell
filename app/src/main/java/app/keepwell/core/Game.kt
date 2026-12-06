@@ -406,7 +406,7 @@ object Actions {
         val rung = if (bell == null) 0L else (minOf(now, bell + Goals.BELL_HOUR) - maxOf(s.clock, bell)).coerceAtLeast(0L)
         val both = if (bell == null || f == null) 0L
         else (minOf(now, bell + Goals.BELL_HOUR, f.endsAt) - maxOf(s.clock, bell, f.startedAt)).coerceAtLeast(0L)
-        val work = ((now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1) + ((rung - both) * (Goals.bellSpeed(s) - 1f)).toLong()) *
+        val work = ((now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1) + ((rung - both) * (maxOf(Goals.bellSpeed(s), Goals.BELL_SPEED.first()) - 1f)).toLong()) *
             Village.buildPercent(s) / 100
         val (done, going) = s.sites.map { it.copy(left = it.left - work) }.partition { it.left <= 0 }
         var next = s.copy(sites = going, clock = now)

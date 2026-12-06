@@ -42,6 +42,24 @@ object Piles {
     }
 
     /**
+     * Puts [amount] back in the store as far as it fits, regardless of yards, and puts only what
+     * overflows on its pile. Used for refunds of resources that came out of the store.
+     */
+    fun refund(s: GameState, amount: Stock): GameState {
+        if (amount.isEmpty) return s
+        var pile = s.pile
+        var store = s.store
+        val room = Storage.room(s)
+        for ((r, n) in amount.parts) {
+            if (n < 0) { store += Stock.of(r, n); continue }
+            val fits = minOf(n, room[r])
+            store += Stock.of(r, fits)
+            pile += Stock.of(r, n - fits)
+        }
+        return s.copy(pile = pile, store = store)
+    }
+
+    /**
      * Everything that came in between [before] and [after], in the store and in the piles alike.
      * A result screen shows this: the store alone misses food and timber, which go to their yards.
      */

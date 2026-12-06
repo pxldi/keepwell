@@ -21,6 +21,7 @@ import app.keepwell.core.Campaign
 import app.keepwell.core.Festivals
 import app.keepwell.core.Streaks
 import app.keepwell.core.Construction
+import app.keepwell.core.Defence
 import app.keepwell.core.FocusOutcome
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
@@ -127,6 +128,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             // The ledger starts with the first open, so the first chronicle has a week to look back on.
             if (Chronicle.unstarted(state)) state = Chronicle.close(state, today).also { saves.trySend(it) }
             loaded = true
+            noteFocusWork()
             tick()
             takeKept()
             // Sets every alarm on each launch, which also covers a fresh install or an update.
@@ -234,6 +236,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun fightRaiders() {
         if (fight != null || !raiders) return
+        tick()
         fight = Fight(Nudges.battle(state, seed = System.nanoTime()), null, nudge = true)
         Audio.play(Sfx.RaidersHorn)
     }
@@ -244,6 +247,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun defendOutpost() {
         val t = outpostRaid ?: return
         if (fight != null) return
+        tick()
         fight = Fight(Outposts.battle(state, t, seed = System.nanoTime()), null, outpost = t)
         Audio.play(Sfx.RaidersHorn)
     }
@@ -656,6 +660,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun attack(t: Target) {
         if (fight != null) return
+        tick()
         Gates.blocked(state, t, today)?.let { fail(it); return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { fail("Nobody is in camp. Train troops in the Army tab."); return }
@@ -670,6 +675,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun defend() {
         if (fight != null) return
+        tick()
         val b = Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay())
         fight = Fight(b, null)
         Audio.play(Sfx.RaidersHorn)
@@ -692,8 +698,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             f.firstToday = before.defendedOn != today
             update(
                 when {
-                    f.outpost != null -> Outposts.settle(before, today, f.held, standing = 1f - r.destroyed)
-                    f.nudge -> Nudges.settle(before, today, f.held, standing = 1f - r.destroyed)
+                    f.outpost != null -> Outposts.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
+                    f.nudge -> Nudges.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
                     else -> Actions.settleDefence(before, today, f.battle)
                 },
             )
@@ -764,6 +770,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     fun onAppStart() {
         if (!loaded) return
+        noteFocusWork()
         tick()
         takeKept()
         observeNudge()

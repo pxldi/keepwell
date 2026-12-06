@@ -53,7 +53,7 @@ object Trader {
         return when {
             !here(s, at) -> "The trader has moved on. He comes with your timed habits."
             sold(s, day).offer -> "Sold. Another offer tomorrow."
-            o == Offer.Brute && Village.used(s) + Troop.Warden.space > Village.space(s) -> "No room in camp"
+            o == Offer.Brute && Training.freeSpace(s) < Troop.Warden.space -> "No room in camp"
             o == Offer.BuildersHour && s.sites.isEmpty() -> "Nothing is being built"
             !s.store.covers(o.cost) -> "Not enough for ${o.label.lowercase()}"
             else -> null
