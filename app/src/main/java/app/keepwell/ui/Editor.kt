@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.aOrAn
 import app.keepwell.core.Goal
 import app.keepwell.core.Habit
 import app.keepwell.core.Res
@@ -183,7 +184,7 @@ private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, onChange: (Hab
         }
     }
     Note(
-        h.goal?.let { "${it.label}: a ${it.kind.label.lowercase()} stands in the village and grows as you keep it. Tap it again for no goal." }
+        h.goal?.let { "${it.label}: ${aOrAn(it.kind.label.lowercase())} stands in the village and grows as you keep it. Tap it again for no goal." }
             ?: "A goal gives the village a building that grows with it.",
         Modifier.padding(top = 4.dp, start = 4.dp), small = true,
     )

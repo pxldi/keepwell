@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Battle
 import app.keepwell.core.Campaign
+import app.keepwell.core.Incursions
 import app.keepwell.audio.Audio
 import app.keepwell.audio.Cues
 import app.keepwell.audio.Sfx
@@ -529,6 +530,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 if (t != null) {
                     val what = when {
                         r.stars > 0 && t.repeatable -> "The camp is raided"
+                        r.stars > 0 && Incursions.isOne(t.id) -> "${t.name} broken until Monday"
                         r.stars > 0 -> "${t.name} is yours"
                         else -> "${t.name} holds"
                     }

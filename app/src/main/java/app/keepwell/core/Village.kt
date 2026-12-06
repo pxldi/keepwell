@@ -62,6 +62,9 @@ data class Stock(
 /** "40 timber, 20 food". */
 fun Stock.describe(): String = parts.joinToString(", ") { (r, n) -> "$n ${r.label}" }
 
+/** [word] after "a" or "an", by its first letter: "an ember shrine", "a farm". */
+fun aOrAn(word: String): String = (if (word.firstOrNull()?.lowercaseChar() in "aeiou".toSet()) "an " else "a ") + word
+
 /** One level of a building: what it costs to reach and what it gives. */
 data class Level(
     val cost: Stock,

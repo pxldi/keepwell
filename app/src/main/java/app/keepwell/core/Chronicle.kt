@@ -70,7 +70,7 @@ object Chronicle {
         val built = s.buildings.mapNotNull { b ->
             val was = l.levels[b.id]
             when {
-                was == null -> "a ${b.kind.label.lowercase()}"
+                was == null -> aOrAn(b.kind.label.lowercase())
                 b.level > was -> "the ${b.kind.label.lowercase()} to level ${b.level}"
                 else -> null
             }

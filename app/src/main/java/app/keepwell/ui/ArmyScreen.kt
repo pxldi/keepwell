@@ -1,6 +1,7 @@
 package app.keepwell.ui
 
 import app.keepwell.ui.kit.KwIcon
+import app.keepwell.core.aOrAn
 import app.keepwell.core.Stock
 import app.keepwell.core.Spells
 import app.keepwell.core.Spell
@@ -182,7 +183,7 @@ private fun TroopRow(vm: GameUi, t: Troop) {
         if (needsBarracks) LockBadge(null, size = 30.dp)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
-            StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train a ${t.label}" })
+            StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train ${aOrAn(t.label)}" })
         }
     }
 }
