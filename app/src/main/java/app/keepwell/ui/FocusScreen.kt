@@ -19,6 +19,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -48,6 +53,9 @@ import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.LabeledProgressBar
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SegmentedChoice
+import app.keepwell.ui.kit.countUp
+import app.keepwell.ui.kit.kwStamp
+import app.keepwell.ui.kit.rememberKwHaptics
 
 /**
  * A focus session puts the builders to work: every minute is one ember, with a bonus for finishing.
@@ -97,6 +105,7 @@ fun FocusHud(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, onTr
         Spacer(Modifier.weight(1f))
         if (left != null) {
             val total = vm.focusMinutes * 60
+            var leaving by remember { mutableStateOf(false) }
             BasicText(
                 "%d:%02d".format(left / 60, left % 60),
                 Modifier.fillMaxWidth(),
@@ -109,7 +118,16 @@ fun FocusHud(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, onTr
                 val earned = (total - left) / 60
                 LabeledProgressBar(1f - left.toFloat() / total, if (earned == 0) "The first ember comes after a minute" else "$earned embers so far", fill = KwFill.Embers)
                 Spacer(Modifier.height(12.dp))
-                KwButton("Leave early", vm::leaveFocus, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+                if (leaving) {
+                    Note("Leave early for half the embers and no banked screen time?", Modifier.padding(horizontal = 4.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KwButton("Keep going", { leaving = false }, Modifier.weight(1f), tone = ButtonTone.Ember)
+                        KwButton("Leave early", { leaving = false; vm.leaveFocus() }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                    }
+                } else {
+                    KwButton("Leave early", { leaving = true }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+                }
             }
         } else if (outcome != null) {
             FramedPanel(Modifier.padding(16.dp).fillMaxWidth()) { FocusResultCard(outcome, vm::closeFocusOutcome) }
@@ -128,11 +146,21 @@ fun FocusHud(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, onTr
 fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit, onBuild: (() -> Unit)? = null, onTrain: (() -> Unit)? = null) {
     // The countdown notification needs this. A no still lets the session run, with no notification.
     val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.startFocus() }
+    val kw = rememberKwHaptics()
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        kw.light()
+        vm.startFocus()
+        onOpen()
+    }
     val begin = {
         val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (granted) vm.startFocus() else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-        onOpen()
+        if (granted) {
+            kw.light()
+            vm.startFocus()
+            onOpen()
+        } else {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     val left = vm.focusSecondsLeft
     if (left != null) {
@@ -172,9 +200,15 @@ fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit, onBuild: (() -> Unit
 @Composable
 fun ColumnScope.FocusResultCard(o: FocusOutcome, onClose: () -> Unit) {
     val r = o.result
+    val kw = rememberKwHaptics()
+    LaunchedEffect(Unit) { kw.firm() }
+    val embers = countUp(o.embers, key = 1, delay = 140)
     SectionLabel(if (r.finished) "Session held" else "Session ended early")
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Amount(KwIcon.Embers, "+${o.embers}", iconSize = 34.dp, large = true)
+    Row(
+        Modifier.fillMaxWidth().kwStamp(key = 1, from = 1.5f),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Amount(KwIcon.Embers, "+$embers", iconSize = 34.dp, large = true)
     }
     Spacer(Modifier.height(6.dp))
     val lines = listOf(

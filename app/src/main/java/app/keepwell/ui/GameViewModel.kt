@@ -31,6 +31,7 @@ import app.keepwell.core.Goals
 import app.keepwell.core.Chronicle
 import app.keepwell.core.Growth
 import app.keepwell.core.Nudges
+import app.keepwell.core.Offer
 import app.keepwell.core.Onboarding
 import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
@@ -275,22 +276,36 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val reward = Rules.harvestShare(state, habit, today)
         val shares = Rules.shares(state, habit, today)
         val before = state
+        val keeperBefore = Keeper.level(before)
         update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
         Reminders.dismiss(app, id)
         val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
+        val keeperAfter = Keeper.level(state)
+        val keeperUp = keeperAfter > keeperBefore
+        val troopsReady = Village.used(state) > Village.used(before)
+        val spellsReady = Spells.held(state) > Spells.held(before)
         habitSounds(habit, before)
         if (grown != null) Audio.playLater(Sfx.BuildDone, 900)
+        if (troopsReady || spellsReady) Audio.playLater(Sfx.TroopTrained, 850)
+        if (keeperUp) Audio.playLater(Sfx.Victory, 1100)
+        val keeperNote = if (keeperUp) " The Keeper reached level $keeperAfter!" else ""
+        val trainedNote = when {
+            troopsReady && spellsReady -> " Troops and spells are ready."
+            troopsReady -> " Troops are ready in camp."
+            spellsReady -> " A spell is ready at the shrine."
+            else -> ""
+        }
         val cue = habit.routine
         if (cue != null && !Routines.complete(before, cue, today) && Routines.complete(state, cue, today)) {
             Audio.playLater(Cues.star(3), 700)
             val feast = Festivals.today(state, today)?.takeIf { Festivals.today(before, today) == null }
             feast?.let { Audio.playLater(Cues.feast(it), 1300); Audio.playLater(Sfx.Festival, 2100) }
             message = "${habit.name} kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers." +
-                (feast?.let { " ${it.label}: ${it.blurb}" } ?: "")
+                (feast?.let { " ${it.label}: ${it.blurb}" } ?: "") + keeperNote + trainedNote
             return
         }
         if (!Rules.isDue(habit, today)) {
-            message = "${habit.name} kept. This week's count is already met, so it brings nothing more."
+            message = "${habit.name} kept. This week's count is already met, so it brings nothing more." + keeperNote + trainedNote
             return
         }
         val share = if (shares == 1) "today's whole harvest" else "1/$shares of today's harvest"
@@ -301,15 +316,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> " The bell rings, so builders work faster for an hour."
             w != null -> " +${Rules.TIMED_EMBERS} embers for keeping it in its window."
             else -> ""
-        }
+        } + keeperNote + trainedNote
     }
 
     /** The seal on a kept habit, then what it brings in, then anything it set off in the village. */
     private fun habitSounds(habit: Habit, before: GameState) {
         Audio.play(Sfx.HabitKept)
         Audio.play(Sfx.HabitKeptBody)
-        Audio.playLater(Cues.income(habit.yields), 280)
-        if (habit.window != null) Audio.playLater(Sfx.HabitTimed, 520)
+        if (!Piles.gained(before, state).isEmpty) {
+            Audio.playLater(Cues.income(habit.yields), 280)
+            if (habit.window != null) Audio.playLater(Sfx.HabitTimed, 520)
+        }
         // The Today list flares the habit's flame on the same runs.
         if (state.habits.firstOrNull { it.id == habit.id }?.let { Streaks.milestone(it, today) } != null) Audio.playLater(Sfx.Streak, 700)
         if (state.bellAt != before.bellAt) Audio.playLater(Sfx.BellTower, 900)
@@ -348,9 +365,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val at = LocalTime.now()
         Trader.blockedOffer(state, today, at)?.let { fail(it); return }
         tick()
+        val offer = Trader.offer(today)
+        val before = state
         update(Trader.buyOffer(state, today, at, System.currentTimeMillis()) ?: return)
-        message = "${Trader.offer(today).label} bought"
+        message = "${offer.label} bought"
         Audio.play(Sfx.Coins)
+        if (offer == Offer.BuildersHour && state.sites.size < before.sites.size) {
+            if (Village.hearth(state) > Village.hearth(before)) {
+                Audio.playLater(Sfx.HearthRoar, 300)
+                Audio.playLater(Sfx.LevelUpBell, 750)
+            } else {
+                Audio.playLater(Sfx.BuildDone, 300)
+            }
+        }
     }
 
     override fun newId(): String = UUID.randomUUID().toString()
@@ -545,8 +572,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val cost = b.kind.levels[b.level].cost
         if (!state.store.covers(cost)) { fail(short(cost)); return }
         tick()
+        val before = state
         update(Actions.upgrade(state, id, System.currentTimeMillis()) ?: return)
-        Audio.play(Sfx.BuildWork)
+        val instant = before.sites.size == state.sites.size &&
+            state.buildings.any { it.id == id && it.level > b.level }
+        Audio.play(if (instant) Sfx.BuildDone else Sfx.BuildWork)
         message = when {
             b.kind == Kind.Hall -> "Builders started on ${Village.hearthTitle(b.level + 1)}"
             Goals.goalOf(b.kind) != null -> "The ${b.kind.label.lowercase()} reaches level ${b.level + 1}"
@@ -930,6 +960,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         selected = null
         wallDraft = null
         selectedWall = null
+        trapping = null
+        selectedTrap = null
         Reminders.sync(app, state.habits, next.habits)
         state = next
         saves.trySend(next)

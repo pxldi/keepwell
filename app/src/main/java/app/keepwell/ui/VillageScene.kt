@@ -97,6 +97,8 @@ fun VillageScene(
     selectedTrap: Pair<Int, Int>? = null,
     /** A wall line is being laid, so the tile grid shows even before its first tile. */
     walling: Boolean = wallDraft.isNotEmpty(),
+    /** Traps are being set, so the tile grid shows where they can land. */
+    trapping: Boolean = false,
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     /** The last collect, which flies its numbers up from the yards once. */
     collected: Collect? = null,
@@ -104,8 +106,8 @@ fun VillageScene(
     onCollect: (() -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping)
     }
     val walkers = scene.actors.size
     IsoStage(
@@ -145,12 +147,13 @@ fun villageScene(
     props: List<Prop> = emptyList(),
     selectedTrap: Pair<Int, Int>? = null,
     walling: Boolean = wallDraft.isNotEmpty(),
+    trapping: Boolean = false,
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
     // The buildings stand on soft footprints that do not show the tiles, so the grid shows while
     // something is being placed or moved, as Clash of Clans does it.
-    if (placing != null || walling) grid(g, Village.hearth(s))
+    if (placing != null || walling || trapping) grid(g, Village.hearth(s))
     for (b in s.buildings) {
         if (placing?.moving == b.id) continue
         Models.building(b).let { g.model("b:${b.id}", it, b.cx, 0f, b.cz, drop = true, fire = Models.fire(it)) }
@@ -300,7 +303,8 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
                 val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
                 layout(p.width, p.height) {
                     val at = cam.over(b, size)
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height * (1 + stack) - bob * 6.dp.toPx()).toInt())
+                    val gap = stack * 6.dp.toPx()
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height * (1 + stack) - gap - bob * 6.dp.toPx()).toInt())
                 }
             }
             .flightTarget("pile:${r.name}")
@@ -310,11 +314,11 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
             .border(1.dp, KwColors.GoldHi.copy(alpha = 0.7f), RoundedCornerShape(50))
             .clickable(onClickLabel = "Collect") { haptics.performHapticFeedback(HapticFeedbackType.Confirm); onCollect() }
             .semantics { contentDescription = "$amount ${r.label} waiting. Tap to collect." }
-            .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+            .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(r.icon.painter(), null, Modifier.size(22.dp))
-        Spacer(Modifier.width(3.dp))
+        Spacer(Modifier.width(4.dp))
         BasicText("$amount", style = Kw.type.label.copy(color = KwColors.LightCream))
     }
 }

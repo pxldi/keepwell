@@ -53,6 +53,8 @@ import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetTab
 import app.keepwell.ui.kit.SheetTabs
 import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.audio.Sfx
+import app.keepwell.ui.kit.kwClickable
 import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.BurstStyle
 import app.keepwell.ui.kit.CheerColors
@@ -97,12 +99,12 @@ fun TodayChip(vm: GameUi, onOpen: () -> Unit) {
     val kept = habits.count { vm.today in it.doneOn }
     Row(
         Modifier
+            .kwClickable(onClickLabel = "Open today", onClick = onOpen)
             .height(30.dp)
             .kwFrame(
                 Corners(15.dp), CssRadial(0.5f, 0.3f, true, listOf(0f to Color(0xFFF8EDD2), 1f to Color(0xFFE6CF9E))),
                 rings = listOf(Ring(1.5.dp, KwColors.Bronze)),
             )
-            .clickable(role = Role.Button, onClickLabel = "Open today", onClick = onOpen)
             .semantics { contentDescription = "Today, $kept of ${habits.size} habits kept" }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -110,6 +112,7 @@ fun TodayChip(vm: GameUi, onOpen: () -> Unit) {
     ) {
         BasicText("Today", Modifier.padding(end = 3.dp), style = Kw.type.section.copy(color = KwColors.Crimson))
         for (h in habits.take(6)) WaxSeal(if (vm.today in h.doneOn) SealState.Kept else SealState.Open, size = 16.dp)
+        if (habits.size > 6) BasicText("+${habits.size - 6}", style = Kw.type.label.copy(color = KwColors.InkMuted))
     }
 }
 
@@ -257,6 +260,7 @@ private fun HabitLine(
             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
             longClickLabel = "Edit ${h.name}",
             faded = done || met || closed, vertical = 6.dp,
+            sound = if (closed) null else Sfx.Tap,
             modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
         ) {
             Box {

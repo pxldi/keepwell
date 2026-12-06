@@ -106,6 +106,7 @@ import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetFoot
 import app.keepwell.ui.kit.TileTone
 import app.keepwell.ui.kit.kwFrame
+import app.keepwell.ui.kit.rememberKwHaptics
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
@@ -131,6 +132,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
     // The village sits in the open band between the header and the bottom row, so the camera looks
     // a little past the middle of the plot, towards the near corner. It pans as far as the fog.
     val haptics = LocalHapticFeedback.current
+    val kw = rememberKwHaptics()
     // A new Hearth level is felt as well as heard.
     val hearth = Village.hearth(s)
     var shownHearth by remember { mutableIntStateOf(hearth) }
@@ -150,15 +152,16 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 placing = vm.placing, placeFits = vm.placeFits, selected = vm.selected,
                 wallDraft = vm.wallDraft?.tiles.orEmpty(),
                 walling = vm.wallDraft != null,
+                trapping = vm.trapping != null,
                 wallFits = vm.wallDraft?.tiles?.let { Walls.blockedLine(s, it) == null } ?: true,
                 selectedWall = vm.selectedWall,
                 props = vm.props,
                 selectedTrap = vm.selectedTrap,
                 onTap = { x, z, g ->
                     when {
-                        vm.wallDraft != null -> vm.aimWall(x, z)
+                        vm.wallDraft != null -> { kw.light(); vm.aimWall(x, z) }
                         vm.placing != null -> vm.aim(x, z)
-                        vm.trapping != null -> vm.placeTrap(x, z)
+                        vm.trapping != null -> { kw.light(); vm.placeTrap(x, z) }
                         else -> {
                             val hit = pickAt(s, g)?.let { id -> s.buildings.firstOrNull { it.id == id } }
                             // A farm or a lumber camp with a pile collects on the first tap and opens its card on the next.
@@ -311,8 +314,15 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         // Counted in camp places, as the army sheet counts them, so a shield counts twice.
                         val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
+                        val queued = Training.queuedSpace(s)
+                        val armyLabel = when {
+                            Training.armyReady(s) -> "Army $ready · ready"
+                            queued > 0 -> "Army $ready · +$queued"
+                            Training.busy(s) -> "Army $ready · brewing"
+                            else -> "Army $ready"
+                        }
                         ResourceChip(
-                            KwIcon.Army, if (Training.armyReady(s)) "Army $ready · ready" else "Army $ready",
+                            KwIcon.Army, armyLabel,
                             Modifier.coachTarget("army").kwClickable(onClickLabel = "Open the army", onClick = onArmy),
                         )
                         Spacer(Modifier.weight(1f))
@@ -427,6 +437,7 @@ fun ActButton(
 @Composable
 private fun PlacementBar(vm: GameUi) {
     val p = vm.placing ?: return
+    val kw = rememberKwHaptics()
     FramedPanel(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()) {
         RowText(if (p.moving != null) "Move the ${p.kind.label.lowercase()}" else "Place the ${p.kind.label.lowercase()}", null)
         Note(
@@ -438,7 +449,7 @@ private fun PlacementBar(vm: GameUi) {
         // Cancel is a quiet word, so the one enamel button is the build.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             GhostButton("Cancel", { vm.placing = null }, color = KwColors.InkMuted)
-            ActButton(if (p.moving != null) "Move here" else "Build here", vm::confirmPlace, Modifier.weight(1f).coachTarget("place"), enabled = vm.placeFits)
+            ActButton(if (p.moving != null) "Move here" else "Build here", { kw.firm(); vm.confirmPlace() }, Modifier.weight(1f).coachTarget("place"), enabled = vm.placeFits)
         }
     }
 }
@@ -446,6 +457,7 @@ private fun PlacementBar(vm: GameUi) {
 @Composable
 private fun WallBar(vm: GameUi) {
     val d = vm.wallDraft ?: return
+    val kw = rememberKwHaptics()
     val s = vm.state
     val tiles = d.tiles
     val blocked = if (tiles.isEmpty()) null else Walls.blockedLine(s, tiles)
@@ -464,7 +476,7 @@ private fun WallBar(vm: GameUi) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KwButton("Done", { vm.wallDraft = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
-            ActButton("Build wall", vm::confirmWalls, Modifier.weight(1.3f), enabled = new > 0 && blocked == null)
+            ActButton("Build wall", { kw.firm(); vm.confirmWalls() }, Modifier.weight(1.3f), enabled = new > 0 && blocked == null)
         }
     }
 }

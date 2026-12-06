@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.keepwell.audio.Sfx
 import app.keepwell.core.Actions
 import app.keepwell.core.Goals
 import app.keepwell.core.Kind
@@ -107,7 +108,7 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
         visible, onClose, "Build",
         bottomBar = {
             SheetTabs(
-                listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Builders free"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls")),
+                listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Builders free"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls & Traps")),
                 tab, onTab,
             )
         },
@@ -187,6 +188,7 @@ private fun KindCard(vm: GameUi, k: Kind, onClose: () -> Unit, modifier: Modifie
     val why = Village.blockedBuild(s, k)
     val locked = !goal && max == 0
     val full = !goal && !locked && count >= max
+    val blocked = why != null || !s.store.covers(k.levels[0].cost)
     // What stops a build for now, such as busy builders. The other reasons have their own place on the card.
     val warn = why.takeIf { !goal && !locked && !full }
     ShopCard(
@@ -211,8 +213,8 @@ private fun KindCard(vm: GameUi, k: Kind, onClose: () -> Unit, modifier: Modifie
             else -> null
         },
         locked = locked, faded = locked || full || goal, live = live, wide = wide,
-        clickLabel = "Build ${k.label}", modifier = modifier,
-    ) { onClose(); vm.beginBuild(k) }
+        clickLabel = "Build ${k.label}", modifier = modifier, blocked = blocked,
+    ) { if (!blocked) onClose(); vm.beginBuild(k) }
 }
 
 /**
@@ -239,12 +241,13 @@ private fun ShopCard(
     clickLabel: String,
     modifier: Modifier = Modifier,
     unit: String? = null,
+    blocked: Boolean = false,
     onClick: () -> Unit,
 ) {
     val card = modifier
         .kwAppear()
         .then(if (faded && !live) Modifier.kwFrame(Corners(14.dp), KwBrush.vertical(Color(0x66FFFAEC), Color(0x59FFFAEC)), rings = listOf(Ring(1.dp, KwColors.RowLine))) else Modifier.rowCard(live = live))
-        .kwClickable(onClickLabel = clickLabel, depth = 0.97f, onClick = onClick)
+        .kwClickable(onClickLabel = clickLabel, depth = 0.97f, sound = if (blocked) null else Sfx.Tap, onClick = onClick)
         .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(name, line, count, foot).joinToString(". ") }
         .padding(8.dp)
     val text: @Composable ColumnScope.() -> Unit = {
@@ -386,6 +389,7 @@ private fun SiteRow(kind: Kind, detail: String, left: String, progress: Float, o
 private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
     val s = vm.state
     val full = s.walls.size >= Walls.max(s)
+    val wallBlocked = full || !s.store.covers(Walls.LEVELS[0].cost)
     SectionLabel("Walls")
     ShopCard(
         // The look of the village's best wall, so a stone village's card does not show a palisade.
@@ -395,7 +399,8 @@ private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
         time = null, count = "${s.walls.size}/${Walls.max(s)}", full = full,
         foot = if (full) "More at the next Hearth level" else null,
         locked = false, faded = full, live = false, wide = true, clickLabel = "Lay wall",
-    ) { onClose(); vm.beginWalls() }
+        blocked = wallBlocked,
+    ) { if (!wallBlocked) onClose(); vm.beginWalls() }
     Note(
         "${s.walls.size} of ${Walls.max(s)} tiles laid. Tap a wall in the village to raise or take it down.",
         Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
@@ -406,6 +411,7 @@ private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
         val why = Traps.blocked(s, k)
         val locked = h < k.hearth
         val set = !locked && Traps.count(s, k) >= Traps.limit(k, h)
+        val trapBlocked = why != null
         ShopCard(
             icon = k.icon, name = k.label,
             // A short store already shows on the red chips, so the line keeps saying what the trap does.
@@ -414,8 +420,8 @@ private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
             time = null, count = if (locked) null else "${Traps.count(s, k)}/${Traps.limit(k, h)}", full = set,
             foot = if (locked) why else if (set) "More at the next Hearth level" else null,
             locked = locked, faded = why != null && (locked || set), live = false, wide = false,
-            clickLabel = "Set a ${k.label.lowercase()}", modifier = m,
-        ) { onClose(); vm.beginTrap(k) }
+            clickLabel = "Set a ${k.label.lowercase()}", modifier = m, blocked = trapBlocked,
+        ) { if (!trapBlocked) onClose(); vm.beginTrap(k) }
     }
     Note(
         "A trap goes off once. One tap on a sprung trap sets every trap again. Raiders never see them.",

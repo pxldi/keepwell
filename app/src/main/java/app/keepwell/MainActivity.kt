@@ -227,6 +227,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     }
     BackHandler(enabled = vm.placing != null) { vm.placing = null }
     BackHandler(enabled = vm.wallDraft != null) { vm.wallDraft = null }
+    BackHandler(enabled = vm.trapping != null) { vm.trapping = null }
 
     val targets = remember { CoachTargets() }
     val home = { go(Screen.Village) }
