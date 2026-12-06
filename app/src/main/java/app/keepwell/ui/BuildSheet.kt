@@ -460,7 +460,7 @@ private fun ColumnScope.KeepsakesTab(vm: GameUi, onClose: () -> Unit) {
             ShopCard(
                 icon = k.kind.icon, name = keepsakeName(k.kind, k.name), line = "Tap a free tile to set it down", warn = false,
                 cost = null, store = s.store, time = null, count = null, full = false, foot = null,
-                locked = false, faded = false, live = true, wide = false, clickLabel = "Place the ${k.kind.label.lowercase()}", modifier = m,
+                locked = false, faded = false, live = true, wide = false, clickLabel = "Place the ${keepsakePlaceName(k.kind, k.name)}", modifier = m,
             ) { onClose(); vm.beginKeepsake(k) }
         }
     }
@@ -499,6 +499,10 @@ private fun ColumnScope.KeepsakesTab(vm: GameUi, onClose: () -> Unit) {
         Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
+
+/** "statue of Walk" or "lantern arch": the name in a sentence, with the habit's name as the owner wrote it. */
+fun keepsakePlaceName(kind: KeepsakeKind, habit: String?): String =
+    if (kind == KeepsakeKind.Statue && habit != null) "statue of $habit" else kind.label.lowercase()
 
 /** "Statue of Walk" for a statue that keeps its habit's name, else the kind's label. */
 fun keepsakeName(kind: KeepsakeKind, habit: String?): String = if (kind == KeepsakeKind.Statue && habit != null) "Statue of $habit" else kind.label
