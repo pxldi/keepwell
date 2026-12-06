@@ -104,7 +104,8 @@ class SaveTest {
         val buildings = Json.parseToJsonElement(v2).jsonObject.getValue("state").jsonObject.getValue("buildings").jsonArray
         assertEquals(1, buildings.count { it.jsonObject["kind"]?.jsonPrimitive?.content == "Wonder" })
         val s = Save.decode(v2)
-        assertEquals("every other building stays", buildings.size - 1, s.buildings.count { it.kind != Kind.Camp })
+        // Camps came in version 7, the stoneworks for its level 2 workshop in version 8.
+        assertEquals("every other building stays", buildings.size - 1, s.buildings.count { it.kind != Kind.Camp && it.kind != Kind.Stoneworks })
         assertEquals(storeOf(v2) + Save.WONDER_REFUND, s.store)
         // Six level 3 houses held 34 troops; three level 3 camps hold as many.
         assertEquals(listOf(3, 3, 3), s.buildings.filter { it.kind == Kind.Camp }.map { it.level })
@@ -176,6 +177,46 @@ class SaveTest {
         assertTrue("camps stand on open free ground", camps.all { c -> Village.fits(s.copy(buildings = s.buildings - c), 3, c.x, c.z) })
         assertEquals("the ids move on", 7, s.nextId)
         assertEquals("loading it again changes nothing", s, Save.decode(Save.encode(s)))
+    }
+
+    @Test fun anOldWorkshopBecomesTheTrainingBuildingsAndKeepsEveryTroop() {
+        val old = GameState(
+            buildings = listOf(Building(1, Kind.Hall, 4, 14, 14), Building(2, Kind.Barracks, 2, 19, 14), Building(3, Kind.Shrine, 1, 10, 14)),
+            army = mapOf(Troop.Warden to 6, Troop.Rider to 2, Troop.Wisp to 1),
+            spells = mapOf(Spell.Rally to 1),
+            activeDays = setOf(day),
+            nextId = 4,
+        )
+        val s = Save.decode(asVersion(old, Save.TRAINING - 1))
+        assertEquals("no troop is lost", old.army, s.army)
+        assertEquals(old.spells, s.spells)
+        // Everything the Flame workshop trained stays open: foot troops, colossi and wisps.
+        assertEquals(3, Village.level(s, Kind.Barracks))
+        assertEquals(1, Village.level(s, Kind.Stoneworks))
+        assertEquals(1, Village.level(s, Kind.Loft))
+        assertTrue("every spell open before is open", Spell.entries.filter { it.hearth <= 4 }.all { Village.level(s, Kind.Shrine) >= it.shrine })
+        assertTrue("new buildings stand on free ground", s.buildings.filter { it.id >= 4 }.all { b -> Village.fits(s.copy(buildings = s.buildings - b), b.kind.size, b.x, b.z) })
+        assertEquals("loading it again changes nothing", s, Save.decode(Save.encode(s)))
+    }
+
+    @Test fun aStoreOverTheNewCapsKeepsEveryUnit() {
+        // Before version 8 nothing capped the store; a Hearth 2 village with no storage now holds 220.
+        val old = GameState(
+            buildings = listOf(Building(1, Kind.Hall, 2, 14, 14)),
+            store = Stock(food = 900, timber = 1400, iron = 150, embers = 500),
+            pile = Stock(food = 30),
+            habits = listOf(Habit("read", "Read", doneOn = setOf(day, day.minusDays(1), day.minusDays(9)))),
+            nextId = 2,
+        )
+        val s = Save.decode(asVersion(old, Save.TRAINING - 1))
+        assertEquals("nothing is trimmed", old.store, s.store)
+        assertEquals(old.pile, s.pile)
+        assertEquals("habits keep their history", old.habits, s.habits)
+        assertTrue(Storage.full(s, Res.Food))
+        // New income waits in a pile while the store stays over its cap.
+        val paid = Piles.receive(s, Stock(embers = 10))
+        assertEquals(s.store, paid.store)
+        assertEquals(10, paid.pile.embers)
     }
 
     @Test fun aCurrentVillageWithoutCampsIsLeftAlone() {

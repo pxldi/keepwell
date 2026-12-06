@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
@@ -67,6 +68,8 @@ import app.keepwell.core.Offer
 import app.keepwell.core.Res
 import app.keepwell.core.Rules
 import app.keepwell.core.Trader
+import app.keepwell.core.Storage
+import app.keepwell.core.Training
 import app.keepwell.core.Troop
 import app.keepwell.core.Spells
 import app.keepwell.core.Village
@@ -323,8 +326,9 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         // The pip says today's defence still pays.
                         CornerTile(
                             "Battle", KwIcon.Battle, TileTone.Battle, onBattle,
-                            Modifier.coachTarget("battle").semantics { role = Role.Button },
+                            Modifier.coachTarget("battle").semantics { role = Role.Button; if (Training.armyReady(s)) stateDescription = "Army ready" },
                             pipIcon = if (s.defendedOn != vm.today) KwIcon.Flame else null,
+                            readyPip = if (Training.armyReady(s)) KwIcon.Army else null,
                         )
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.coachTarget("today")) { TodayChip(vm) { overlays.todayTab = 0; overlays.today = true } }
@@ -666,14 +670,15 @@ internal fun buildTime(minutes: Int) = if (minutes <= 0) "At once" else shortTim
 private fun effect(s: GameState, b: Building): String? {
     val l = b.spec
     return when {
-        !l.yields.isEmpty -> "Brings ${l.yields.describe()} on every day you show up."
+        !l.yields.isEmpty -> "Adds ${l.yields.describe()} to the day's harvest. Kept habits bring the harvest in."
+        b.kind in Storage.KINDS -> "Holds ${l.holds.describe()}. The store holds " + l.holds.parts.joinToString { (r, _) -> "${Storage.cap(s)[r]} ${r.label}" } + " in all."
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
         b.kind == Kind.House -> "Gives one builder. Your ${Village.builders(s)} builders work at ${Village.buildPercent(s)}% speed."
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
         b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
         b.kind == Kind.Shrine -> "Holds ${Spells.CAPACITY[b.level]} spells. ${Spells.held(s)} brewed. Brew them on the Army sheet."
-        b.kind == Kind.Barracks -> if (b.level >= 2) "Wakes clay brutes, wicker archers and moss colossi." else "Wakes clay brutes and wicker archers."
+        b.kind in Training.TROOP_KINDS -> "Trains " + Troop.entries.filter { it.building == b.kind && it.level <= b.level }.joinToString(" and ") { it.plural } + ". Queue them on the Army sheet."
         else -> null
     }
 }
@@ -685,6 +690,8 @@ private fun nextEffect(b: Building): String? {
     return when {
         !n.yields.isEmpty -> "Brings ${n.yields.describe()} a day"
         n.space > 0 -> "Room for ${n.space} troops"
+        !n.holds.isEmpty && b.kind != Kind.Hall -> "Holds ${n.holds.describe()}"
+        b.kind in Training.TROOP_KINDS -> Troop.entries.filter { it.building == b.kind && it.level == b.level + 1 }.takeIf { it.isNotEmpty() }?.let { t -> "Trains " + t.joinToString(" and ") { it.plural } }
         b.kind == Kind.House -> "Builders ${Village.HOUSE_SPEED}% faster"
         n.damage > 0 -> "${n.damage} damage a shot"
         b.kind == Kind.Hall -> "Needs ${n.activeDays} active days"
@@ -800,7 +807,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
 private fun goalNow(g: Goal, level: Int): String = when (g) {
     Goal.Sleep -> "Rings when you keep the habit. Builders work ${times(Goals.BELL_SPEED[level - 1])} as fast for an hour after."
     Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[level - 1] - 1f)} more health."
-    Goal.Study -> "Its garden yields ${Kind.Scriptorium.levels[level - 1].yields.food} food on every day you show up."
+    Goal.Study -> "Its garden adds ${Kind.Scriptorium.levels[level - 1].yields.food} food to the day's harvest."
     Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[level - 1])}."
 }
 

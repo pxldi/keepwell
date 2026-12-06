@@ -39,7 +39,7 @@ object TimeSerializer : KSerializer<LocalTime> {
  * missing keys take their defaults.
  */
 object Save {
-    const val CURRENT = 7
+    const val CURRENT = 8
 
     /** The first version in which army camps hold the army; older files get camps for their houses. */
     const val CAMPS = 5
@@ -57,6 +57,9 @@ object Save {
      * steps are dropped on load. The embers their steps paid stay in the store.
      */
     const val HABITS_ONLY = 7
+
+    /** The first version with a training building per troop group ([Training.migrate]). */
+    const val TRAINING = 8
 
     /** Iron for one relic of an older file. */
     const val RELIC_IRON = 25
@@ -151,6 +154,7 @@ object Save {
         }
         repeat(wonders) { s = s.copy(store = s.store + WONDER_REFUND) }
         if (version < CAMPS) s = Camps.grant(s)
+        if (version < TRAINING) s = Training.migrate(s)
         return s
     }
 }

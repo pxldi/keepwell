@@ -60,16 +60,18 @@ class ShowcaseTest {
     }
 
     @Test fun theArmyResearchAndSpellsAreAllowed() = each { stage, s ->
-        assertTrue("$stage: army fits the camps", Village.used(s) <= Village.space(s))
+        assertTrue("$stage: army and queues fit the camps", Village.used(s) + Training.queuedSpace(s) <= Village.space(s))
         for ((t, n) in s.army) {
-            assertTrue("$stage: $n $t", n > 0 && Village.hearth(s) >= t.hearth && Village.level(s, Kind.Barracks) >= t.barracks || t == Troop.Warden)
+            assertTrue("$stage: $n $t", n > 0 && Village.level(s, t.building) >= t.level || t == Troop.Warden)
         }
+        for ((k, q) in s.queues) for (t in q.troops) assertTrue("$stage: $t queued at $k", t.building == k && Village.level(s, k) >= t.level)
+        for (r in Res.entries) assertTrue("$stage: $r within its store", s.store[r] <= Storage.cap(s)[r])
         for ((t, level) in s.troopLevels) {
             // Every step up from level 1 had to pass the forge's gate.
             for (from in 1 until level) assertEquals("$stage: $t to ${from + 1}", null, Village.researchGate(s, t, from))
         }
-        assertTrue("$stage: spells fit the shrine", Spells.held(s) <= Spells.capacity(s))
-        assertTrue("$stage: spells are open", s.spells.keys.all { Village.hearth(s) >= it.hearth })
+        assertTrue("$stage: spells fit the shrine", Spells.held(s) + Training.queuedSpells(s) <= Spells.capacity(s))
+        assertTrue("$stage: spells are open", (s.spells.keys + Training.queue(s, Kind.Shrine).spells).all { Village.level(s, Kind.Shrine) >= it.shrine })
     }
 
     @Test fun theHistoryIsLongEnoughForTheHearth() = each { stage, s ->

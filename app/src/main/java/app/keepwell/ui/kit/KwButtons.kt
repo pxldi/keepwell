@@ -100,6 +100,7 @@ fun CornerTile(
     modifier: Modifier = Modifier,
     pipIcon: KwIcon? = null,
     pipCount: Int? = null,
+    readyPip: KwIcon? = null,
 ) {
     Box(modifier.width(76.dp).height(80.dp)) {
         Column(
@@ -133,6 +134,15 @@ fun CornerTile(
             if (pipIcon != null) KwIconImage(pipIcon, 16.dp)
             else BasicText(pipCount.toString(), style = Kw.type.number.copy(color = Color.White))
         }
+        // A green pip on the other corner, so it reads apart from the orange one, such as a full army.
+        if (readyPip != null) Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .offset(x = (-7).dp, y = (-7).dp)
+                .size(26.dp)
+                .kwFrame(Corners.Circle, KwBrush.disc(Color(0xFFC6EC7A), Color(0xFF8BC34A), Color(0xFF4F8A1E), 0.5f), rings = listOf(Ring(2.dp, KwColors.Outline))),
+            contentAlignment = Alignment.Center,
+        ) { KwIconImage(readyPip, 16.dp) }
     }
 }
 
