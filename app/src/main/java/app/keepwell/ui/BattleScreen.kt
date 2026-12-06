@@ -101,6 +101,15 @@ import app.keepwell.ui.kit.CssRadial
 import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.kwFrame
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -447,9 +456,11 @@ private fun Tip(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The attack's bar: one small square tile per troop and spell, all on one row where the screen
- * has room for them at [MIN_TILE], so most of the field stays in view. The picked one is raised in
- * a gold ring and its name shows above the bar for a moment, so a new player learns the icons.
+ * The attack's bar: one small square tile per troop and spell on one row, so most of the field
+ * stays in view. Tiles stay big enough to hit mid-battle ([MIN_TILE]); when they do not all fit,
+ * the row scrolls, fades out at the edge that has more, and brings the picked tile into view. The
+ * picked one is raised in a gold ring and its name shows above the bar for a moment, so a new
+ * player learns the icons.
  */
 @Composable
 internal fun DeployBar(
@@ -489,8 +500,9 @@ internal fun DeployBar(
                 // The gaps, the divider and the row's own edge, which leaves room for the picked tile's ring.
                 val room = maxWidth - TILE_GAP * (n - 1 + if (split) 2 else 0) - (if (split) 2.dp else 0.dp) - EDGE * 2
                 val tile = (room / n).coerceIn(MIN_TILE, MAX_TILE)
+                val scroll = rememberScrollState()
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = EDGE),
+                    Modifier.fadedEdges(scroll).horizontalScroll(scroll).padding(horizontal = EDGE),
                     horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -519,12 +531,30 @@ internal fun DeployBar(
 }
 
 /** Tiles grow to fill the bar up to this size. */
-private val MAX_TILE = 52.dp
+private val MAX_TILE = 48.dp
 
-/** Tiles shrink to fit every troop and spell on one row down to this size; past it the row scrolls. */
-private val MIN_TILE = 30.dp
+/** Tiles shrink to fit every troop and spell on one row down to this size, which a thumb still hits mid-battle; past it the row scrolls. */
+private val MIN_TILE = 44.dp
 private val TILE_GAP = 4.dp
 private val EDGE = 4.dp
+private val FADE = 28.dp
+
+/** Fades a scrolling row out at each edge that has more to show, so a cut-off tile reads as more. */
+private fun Modifier.fadedEdges(scroll: ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val f = FADE.toPx()
+            if (scroll.value > 0) {
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, f), size = Size(f, size.height), blendMode = BlendMode.DstIn)
+            }
+            if (scroll.value < scroll.maxValue) {
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - f, size.width),
+                    topLeft = Offset(size.width - f, 0f), size = Size(f, size.height), blendMode = BlendMode.DstIn,
+                )
+            }
+        }
 
 /** The icon each spell's tile shows. */
 private val Spell.icon: KwIcon
@@ -541,8 +571,15 @@ private val Spell.icon: KwIcon
 @Composable
 private fun PickTile(icon: KwIcon, left: Int, on: Boolean, size: Dp, label: String, action: String, sound: Sfx, onClick: () -> Unit) {
     val lift = if (on) 4.dp else 0.dp
+    val view = remember { BringIntoViewRequester() }
+    // The picked tile scrolls into view, as after a troop runs out and the next one is picked.
+    if (on) LaunchedEffect(Unit) {
+        withFrameNanos { }
+        view.bringIntoView()
+    }
     Box(
         Modifier.size(size, size + 6.dp)
+            .bringIntoViewRequester(view)
             .semantics(mergeDescendants = true) {
                 contentDescription = "$label, $left left"
                 selected = on
