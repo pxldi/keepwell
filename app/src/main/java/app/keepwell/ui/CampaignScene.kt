@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.core.Incursions
 import app.keepwell.core.GameState
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
@@ -49,6 +50,8 @@ import kotlin.math.tan
 @Composable
 fun CampaignScene(
     s: GameState, map: Int, picked: String, onPick: (String) -> Unit,
+    /** The day, for this week's blight camps ([app.keepwell.core.Incursions]). */
+    day: java.time.LocalDate = java.time.LocalDate.now(),
     overlay: @Composable (place: (String) -> Offset) -> Unit = {},
 ) {
     val owner = remember { Any() }
@@ -56,7 +59,7 @@ fun CampaignScene(
         Feed.open(owner)
         onDispose { Feed.close(owner) }
     }
-    val scene = remember(s, map, picked) { campaignScene(s, map, picked) }
+    val scene = remember(s, map, picked, day) { campaignScene(s, map, picked, day) }
     val json = remember(scene) { scene.json() }
     SideEffect { Feed.scene(owner, json) }
 
@@ -89,10 +92,10 @@ fun CampaignScene(
                     scope.launch { focus.snapTo(z.coerceIn(board.far, board.near)) }
                 }
             }
-            .pointerInput(map, s) {
+            .pointerInput(map, s, day) {
                 detectTapGestures { p ->
                     val reach = 56.dp.toPx()
-                    Campaign.of(map).filter { Campaign.open(s, it) }
+                    Campaign.places(s, day, map).filter { Campaign.open(s, it) }
                         .map { it.id to CampaignMap.screen(board.spot(it.id), focus.value, size, distance()) }
                         .minByOrNull { (_, at) -> hypot(at.x - p.x, at.y - p.y) }
                         ?.takeIf { (_, at) -> hypot(at.x - p.x, at.y - p.y) < reach }
@@ -109,7 +112,7 @@ fun CampaignScene(
 }
 
 /** What Godot draws for campaign [map]: the board, the home village and every open place. */
-fun campaignScene(s: GameState, map: Int, picked: String): Scene {
+fun campaignScene(s: GameState, map: Int, picked: String, day: java.time.LocalDate = java.time.LocalDate.now()): Scene {
     val board = CampaignMap.board(map)
     val items = ArrayList<Item>()
     items += Item("board", listOf(0f, 0f, 0f), m = "${board.name}_ground")
@@ -124,9 +127,14 @@ fun campaignScene(s: GameState, map: Int, picked: String): Scene {
             items += Item("home.$i", listOf(hx + h.dx * 1.15f, hy, hz + h.dz * 1.15f), m = h.model, s = listOf(1.15f, 1.15f, 1.15f))
         }
     }
-    val open = Campaign.of(map).filter { Campaign.open(s, it) }
+    val open = Campaign.places(s, day, map).filter { Campaign.open(s, it) }
     for (t in open) {
         val at = board.spot(t.id)
+        if (Incursions.isOne(t.id)) {
+            // A blight camp borrows the raid camp's landmark of its map, a little smaller than a place.
+            items += Item("lm.${t.id}", listOf(at.x, at.y, at.z), m = if (map == 2) "lm_bogcamp" else "lm_camp", r = at.yaw, s = listOf(at.scale, at.scale, at.scale))
+            continue
+        }
         val taken = Campaign.taken(s, t) || (t.repeatable && (s.stars[t.id] ?: 0) > 0)
         items += Item("lm.${t.id}", listOf(at.x, at.y, at.z), m = "lm_${t.id}", r = at.yaw, s = listOf(at.scale, at.scale, at.scale))
         CampaignMap.FLAGS[t.id]?.takeIf { taken }?.let { f ->
@@ -141,7 +149,7 @@ fun campaignScene(s: GameState, map: Int, picked: String): Scene {
     board.spots[picked]?.takeIf { open.any { it.id == picked } }?.let { at ->
         items += Item("ring", listOf(at.x, at.y + 0.02f, at.z), m = "lm_ring")
     }
-    return Scene(items, clear = open.map { it.id }, bg = board.sky)
+    return Scene(items, clear = open.filterNot { Incursions.isOne(it.id) }.map { it.id }, bg = board.sky)
 }
 
 private data class HomePiece(val model: String, val dx: Float, val dz: Float)
@@ -165,12 +173,14 @@ object CampaignMap {
         val name: String,
         val home: Triple<Float, Float, Float>,
         val spots: Map<String, Spot>,
+        /** The fog-edge spots of the blight camps, in the order of [Incursions.EDGES]. */
+        val edges: List<Spot>,
         /** How far the camera's target may move towards the viewer and away, in z. */
         val near: Float,
         val far: Float,
         val sky: List<String>,
     ) {
-        fun spot(id: String) = spots.getValue(id)
+        fun spot(id: String) = spots[id] ?: Incursions.spot(id)?.let { edges[it.second] } ?: error("no spot for $id")
 
         /** The camera target that shows [id] in the open band between the header and the card. */
         fun focus(id: String) = ((spots[id]?.z ?: home.third) + 7f).coerceIn(far, near)
@@ -189,6 +199,13 @@ object CampaignMap {
             "abbey" to Spot(5.5f, 0.06f, -20.5f, scale = 1.8f, yaw = 10f, top = 4.2f),
             "varn" to Spot(-0.5f, 0.66f, -30f, scale = 2f, top = 6.2f),
         ),
+        // Heights from tools/art/campaign.py's height() at each spot.
+        edges = listOf(
+            Spot(-10f, 0.87f, 9f, 1.4f, 20f), Spot(10f, 0.06f, 3f, 1.4f, -20f), Spot(-10f, 1.53f, -8f, 1.4f, 15f),
+            Spot(10f, 0.64f, -12f, 1.4f, -15f), Spot(-10f, 1.32f, -22f, 1.4f, 10f), Spot(9f, 1.29f, -27f, 1.4f, -10f),
+            Spot(-10f, 0.27f, 24f, 1.4f, 20f), Spot(11f, 0.5f, 24f, 1.4f, -20f), Spot(-9f, 0.2f, 0f, 1.4f, 15f),
+            Spot(10f, 0.62f, 13f, 1.4f, -15f),
+        ),
         near = 26f, far = -22f, sky = SKY,
     )
 
@@ -202,6 +219,11 @@ object CampaignMap {
             "chapel" to Spot(-7.5f, 0.27f, -13f, yaw = 10f, top = 4f),
             "stilts" to Spot(5f, 0.03f, -21f, yaw = -10f, top = 4f),
             "nest" to Spot(-0.5f, -0.12f, -31f, scale = 2f, top = 3.6f),
+        ),
+        edges = listOf(
+            Spot(-10f, 0.22f, 10f, 1.4f, 20f), Spot(11f, 0.13f, 12f, 1.4f, -20f), Spot(-10f, 0.26f, -10f, 1.4f, 15f),
+            Spot(10f, -0.15f, -12f, 1.4f, -15f), Spot(-10f, 0.06f, -24f, 1.4f, 10f), Spot(10f, 0.02f, -28f, 1.4f, -10f),
+            Spot(-10f, -0.13f, 25f, 1.4f, 20f), Spot(11f, -0.06f, 27f, 1.4f, -20f), Spot(-9f, 0.24f, 3f, 1.4f, 15f),
         ),
         near = 26f, far = -23f, sky = SKY,
     )

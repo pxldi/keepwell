@@ -134,6 +134,8 @@ data class GameState(
     val spells: Map<Spell, Int> = emptyMap(),
     /** The village event of the last day a whole routine was kept ([Festivals]). */
     val festival: Festival? = null,
+    /** This week's blight camps already broken ([Incursions]). */
+    val blight: Blight = Blight(),
 )
 
 /**
@@ -423,6 +425,11 @@ object Actions {
     fun settleRaid(s: GameState, targetId: String, r: BattleResult): GameState {
         val t = Campaign.target(targetId) ?: return s
         val spoils = Campaign.spoils(s, t, r)
+        if (Incursions.isOne(targetId)) {
+            // A blight camp leaves no mark on the campaign: no stars, nothing taken, only broken for the week.
+            val army = Troop.entries.associateWith { ((s.army[it] ?: 0) - (r.spent[it] ?: 0)).coerceAtLeast(0) }.filterValues { it > 0 }
+            return Incursions.settle(s.copy(store = s.store + spoils, army = army, spells = Spells.spend(s, r.cast).spells), targetId, r.stars)
+        }
         val best = maxOf(s.stars[targetId] ?: 0, r.stars)
         val army = Troop.entries.associateWith { ((s.army[it] ?: 0) - (r.spent[it] ?: 0)).coerceAtLeast(0) }.filterValues { it > 0 }
         return s.copy(
