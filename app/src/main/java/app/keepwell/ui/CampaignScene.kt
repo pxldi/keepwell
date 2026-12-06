@@ -238,7 +238,7 @@ object CampaignMap {
     private val SKY = listOf("#c6d6e6", "#b9c9dc", "#a9bcd2", "1500")
 
     val VALE = Board(
-        "vale", Triple(0f, 0.37f, 25f), Spot(5f, 0.37f, 24.5f, top = 2.4f),
+        "vale", Triple(0f, 0.47f, 29.5f), Spot(5f, 0.47f, 29f, top = 2.4f),
         mapOf(
             "den" to Spot(-6.5f, 0.54f, 16f, yaw = 10f, top = 2.6f),
             "mill" to Spot(6f, 0.72f, 9.5f, yaw = -15f, top = 3.6f),
@@ -255,7 +255,7 @@ object CampaignMap {
             Spot(-10f, 0.27f, 24f, 1.4f, 20f), Spot(11f, 0.5f, 24f, 1.4f, -20f), Spot(-9f, 0.2f, 0f, 1.4f, 15f),
             Spot(10f, 0.62f, 13f, 1.4f, -15f),
         ),
-        near = 20f, far = -22f, sky = SKY,
+        near = 22f, far = -22f, sky = SKY,
     )
 
     val MARSH = Board(

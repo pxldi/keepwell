@@ -62,13 +62,13 @@ class Vale:
     mountains behind Varn. Home sits at the bottom of the screen."""
     name = "vale"
     PLACES = {
-        "home": (0, 25), "den": (-6.5, 16), "mill": (6, 9.5), "camp": (8.5, 19),
+        "home": (0, 29.5), "den": (-6.5, 16), "mill": (6, 9.5), "camp": (8.5, 19),
         "ford": (-3, -6), "hill": (-6, -13), "abbey": (5.5, -20.5), "varn": (-0.5, -30),
     }
     RIVER = [(26, 13), (15, 11.5), (8, 7.2), (3, 2.5), (-1.5, -1), (-9, -3.5), (-17, -6), (-28, -9)]
     RIVER_WIDTH = 2.4
     ROADS = [
-        [(0, 31), (0, 26), (-2.5, 21), (-5, 18), (-6.5, 16)],
+        [(0, 29.5), (0, 26), (-2.5, 21), (-5, 18), (-6.5, 16)],
         [(0, 26), (2.5, 20), (4.5, 14), (6, 9.5)],
         [(4.5, 14), (6.8, 16.8), (8.5, 19)],
         # Along the south bank, over the bridge, then up the hill.
@@ -78,7 +78,7 @@ class Vale:
     BRIDGE = ((-1.15, 2.2), (-1.85, -3.6))
     # The raider camp that besieges the Hearth while a defence is open (ui/CampaignScene.kt), east
     # of home and clear of its roads, the imp camp and the fog-edge camps.
-    SIEGE = (5.0, 24.5)
+    SIEGE = (5.0, 29.0)
     COLOURS = {"g1": "#76a04f", "g2": "#5f8b45", "g3": "#93b263", "road": "#c9a167", "road_edge": "#8f6b3c",
                "bed": "#55705a", "rock": "#8f8a80", "cliff": "#a39a88", "snow": "#f1f2f4", "sand": "#d3bf90",
                "haze": "#b9c6d6"}
@@ -111,7 +111,7 @@ class Vale:
 
 class Marsh(Vale):
     """Campaign 2: low wet ground full of pools, reed beds, a band of deep water the causeway
-    crosses, and few trees. The road comes in from the Vale at the bottom of the screen."""
+    crosses, and few trees. The road starts at the Hearth at the bottom of the screen."""
     name = "marsh"
     PLACES = {
         "home": (0, 29), "reeds": (-5, 17), "bogcamp": (7.5, 20), "farmstead": (6, 8),
@@ -120,7 +120,7 @@ class Marsh(Vale):
     RIVER = [(30, -1.5), (16, -1), (6, -2.5), (-1, -3), (-9, -5), (-18, -4), (-30, -6)]
     RIVER_WIDTH = 3.6
     ROADS = [
-        [(0, 40), (0, 29), (-3, 21), (-5, 17)],
+        [(0, 29), (-3, 21), (-5, 17)],
         [(-5, 17), (1, 19.5), (7.5, 20)],
         [(-5, 17), (0, 12), (6, 8)],
         [(6, 8), (2.5, 3), (-1, -3)],
