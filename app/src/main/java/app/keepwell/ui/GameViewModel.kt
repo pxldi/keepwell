@@ -30,6 +30,7 @@ import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
 import app.keepwell.core.Habit
+import app.keepwell.core.Hints
 import app.keepwell.core.Keeper
 import app.keepwell.core.Kind
 import app.keepwell.core.Spell
@@ -128,7 +129,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     private fun update(after: GameState) {
         // Raiders gather if this is the first thing done after noon, so the state before the action is the one looked at.
         val seen = Nudges.observe(state, today, LocalTime.now()).nudge
-        val next = Onboarding.advance(if (seen != state.nudge) after.copy(nudge = seen) else after)
+        val advanced = Onboarding.advance(if (seen != state.nudge) after.copy(nudge = seen) else after)
+        // A system the owner meets for the first time gets one line, once.
+        val hint = Hints.due(advanced, today)
+        val next = if (hint != null) Hints.seen(advanced, hint) else advanced
+        if (hint != null) hintMessage = hint.text
         if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
         val newDay = next.activeDays.size > state.activeDays.size
         val yielded = Village.dailyYield(state)
@@ -149,6 +154,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** Shown once after the first action of a day. */
     var dayMessage by mutableStateOf<String?>(null)
+
+    /** A one-time explanation of a system met for the first time ([Hints]). */
+    var hintMessage by mutableStateOf<String?>(null)
 
     var message by mutableStateOf<String?>(null)
 

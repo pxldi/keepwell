@@ -138,6 +138,8 @@ data class GameState(
     val blight: Blight = Blight(),
     /** Traps round the village ([Traps]). */
     val traps: List<Trap> = emptyList(),
+    /** One-time explanations already shown ([Hints]). */
+    val hints: Set<Hint> = emptySet(),
 )
 
 /**

@@ -179,6 +179,9 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
     }
+    LaunchedEffect(vm.hintMessage) {
+        vm.hintMessage?.let { snackbar.showSnackbar(it, duration = androidx.compose.material3.SnackbarDuration.Long); vm.hintMessage = null }
+    }
     LaunchedEffect(vm.dayMessage) {
         vm.dayMessage?.let { snackbar.showSnackbar(it); vm.dayMessage = null }
     }
