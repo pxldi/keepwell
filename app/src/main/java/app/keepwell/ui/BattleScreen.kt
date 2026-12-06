@@ -106,6 +106,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     var count by remember { mutableIntStateOf(b.fighters.size) }
     var tick by remember { mutableIntStateOf(0) }
     var pick by remember { mutableStateOf(Troop.entries.firstOrNull { (b.reserve[it] ?: 0) > 0 }) }
+    // Stars already chimed, so each one rings once as it is won.
+    val chimed = remember { intArrayOf(0) }
     var fast by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(defence) }
     var hint by remember { mutableStateOf<String?>(null) }
@@ -134,9 +136,14 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                         for (e in b.events) {
                             // A broken wall tile drops stones; a building comes down with a crash.
                             if (e is BattleEvent.Razed && b.structures[e.id].site.wall) Audio.play(Sfx.Stone, 0.6f)
+                            else if (e is BattleEvent.Fell) b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) }
                             else Cues.battle(e)?.let {
                                 Audio.play(it)
                                 if (it == Sfx.ArrowShot) Audio.playLater(Sfx.ArrowHit, 320)
+                            }
+                            if (e is BattleEvent.Razed && !defence) {
+                                val stars = b.result().stars
+                                if (stars > chimed[0]) { chimed[0] = stars; Audio.playLater(Cues.star(stars), 250) }
                             }
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true
@@ -161,7 +168,9 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     t == null -> hint = "Everyone is on the field"
                     !b.canDeploy(g.x, g.z) -> hint = "Too close to a building. Send them in from the open grass."
                     b.deploy(t, g.x, g.z) -> {
+                        if (!started) Audio.play(Cues.ATTACK_HORN)
                         Audio.play(Sfx.TroopDeployed)
+                        Audio.playLater(Cues.troop(t), 90)
                         started = true
                         hint = null
                         val fi = b.fighters.last()

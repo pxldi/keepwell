@@ -153,7 +153,7 @@ The models are built by Blender scripts in `tools/art/` from bevelled primitives
 | Assets | GLB files built by Blender scripts; icon rendered by Blender | Original and GPL-clean |
 | Data | One versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile) | The state is one small aggregate that the pure rules pass around |
 | Reminders | Exact alarms, rescheduled on boot | Survives reboots |
-| Sound | SoundPool for effects, MediaPlayer for music and ambience (`audio/`); recorded CC0 and CC BY effects in `assets/sfx` with `CREDITS.md`; licensed music from the private keepwell-audio repo, copied in at build time | Every trigger already lives in Kotlin, and Android's players stop with the activity. A build without the music runs silent |
+| Sound | SoundPool for effects, MediaPlayer for music and ambience (`audio/`); recorded CC0 and CC BY effects in `assets/sfx` with `CREDITS.md`; licensed music from the private keepwell-audio repo, copied in at build time. Music plays 4 dB under the measured level and rests 75–150 s between tracks in the village and on the map. Troops, tapped buildings and stars have voices of their own, made by playing one recording at another pitch | Every trigger already lives in Kotlin, and Android's players stop with the activity. A build without the music runs silent |
 | Focus | Foreground service with an ongoing countdown notification; leaving is detected with lifecycle `ON_STOP` | The system counts down; the app sends no per-second updates |
 | Tests | JUnit for rules, battles, the campaign and a full playthrough | Rules are pure functions |
 | Build/release | Gradle, AGP, GitHub Actions builds signed APKs, git-cliff release notes, Conventional Commits | Obtainium reads GitHub Releases |

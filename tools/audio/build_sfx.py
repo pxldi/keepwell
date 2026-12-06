@@ -80,6 +80,23 @@ SOUNDS = {
 }
 
 
+# Beds made from outputs above instead of from a recording: name to (title, origin of the source output).
+# amb_build is two hammer bursts from build_work, the second a little lower, with rests between, so a
+# site under construction sounds busy without a hammer every second.
+DERIVED = {
+    "amb_build": dict(title="Nail and Hammer #1", **bsb("0005", "nail-and-hammer-1")),
+}
+
+
+def derive():
+    work = OUT / "build_work.ogg"
+    run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(work), "-i", str(work), "-filter_complex",
+         "[0:a]aresample=44100,apad=pad_dur=5.2[a];"
+         "[1:a]aresample=44100,asetrate=44100*0.89,aresample=44100,volume=-3dB,apad=pad_dur=6.4[b];"
+         "[a][b]concat=n=2:v=0:a=1,pan=stereo|c0=c0|c1=c0,volume=-9dB[out]",
+         "-map", "[out]", "-c:a", "libvorbis", "-q:a", "3", "-map_metadata", "-1", str(OUT / "amb_build.ogg")])
+
+
 def run(args):
     return subprocess.run(args, capture_output=True, text=True, check=True)
 
@@ -140,6 +157,7 @@ def main():
              "-c:a", "libvorbis", "-q:a", "3", "-map_metadata", "-1", str(out)])
         report[name] = dict(gain_db=round(gain, 1), bytes=out.stat().st_size)
         print(f"{name:18} {kind} {target:>4} dB  gain {gain:+6.1f} dB  {out.stat().st_size // 1024:>4} KB")
+    derive()
     write_credits()
     print(json.dumps(dict(total_kb=sum(r["bytes"] for r in report.values()) // 1024)))
 
@@ -161,6 +179,8 @@ def write_credits():
         lic = s["licence"] + (", modified" if s["licence"] != CC0 else "")
         title = s["title"].replace("|", "/")
         lines.append(f"| {name}.ogg | {title} | {s['author']} | {s['url']} | {lic} |")
+    for name, s in DERIVED.items():
+        lines.append(f"| {name}.ogg | {s['title']} | {s['author']} | {s['url']} | {s['licence']} |")
     (OUT / "CREDITS.md").write_text("\n".join(lines) + "\n")
 
 

@@ -92,8 +92,11 @@ object Audio {
         retarget()
     }
 
-    /** Plays an effect, unless the phone is on silent or vibrate, the app is in the background, or it just played. */
-    fun play(s: Sfx, volume: Float = 1f) {
+    /**
+     * Plays an effect at [rate] (pitch and speed, 0.5 to 2), unless the phone is on silent or
+     * vibrate, the app is in the background, or it just played.
+     */
+    fun play(s: Sfx, volume: Float = 1f, rate: Float = 1f) {
         val sp = pool ?: return
         if (!foreground) return
         val v = settings.effects() * s.volume * volume
@@ -103,16 +106,20 @@ object Audio {
         val id = loaded[s] ?: return
         if (id !in ready) return
         lastStart[s] = now
-        sp.play(id, v, v, if (s.stinger) 2 else 1, 0, 1f)
+        sp.play(id, v, v, if (s.stinger) 2 else 1, 0, rate.coerceIn(0.5f, 2f))
         if (s.stinger) duckFor(STINGER_MS)
         Log.d(TAG, "sfx ${s.file}")
     }
 
+    fun play(v: Voice) = play(v.sfx, v.volume, v.rate)
+
     /** Plays [s] after [delayMs], for an effect that follows another. */
-    fun playLater(s: Sfx, delayMs: Long, volume: Float = 1f) {
+    fun playLater(s: Sfx, delayMs: Long, volume: Float = 1f, rate: Float = 1f) {
         if (pool == null) return
-        handler.postDelayed({ play(s, volume) }, delayMs)
+        handler.postDelayed({ play(s, volume, rate) }, delayMs)
     }
+
+    fun playLater(v: Voice, delayMs: Long) = playLater(v.sfx, delayMs, v.volume, v.rate)
 
     /** The music for what is on screen. The same mood again keeps the track that plays. */
     fun mood(next: Mood?) {
@@ -120,6 +127,9 @@ object Audio {
         mood = next
         music?.let { it.dying = true; it.target = 0f; fading += it }
         music = null
+        // A new mood starts its music at once; a rest belongs to the mood it was in.
+        handler.removeCallbacks(rested)
+        restUntil = 0L
         if (next != null && foreground) startMusic(next)
         tick()
     }
@@ -139,7 +149,13 @@ object Audio {
         pool?.autoResume()
         // Effects mix with other apps' sound; only music asks them to stop, so a muted game never cuts off a podcast.
         if (settings.music() > 0f) requestFocus()
-        mood?.let { m -> if (music == null) startMusic(m) else music?.player?.takeIf { music?.prepared == true }?.start() }
+        mood?.let { m ->
+            when {
+                music != null -> music?.player?.takeIf { music?.prepared == true }?.start()
+                SystemClock.uptimeMillis() < restUntil -> { handler.removeCallbacks(rested); handler.postAtTime(rested, restUntil) }
+                else -> startMusic(m)
+            }
+        }
         for (f in bedPlayers.values) if (f.prepared) f.player.start()
         syncBeds()
         tick()
@@ -174,15 +190,35 @@ object Audio {
 
     private var turn = 0
 
+    /** While the music rests between tracks: the uptime at which the next one starts. */
+    private var restUntil = 0L
+
+    private val rested = Runnable {
+        val m = mood
+        if (m != null && foreground && music == null) { restUntil = 0L; startMusic(m); tick() }
+    }
+
     private fun startMusic(m: Mood) {
         val track = Music.pick(m, available, turn) ?: return
         // A pool rotates: each start of the mood takes the next track, and a track in a pool plays
-        // once and hands over to the next.
+        // once and hands over to the next. A mood that rests plays each track once and then falls
+        // quiet for a while, so the beds carry the village between tracks.
         val rotates = (Music.pools[m]?.size ?: 0) > 1
-        if (rotates) turn++
-        val f = open(Music.path(track), track, looping = !rotates) ?: return
+        val rest = Music.restMs(m, turn)
+        turn++
+        val f = open(Music.path(track), track, looping = !rotates && rest == 0L) ?: return
         f.target = Music.volume(track, m, settings.music()) * duck
-        if (rotates) f.player.setOnCompletionListener { if (music === f && mood == m) { release(f); music = null; startMusic(m); tick() } }
+        if (rotates || rest > 0L) f.player.setOnCompletionListener {
+            if (music === f && mood == m) {
+                release(f)
+                music = null
+                if (rest > 0L) {
+                    restUntil = SystemClock.uptimeMillis() + rest
+                    handler.postAtTime(rested, restUntil)
+                } else startMusic(m)
+                tick()
+            }
+        }
         music = f
         Log.i(TAG, "music $track for $m")
     }

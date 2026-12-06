@@ -51,3 +51,4 @@ The music is not in this repository. It is licensed from ELV Games: Music by peg
 | amb_forge.ogg | Anvil #1 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/anvil-1-s3589.html | CC0 1.0 |
 | amb_fire.ogg | Fireplace #2 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/fireplace-2-s0031.html | CC0 1.0 |
 | amb_night.ogg | Campaign at Night #4 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/campaign-at-night-4-s1880.html | CC0 1.0 |
+| amb_build.ogg | Nail and Hammer #1 | Joseph Sardin (BigSoundBank) | https://bigsoundbank.com/nail-and-hammer-1-s0005.html | CC0 1.0 |

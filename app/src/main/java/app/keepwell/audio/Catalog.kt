@@ -58,18 +58,21 @@ enum class Ambience(val file: String, val volume: Float) {
     Wind("amb_wind", 0.6f),
     Forge("amb_forge", 0.5f),
     Fire("amb_fire", 0.8f),
+    /** Hammering now and then while builders are at work. */
+    Build("amb_build", 0.7f),
     ;
 
     val path: String get() = "sfx/$file.ogg"
 }
 
 /** What the music is for. Each mood has a pool of tracks; a pool of more than one rotates. */
-enum class Mood(val offsetDb: Float = 0f) {
+enum class Mood(val offsetDb: Float = 0f, val rests: Boolean = false) {
     Welcome,
-    Village,
+    /** The village and the map rest between tracks: the owner spends a long time there, and the beds carry the quiet. */
+    Village(rests = true),
     /** Focus music sits well under the rest, so it does not pull the owner out of the work. */
     Focus(-8f),
-    Map,
+    Map(rests = true),
     Attack,
     Defence,
     BlightKing,
@@ -115,6 +118,20 @@ object Music {
 
     fun path(track: String) = "music/$track.ogg"
 
+    /** All music sits this far under the measured level: at -16 LUFS it covered the effects and the beds. */
+    const val TRIM_DB = -4f
+
+    /** The shortest and longest rest in seconds between two tracks of a mood that [Mood.rests]. */
+    val REST_S = 75..150
+
+    /** The rest before the next track of [mood] after [turn] earlier starts, in milliseconds; 0 for a mood that plays on. */
+    fun restMs(mood: Mood, turn: Int): Long {
+        if (!mood.rests) return 0L
+        // A spread from the turn, so the gaps vary but a test can name them.
+        val span = REST_S.last - REST_S.first
+        return (REST_S.first + Math.floorMod(turn * 37, span + 1)) * 1000L
+    }
+
     /** The next track for [mood] after [turn] earlier starts, from the tracks this build has; null plays nothing. */
     fun pick(mood: Mood, available: Set<String>, turn: Int): String? {
         val pool = pools[mood].orEmpty().filter { it in available }
@@ -123,8 +140,11 @@ object Music {
 
     /** The player volume for [track] in [mood] at a music setting of [setting]. */
     fun volume(track: String, mood: Mood, setting: Float): Float =
-        (setting * db((gains[track] ?: 0f) + mood.offsetDb)).coerceIn(0f, 1f)
+        (setting * db((gains[track] ?: 0f) + mood.offsetDb + TRIM_DB)).coerceIn(0f, 1f)
 }
+
+/** An effect played at a [rate] (pitch and speed, 0.5 to 2) and a [volume], so one recording can voice several things. */
+data class Voice(val sfx: Sfx, val rate: Float = 1f, val volume: Float = 1f)
 
 /** Decibels to a linear amplitude. */
 fun db(d: Float): Float = 10f.pow(d / 20f)

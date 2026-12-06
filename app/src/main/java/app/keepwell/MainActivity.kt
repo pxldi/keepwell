@@ -172,7 +172,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         else -> Mood.Village
     }
     val forge = vm.state.buildings.any { it.kind == Kind.Forge }
-    val beds = Cues.beds(mood, vm.timeOfDay.hour, forge)
+    val beds = Cues.beds(mood, vm.timeOfDay.hour, forge, building = vm.state.sites.isNotEmpty())
     SideEffect { Audio.mood(mood); Audio.ambience(beds) }
     LaunchedEffect(overlays.trading) { if (overlays.trading) Audio.play(Sfx.TraderBell) }
     BackHandler(enabled = screen != Screen.Village && vm.fight == null) { screen = Screen.Village }
