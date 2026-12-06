@@ -1,6 +1,6 @@
 # Keepwell: plan
 
-Keepwell is an open-source Android habit game. Habits, task steps and focus sessions become the resources of a small village. The village grows through the levels of its hearth, trains an army and takes the places on a campaign map. Battles are deploy-and-watch and only ever start when you start them.
+Keepwell is an open-source Android habit game. Habits and focus sessions become the resources of a small village. The village grows through the levels of its hearth, trains an army and takes the places on a campaign map. Battles are deploy-and-watch and only ever start when you start them.
 
 GPL-3.0. No account, no ads, no tracking, no paywall. Releases go to GitHub Releases, installable with Obtainium. There is no store release for now.
 
@@ -20,13 +20,12 @@ I could not read live Play reviews for Finch, Forest or Habitica. Those ratings 
 Lessons:
 1. People love the companion and the world. They hate paywalls and punishment, and the paid apps get 1-star reviews for both. A free GPL app that never takes away what you built has a clear position.
 2. Forest's "your tree dies" and Monke's hardcore banana penalty work for some people and drive others away. Keepwell uses a gentle cost instead: leaving focus early pays half, a defence repairs everything, and nothing in the village is confiscated.
-3. Monke treats starting as a side feature, but procrastination is a starting problem. Keepwell pays for pressing "start" before any work is done.
 
 ## 2. Game design
 
 ### Core loop
 ```
-habit / task step / focus minute ──► resources and embers ──► build, train, research
+habit / focus minute ──► resources and embers ──► build, train, research
         ▲                                                          │
         │                       buildings yield on active days ◄───┤
         │                                                          ▼
@@ -38,8 +37,6 @@ habit / task step / focus minute ──► resources and embers ──► build,
 |---|---|
 | Habit done | 10 + momentum (days kept in the last 14, capped at 10) of the habit's resource: food or timber |
 | First habit after a missed day | +5 comeback bonus |
-| Press "just 2 minutes" on a task | +2 embers, before any work is done |
-| Finish a task step | +5 embers |
 | Focus session finished | 1 ember per minute, +20% |
 | Focus session left early | half the minutes done |
 | Any focus time | builders work 5× faster while it runs |
@@ -78,11 +75,12 @@ Seven places on one map, each opened by taking the one before: Wolf den, Old Mil
 ### Defence
 The owner can start a defence at any time. Raiders come in three waves from a table per Hearth level (`Campaign.WAVES`); from Kindling on, the last waves fight at raider level 2. Your ready troops and towers hold the hall. Whatever breaks is repaired when the fight ends, win or lose. The first held defence each day pays iron and food and a banner.
 
-### Start-helpers (anti-procrastination)
-- **Now task:** one task at a time is pinned to the big button. The rest wait.
-- **Split it:** a task is a list of steps, and the button always shows only the next one.
+### Habits only
+- **No tasks:** the owner decided on 2026-12-06 that the game has habits only. Tasks with steps, the
+  now-task on the big button and the paid 2-minute start are gone. Save version 7 drops an older
+  file's tasks; the embers their steps paid stay in the store.
 - **No smallest version:** a day counts only when the habit itself is done. Habits used to carry a smaller version that also counted; the owner removed it on 2026-12-05. Days kept that way in old saves stay kept.
-- **2-minute start:** pressing start pays before any work is done.
+- **No easier version:** the game never offers to shrink a habit that slips (owner's decision, 2026-12-06). Growth only suggests harder versions.
 
 ### First run (`core/Onboarding.kt`)
 A new game starts a short tour that teaches by doing: welcome and a first habit picked from five
@@ -92,7 +90,7 @@ be skipped. The step is saved, so a restart resumes it; a save from before the t
 While the tour runs, and only then, the rules bend three ways: the village starts with two clay
 brutes instead of four (leaving the tour before its fight gives the two back), the first workshop
 is built in 15 seconds, and raiders do not gather at noon. Debug builds start the same way; the
-debug menu has Replay tour (a new village) and Samples (three habits and a task).
+debug menu has Replay tour (a new village) and Samples (three habits).
 
 ### Weekly chronicle (`core/Chronicle.kt`)
 On the first open of a week, one card looks back on the week before: each habit kept on so many of the days it asked for, with a line in the words of its goal, the longest run, and what was built, taken and defended. One tap closes it. The game keeps a ledger of the village as it was when the last card closed (building levels, places taken, banners) and compares with it, so nothing is logged as it happens. A village's first open only starts the ledger, and the card waits while the first-run tour runs.
@@ -166,7 +164,7 @@ Battery: the village, the parade ground and battles render every frame while on 
 
 ## 5. Roadmap
 
-1. **First version (this release):** village, three Hearth levels, ten buildings, three troops, forge research, seven targets, defence, habits, tasks, reminders, focus.
+1. **First version (this release):** village, three Hearth levels, ten buildings, three troops, forge research, seven targets, defence, habits, reminders, focus.
 2. **Art pass:** modelled buildings, units and sites; walk and attack animations; cel shading and ink outlines in place of the pixel shader.
 3. **Next:** a Glance widget for today's habits, backup and export to a file, sound, a light scheme.
 4. **Later:** the long-term direction above, then content drops every few weeks. Also seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.

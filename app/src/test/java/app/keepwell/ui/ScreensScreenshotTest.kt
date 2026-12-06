@@ -26,9 +26,7 @@ import app.keepwell.core.Playthrough
 import app.keepwell.core.Prop
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
-import app.keepwell.core.Step
 import app.keepwell.core.Target
-import app.keepwell.core.Task
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Wall
@@ -87,12 +85,7 @@ private val Base: GameState = Playthrough.villageAt(3)
 private val Today: LocalDate = Base.activeDays.max().plusDays(1)
 /** Inside the wake-up window of the timed habit some cases add, so its card and the trader show. */
 private val Morning: LocalTime = LocalTime.of(6, 48)
-private val Desk = Task(
-    "desk", "Tidy the desk",
-    listOf(Step("Clear the top", done = true), Step("Sort the papers"), Step("Wipe it down")),
-)
 private val Village3: GameState = Actions.checkHabit(Base, "food", Today).copy(
-    tasks = listOf(Desk, Task("tax", "Do the tax return", listOf(Step("Find last year's forms"), Step("Fill in page one")))),
     walls = listOf(Wall(2, 2), Wall(3, 2), Wall(4, 2)),
     // The playthrough spends its army on its last attack, so the camps are filled here.
     army = mapOf(Troop.Warden to 8, Troop.Archer to 5),
@@ -142,17 +135,10 @@ private class FakeGame(
     override val outpostRaid: Target? = null
     override fun defendOutpost() {}
     override fun buildOutpost(id: String) {}
-    override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
-    override val startSecondsLeft: Int? = null
     override fun checkHabit(id: String) {}
-    override fun startNow() {}
-    override fun finishStep() {}
     override fun newId() = "new"
     override fun saveHabit(habit: Habit) {}
     override fun deleteHabit(id: String) {}
-    override fun saveTask(task: Task) {}
-    override fun deleteTask(id: String) {}
-    override fun pinTask(id: String) {}
     override var placing: Placement? = null
     override val placeFits = true
     override var selected: Int? = null
@@ -266,7 +252,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "tour_habit" to {
         val draft = Draft.HabitDraft(TourWalk, isNew = true)
         Village(FakeGame(TourHabit), Overlays().apply { editing = draft }) {
-            EditorSheet(true, draft, { "new" }, {}, {}, {}, {}, tip = { HabitTip() })
+            EditorSheet(true, draft, {}, {}, {}, tip = { HabitTip() })
         }
     },
     "tour_keep" to { Toured(FakeGame(TourKeep)) },
@@ -312,13 +298,9 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         val o = Overlays().apply { today = true }
         Village(overlays = o) { TodaySheet(FakeGame(), true, 0, {}, {}, {}, {}) }
     },
-    "today_tasks" to {
+    "today_focus" to {
         val o = Overlays().apply { today = true; todayTab = 1 }
         Village(overlays = o) { TodaySheet(FakeGame(), true, 1, {}, {}, {}, {}) }
-    },
-    "today_focus" to {
-        val o = Overlays().apply { today = true; todayTab = 2 }
-        Village(overlays = o) { TodaySheet(FakeGame(), true, 2, {}, {}, {}, {}) }
     },
     "today_timed" to {
         val vm = FakeGame(Timed)
@@ -385,17 +367,12 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "editor_habit" to {
         val h = Village3.habits.first().copy(remindAt = java.time.LocalTime.of(7, 30))
         Village(overlays = Overlays().apply { editing = Draft.HabitDraft(h, false) }) {
-            EditorSheet(true, Draft.HabitDraft(h, false), { "new" }, {}, {}, {}, {})
+            EditorSheet(true, Draft.HabitDraft(h, false), {}, {}, {})
         }
     },
     "editor_timed" to {
         Village(overlays = Overlays().apply { editing = Draft.HabitDraft(Wake, false) }) {
-            EditorSheet(true, Draft.HabitDraft(Wake, false), { "new" }, {}, {}, {}, {})
-        }
-    },
-    "editor_task" to {
-        Village(overlays = Overlays().apply { editing = Draft.TaskDraft(Desk, false) }) {
-            EditorSheet(true, Draft.TaskDraft(Desk, false), { "new" }, {}, {}, {}, {})
+            EditorSheet(true, Draft.HabitDraft(Wake, false), {}, {}, {})
         }
     },
     "fight_attack" to {

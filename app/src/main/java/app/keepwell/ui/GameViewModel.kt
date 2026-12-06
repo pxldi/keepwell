@@ -36,10 +36,8 @@ import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
-import app.keepwell.core.Step
 import app.keepwell.core.Stock
 import app.keepwell.core.Target
-import app.keepwell.core.Task
 import app.keepwell.core.Trader
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
@@ -145,14 +143,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     private val app get() = getApplication<Application>()
 
-    // Habits and tasks.
-
-    /** Seconds left on the 2-minute start, or null when no start is running. */
-    override var startSecondsLeft by mutableStateOf<Int?>(null)
-        private set
-    private var startJob: Job? = null
-
-    override val nowTask: Task? get() = state.tasks.firstOrNull { !it.isDone }
+    // Habits.
 
     /** The time of day, refreshed every few seconds so windows open and close on screen. */
     override var timeOfDay: LocalTime by mutableStateOf(LocalTime.now())
@@ -280,30 +271,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Audio.play(Sfx.Coins)
     }
 
-    override fun startNow() {
-        if (startSecondsLeft != null || nowTask == null) return
-        update(Actions.startTask(state, today))
-        startSecondsLeft = 120
-        startJob = viewModelScope.launch {
-            while ((startSecondsLeft ?: 0) > 0) {
-                delay(1000)
-                startSecondsLeft = (startSecondsLeft ?: 1) - 1
-            }
-        }
-        message = "Started. +${Rules.START_BONUS} embers for starting"
-        Audio.play(Sfx.Coins)
-    }
-
-    override fun finishStep() {
-        val task = nowTask ?: return
-        val step = task.nextStep?.text ?: return
-        update(Actions.completeStep(state, task.id, today))
-        stopStart()
-        message = "“$step” done: +${Rules.STEP_REWARD} embers"
-        Audio.play(Sfx.HabitKept)
-        Audio.playLater(Sfx.Coins, 280)
-    }
-
     override fun newId(): String = UUID.randomUUID().toString()
 
     override fun saveHabit(habit: Habit) {
@@ -323,33 +290,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         update(Actions.deleteHabit(state, id))
         message = "${habit.name} deleted. What it brought in stays."
-    }
-
-    override fun saveTask(task: Task) {
-        val added = state.tasks.none { it.id == task.id }
-        val next = Actions.saveTask(state, task)
-        if (next == state) return
-        // An edit can change the step a running start is on, so that start ends here.
-        if (task.id == nowTask?.id) stopStart()
-        update(next)
-        message = if (added) "${task.name.trim()} added. Long-press a stake to change it." else "Saved"
-    }
-
-    override fun deleteTask(id: String) {
-        val task = state.tasks.firstOrNull { it.id == id } ?: return
-        if (id == nowTask?.id) stopStart()
-        update(Actions.deleteTask(state, id))
-        message = "${task.name} deleted"
-    }
-
-    override fun pinTask(id: String) {
-        if (startSecondsLeft != null) { message = "Finish the running step first"; return }
-        update(Actions.pinTask(state, id))
-    }
-
-    private fun stopStart() {
-        startJob?.cancel()
-        startSecondsLeft = null
     }
 
     // The village.
@@ -680,11 +620,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val reached = Actions.finishAll(Playthrough.villageAt(age), System.currentTimeMillis())
         // The scripted player has often just spent its army, so the camps are filled for testing.
         val s = Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)))
-        update(s.copy(habits = state.habits, tasks = state.tasks, focus = state.focus, activeDays = s.activeDays + state.activeDays, army = s.army))
+        update(s.copy(habits = state.habits, focus = state.focus, activeDays = s.activeDays + state.activeDays, army = s.army))
         message = "Jumped to ${Village.hearthTitle(age)}"
     }
 
-    /** Adds three sample habits with some history and a task, so the screens have something to show. */
+    /** Adds three sample habits with some history, so the screens have something to show. */
     override fun debugSamples() {
         val t = today
         fun past(vararg back: Long) = back.map { t.minusDays(it) }.toSet()
@@ -695,18 +635,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
                     Habit("run", "Run", Schedule.TimesPerWeek(3), doneOn = past(2), yields = Res.Food),
                     Habit("stretch", "Stretch", doneOn = past(1, 3), yields = Res.Timber),
                 ).filter { h -> state.habits.none { it.id == h.id } },
-                tasks = state.tasks + listOf(
-                    Task("tax", "Tax letter", listOf(Step("Open the envelope"), Step("Find last year's form"), Step("Fill in page 1"), Step("Post it"))),
-                ).filter { k -> state.tasks.none { it.id == k.id } },
                 activeDays = state.activeDays + past(1, 2, 3, 5),
             ),
         )
-        message = "Added sample habits and a task"
+        message = "Added sample habits"
     }
 
     /** Throws the village away and starts a new one at the tour's first step, as a fresh install does. */
     override fun debugReplayTour() {
-        stopStart()
         focusJob?.cancel()
         Focus.stop(app)
         fight = null

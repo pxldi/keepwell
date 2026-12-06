@@ -43,20 +43,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Goal
 import app.keepwell.core.Habit
 import app.keepwell.core.Res
 import app.keepwell.core.Schedule
-import app.keepwell.core.Step
-import app.keepwell.core.Task
 import app.keepwell.core.NightWatch
 import app.keepwell.ui.kit.BackButton
 import app.keepwell.ui.kit.BoxShadow
 import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.ChoiceCard
-import app.keepwell.ui.kit.CloseButton
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.FieldLabel
 import app.keepwell.ui.kit.GhostButton
@@ -70,98 +66,64 @@ import app.keepwell.ui.kit.KwStepper
 import app.keepwell.ui.kit.KwToggle
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
-import app.keepwell.ui.kit.SealState
 import app.keepwell.ui.kit.SegmentedChoice
 import app.keepwell.ui.kit.SheetFoot
-import app.keepwell.ui.kit.WaxSeal
 import app.keepwell.ui.kit.kwFrame
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import app.keepwell.core.Window
 
-/** What the editor sheet is working on. A new draft can switch between habit and task. */
+/** What the editor sheet is working on. */
 sealed interface Draft {
     val isNew: Boolean
 
     data class HabitDraft(val habit: Habit, override val isNew: Boolean) : Draft
-    data class TaskDraft(val task: Task, override val isNew: Boolean) : Draft
 }
 
 /**
- * One sheet for adding and editing habits and tasks. Saving is the one gold action; deleting
+ * One sheet for adding and editing habits. Saving is the one gold action; deleting
  * needs a second tap, because it cannot be undone (what the habit earned stays either way).
  */
 @Composable
 fun EditorSheet(
     visible: Boolean,
     start: Draft?,
-    newId: () -> String,
     onSaveHabit: (Habit) -> Unit,
-    onSaveTask: (Task) -> Unit,
-    onDelete: (Draft) -> Unit,
+    onDelete: (Habit) -> Unit,
     onClose: () -> Unit,
     /** A word from the first-run tour over the fields, or null. */
     tip: (@Composable () -> Unit)? = null,
 ) {
     var draft by remember(start) { mutableStateOf(start) }
     val d = draft
-    if (d == null) { Sheet(visible, onClose, "") {}; return }
-    val kind = if (d is Draft.HabitDraft) "habit" else "task"
-    val valid = when (d) {
-        is Draft.HabitDraft -> d.habit.name.isNotBlank()
-        is Draft.TaskDraft -> d.task.name.isNotBlank() && d.task.steps.any { it.text.isNotBlank() }
-    }
-    var armed by remember(d.isNew, d is Draft.HabitDraft, start) { mutableStateOf(false) }
+    if (d !is Draft.HabitDraft) { Sheet(visible, onClose, "") {}; return }
+    val valid = d.habit.name.isNotBlank()
+    var armed by remember(d.isNew, start) { mutableStateOf(false) }
     Sheet(
         visible, onClose,
-        when {
-            d is Draft.HabitDraft && d.isNew -> "New habit"
-            d is Draft.HabitDraft -> "Edit habit"
-            d.isNew -> "New task"
-            else -> "Edit task"
-        },
+        if (d.isNew) "New habit" else "Edit habit",
         leading = { BackButton(onClose, Modifier.semantics { role = Role.Button; contentDescription = "Back" }) },
         closable = false,
         bottomBar = {
             SheetFoot {
-                if (!d.isNew) GhostButton(if (armed) "Sure?" else "Delete", { if (armed) onDelete(d) else armed = true }, Modifier.semantics { role = Role.Button })
+                if (!d.isNew) GhostButton(if (armed) "Sure?" else "Delete", { if (armed) onDelete(d.habit) else armed = true }, Modifier.semantics { role = Role.Button })
                 ActButton(
-                    if (d.isNew) "Add $kind" else "Save $kind",
-                    {
-                        when (d) {
-                            is Draft.HabitDraft -> onSaveHabit(d.habit)
-                            is Draft.TaskDraft -> onSaveTask(d.task)
-                        }
-                    },
+                    if (d.isNew) "Add habit" else "Save habit",
+                    { onSaveHabit(d.habit) },
                     Modifier.weight(1f), tone = ButtonTone.Gold, enabled = valid,
                 )
             }
         },
     ) {
         CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(KwColors.Crimson, KwColors.Crimson.copy(alpha = 0.3f))) {
-            if (tip != null && d is Draft.HabitDraft) {
+            if (tip != null) {
                 Spacer(Modifier.height(10.dp))
                 tip()
             }
-            if (d.isNew) {
-                Spacer(Modifier.height(10.dp))
-                SegmentedChoice(listOf("Habit", "Task"), if (d is Draft.HabitDraft) 0 else 1, { i ->
-                    draft = if (i == 0) Draft.HabitDraft(Habit(newId(), nameOf(d)), true)
-                    else Draft.TaskDraft(Task(newId(), nameOf(d), listOf(Step(""))), true)
-                })
-            }
-            when (d) {
-                is Draft.HabitDraft -> HabitFields(d.habit) { draft = d.copy(habit = it) }
-                is Draft.TaskDraft -> TaskFields(d.task) { draft = d.copy(task = it) }
-            }
+            HabitFields(d.habit) { draft = d.copy(habit = it) }
             if (armed) Warning("Tap Sure? to delete. What it earned stays.", Modifier.padding(top = 10.dp, start = 4.dp))
         }
     }
-}
-
-private fun nameOf(d: Draft) = when (d) {
-    is Draft.HabitDraft -> d.habit.name
-    is Draft.TaskDraft -> d.task.name
 }
 
 @Composable
@@ -320,39 +282,6 @@ private fun TimeDialog(start: LocalTime, h24: Boolean, onDismiss: () -> Unit, on
             )
         },
     )
-}
-
-@Composable
-private fun ColumnScope.TaskFields(t: Task, onChange: (Task) -> Unit) {
-    FieldLabel("Name")
-    EditWell(t.name, "Tax letter, call the bank") { onChange(t.copy(name = it)) }
-    FieldLabel("Steps")
-    Note("Make the first one tiny: “Open the envelope”, not “Do taxes”.", Modifier.padding(start = 4.dp, bottom = 6.dp), small = true)
-    t.steps.forEachIndexed { i, step ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (step.done) {
-                Row(Modifier.weight(1f).height(40.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WaxSeal(SealState.Kept, size = 26.dp)
-                    BasicText(step.text, style = Kw.type.body.copy(color = KwColors.InkFaint, textDecoration = TextDecoration.LineThrough))
-                }
-            } else {
-                EditWell(step.text, if (i == 0) "Open the envelope" else "Next step", Modifier.weight(1f)) { text ->
-                    onChange(t.copy(steps = t.steps.mapIndexed { j, s -> if (j == i) s.copy(text = text) else s }))
-                }
-            }
-            if (t.steps.size > 1) {
-                CloseButton(
-                    { onChange(t.copy(steps = t.steps.filterIndexed { j, _ -> j != i })) },
-                    Modifier.semantics { role = Role.Button; contentDescription = "Remove step ${i + 1}" }, size = 30.dp,
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-    TapRow({ onChange(t.copy(steps = t.steps + Step(""))) }, clickLabel = "Add a step", vertical = 6.dp) {
-        Medal(KwIcon.Plus, 32.dp)
-        RowText("Add a step", null, Modifier.weight(1f))
-    }
 }
 
 /** An editable parchment well, framed like the kit's FieldWell. */

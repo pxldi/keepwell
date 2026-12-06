@@ -67,16 +67,6 @@ data class Habit(
     val askedOn: LocalDate? = null,
 )
 
-@Serializable
-data class Step(val text: String, val done: Boolean = false)
-
-/** A dreaded one-off task, split into steps so the first one is small enough to start. */
-@Serializable
-data class Task(val id: String, val name: String, val steps: List<Step>) {
-    val nextStep: Step? get() = steps.firstOrNull { !it.done }
-    val isDone: Boolean get() = steps.all { it.done }
-}
-
 data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
     val finished: Boolean get() = minutesDone >= minutesPlanned
 }
@@ -95,7 +85,6 @@ data class FocusSession(val minutes: Int, val startedAt: Long) {
 @Serializable
 data class GameState(
     val habits: List<Habit> = emptyList(),
-    val tasks: List<Task> = emptyList(),
     val activeDays: Set<LocalDate> = emptySet(),
     val focus: FocusSession? = null,
     val store: Stock = Stock(),
@@ -145,10 +134,6 @@ object Rules {
     const val HABIT_BASE = 10
     const val MOMENTUM_CAP = 10
     const val COMEBACK_BONUS = 5
-    /** Embers for pressing "just 2 minutes". */
-    const val START_BONUS = 2
-    /** Embers for a finished task step. */
-    const val STEP_REWARD = 5
     const val FOCUS_FINISH_BONUS_PERCENT = 20
     /** Embers for keeping a timed habit inside its window, on top of its own resource. */
     const val TIMED_EMBERS = 9
@@ -232,19 +217,6 @@ object Actions {
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val kept = markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
         return NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day)
-    }
-
-    /** Pressing "just 2 minutes" pays before any work is done: starting is the hard part. */
-    fun startTask(s: GameState, day: LocalDate): GameState =
-        markActive(s, day).let { it.copy(store = it.store + Stock(embers = Rules.START_BONUS)) }
-
-    fun completeStep(s: GameState, taskId: String, day: LocalDate): GameState {
-        val task = s.tasks.firstOrNull { it.id == taskId } ?: return s
-        val idx = task.steps.indexOfFirst { !it.done }
-        if (idx < 0) return s
-        val steps = task.steps.mapIndexed { i, st -> if (i == idx) st.copy(done = true) else st }
-        val tasks = s.tasks.map { if (it.id == taskId) it.copy(steps = steps) else it }
-        return markActive(s, day).let { it.copy(store = it.store + Stock(embers = Rules.STEP_REWARD), tasks = tasks) }
     }
 
     /** A second start while one runs is ignored, so a double tap cannot reset the clock. */
@@ -423,22 +395,6 @@ object Actions {
     }
 
     fun deleteHabit(s: GameState, id: String): GameState = Goals.settle(s, s.copy(habits = s.habits.filterNot { it.id == id }))
-
-    /** Blank steps are dropped; a task needs a name and at least one step. */
-    fun saveTask(s: GameState, task: Task): GameState {
-        val clean = task.copy(name = task.name.trim(), steps = task.steps.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() })
-        if (clean.name.isEmpty() || clean.steps.isEmpty()) return s
-        return if (s.tasks.any { it.id == task.id }) s.copy(tasks = s.tasks.map { if (it.id == task.id) clean else it })
-        else s.copy(tasks = s.tasks + clean)
-    }
-
-    fun deleteTask(s: GameState, id: String): GameState = s.copy(tasks = s.tasks.filterNot { it.id == id })
-
-    /** The now-task is the first unfinished one; pinning moves a task to the front. */
-    fun pinTask(s: GameState, id: String): GameState {
-        val task = s.tasks.firstOrNull { it.id == id } ?: return s
-        return s.copy(tasks = listOf(task) + s.tasks.filterNot { it.id == id })
-    }
 }
 
 /** Where a new village starts. */

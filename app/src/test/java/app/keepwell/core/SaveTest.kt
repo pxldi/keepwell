@@ -1,6 +1,7 @@
 package app.keepwell.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,7 +19,6 @@ class SaveTest {
             Habit("read", "Read", Schedule.Daily, "1 page", setOf(day, day.minusDays(1)), yields = Res.Food),
             Habit("run", "Run", Schedule.TimesPerWeek(3), null, setOf(day.minusDays(2))),
         ),
-        tasks = listOf(Task("tax", "Tax letter", listOf(Step("Open the envelope", done = true), Step("Post it")))),
         store = Stock(food = 12, iron = 28),
         buildings = listOf(Building(1, Kind.Hall, 2, 6, 6), Building(2, Kind.House, 1, 2, 3)),
         army = mapOf(Troop.Warden to 4, Troop.Archer to 2),
@@ -127,6 +127,20 @@ class SaveTest {
         assertEquals("levels and places stay", listOf(3 to (14 to 14), 2 to (8 to 8), 3 to (20 to 8)), s.buildings.map { it.level to (it.x to it.z) })
         assertEquals(Kind.Lumber, s.sites.single().kind)
         assertEquals("loading it again changes nothing", s, Save.decode(Save.encode(s)))
+    }
+
+    @Test fun anOldFileLosesItsTasksAndKeepsTheirEmbers() {
+        val old = """{"version":6,"state":{
+            "habits":[{"id":"a","name":"Read","doneOn":["2026-12-04"]}],
+            "tasks":[{"id":"tax","name":"Tax letter","steps":[{"text":"Open the envelope","done":true},{"text":"Post it"}]}],
+            "store":{"food":10,"embers":17},
+            "nextId":2}}"""
+        val s = Save.decode(old)
+        assertEquals(listOf("Read"), s.habits.map { it.name })
+        assertEquals(Stock(food = 10, embers = 17), s.store)
+        val saved = Save.encode(s)
+        assertFalse("the tasks are gone from the file", Json.parseToJsonElement(saved).jsonObject.getValue("state").jsonObject.containsKey("tasks"))
+        assertEquals("loading it again changes nothing", s, Save.decode(saved))
     }
 
     @Test fun refusesFilesFromANewerVersion() {

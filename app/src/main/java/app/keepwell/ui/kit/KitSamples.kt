@@ -54,7 +54,7 @@ object KitSamples {
                 "Today",
                 onClose = noop,
                 leading = { HeaderNote("Sat 5 Dec") },
-                bottomBar = { SheetTabs(listOf(SheetTab("1/4", "Habits"), SheetTab("1", "Tasks"), SheetTab("25 min", "Focus")), 0, {}) },
+                bottomBar = { SheetTabs(listOf(SheetTab("1/4", "Habits"), SheetTab("25 min", "Focus")), 0, {}) },
             ) {
                 SectionLabel("Habits, 1 of 4 kept")
                 HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", SealState.Kept, noop)
@@ -95,9 +95,6 @@ object KitSamples {
                     KwButton("Keep it now", noop, Modifier.weight(1f), tone = ButtonTone.Ember, size = ButtonSize.Small)
                 }
             }
-        },
-        KitSample("ember_pill", 240.dp, Backdrop.Village) {
-            EmberPill("Begin", "Tidy the desk", noop, Modifier.fillMaxWidth())
         },
         KitSample("corner_tiles", 260.dp, Backdrop.Village) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -231,7 +228,6 @@ fun KitSampleFrame(sample: KitSample) {
 @Preview(name = "Sheet, back and foot") @Composable private fun PreviewSheetFoot() = KitSampleFrame(KitSamples.named("sheet_with_back_and_foot"))
 @Preview(name = "Sheet tabs") @Composable private fun PreviewSheetTabs() = KitSampleFrame(KitSamples.named("sheet_tabs"))
 @Preview(name = "Buttons") @Composable private fun PreviewButtons() = KitSampleFrame(KitSamples.named("buttons"))
-@Preview(name = "Ember pill") @Composable private fun PreviewEmberPill() = KitSampleFrame(KitSamples.named("ember_pill"))
 @Preview(name = "Corner tiles") @Composable private fun PreviewCornerTiles() = KitSampleFrame(KitSamples.named("corner_tiles"))
 @Preview(name = "Storage bars") @Composable private fun PreviewStorageBars() = KitSampleFrame(KitSamples.named("storage_bars"))
 @Preview(name = "Profile badge") @Composable private fun PreviewProfileBadge() = KitSampleFrame(KitSamples.named("profile_badge"))

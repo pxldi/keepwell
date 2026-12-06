@@ -6,7 +6,6 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Prop
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Target
-import app.keepwell.core.Task
 import app.keepwell.core.Troop
 import app.keepwell.core.Wall
 import app.keepwell.core.Week
@@ -25,18 +24,11 @@ interface GameUi {
     val timeOfDay: LocalTime
     val props: List<Prop>
 
-    // Habits and tasks.
-    val nowTask: Task?
-    val startSecondsLeft: Int?
+    // Habits.
     fun checkHabit(id: String)
-    fun startNow()
-    fun finishStep()
     fun newId(): String
     fun saveHabit(habit: Habit)
     fun deleteHabit(id: String)
-    fun saveTask(task: Task)
-    fun deleteTask(id: String)
-    fun pinTask(id: String)
 
     // A harder version of a habit, after three good weeks.
     val suggestion: Suggestion?
