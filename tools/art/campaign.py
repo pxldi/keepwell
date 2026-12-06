@@ -2,8 +2,8 @@
 place (landmarks.py) and a bank of cloud over every place not yet open. godot/main.gd draws them;
 ui/CampaignScene.kt holds the same place positions for the taps, from print_places.
 
-Each map is three models: <map>_ground (the land and the water, lit, with its colours in a colour
-attribute), <map>_trees (the bridge, and an empty per tree) and <map>_clouds (an empty per place,
+Each map is three models and a picture: <map>_ground (the land and the water, lit) with
+<map>_ground.png (the land's colours and how far each point lies from a road, land()), <map>_trees (the bridge, and an empty per tree) and <map>_clouds (an empty per place,
 named cloud_<place>, with an empty per puff under it, which the game hides when that place
 opens). Godot draws the trees and puffs from the small shared models map_tree_<kind> and
 map_puff, so no map carries a baked forest.
@@ -179,31 +179,72 @@ def road_dist(mp, p):
     return min(line_dist(p, r) for r in mp.ROADS)
 
 
-def colour(mp, x, z, y):
+def colour(mp, x, z, y, slope):
+    """The land's colour without the roads, which the game draws over it (godot/terrain.gdshader)."""
     C = {k: kit.linear(v) for k, v in mp.COLOURS.items()}
     v = n2(x, z, 0.16, 4.0) + n2(x, z, 0.6, 2.0) * 0.15
     c = mix(C["g2"], C["g1"], smooth(-0.35, 0.05, v))
     c = mix(c, C["g3"], smooth(0.2, 0.5, v))
-    e = 0.25
-    slope = math.hypot(height(mp, x + e, z) - height(mp, x - e, z), height(mp, x, z + e) - height(mp, x, z - e)) / (2 * e)
     c = mix(c, C["cliff"], smooth(0.55, 0.9, slope))
     c = mix(c, C["rock"], smooth(5.0, 7.0, y))
     c = mix(c, C["snow"], smooth(9.0, 10.5, y))
     # A rim of sand (reeds in the marsh) round the water, then its bed.
     c = mix(c, C["sand"], smooth(WATER + 0.35, WATER + 0.12, y))
     c = mix(c, C["bed"], smooth(WATER + 0.05, WATER - 0.15, y))
-    pd = road_dist(mp, (x, z))
-    c = mix(c, C["road_edge"], smooth(0.8, 0.62, pd))
-    c = mix(c, C["road"], smooth(0.62, 0.48, pd))
-    # Haze over the far end of the map gives it depth.
-    c = mix(c, C["haze"], 0.55 * smooth(-12, -44, z))
-    return c
+    return hazed(mp, c, z)
+
+
+def hazed(mp, c, z):
+    """Haze over the far end of the map gives it depth."""
+    return mix(c, kit.linear(mp.COLOURS["haze"]), 0.55 * smooth(-12, -44, z))
+
+
+# Texels of the land picture per world unit: a texel is an eighth of a tile, about ten pixels on a
+# phone where the map comes closest, and the shader's road edges stay sharp at any size.
+TEXELS = 8
+# How far from a road the picture's alpha still counts, in world units; a road's edge is at 0.72.
+ROAD_REACH = 3.0
+
+
+def land(name, path):
+    """Writes the picture the game colours the land of map [name] with: the land's colour in RGB
+    and the distance to the nearest road in alpha, 4 at a road's middle and 255 from ROAD_REACH
+    on. A distance blends well between texels, so the game cuts the roads out of it with crisp
+    edges however close the camera comes, where colours baked into the mesh blurred over half a
+    unit and ran in steps along the diagonals."""
+    import struct
+    import zlib
+    mp = MAPS[name]
+    w, h = (X1 - X0) * TEXELS, (Z1 - Z0) * TEXELS
+    at = [[height(mp, X0 + (i + 0.5) / TEXELS, Z0 + (j + 0.5) / TEXELS) for i in range(w)] for j in range(h)]
+    e = 2  # texels each side for the slope: a quarter of a unit, as the mesh's colours had it
+    rows = []
+    for j in range(h):
+        row = bytearray()
+        for i in range(w):
+            x, z = X0 + (i + 0.5) / TEXELS, Z0 + (j + 0.5) / TEXELS
+            dx = at[j][min(i + e, w - 1)] - at[j][max(i - e, 0)]
+            dz = at[min(j + e, h - 1)][i] - at[max(j - e, 0)][i]
+            slope = math.hypot(dx, dz) / (2 * e / TEXELS)
+            c = colour(mp, x, z, at[j][i], slope)
+            srgb = [round(255 * (12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055)) for v in c[:3]]
+            road = 4 + round(min(road_dist(mp, (x, z)), ROAD_REACH) / ROAD_REACH * 251)
+            row += bytes(max(0, min(255, v)) for v in srgb) + bytes((road,))
+        rows.append(bytes(row))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    raw = b"".join(b"\x00" + r for r in rows)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+    path.write_bytes(png)
 
 
 def _terrain_material():
     """Coloured by the mesh's colour attribute and wired like the cel material, because the glTF
     exporter writes the colours as the first colour set only for such a material. The game swaps it
-    for godot/terrain.gdshader, which lights the land by the sun."""
+    for godot/terrain.gdshader, which lights the land by the sun and takes its colours from land()."""
     m = bpy.data.materials.new("terrain")
     m.use_nodes = True
     nt = m.node_tree
@@ -215,8 +256,9 @@ def _terrain_material():
 
 
 def ground(name):
-    """The land as one height grid with its colours, the water as one sheet under it, and the
-    bridge where the road crosses."""
+    """The land as one height grid, the water as one sheet under it, and the bridge where the road
+    crosses. The grid's colour attribute holds the road's colour, hazed like the land behind it;
+    the land's own colours come from land()."""
     mp = MAPS[name]
     bm = bmesh.new()
     nx, nz = int((X1 - X0) / STEP), int((Z1 - Z0) / STEP)
@@ -227,7 +269,7 @@ def ground(name):
             y = height(mp, x, z)
             v = bm.verts.new(g2b(x, y, z))
             verts[i, j] = v
-            cols[v] = colour(mp, x, z, y)
+            cols[v] = hazed(mp, kit.linear(mp.COLOURS["road"]), z)
     layer = bm.loops.layers.float_color.new("Col")
     for i in range(nx):
         for j in range(nz):

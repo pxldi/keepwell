@@ -37,6 +37,8 @@ const BLOCKED_AT := Vector4(-16.0, -16.0, 64.0, 64.0)
 var lifted := {}
 ## The campaign maps' land and cloud, which draw with their own shaders (tools/art/campaign.py).
 var swaps := {}
+## Each campaign map's land material, with that map's land picture (_land).
+var lands := {}
 var world: Node3D
 var cam: Camera3D
 var clouds: Node3D
@@ -526,9 +528,30 @@ func _instance(model: String) -> Node3D:
 		scenes[model] = ps
 	var n := ps.instantiate() as Node3D
 	_fix(n)
+	if model.ends_with("_ground"):
+		_land(n, model)
 	if model.ends_with("_trees") or model.ends_with("_clouds") or GROUNDS.has(model):
 		_plant(n)
 	return n
+
+
+## Gives the land of campaign map [model] its colours and roads from the picture tools/art/campaign.py
+## writes next to it. The picture gets mipmaps here, so the far end of the map does not shimmer.
+func _land(n: Node, model: String) -> void:
+	var path := "res://models/%s.png" % model
+	if not ResourceLoader.exists(path):
+		return
+	if not lands.has(model):
+		var img := (load(path) as Texture2D).get_image()
+		img.generate_mipmaps()
+		var m := (swaps["terrain"] as ShaderMaterial).duplicate() as ShaderMaterial
+		m.set_shader_parameter("land", ImageTexture.create_from_image(img))
+		lands[model] = m
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			if mesh.surface_get_material(i) == swaps["terrain"]:
+				mesh.surface_set_material(i, lands[model])
 
 
 ## The models are cel-baked: their light is in the vertex colours and their ink hull is flat, so

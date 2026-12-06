@@ -136,6 +136,10 @@ and keep no footprint rule. A taken place flies a moss and gold banner on its bu
 not yet open stays fully under cloud: no landmark, no name, no badge. The cloud uses the fog's
 soft bands, with no dither, and lifts away when the place opens.
 
+The land takes its colours from a picture beside its model, `<map>_ground.png`, at eight texels a
+unit. Its alpha holds the distance to the nearest road, and `godot/terrain.gdshader` cuts the roads
+and their dark edges out of that distance, so they stay sharp at any zoom.
+
 ## Walls
 
 A wall tile is a post at the tile's centre; link pieces join it to the posts on the next tiles in

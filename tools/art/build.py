@@ -230,6 +230,8 @@ def main(argv):
             blades = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith(".blades"))
             kit.ink(ink, skip=board + blades)
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
+            if name.endswith("_ground") and name[:-len("_ground")] in campaign.MAPS:
+                campaign.land(name[:-len("_ground")], out / f"{look}.png")
             if preview:
                 import preview as pv
                 pv.render(look, preview, animated=name in ANIMATED, size=4.6 if kind_of(name)[0] in TILES else None)
