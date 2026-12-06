@@ -133,6 +133,8 @@ data class GameState(
     val walls: List<Wall> = emptyList(),
     /** The first-run tour's step ([Onboarding]). Saves from before the tour have none and never show it. */
     val tour: Tour = Tour.Done,
+    /** The village when the last weekly chronicle closed ([Chronicle]). */
+    val ledger: Ledger = Ledger(),
 )
 
 /**

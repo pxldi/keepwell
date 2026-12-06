@@ -25,6 +25,7 @@ import app.keepwell.core.Window
 import app.keepwell.core.Playthrough
 import app.keepwell.core.Prop
 import app.keepwell.core.Suggestion
+import app.keepwell.core.Week
 import app.keepwell.core.Step
 import app.keepwell.core.Target
 import app.keepwell.core.Task
@@ -131,6 +132,8 @@ private class FakeGame(
     override var growing: String? = null
     override fun acceptGrowth(next: Habit) {}
     override fun declineGrowth() {}
+    override val chronicle: Week? = null
+    override fun closeChronicle() {}
     override fun fightRaiders() {}
     override val outpostRaid: Target? = null
     override fun defendOutpost() {}

@@ -64,6 +64,8 @@ Four phases. Each is about one PR and keeps the save backwards-compatible as now
    early.
 
 ## Phase D: reflection (small, at any time)
+Built on 2026-12-06 (`core/Chronicle.kt`, `ui/ChronicleSheet.kt`).
+
 - **A weekly chronicle** on Monday's first open: one card listing the habits kept, the longest
   run, what was built and taken, and one line in the habit's own words ("You read on 6 of 7
   days. The scriptorium's scholars copied 49 food."). One tap closes it.

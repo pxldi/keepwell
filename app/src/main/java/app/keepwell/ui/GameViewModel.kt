@@ -21,11 +21,13 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Gates
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
+import app.keepwell.core.Chronicle
 import app.keepwell.core.Growth
 import app.keepwell.core.Nudges
 import app.keepwell.core.Onboarding
 import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
+import app.keepwell.core.Week
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Playthrough
@@ -98,6 +100,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     init {
         viewModelScope.launch {
             state = withContext(Dispatchers.IO) { store.load() } ?: firstRun()
+            // The ledger starts with the first open, so the first chronicle has a week to look back on.
+            if (Chronicle.unstarted(state)) state = Chronicle.close(state, today).also { saves.trySend(it) }
             loaded = true
             tick()
             // Sets every alarm on each launch, which also covers a fresh install or an update.
@@ -253,6 +257,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val goal = next.goal
         message = "${next.name.trim()}: +${Growth.EMBERS} embers" +
             if (goal != null && Goals.cap(state, goal) > Goals.cap(before, goal)) ". The ${goal.kind.label.lowercase()} can grow a level higher." else ""
+    }
+
+    override val chronicle: Week? get() = if (loaded) Chronicle.due(state, today) else null
+
+    override fun closeChronicle() {
+        update(Chronicle.close(state, today))
     }
 
     override fun declineGrowth() {

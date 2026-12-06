@@ -9,6 +9,7 @@ import app.keepwell.core.Target
 import app.keepwell.core.Task
 import app.keepwell.core.Troop
 import app.keepwell.core.Wall
+import app.keepwell.core.Week
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -42,6 +43,10 @@ interface GameUi {
     var growing: String?
     fun acceptGrowth(next: Habit)
     fun declineGrowth()
+
+    // The weekly chronicle, on the first open of a week.
+    val chronicle: Week?
+    fun closeChronicle()
 
     // The trader.
     fun buyOffer()

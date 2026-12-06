@@ -53,6 +53,7 @@ import app.keepwell.ui.Draft
 import app.keepwell.ui.EditorSheet
 import app.keepwell.ui.FocusScreen
 import app.keepwell.ui.GameViewModel
+import app.keepwell.ui.ChronicleSheet
 import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.Message
@@ -218,6 +219,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             TraderSheet(vm, overlays.trading, onClose = { overlays.trading = false })
             SoundSheet(overlays.sound, onClose = { overlays.sound = false })
             GrowthSheet(vm, overlays.growth, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
+            ChronicleSheet(vm.chronicle, onClose = vm::closeChronicle)
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
             EditorSheet(
                 visible = overlays.editing != null,
