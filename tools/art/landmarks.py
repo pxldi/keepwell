@@ -38,6 +38,7 @@ import math
 import random
 
 from kit import Model
+from parts import PATCH
 
 VALE = ["den", "mill", "camp", "ford", "hill", "abbey", "varn"]
 MARSH = ["reeds", "bogcamp", "farmstead", "causeway", "chapel", "stilts", "nest"]
@@ -45,7 +46,11 @@ NAMES = VALE + MARSH
 
 
 def pad(m, r, mat="patch_rot"):
-    m.cyl(mat, (0, 0, 0), r, 0.05, n=24, bevel=0.02)
+    """The trampled ground a landmark stands on, a disc named .patch like a building's patch
+    (parts.pad): the build leaves it lit and without ink, and godot/patch.gdshader feathers it into
+    the land."""
+    ob = m.cyl(PATCH.get(mat, mat), (0, 0, 0), r, 0.05, n=24, bevel=0.0)
+    ob.name = f"{m.name}.patch"
 
 
 def banner(m, at, h=1.0):

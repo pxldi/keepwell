@@ -31,6 +31,18 @@ const PLANTED := {
 const GROUNDS := ["ground", "field"]
 ## The tile materials of those grounds, drawn with godot/grass.gdshader.
 const GRASS := ["turf", "turf_dark", "plot", "plot_dark"]
+## The patches buildings stand on (tools/art/parts.py pad), drawn as soft footprints with
+## godot/patch.gdshader in the colours of the ground beneath (_ground). Trodden grass is the turf a
+## little darker and yellower; a farm's or a lumber yard's dug yard leans to the bare earth; a
+## raider camp's trampled mud leans to the soil and is darker at the walls.
+const PATCHES := {
+	"patch": {"tone": Vector3(1.06, 0.92, 0.66), "earth": 0.0, "mud": 0.0, "lift": 1.02, "opacity": 0.75, "shade": 0.26},
+	"patch_dirt": {"tone": Vector3(1.0, 1.0, 1.0), "earth": 0.7, "mud": 0.0, "lift": 1.1, "opacity": 0.85, "shade": 0.3},
+	"patch_rot": {"tone": Vector3(1.0, 1.0, 1.0), "earth": 0.0, "mud": 0.6, "lift": 0.75, "opacity": 0.85, "shade": 0.45},
+}
+## Corner radius of a square patch, and how far every footprint fades out past its patch, in tiles.
+const PATCH_CORNER := 0.35
+const PATCH_GROW := 0.35
 ## The colours of a battle field by the palette the app names (core/Terrain.kt), over [GROUND]. Colours
 ## are sRGB; turf scales every grass tile from its own colour; foliage recolours the green of the
 ## tufts and the trees (ground.gdshaderinc) by foliage_mix; bare is the earth, mud or ash that
@@ -105,6 +117,9 @@ var field_cel := ShaderMaterial.new()
 var field_sway := ShaderMaterial.new()
 var field_sway_ink := ShaderMaterial.new()
 var field_soil: BaseMaterial3D
+## The footprint materials (PATCHES) by kind and patch size, and the one each patch mesh draws with.
+var patches := {}
+var patch_of := {}
 ## The palette on the field's materials now.
 var palette := ""
 
@@ -451,6 +466,11 @@ func _ground(name: String) -> void:
 		g.set_shader_parameter("bare_mix", p["bare_mix"])
 	if field_soil != null:
 		field_soil.albedo_color = field_soil.get_meta("own") if name == "meadow" else p["soil"]
+	# Every scene sets a palette, so the village's footprints take the meadow's and a raid's its own.
+	for f: ShaderMaterial in patches.values():
+		f.set_shader_parameter("turf", p["turf"])
+		f.set_shader_parameter("bare", p["bare"])
+		f.set_shader_parameter("soil", p["soil"])
 	for m in [field_cel, field_sway, field_sway_ink]:
 		m.set_shader_parameter("foliage", p["foliage"])
 		m.set_shader_parameter("foliage_mix", p["foliage_mix"])
@@ -671,6 +691,11 @@ func _fix(n: Node, field := false) -> void:
 		var lit := true
 		for i in mesh.get_surface_count():
 			var m := mesh.surface_get_material(i) as BaseMaterial3D
+			if patch_of.has(mesh) or m != null and PATCHES.has(m.resource_name):
+				# Stays lit and casts no shadow. It draws past its mesh, so it needs a wider cull margin.
+				mesh.surface_set_material(i, _patch(mesh, m))
+				(n as MeshInstance3D).extra_cull_margin = PATCH_GROW
+				continue
 			if m == null:
 				lit = false
 				continue
@@ -718,6 +743,37 @@ func _fix(n: Node, field := false) -> void:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children():
 		_fix(c, field)
+
+
+## The footprint material for the patch [mesh] with the imported material [m] (PATCHES). The shader
+## needs the patch's size and whether it is square or round (the campaign landmarks stand on discs),
+## so the mesh's vertices are read once and patches of one kind and size share a material.
+func _patch(mesh: Mesh, m: BaseMaterial3D) -> ShaderMaterial:
+	if patch_of.has(mesh):
+		return patch_of[mesh]
+	var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var half := Vector2.ZERO
+	for v in verts:
+		half = Vector2(maxf(half.x, absf(v.x)), maxf(half.y, absf(v.z)))
+	# A box has a vertex at each corner of its bounds; a disc has none there.
+	var square := false
+	for v in verts:
+		square = square or (absf(v.x) > half.x - 0.01 and absf(v.z) > half.y - 0.01)
+	var key := "%s|%.2f|%.2f|%s" % [m.resource_name, half.x, half.y, square]
+	if not patches.has(key):
+		var f := ShaderMaterial.new()
+		f.shader = load("res://patch.gdshader")
+		var kind: Dictionary = PATCHES[m.resource_name]
+		for k in kind:
+			f.set_shader_parameter(k, kind[k])
+		f.set_shader_parameter("half_size", half)
+		f.set_shader_parameter("corner", PATCH_CORNER if square else minf(half.x, half.y))
+		f.set_shader_parameter("grow", PATCH_GROW)
+		patches[key] = f
+		# A new footprint has no palette yet, so the next _ground sets it again.
+		palette = ""
+	patch_of[mesh] = patches[key]
+	return patch_of[mesh]
 
 
 ## The one material every model uses for what [m] draws: ink, a glow or a lit colour.

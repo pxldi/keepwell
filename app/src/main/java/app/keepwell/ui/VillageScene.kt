@@ -95,6 +95,8 @@ fun VillageScene(
     /** Things that stand in the village for a while, such as the trader's cart. */
     props: List<Prop> = emptyList(),
     selectedTrap: Pair<Int, Int>? = null,
+    /** A wall line is being laid, so the tile grid shows even before its first tile. */
+    walling: Boolean = wallDraft.isNotEmpty(),
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     /** The last collect, which flies its numbers up from the yards once. */
     collected: Collect? = null,
@@ -102,8 +104,8 @@ fun VillageScene(
     onCollect: (() -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling)
     }
     val walkers = scene.actors.size
     IsoStage(
@@ -141,9 +143,13 @@ fun villageScene(
     selectedWall: Pair<Int, Int>? = null,
     props: List<Prop> = emptyList(),
     selectedTrap: Pair<Int, Int>? = null,
+    walling: Boolean = wallDraft.isNotEmpty(),
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
+    // The buildings stand on soft footprints that do not show the tiles, so the grid shows while
+    // something is being placed or moved, as Clash of Clans does it.
+    if (placing != null || walling) grid(g, Village.hearth(s))
     for (b in s.buildings) {
         if (placing?.moving == b.id) continue
         Models.building(b).let { g.model("b:${b.id}", it, b.cx, 0f, b.cz, drop = true, fire = Models.fire(it)) }
@@ -179,6 +185,18 @@ fun villageScene(
 }
 
 private const val MAX_WALKERS = 18
+
+/** Thin lines along every tile edge of the open plot at Hearth [level], just over the grass. */
+private fun grid(g: SceneBuilder, level: Int) {
+    val lo = Village.openStart(level).toFloat()
+    val hi = Village.openEnd(level).toFloat()
+    val mid = (lo + hi) / 2
+    val w = 0.035f
+    for (i in Village.openStart(level)..Village.openEnd(level)) {
+        g.box("grid:x:$i", w, 0.004f, hi - lo + w, i.toFloat(), 0.006f, mid, GridLine)
+        g.box("grid:z:$i", hi - lo + w, 0.004f, w, mid, 0.006f, i.toFloat(), GridLine)
+    }
+}
 
 /**
  * How tall each building stands, in tiles. docs/ART.md caps every building's highest level at 1.6
@@ -408,6 +426,7 @@ private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, 
 private val GhostOk = 0xFFB8D534.toInt()
 private val GhostBad = 0xFFFF7A59.toInt()
 private val SelectFrame = 0xFFE8D9B0.toInt()
+private val GridLine = 0xFF62A040.toInt()
 
 /**
  * Wall posts at the centres of [posts]' tiles and links to the next post in +x and +z. With [only],
