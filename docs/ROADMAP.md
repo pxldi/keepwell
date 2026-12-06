@@ -9,11 +9,9 @@ Four phases. Each is about one PR and keeps the save backwards-compatible as now
    ticked, for the record and for goal days, but pays nothing.
 2. **H3:** count momentum against what the habit asks: days kept ÷ days asked in the last 14,
    scaled to 10. Give weekly habits a comeback bonus too, for a missed week.
-3. **H4:** the start bonus pays once per task per day. An active day needs one of: a habit kept, a
-   step finished, or a focus minute. Pressing start alone doesn't count.
-4. **H5:** each habit row shows a 14-seal strip and its momentum ("7 of last 10"). The editor
+3. **H5:** each habit row shows a 14-seal strip and its momentum ("7 of last 10"). The editor
    shows the last 8 weeks.
-5. **H8:** a "Kept" button on the reminder for habits without a window. Timed ones keep opening
+4. **H8:** a "Kept" button on the reminder for habits without a window. Timed ones keep opening
    the app, because the window and the trader are the event.
 
 ## Phase B: the daily loop and routines (the heart of it)
@@ -33,10 +31,7 @@ Four phases. Each is about one PR and keeps the save backwards-compatible as now
    village event, such as the bell, a market or a festival fire, depending on the routine. A
    routine counts as one slot, so stacking habits is rewarded instead of spreading them out. The
    existing timed-habit window, trader and night watch move up to the routine.
-5. **Easier version (H7):** when a habit is kept on fewer than half the asked days in 14,
-   offer once: "Make it smaller for now?" (5 pages becomes 1, 30 minutes becomes 10). Taking it
-   doesn't count against `grown`, and Growth can raise it again later.
-6. **Resources follow goals (H10):** sleep pays timber, exercise timber, study food and other food,
+5. **Resources follow goals (H10):** sleep pays timber, exercise timber, study food and other food,
    with an override in the editor. One less decision when adding a habit.
 
 ## Phase C: army and war depth (where the CoC fun is)
@@ -69,6 +64,11 @@ Built on 2026-12-06 (`core/Chronicle.kt`, `ui/ChronicleSheet.kt`).
 - **A weekly chronicle** on Monday's first open: one card listing the habits kept, the longest
   run, what was built and taken, and one line in the habit's own words ("You read on 6 of 7
   days. The scriptorium's scholars copied 49 food."). One tap closes it.
+
+## Decided by the owner
+- **2026-12-06: habits only.** The game has no tasks or to-do list, and no easier version of a
+  habit. Tasks, their steps and the 2-minute start are removed, which settles H4. The easier
+  version (H7, once Phase B item 5) is dropped.
 
 ## Decisions for the owner
 1. Habit slots (B3). Limiting how many habits pay is the biggest change to how habits work.
