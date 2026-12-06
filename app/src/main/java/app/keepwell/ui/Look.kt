@@ -130,6 +130,7 @@ val Kind.icon: KwIcon
         Kind.Tower -> KwIcon.Defend
         // The kit has no mortar icon yet; it shares the tower's, as both shoot raiders.
         Kind.Mortar -> KwIcon.Defend
+        Kind.AirPost -> KwIcon.Defend
         Kind.Forge -> KwIcon.Work
         Kind.Watermill -> KwIcon.Menhir
         Kind.Shrine -> KwIcon.Embers

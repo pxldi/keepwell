@@ -22,7 +22,7 @@ import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
 LEVELS = {"hall": 5, "house": 4, "camp": 3, "farm": 4, "lumber": 4, "quarry": 4, "library": 4, "barracks": 2, "tower": 4,
-          "forge": 2, "shrine": 3}
+          "forge": 2, "shrine": 3, "airpost": 3}
 # From level 4 on a building keeps its level 3 shape and height and changes material in bands
 # (docs/CONTENT.md): level 4 opens the stone band. Timber and plaster turn to stone, and stone to a
 # cool blue-grey granite, so the band reads at phone size; the signature roofs and caps stay.
@@ -108,7 +108,7 @@ ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
 TILES = {
-    "hall": 3, "house": 2, "camp": 3, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1,
+    "hall": 3, "house": 2, "camp": 3, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1, "airpost": 1,
     "forge": 2, "shrine": 2, "watermill": 2, "belltower": 2, "trainingyard": 2, "scriptorium": 2, "standingstone": 1, "mortar": 2, "outpost": 3,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
     "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "nest": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,

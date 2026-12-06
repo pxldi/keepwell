@@ -167,6 +167,15 @@ enum class Kind(
         listOf(Level(Stock(food = 60, timber = 300, iron = 30, embers = 40), 400, damage = 26, splash = 1.2f, minutes = 720)),
         "Lobs embers far over the walls. Each one burns every raider on foot where it lands, but it cannot hit close by.",
     ),
+    AirPost(
+        "Air post", 1, listOf(0, 1, 1, 2, 2), listOf(0, 1, 2, 3, 3),
+        listOf(
+            Level(Stock(timber = 110, iron = 5, embers = 15), 160, damage = 16, minutes = 30),
+            Level(Stock(timber = 170, iron = 15, embers = 25), 210, damage = 22, minutes = 120),
+            Level(Stock(food = 40, timber = 240, iron = 25, embers = 35), 270, damage = 28, minutes = 240),
+        ),
+        "A great crossbow aimed at the sky. It shoots only fliers, but further and faster than a tower.",
+    ),
     Forge(
         "Forge", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 2, 2),
         listOf(

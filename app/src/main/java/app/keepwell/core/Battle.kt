@@ -31,6 +31,8 @@ data class Site(
     val splash: Float = 0f,
     /** A mortar cannot aim at anyone closer than this. */
     val blind: Float = 0f,
+    /** An air post: it aims only at fliers. */
+    val airOnly: Boolean = false,
 )
 
 /** A defender standing at ([x], [z]) when the battle starts. */
@@ -560,8 +562,8 @@ class Battle(
         if (s.timer > 0f) return
         val mortar = s.site.splash > 0f
         // A mortar lobs over the near ground and cannot reach anything in the air.
-        // A shield-bearer in reach takes the tower's aim before anything nearer.
-        val t = fighters.filter { it.alive && it.side == Side.Attack && dist2(s, it) <= s.site.range && (!mortar || (!it.kind.flies && dist2(s, it) >= s.site.blind)) }
+        // A shield-bearer in reach takes the tower's aim before anything nearer; an air post sees only fliers.
+        val t = fighters.filter { it.alive && it.side == Side.Attack && dist2(s, it) <= s.site.range && (!mortar || (!it.kind.flies && dist2(s, it) >= s.site.blind)) && (!s.site.airOnly || it.kind.flies) }
             .minWithOrNull(compareBy<Fighter>({ !it.kind.draws }, { dist2(s, it) })) ?: return
         s.timer = s.site.cooldown
         events += BattleEvent.Shot(s.x, s.z, 1.6f, t.x, t.z, tower = true, mortar = mortar)

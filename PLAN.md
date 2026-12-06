@@ -57,6 +57,7 @@ A 32 by 32 tile plot under the blight fog, which leaves 20 tiles across open at 
 | Farm, lumber camp | Yield food and timber on each active day |
 | Workshop | Wakes clay brutes and wicker archers; level 2 wakes moss colossi |
 | Tower | Shoots raiders in a defence |
+| Air post (Hearth 2) | Shoots only fliers, further (7 tiles) and faster than a tower; 1, 1, 2, 2 posts by Hearth, 3 levels |
 | Forge (Hearth 2) | Researches troop levels 2 and 3 with food and iron |
 | Watermill (Hearth 2) | Farms yield half again as much; needs iron |
 | Bell tower, training yard, scriptorium, standing stone | Come with a habit's goal (sleep, exercise, study, any other) and level with it (`core/Goals.kt`) |

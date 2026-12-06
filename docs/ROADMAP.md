@@ -54,7 +54,7 @@ list short; the row's amount already includes the momentum.
    costs per troop (G9).
 4. **Real army costs (G4):** roughly 3× troop costs and a short training time (2–10 minutes) that
    focus speeds up like building does, so focus pays twice.
-5. **More defences (G6):** an air post against bats from Kindling, and hidden traps (a spike pit,
+5. **More defences (G6), the air post built 2026-12-06; traps still open:** an air post against bats from Kindling, and hidden traps (a spike pit,
    a fire jar) that are cheap, placed and re-armed in one tap. Layout starts to matter.
 6. **Endless content (G8):** blight incursions. Each week a few generated camps appear at the fog
    edge of the map, scaled to the Hearth and the army, and pay iron and embers. That gives a
