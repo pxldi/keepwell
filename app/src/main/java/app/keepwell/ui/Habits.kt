@@ -52,6 +52,34 @@ import app.keepwell.ui.kit.SheetTab
 import app.keepwell.ui.kit.SheetTabs
 import app.keepwell.ui.kit.WaxSeal
 import app.keepwell.ui.kit.kwFrame
+import app.keepwell.ui.kit.BurstStyle
+import app.keepwell.ui.kit.CheerColors
+import app.keepwell.ui.kit.FlameFlare
+import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.KwToast
+import app.keepwell.ui.kit.LocalFlights
+import app.keepwell.ui.kit.countUp
+import app.keepwell.ui.kit.kwBurst
+import app.keepwell.ui.kit.kwGlow
+import app.keepwell.ui.kit.kwPop
+import app.keepwell.ui.kit.kwStamp
+import app.keepwell.ui.kit.rememberCheer
+import app.keepwell.ui.kit.rememberKwHaptics
+import app.keepwell.core.Piles
+import app.keepwell.core.Res
+import app.keepwell.core.Streaks
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.withFrameNanos
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
@@ -120,29 +148,49 @@ fun TodaySheet(
 private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader: () -> Unit) {
     val today = vm.today
     val at = vm.timeOfDay
-    val haptics = LocalHapticFeedback.current
     val habits = vm.state.habits
     // A timed habit whose window is open now leads the list on its own card: it is the one thing
     // that cannot wait.
     val live = habits.filter { it.window?.contains(at) == true && today !in it.doneOn }
+    // Where the list starts on screen, just under the sheet's header, for flights out of it.
+    var top by remember { mutableFloatStateOf(Float.NaN) }
+    Spacer(Modifier.fillMaxWidth().onGloballyPositioned { top = it.boundsInRoot().top })
     for (h in live) {
         Box(Modifier.coachTarget("habit:${h.id}")) { LiveHabit(vm, h, onEdit, onTrader) }
         Spacer(Modifier.height(10.dp))
     }
     val counted = Rules.forToday(habits, today)
-    SectionLabel("Habits · ${counted.count { today in it.doneOn }} of ${counted.size} kept")
-    // A routine's habits stand together under its cue, where its first habit stands in the list.
     val cues = Routines.cues(vm.state)
-    val shown = mutableSetOf<String>()
-    for (h in habits) {
-        if (h in live) continue
-        val cue = h.routine?.takeIf { it in cues }
-        if (cue == null) { HabitLine(vm, h, onEdit); continue }
-        if (!shown.add(cue)) continue
-        val members = Routines.of(vm.state, cue)
-        val kept = members.count { today in it.doneOn }
-        RoutineHeader(cue, kept, members.size, Routines.bonus(vm.state, cue))
-        for (m in members) if (m !in live) HabitLine(vm, m, onEdit, indent = true)
+    // The last habit of the day and a whole routine kept are the big moments: their rows glow
+    // and the phone gives a stronger knock, once even when one keep completes both.
+    val allKept = counted.isNotEmpty() && counted.all { today in it.doneOn }
+    val dayCheer = rememberCheer(allKept)
+    val big = rememberCheer(cues.count { Routines.complete(vm.state, it, today) } + if (allKept) 1 else 0)
+    val haptics = rememberKwHaptics()
+    LaunchedEffect(big) {
+        if (big == 0) return@LaunchedEffect
+        delay(KwMotion.Stamp.toLong())
+        haptics.strong()
+    }
+    Column(Modifier.fillMaxWidth().kwGlow(dayCheer)) {
+        SectionLabel("Habits · ${counted.count { today in it.doneOn }} of ${counted.size} kept", Modifier.kwPop(dayCheer, delay = KwMotion.Stamp))
+        // A routine's habits stand together under its cue, where its first habit stands in the list.
+        val shown = mutableSetOf<String>()
+        for (h in habits) {
+            if (h in live) continue
+            val cue = h.routine?.takeIf { it in cues }
+            if (cue == null) { HabitLine(vm, h, onEdit, sheetTop = { top }); continue }
+            if (!shown.add(cue)) continue
+            val members = Routines.of(vm.state, cue)
+            val kept = members.count { today in it.doneOn }
+            key(cue) {
+                val cheer = rememberCheer(kept == members.size)
+                Column(Modifier.fillMaxWidth().kwGlow(cheer)) {
+                    RoutineHeader(cue, kept, members.size, Routines.bonus(vm.state, cue), cheer)
+                    for (m in members) if (m !in live) HabitLine(vm, m, onEdit, indent = true, sheetTop = { top })
+                }
+            }
+        }
     }
     AddRow(vm, onEdit)
     Note("Long press a habit to change it.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
@@ -150,34 +198,73 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
 
 /** One habit in the Today list: tap to keep it, long press to change it. */
 @Composable
-private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boolean = false) {
+private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boolean = false, sheetTop: () -> Float = { Float.NaN }) {
     val today = vm.today
     val at = vm.timeOfDay
     val haptics = LocalHapticFeedback.current
+    val kw = rememberKwHaptics()
     val done = today in h.doneOn
     // A weekly habit whose count is met can still be ticked, but it asks nothing more this week.
     val met = !done && !Rules.isDue(h, today)
     val closed = !done && h.window != null && !h.window.contains(at)
-    TapRow(
-        onClick = { if (!done) { if (!closed) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
-        clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
-        onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
-        longClickLabel = "Edit ${h.name}",
-        faded = done || met || closed, vertical = 6.dp,
-        modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
-    ) {
-        WaxSeal(if (done) SealState.Kept else SealState.Open)
-        RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || met || closed) KwColors.InkFaint else KwColors.Ink)
-        // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
-        val n = Rules.pays(h, today)
-        if (n > 0) Amount(h.yields.icon, "+$n", Modifier.clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" })
+    // A habit kept while the owner watches: the seal stamps, sparks fly in its resource's colour,
+    // the amount counts up and the gain flies to its pile (a gain for the store flies from its bar).
+    val cheer = rememberCheer(done)
+    val n = Rules.pays(h, today)
+    val streak = if (cheer > 0) Streaks.milestone(h, today) else null
+    val flights = LocalFlights.current
+    val piled = Piles.yard(h.yields)?.let { y -> vm.state.buildings.any { it.kind == y } } == true
+    val density = LocalDensity.current
+    LaunchedEffect(cheer) {
+        if (cheer == 0 || n == 0 || flights == null) return@LaunchedEffect
+        // A pile shown for the first time has its place only after a layout.
+        withFrameNanos { }
+        // The storage bars hide while Today is open, and the sheet may cover the pile: then the
+        // gain flies up out of the sheet and fades into the village.
+        val edge = sheetTop() - with(density) { 64.dp.toPx() }
+        val pile = if (piled) flights.target("pile:${h.yields.name}") else null
+        if (pile != null && pile.y < edge) flights.launch(h.yields.icon, pile, 2)
+        else if (!edge.isNaN()) flights.launchUp(h.yields.icon, edge, 2)
+    }
+    Box {
+        TapRow(
+            onClick = { if (!done) { if (!closed) kw.light(); vm.checkHabit(h.id) } },
+            clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
+            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
+            longClickLabel = "Edit ${h.name}",
+            faded = done || met || closed, vertical = 6.dp,
+            modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
+        ) {
+            Box {
+                WaxSeal(
+                    if (done) SealState.Kept else SealState.Open,
+                    Modifier.kwBurst(cheer, CheerColors.of(h.yields.fill), if (h.yields.organic) BurstStyle.Petals else BurstStyle.Sparks, delay = KwMotion.Stamp),
+                )
+                if (streak != null) FlameFlare(cheer, Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-10).dp))
+            }
+            RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || met || closed) KwColors.InkFaint else KwColors.Ink)
+            // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
+            if (n > 0) Amount(
+                // The count starts with the stamp and from 1, so it never reads "+0".
+                h.yields.icon, "+${countUp(n, cheer, from = minOf(1, n))}",
+                Modifier.kwPop(cheer, delay = KwMotion.Stamp + KwMotion.Count).clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" },
+            )
+        }
+        // Inside the kept row, left of its amount, so it covers no other row.
+        if (streak != null) KwToast("$streak days in a row", KwIcon.Flame, cheer, Modifier.align(Alignment.CenterEnd).offset(x = (-72).dp))
     }
     Spacer(Modifier.height(6.dp))
 }
 
-/** A routine's cue over its habits, with how many are kept and the embers the whole routine brings. */
+/** Food and timber grow, so they shed petals; iron and embers throw sparks. */
+private val Res.organic get() = this == Res.Food || this == Res.Timber
+
+/**
+ * A routine's cue over its habits, with how many are kept and the embers the whole routine brings.
+ * When [cheer] rises the routine was just kept: its "Kept" badge stamps in and throws embers.
+ */
 @Composable
-private fun RoutineHeader(cue: String, kept: Int, of: Int, bonus: Int) {
+private fun RoutineHeader(cue: String, kept: Int, of: Int, bonus: Int, cheer: Int = 0) {
     Row(
         Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)
             .clearAndSetSemantics { contentDescription = "Routine $cue: $kept of $of kept. All of them bring $bonus embers." },
@@ -187,7 +274,10 @@ private fun RoutineHeader(cue: String, kept: Int, of: Int, bonus: Int) {
             BasicText(cue, style = Kw.type.titleSmall.copy(color = KwColors.Ink))
             BasicText(if (kept == of) "Routine kept today" else "Routine · $kept of $of", style = Kw.type.bodySmall.copy(color = KwColors.InkMuted))
         }
-        Amount(KwIcon.Embers, if (kept == of) "Kept" else "+$bonus")
+        Amount(
+            KwIcon.Embers, if (kept == of) "Kept" else "+$bonus",
+            Modifier.kwBurst(cheer, CheerColors.Embers, count = 11, reach = 40.dp, delay = KwMotion.Stamp * 2).kwStamp(cheer, delay = KwMotion.Stamp),
+        )
     }
 }
 
@@ -200,6 +290,7 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
     val w = h.window ?: return
     val at = vm.timeOfDay
     val haptics = LocalHapticFeedback.current
+    val kw = rememberKwHaptics()
     val left = Duration.between(at, w.closes).toMinutes().coerceAtLeast(0)
     Column(
         Modifier.fillMaxWidth().rowCard(live = true)
@@ -224,7 +315,7 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WaxSeal(SealState.Now, size = 40.dp)
             KwButton(
-                "Keep it now", { haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) },
+                "Keep it now", { kw.light(); vm.checkHabit(h.id) },
                 Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Ember,
             )
         }

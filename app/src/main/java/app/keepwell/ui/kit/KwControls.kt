@@ -167,28 +167,52 @@ fun ChoiceCard(icon: KwIcon, label: String, selected: Boolean, onClick: () -> Un
  * enlarges the middle star, as the battle result shows three.
  */
 @Composable
-fun StarRating(stars: Int, modifier: Modifier = Modifier, max: Int = 3, size: Dp = 18.dp, raisedMiddle: Boolean = false) {
+fun StarRating(
+    stars: Int,
+    modifier: Modifier = Modifier,
+    max: Int = 3,
+    size: Dp = 18.dp,
+    raisedMiddle: Boolean = false,
+    /** Stamp the earned stars in one by one after this many ms, with a few sparks each, as a won battle does. Null fills them. */
+    stampAfter: Int? = null,
+    /** Called as each stamped star lands, with its index, for a haptic. */
+    onStar: (Int) -> Unit = {},
+) {
     Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (raisedMiddle) 4.dp else 1.dp)) {
         val reduced = kwReducedMotion()
         for (i in 0 until max) {
             val middle = raisedMiddle && max == 3 && i == 1
             val s = if (middle) size * 1.28f else size
-            // An earned star fills over its dull slot, one after another, with a small overshoot.
-            val fill = remember { Animatable(if (reduced) 1f else 0f) }
-            LaunchedEffect(i < stars) {
-                if (i < stars) fill.animateTo(1f, tween(KwMotion.Slow, KwMotion.Fast + i * KwMotion.Slow / 2, OvershootEasing))
-                else fill.snapTo(0f)
-            }
-            Box(Modifier.padding(bottom = if (middle) size * 0.14f else 0.dp)) {
-                KwIconImage(KwIcon.Star, s, dull = true)
-                if (i < stars) KwIconImage(
-                    KwIcon.Star, s,
-                    Modifier.graphicsLayer {
-                        scaleX = fill.value
-                        scaleY = fill.value
-                        alpha = fill.value.coerceIn(0f, 1f)
-                    },
-                )
+            if (stampAfter != null) {
+                val at = stampAfter + i * KwMotion.StarGap
+                val on = if (i < stars) 1 else 0
+                Box(Modifier.padding(bottom = if (middle) size * 0.14f else 0.dp)) {
+                    KwIconImage(KwIcon.Star, s, dull = true)
+                    if (i < stars) KwIconImage(
+                        KwIcon.Star, s,
+                        Modifier
+                            .kwBurst(on, CheerColors.Gold, count = 8, reach = s * 0.75f, delay = at + KwMotion.Stamp)
+                            .kwStamp(on, from = 1.6f, delay = at, onLand = { onStar(i) }),
+                    )
+                }
+            } else {
+                // An earned star fills over its dull slot, one after another, with a small overshoot.
+                val fill = remember { Animatable(if (reduced) 1f else 0f) }
+                LaunchedEffect(i < stars) {
+                    if (i < stars) fill.animateTo(1f, tween(KwMotion.Slow, KwMotion.Fast + i * KwMotion.Slow / 2, OvershootEasing))
+                    else fill.snapTo(0f)
+                }
+                Box(Modifier.padding(bottom = if (middle) size * 0.14f else 0.dp)) {
+                    KwIconImage(KwIcon.Star, s, dull = true)
+                    if (i < stars) KwIconImage(
+                        KwIcon.Star, s,
+                        Modifier.graphicsLayer {
+                            scaleX = fill.value
+                            scaleY = fill.value
+                            alpha = fill.value.coerceIn(0f, 1f)
+                        },
+                    )
+                }
             }
         }
     }

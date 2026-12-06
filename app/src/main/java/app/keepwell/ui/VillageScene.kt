@@ -61,6 +61,20 @@ import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.BurstAt
+import app.keepwell.ui.kit.BurstStyle
+import app.keepwell.ui.kit.CheerColors
+import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.flightTarget
+import app.keepwell.ui.kit.kwPop
+import app.keepwell.ui.kit.kwReducedMotion
+import app.keepwell.ui.kit.rememberCheer
+import app.keepwell.ui.kit.rememberKwHaptics
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * The village in 3D. Ready troops wander their army camps ([Camps.pose]); [placing] shows a ghost and its
@@ -101,6 +115,7 @@ fun VillageScene(
         onTap = onTap,
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
+            BuildPuffs(cam, size, s)
             if (onCollect != null && placing == null) {
                 for (b in s.buildings) {
                     val r = Res.entries.firstOrNull { Piles.yard(it) == b.kind } ?: continue
@@ -255,6 +270,8 @@ private fun IsoCam.over(b: Building, size: IntSize) = screen(b.cx, minOf(heightO
 private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: Int, onCollect: () -> Unit) {
     if (amount <= 0 || size.width == 0) return
     val haptics = LocalHapticFeedback.current
+    // A gain for the pile flies here from the Today list (HabitLine), and the bubble bumps as it lands.
+    val grew = rememberCheer(amount)
     val bob by rememberInfiniteTransition(label = "pile").animateFloat(
         0f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
     )
@@ -267,6 +284,8 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
                     p.place((at.x - p.width / 2).toInt(), (at.y - p.height - bob * 6.dp.toPx()).toInt())
                 }
             }
+            .flightTarget("pile:${r.name}")
+            .kwPop(grew, delay = KwMotion.Flight - 80)
             .clip(RoundedCornerShape(50))
             .background(KwColors.GlassDeep)
             .border(1.dp, KwColors.GoldHi.copy(alpha = 0.7f), RoundedCornerShape(50))
@@ -287,6 +306,8 @@ private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Colle
     if (c == null || size.width == 0) return
     val amount = c.got[r]
     if (amount <= 0) return
+    // The bubble bursts as its pile is taken; the icons fly to the bars from the tap (StorageBar).
+    if (!kwReducedMotion()) key(c.n) { BurstAt(c.n * 31 + r.ordinal, CheerColors.of(r.fill), BurstStyle.Sparks, count = 8, reach = 30.dp) { cam.over(b, size) } }
     val t = remember(c.n) { Animatable(0f) }
     LaunchedEffect(c.n) { t.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing)) }
     if (t.value >= 1f) return
@@ -304,6 +325,41 @@ private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Colle
     ) {
         Image(r.icon.painter(), null, Modifier.size(20.dp))
         BasicText("+$amount", style = Kw.type.label.copy(color = KwColors.GoldHi))
+    }
+}
+
+/**
+ * A puff of dust round each building the builders just finished, and a few gold sparks over it,
+ * with a firm haptic. Godot already drops the new model in with a bounce, and GameViewModel.tick
+ * plays the chime.
+ */
+@Composable
+private fun BuildPuffs(cam: IsoCam, size: IntSize, s: GameState) {
+    val haptics = rememberKwHaptics()
+    val reduced = kwReducedMotion()
+    val puffs = remember { mutableStateListOf<Pair<Int, Int>>() }
+    var sites by remember { mutableStateOf(s.sites) }
+    var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(s.sites) {
+        val done = sites
+            .filter { c -> s.sites.none { it.id == c.id && it.upgrade == c.upgrade } }
+            .filter { c -> s.buildings.any { it.id == c.id && it.level == c.level } }
+        sites = s.sites
+        if (done.isEmpty()) return@LaunchedEffect
+        haptics.firm()
+        if (!reduced) for (c in done) puffs += c.id to n++
+    }
+    if (size.width == 0) return
+    val shown = puffs.mapNotNull { p -> s.buildings.firstOrNull { it.id == p.first }?.let { p to it } }
+    for ((puff, b) in shown) key(puff.second) {
+        // The dust reaches about the building's own width on screen.
+        val reach = with(LocalDensity.current) {
+            (cam.screen(b.x + b.kind.size.toFloat(), 0f, b.cz, size).x - cam.screen(b.x.toFloat(), 0f, b.cz, size).x).toDp() * 0.75f
+        }
+        BurstAt(puff.second * 17 + 3, CheerColors.Dust, BurstStyle.Dust, count = 12, reach = reach, ms = KwMotion.Burst + KwMotion.Base, onDone = { puffs.remove(puff) }) {
+            cam.screen(b.cx, 0.05f, b.cz, size)
+        }
+        BurstAt(puff.second * 17 + 5, CheerColors.Gold, BurstStyle.Sparks, count = 7, reach = 30.dp) { cam.over(b, size) }
     }
 }
 

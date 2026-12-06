@@ -71,13 +71,26 @@ comes back on a spring with one small overshoot.
 - Earning: inside a `FlightLayer` (the app root has one) a gain flies from the last tap to its
   storage bar, the number counts up as it lands and the icon disc bumps. A bar hidden while the
   owner earned counts up from its old value when it shows again.
+- Rewards (`KwCelebrate.kt`): a kept habit's seal stamps down, squashes and settles
+  (`kwStamp`), a few sparks or petals in its resource's colours fly off it (`kwBurst`), its
+  amount counts up (`countUp`) and pops (`kwPop`), and a gain for a pile flies to the pile's
+  bubble (`flightTarget`, `Flights.launchTo`). The last habit of the day or a whole routine glows
+  its rows once (`kwGlow`) with a stronger haptic. A streak of 3, 7, 14 or 30 days flares a flame
+  (`FlameFlare`) and a one-line `KwToast`. A new Hearth level or a festival gets `KwFanfare`:
+  embers, a pulsing badge and a card that leave by themselves, or at a tap. A won battle stamps
+  its stars in one by one over `KwRays` and counts its spoils up. A finished building puffs dust.
+  The rules: under 1.2 s each (the fanfare 2.5 s), few motes, soft round shapes, warm colours
+  (`CheerColors`), no shake outside battle, haptics through `rememberKwHaptics`, sounds only from
+  the `Sfx` catalog. Each modifier takes a count from `rememberCheer`, so a thing already earned
+  when it first shows stays still.
 - Between Godot scenes: a move between the village and the campaign map passes under `Veil`
   (`ui/Veil.kt`). The cloud comes in on `Base`, stays until Godot reports the new scene drawn
   (`Feed.awaitSwap`; a cold map can take seconds to load), then lifts on `Slow`. The map then
   pulls its camera back from the home village over `Travel`.
 - Reduced motion: when the system's animator duration scale is 0 (Remove animations),
   `kwReducedMotion()` is true. Compose then ends timed animations at once, and the kit skips the
-  decoration: rows arriving, flights, stars popping, seal stamps. Previews and screenshot tests
+  decoration: rows arriving, flights, stars popping, seal stamps, sparks, glows and embers.
+  Haptics stay, and a fanfare's card still shows for its time. Previews and screenshot tests
   run this way, so goldens show everything at rest.
 
 ## Tokens
@@ -88,7 +101,8 @@ comes back on a spring with one small overshoot.
 | `KwPaint.kt` | `Corners`, `Ring`, `BoxShadow`, `kwFrame` (CSS box-shadow lists: drop shadows, outer rings, fill, inset shadows), `CssRadial` (CSS radial gradients), `KwBrush`, `KwShadow` |
 | `KwType.kt` | `KwFonts`, `KwTypography`, `KwTheme`, `Kw.type` |
 | `KwMotion.kt` | `KwMotion` (durations, easing), `kwReducedMotion`, `kwClickable`, `kwPress`, `kwAppear`, `animatedFill` |
-| `KwFlight.kt` | `FlightLayer`, `Flights`: resources flying to their bar |
+| `KwFlight.kt` | `FlightLayer`, `Flights`: resources flying to their bar or a `flightTarget`, with a sparkle on landing |
+| `KwCelebrate.kt` | rewards: `rememberCheer`, `kwStamp`, `kwBurst`, `BurstAt`, `kwPop`, `countUp`, `kwGlow`, `KwRays`, `KwToast`, `FlameFlare`, `KwFanfare`, `rememberKwHaptics`, `CheerColors` |
 | `KwIcon.kt` | The 49 icons, generated |
 
 Type:
