@@ -35,11 +35,11 @@ class Veil {
         if (moving) return
         moving = true
         try {
-            cover.animateTo(1f, KwMotion.enter(KwMotion.Base))
+            cover.animateTo(1f, KwMotion.enter(180))
             val from = Feed.top()
             swap()
             Feed.awaitSwap(from)
-            cover.animateTo(0f, KwMotion.move(KwMotion.Flight))
+            cover.animateTo(0f, KwMotion.move(260))
         } finally {
             moving = false
         }
