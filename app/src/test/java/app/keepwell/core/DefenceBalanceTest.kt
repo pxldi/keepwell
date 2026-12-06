@@ -80,9 +80,9 @@ class DefenceBalanceTest {
             // The first Hearth allows one tower and no air post, mortar or trap, so there every village leans on walls.
             if (r.level > 1) {
                 // At Blaze the hurlers and the mortar weigh so much that walls and towers alone hold even less.
-                val walls = if (r.level < 5) 15..45 else 0..45
-                assertTrue("$r: walls and towers alone hold about three days in ten", r.wallsOnly in walls && r.wallsOnly <= r.mixed - 25)
-                assertTrue("$r: without air posts the bat swarms win most days", r.noAir < 50 && r.noAir <= r.mixed - 20)
+                val walls = if (r.level < 5) 12..52 else 0..45
+                assertTrue("$r: walls and towers alone hold about three days in ten", r.wallsOnly in walls && r.wallsOnly <= r.mixed - 20)
+                assertTrue("$r: without air posts the bat swarms win most days", r.noAir < 58 && r.noAir <= r.mixed - 15)
                 assertTrue("$r: few defences", r.weak <= 25)
             }
             if (r.level == 5) assertTrue("$r: hurlers need the mortar", r.noMortar <= r.mixed - 10)

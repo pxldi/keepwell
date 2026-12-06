@@ -38,15 +38,23 @@ class VillageTest {
 
     @Test fun theFirstSessionCanBuildAndWinTheFirstFight() {
         var s = start
-        // The Hearth and the starting house give two builders: a workshop and a camp go up together.
-        for (k in listOf(Kind.Barracks, Kind.Camp)) {
+        var now = t0
+        // Starting with only the Hearth (1 builder), build camp, then workshop, then train 4 brutes.
+        for (k in listOf(Kind.Camp, Kind.Barracks)) {
             val spot = Village.freeSpot(s, k)!!
-            s = Actions.build(s, k, spot.first, spot.second, t0) ?: error("could not build $k with ${s.store}")
+            s = Actions.build(s, k, spot.first, spot.second, now) ?: error("could not build $k with ${s.store}")
+            now += 24 * 3_600_000L
+            s = Actions.advance(s, now)
         }
-        s = Actions.advance(s, later)
-        for (k in listOf(Kind.Barracks, Kind.Camp)) {
+        for (k in listOf(Kind.Camp, Kind.Barracks)) {
             assertEquals(1, Village.count(s, k))
         }
+        repeat(Onboarding.ARMY) {
+            s = Actions.train(s, Troop.Warden, now) ?: error("could not train brute #$it with ${s.store}")
+        }
+        now += 24 * 3_600_000L
+        s = Actions.advance(s, now)
+        assertEquals(Onboarding.ARMY, Village.ready(s, Troop.Warden))
         val den = Campaign.target("den")!!
         assertTrue(Campaign.open(s, den))
         val r = Playthrough.attackWest(den, s.army, s.troopLevels, seed = 1)
@@ -60,7 +68,8 @@ class VillageTest {
         assertNull("no room on the hall", Actions.build(start, Kind.House, hall.x, hall.z, t0))
         assertNull("too poor", Actions.build(start.copy(store = Stock()), Kind.House, o, o, t0))
         assertNull("forge needs age II", Actions.build(start.copy(store = Stock(9999, 9999, 9999, 9999)), Kind.Forge, o, o, t0))
-        assertNull("one house at Hearth 1, and the village starts with it", Actions.build(start, Kind.House, o, o, t0))
+        val withHouse = built(start, Kind.House, o, o)
+        assertNull("only one house at Hearth 1", Actions.build(withHouse.copy(store = Stock(embers = 100)), Kind.House, o + 3, o, later))
         val built = Actions.build(start, Kind.Farm, o, o, t0)!!
         assertEquals(start.store - Kind.Farm.levels[0].cost, built.store)
         assertFalse(Village.fits(built, 2, o + 1, o + 1))
@@ -111,7 +120,11 @@ class VillageTest {
 
     @Test fun buildersLimitWhatIsUnderWay() {
         val rich = start.copy(store = Stock(9999, 9999, 9999, 9999))
-        var s = Actions.build(rich, Kind.Camp, o, o, t0)!!
+        val one = Actions.build(rich, Kind.Camp, o, o, t0)!!
+        assertEquals("All 1 builders are busy", Village.blockedBuild(one, Kind.Farm))
+        assertNull(Actions.build(one, Kind.Farm, o + 4, o, t0))
+        val withHouse = rich.copy(buildings = rich.buildings + Building(9, Kind.House, 1, o + 8, o))
+        var s = Actions.build(withHouse, Kind.Camp, o, o, t0)!!
         s = Actions.build(s, Kind.Farm, o + 4, o, t0)!!
         assertEquals("All 2 builders are busy", Village.blockedBuild(s, Kind.Lumber))
         assertNull(Actions.build(s, Kind.Lumber, o + 6, o, t0))
@@ -166,8 +179,9 @@ class VillageTest {
         assertEquals("Build a workshop first", Actions.blockedTrain(start, Troop.Warden))
         val s = built(start, Kind.Barracks, o, o)
         // Four wardens fill the four places there are before any camp.
-        assertEquals("No room in the camps", Actions.blockedTrain(s, Troop.Warden))
-        val camp = built(s, Kind.Camp, o + 3, o)
+        val full = s.copy(army = mapOf(Troop.Warden to Village.BASE_SPACE))
+        assertEquals("No room in the camps", Actions.blockedTrain(full, Troop.Warden))
+        val camp = built(full, Kind.Camp, o + 3, o)
         assertEquals(Village.BASE_SPACE + 6, Village.space(camp))
         assertNotNull(Actions.train(camp, Troop.Warden, t0))
         assertEquals("Needs workshop level 2", Actions.blockedTrain(camp, Troop.Shield))
@@ -209,11 +223,11 @@ class VillageTest {
     }
 
     @Test fun eachHouseGivesABuilderUpToTheHearthLimit() {
-        assertEquals("the Hearth and the starting house", 2, Village.builders(start))
-        val bare = start.copy(buildings = start.buildings.filter { it.kind == Kind.Hall })
-        assertEquals(1, Village.builders(bare))
+        assertEquals("only the Hearth at the start", 1, Village.builders(start))
+        val oneHouse = start.copy(buildings = start.buildings + Building(2, Kind.House, 1, o, o))
+        assertEquals(2, Village.builders(oneHouse))
         // An old save with six houses at Hearth 1 still has only two builders.
-        val crowded = start.copy(buildings = start.buildings + (0 until 5).map { Building(10 + it, Kind.House, 1, o + it * 3, o) })
+        val crowded = start.copy(buildings = start.buildings + (0 until 6).map { Building(10 + it, Kind.House, 1, o + it * 3, o) })
         assertEquals(2, Village.builders(crowded))
         val hearth3 = crowded.copy(buildings = crowded.buildings.map { if (it.kind == Kind.Hall) it.copy(level = 3) else it })
         assertEquals(4, Village.builders(hearth3))
@@ -221,7 +235,7 @@ class VillageTest {
 
     @Test fun upgradedHousesMakeBuildersFaster() {
         assertEquals(100, Village.buildPercent(start))
-        val up = start.copy(buildings = start.buildings.map { if (it.kind == Kind.House) it.copy(level = 3) else it })
+        val up = start.copy(buildings = start.buildings + Building(2, Kind.House, 3, o + 4, o))
         assertEquals(100 + 2 * Village.HOUSE_SPEED, Village.buildPercent(up))
         val minute = 60_000L
         // A 10-minute camp is done in 10 / 1.1 minutes.
@@ -229,6 +243,46 @@ class VillageTest {
         assertEquals(1, Actions.advance(site, t0 + 545_000L).sites.size)
         assertEquals(0, Actions.advance(site, t0 + 546_000L).sites.size)
         assertEquals(10 * minute * 100 / 110 + 1, Actions.timeLeft(site, site.sites.single(), focusing = false))
+    }
+
+    @Test fun noTroopsWanderWithoutACamp() {
+        val withArmy = start.copy(army = mapOf(Troop.Warden to 4))
+        assertTrue(Camps.troops(withArmy).isEmpty())
+        val withCamp = withArmy.copy(buildings = withArmy.buildings + Building(9, Kind.Camp, 1, o, o))
+        assertEquals(List(4) { Troop.Warden }, Camps.troops(withCamp))
+    }
+
+    @Test fun villagersCountAndStrollDeterministically() {
+        assertEquals(1, Camps.villagerCount(start))
+        val withTwoHouses = start.copy(buildings = start.buildings + Building(2, Kind.House, 1, o, o) + Building(3, Kind.House, 1, o + 3, o))
+        assertEquals(3, Camps.villagerCount(withTwoHouses))
+        val crowded = start.copy(buildings = start.buildings + (0 until 6).map { Building(10 + it, Kind.House, 1, o + it * 2, o) })
+        assertEquals(5, Camps.villagerCount(crowded))
+
+        // Hearth-only: calm loop around the Hearth with both walk and rest phases.
+        val hall = start.buildings.single()
+        var walkedSolo = false
+        var restedSolo = false
+        for (step in 0 until 80) {
+            val p = Camps.villagerPose(start, 0, step * 0.25f)
+            assertTrue("stays outside Hearth footprint", kotlin.math.hypot(p.x - hall.cx, p.z - hall.cz) > 2.0f)
+            if (p.moving) walkedSolo = true else restedSolo = true
+        }
+        assertTrue(walkedSolo && restedSolo)
+        assertEquals(Camps.villagerPose(start, 0, 5.5f), Camps.villagerPose(start, 0, 5.5f))
+
+        // With houses and collectors: deterministic walk + rest between buildings.
+        val village = withTwoHouses.copy(
+            buildings = withTwoHouses.buildings + Building(4, Kind.Farm, 1, o, o + 4) + Building(5, Kind.Lumber, 1, o + 4, o + 4),
+        )
+        var walked = false
+        var rested = false
+        for (i in 0 until Camps.villagerCount(village)) for (step in 0 until 80) {
+            val p = Camps.villagerPose(village, i, step * 0.25f)
+            if (p.moving) walked = true else rested = true
+        }
+        assertTrue(walked && rested)
+        assertEquals(Camps.villagerPose(village, 1, 9.25f), Camps.villagerPose(village, 1, 9.25f))
     }
 
     @Test fun troopsWanderInsideTheirCamp() {

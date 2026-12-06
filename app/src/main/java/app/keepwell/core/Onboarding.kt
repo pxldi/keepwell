@@ -37,8 +37,9 @@ sealed interface KeepStage {
     data class Kept(val habit: Habit, val amount: Stock) : KeepStage
 }
 
-/** Where the fight step stands: a workshop to build first, troops to train, or the attack. */
+/** Where the fight step stands: an army camp or workshop to build first, troops to train, or the attack. */
 sealed interface FightStage {
+    data object Camp : FightStage
     data object Workshop : FightStage
     data class Train(val more: Int) : FightStage
 
@@ -48,15 +49,14 @@ sealed interface FightStage {
 }
 
 /**
- * The first-run tour: welcome, a first habit, keeping it, a first building and a first fight. The
- * step is saved, so a restart resumes it. A step ends by what the player did in the game, so the
- * tour reads the state after each action; only the keep step and the farewell wait for a tap.
+ * The first-run tour: welcome, a first habit, keeping it, building the army camp and workshop,
+ * and a first fight. The step is saved, so a restart resumes it. A step ends by what the player
+ * did in the game, so the tour reads the state after each action; only the keep step and the
+ * farewell wait for a tap.
  *
  * Rule changes the tour needs, all only while it runs:
- * - The tour's village starts with [START_ARMY] clay brutes instead of four, so the player has room
- *   to train some. Leaving the tour before the fight step gives the other two back.
- * - Its first workshop is built in [QUICK_MS] instead of 10 minutes, and its troops train in
- *   [Training.QUICK_MS] each.
+ * - Its first army camp and workshop are built in [QUICK_MS] instead of 10 minutes, and its troops
+ *   train in [Training.QUICK_MS] each.
  * - Raiders do not gather at noon ([Nudges.observe]).
  */
 object Onboarding {
@@ -68,11 +68,11 @@ object Onboarding {
         Starter("Stretch", Goal.Exercise),
     )
 
-    /** The building the tour builds: the workshop, because the fight after it needs troops. */
+    /** The workshop, kept for callers that reference it directly; see [nextBuild] for the full build step. */
     val BUILD = Kind.Barracks
 
-    /** How long the tour's first workshop takes to build, in milliseconds of real time. */
-    const val QUICK_MS = 15_000L
+    /** How long the tour's first army camp and workshop take to build, in milliseconds of real time. */
+    const val QUICK_MS = 10_000L
 
     /** The place the tour attacks. */
     const val TARGET = "den"
@@ -80,17 +80,24 @@ object Onboarding {
     /** The clay brutes the tour's fight wants; [BattleTest] shows four take the den. */
     const val ARMY = 4
 
-    /** The clay brutes the tour's village starts with, so two can be trained. */
-    const val START_ARMY = 2
+    /** A fresh village starts with no loose troops before an army camp stands. */
+    const val START_ARMY = 0
 
     /** A new game: the usual village with the tour at its first step. */
-    fun start(): GameState = Start.village().copy(army = mapOf(Troop.Warden to START_ARMY), tour = Tour.Welcome)
+    fun start(): GameState = Start.village().copy(tour = Tour.Welcome)
 
     fun active(s: GameState): Boolean = s.tour != Tour.Done
 
+    /** The next building the tour wants placed: an army camp first, then a workshop, or null once both exist or are under way. */
+    fun nextBuild(s: GameState): Kind? = when {
+        Village.count(s, Kind.Camp) == 0 -> Kind.Camp
+        Village.count(s, Kind.Barracks) == 0 -> Kind.Barracks
+        else -> null
+    }
+
     /**
-     * Moves the tour on for every step whose goal [s] already meets: a habit made, a workshop
-     * standing, the den taken. A keep step with no habit to keep is passed over.
+     * Moves the tour on for every step whose goal [s] already meets: a habit made, both an army
+     * camp and a workshop standing, the den taken. A keep step with no habit to keep is passed over.
      */
     fun advance(s: GameState): GameState {
         var t = s.tour
@@ -98,7 +105,7 @@ object Onboarding {
             val next = when (t) {
                 Tour.Habit -> if (s.habits.isNotEmpty()) Tour.Keep else t
                 Tour.Keep -> if (s.habits.isEmpty()) Tour.Build else t
-                Tour.Build -> if (Village.level(s, BUILD) >= 1) Tour.Fight else t
+                Tour.Build -> if (Village.level(s, Kind.Camp) >= 1 && Village.level(s, Kind.Barracks) >= 1) Tour.Fight else t
                 Tour.Fight -> if (TARGET in s.taken) Tour.Farewell else t
                 else -> t
             }
@@ -115,20 +122,22 @@ object Onboarding {
         return if (following == Tour.Done) end(s) else advance(s.copy(tour = following))
     }
 
-    /** The tour is over, finished or left. Leaving before the fight step returns the start's brutes. */
-    fun end(s: GameState): GameState {
-        if (s.tour == Tour.Done) return s
-        val start = Start.village().army[Troop.Warden] ?: 0
-        val have = s.army[Troop.Warden] ?: 0
-        val room = Village.space(s) - Village.used(s) - Training.queuedSpace(s)
-        val back = if (s.tour < Tour.Fight) (start - have).coerceIn(0, room) else 0
-        return s.copy(tour = Tour.Done, army = if (back > 0) s.army + (Troop.Warden to have + back) else s.army)
-    }
+    /** The tour is over, finished or left. */
+    fun end(s: GameState): GameState = if (s.tour == Tour.Done) s else s.copy(tour = Tour.Done)
 
-    /** The tour's workshop goes up in [QUICK_MS]. Called right after the player places it. */
+    /** Skips the rest of the tour without adding free troops. */
+    fun skip(s: GameState): GameState = end(s)
+
+    /** The tour's army camp and workshop go up in [QUICK_MS]. */
     fun quick(s: GameState): GameState {
-        if (s.tour != Tour.Build) return s
-        return s.copy(sites = s.sites.map { if (it.kind == BUILD && !it.upgrade && it.left > QUICK_MS) it.copy(left = QUICK_MS, length = QUICK_MS) else it })
+        if (!active(s)) return s
+        return s.copy(sites = s.sites.map {
+            if ((it.kind == Kind.Camp || it.kind == Kind.Barracks) && !it.upgrade && it.left > QUICK_MS) {
+                it.copy(left = QUICK_MS, length = QUICK_MS)
+            } else {
+                it
+            }
+        })
     }
 
     /** The habit the keep step is about: the first one made. */
@@ -147,6 +156,7 @@ object Onboarding {
         val canTrain = Actions.blockedTrain(s, Troop.Warden) == null
         return when {
             ready >= ARMY || (room <= 0 && queued == 0) -> FightStage.Attack
+            Village.level(s, Kind.Camp) == 0 -> FightStage.Camp
             Village.level(s, Kind.Barracks) == 0 -> if (ready > 0) FightStage.Attack else FightStage.Workshop
             ready + queued >= ARMY || (room <= 0 && queued > 0) -> FightStage.Waiting(queued)
             !canTrain && queued > 0 -> FightStage.Waiting(queued)

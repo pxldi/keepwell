@@ -56,7 +56,7 @@ class BattleTest {
     }
 
     @Test fun theStartingWardensTakeTheDen() {
-        val r = attack(Campaign.target("den")!!, Start.village().army)
+        val r = attack(Campaign.target("den")!!, mapOf(Troop.Warden to Onboarding.ARMY))
         assertTrue("den with 4 wardens: $r", r.stars >= 2)
     }
 
