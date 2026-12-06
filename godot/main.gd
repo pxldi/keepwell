@@ -223,18 +223,19 @@ func _stage() -> void:
 	add_child(fx)
 
 
+var warm_queue: Array[String] = []
+
+
 func _process(delta: float) -> void:
 	if bridge != null:
 		var v: int = bridge.sceneVersion()
+		var waiting := false
 		if v != have:
 			var s = JSON.parse_string(bridge.scene())
 			if not (s is Dictionary):
 				have = v
 				bridge.shown(v)
 			else:
-				# The clouds and the sky go up at once, so their shaders compile while the models
-				# load on other threads. The scene itself waits until every model it needs is in.
-				_backdrop(s)
 				if wait_from == 0:
 					wait_from = Time.get_ticks_msec()
 				if _loaded(s):
@@ -248,17 +249,21 @@ func _process(delta: float) -> void:
 					wait_from = 0
 					if not reported and not items.is_empty():
 						bridge.mark("loaded")
-		var c: PackedFloat32Array = bridge.camera()
-		if c != last_camera:
-			last_camera = c
-			still = 0.0
-		apply_camera(c)
-		fx.shake(cam)
-		apply_poses(bridge.poses())
-		var f: PackedFloat32Array = bridge.fx()
-		if not f.is_empty():
-			still = 0.0
-		fx.play(f)
+				else:
+					waiting = true
+		if not waiting:
+			var c: PackedFloat32Array = bridge.camera()
+			if c != last_camera:
+				last_camera = c
+				still = 0.0
+			apply_camera(c)
+			fx.shake(cam)
+			apply_poses(bridge.poses())
+			var f: PackedFloat32Array = bridge.fx()
+			if not f.is_empty():
+				still = 0.0
+			fx.play(f)
+			_prewarm()
 	_springs(delta)
 	_pace(delta)
 	if bridge != null and not reported and not items.is_empty():
@@ -412,14 +417,59 @@ func _drop(e: Dictionary) -> void:
 		e.node.queue_free()
 
 
-## Starts a threaded load of every model in [names] not loaded yet, without waiting for it.
+## Starts a threaded load of every model in [names] (and its planted children) not loaded yet,
+## and queues heavy KEEP models to be instantiated into [kept] one per idle frame.
 func _preload(names: Array) -> void:
+	var all: Array[String] = []
 	for model in names:
+		var m := str(model)
+		all.append(m)
+		for sub in _planted(m):
+			all.append(str(sub))
+	for model in all:
 		var path := "res://models/%s.glb" % model
-		if scenes.has(model) or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			continue
-		if ResourceLoader.exists(path):
-			ResourceLoader.load_threaded_request(path, "", true)
+		if not scenes.has(model) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			if ResourceLoader.exists(path):
+				ResourceLoader.load_threaded_request(path, "", false)
+		if (GROUNDS.has(model) or KEEP.any(func(k): return model.ends_with(k))):
+			var sig := "%s|0" % model
+			if not kept.has(sig) and not warm_queue.has(model):
+				warm_queue.append(model)
+
+
+## Instantiates at most one ready heavy model from [warm_queue] into [kept] per frame so the first
+## visit to a campaign map pulls its ground, trees and clouds out of [kept] immediately.
+func _prewarm() -> void:
+	if not reported or warm_queue.is_empty():
+		return
+	for i in warm_queue.size():
+		var model := warm_queue[i]
+		var sig := "%s|0" % model
+		if kept.has(sig):
+			warm_queue.remove_at(i)
+			return
+		var deps: Array = [model] + _planted(model)
+		var ready := true
+		for d in deps:
+			var dm := str(d)
+			if scenes.has(dm):
+				continue
+			var path := "res://models/%s.glb" % dm
+			match ResourceLoader.load_threaded_get_status(path):
+				ResourceLoader.THREAD_LOAD_LOADED:
+					scenes[dm] = ResourceLoader.load_threaded_get(path)
+				ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					ready = false
+				_:
+					if ResourceLoader.exists(path):
+						ResourceLoader.load_threaded_request(path, "", false)
+						ready = false
+		if ready:
+			warm_queue.remove_at(i)
+			var n := _instance(model)
+			if n != null:
+				kept[sig] = n
+			return
 
 
 ## Hides the cloud of every campaign place in [open]. A place that opened since its map last
@@ -553,7 +603,7 @@ func _loaded(s: Dictionary) -> bool:
 			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				ready = false
 			_:
-				if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
+				if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", false) == OK:
 					ready = false
 	return ready
 
