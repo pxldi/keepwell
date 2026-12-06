@@ -11,7 +11,7 @@ import java.time.LocalTime
 @Serializable
 enum class Feast(val label: String, val blurb: String) {
     Bell("Morning bell", "The bell rings for the routine: builders work faster for an hour."),
-    Market("Market day", "Traders set up by the hearth and leave food and timber in the piles."),
+    Market("Market day", "Traders set up by the hearth and leave dew and gold in the piles."),
     Fire("Festival fire", "The village feasts round the hearth and brews a rally horn for the next battle."),
 }
 

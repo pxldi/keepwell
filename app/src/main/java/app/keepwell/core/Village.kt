@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class Res(val label: String) {
-    Food("food"), Timber("timber"), Iron("iron"), Embers("embers");
+    Food("dew"), Timber("gold"), Iron("iron"), Embers("embers");
 
     companion object {
         /** What a habit can yield. */
@@ -59,7 +59,7 @@ data class Stock(
     }
 }
 
-/** "40 timber, 20 food". */
+/** "40 gold, 20 dew". */
 fun Stock.describe(): String = parts.joinToString(", ") { (r, n) -> "$n ${r.label}" }
 
 /** [word] after "a" or "an", by its first letter: "an ember shrine", "a farm". */
@@ -139,7 +139,7 @@ enum class Kind(
             Level(Stock(food = 20, timber = 200, embers = 25), 160, yields = Stock(food = 30), minutes = 150),
             Level(Stock(food = 40, timber = 340, iron = 20, embers = 35), 190, yields = Stock(food = 42), minutes = 480),
         ),
-        "Its food joins the day's harvest, which your kept habits bring in. Food feeds the army and pays for the hearth and the forge.",
+        "Its dew joins the day's harvest, which your kept habits bring in. Dew feeds the army and pays for the hearth and the forge.",
     ),
     Lumber(
         "Lumber camp", 2, listOf(2, 3, 5, 5, 5), listOf(1, 2, 3, 3, 4),
@@ -149,7 +149,7 @@ enum class Kind(
             Level(Stock(food = 100, timber = 160, embers = 25), 160, yields = Stock(timber = 45), minutes = 150),
             Level(Stock(food = 160, timber = 260, iron = 20, embers = 35), 190, yields = Stock(timber = 62), minutes = 480),
         ),
-        "Its timber joins the day's harvest, which your kept habits bring in. Timber builds everything.",
+        "Its gold joins the day's harvest, which your kept habits bring in. Gold builds everything.",
     ),
     Barracks(
         "Workshop", 2, listOf(1, 1, 1, 1, 1), listOf(1, 2, 3, 3, 3),
@@ -195,7 +195,7 @@ enum class Kind(
     Watermill(
         "Watermill", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 1, 1, 1),
         listOf(Level(Stock(timber = 180, iron = 25, embers = 20), 160, minutes = 120)),
-        "Farms yield half again as much food.",
+        "Farms yield half again as much dew.",
     ),
     Shrine(
         "Ember shrine", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 3, 3),
@@ -227,7 +227,7 @@ enum class Kind(
             Level(Stock(food = 40, timber = 260, embers = 25), 220, minutes = 150, holds = Stock(food = 500)),
             Level(Stock(food = 80, timber = 400, iron = 15, embers = 35), 260, minutes = 360, holds = Stock(food = 750)),
         ),
-        "Holds food. Food that does not fit waits in the piles until there is room.",
+        "Holds dew. Dew that does not fit waits in the piles until there is room.",
     ),
     TimberYard(
         "Timber yard", 2, listOf(1, 1, 1, 2, 2), listOf(1, 2, 3, 4, 4),
@@ -237,7 +237,7 @@ enum class Kind(
             Level(Stock(food = 160, timber = 140, embers = 25), 220, minutes = 150, holds = Stock(timber = 500)),
             Level(Stock(food = 240, timber = 220, iron = 15, embers = 35), 260, minutes = 360, holds = Stock(timber = 750)),
         ),
-        "Holds timber. Timber that does not fit waits in the piles until there is room.",
+        "Holds gold. Gold that does not fit waits in the piles until there is room.",
     ),
     EmberChest(
         "Ember chest", 1, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 3, 4),
@@ -271,7 +271,7 @@ enum class Kind(
             Level(Stock(embers = 150), 230, yields = Stock(food = 13)),
             Level(Stock(embers = 230), 260, yields = Stock(food = 16)),
         ),
-        "Where study and reading show. Its scholars keep a garden that adds food to the day's harvest.",
+        "Where study and reading show. Its scholars keep a garden that adds dew to the day's harvest.",
     ),
     StandingStone(
         "Standing stone", 1, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,

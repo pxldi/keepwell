@@ -63,7 +63,7 @@ class StorageTest {
 
     @Test fun aCostTheStoreCannotHoldSaysWhatToBuild() {
         val s = hearth(1)
-        assertEquals("The store holds only 200 food. Build or upgrade a granary", Storage.tooBig(s, Stock(food = 300)))
+        assertEquals("The store holds only 200 dew. Build or upgrade a granary", Storage.tooBig(s, Stock(food = 300)))
         assertNull(Storage.tooBig(s, Stock(food = 200)))
     }
 }

@@ -95,13 +95,13 @@ object KwColors {
 
 /** Fill pairs for storage and progress bars, top colour then bottom colour. */
 enum class KwFill(val top: Color, val bottom: Color) {
-    Food(Color(0xFFF6D36A), Color(0xFFC99512)),
-    Timber(Color(0xFFD39A63), Color(0xFF8E5627)),
+    Food(Color(0xFF7CF4FA), Color(0xFF159EB8)),
+    Timber(Color(0xFFFFDE66), Color(0xFFC98B12)),
     Stone(Color(0xFFD9DCD5), Color(0xFF8F948C)),
     Lore(Color(0xFF9FD0F6), Color(0xFF3D6D9A)),
     Work(Color(0xFFA7D65A), Color(0xFF5B8D23)),
-    Iron(Color(0xFFDFE5EA), Color(0xFF6B7784)),
-    Embers(Color(0xFFFFC46A), Color(0xFFD9541C)),
+    Iron(Color(0xFF9EB6DA), Color(0xFF3E5278)),
+    Embers(Color(0xFFFFBC4A), Color(0xFFD94414)),
 }
 
 /** Spacing steps used by the mockups, in dp (one CSS px is one dp at 390 wide). */
