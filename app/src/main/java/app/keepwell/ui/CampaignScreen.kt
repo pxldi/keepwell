@@ -6,6 +6,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -131,8 +139,14 @@ fun CampaignChrome(
     val places = Campaign.of(map)
     Box(Modifier.fillMaxSize()) {
         Mist(top = 110.dp, bottom = 0.dp)
+        // Once a second map opens, the title lists the open maps. A pill beside it squeezed the
+        // name, and one under it looked like a button for a place.
+        val maps = Campaign.CAMPAIGNS.keys.filter { Campaign.opened(s, it) }
+        var choosing by remember { mutableStateOf(false) }
+        if (choosing) Box(Modifier.fillMaxSize().kwClickable(onClickLabel = "Close the list of lands", depth = 1f, sound = null) { choosing = false })
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, start = 14.dp, end = 14.dp)) {
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, start = 14.dp, end = 14.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -141,7 +155,9 @@ fun CampaignChrome(
             val stars = places.sumOf { s.stars[it.id] ?: 0 }
             // One glass strip, since Godot's cloud is white where the bar sits.
             Row(
-                Modifier.weight(1f, fill = false).glass().padding(start = 12.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                Modifier.weight(1f, fill = false)
+                    .then(if (maps.size > 1) Modifier.kwClickable(onClickLabel = "Choose a land", depth = 0.98f) { choosing = !choosing } else Modifier)
+                    .glass().padding(start = 12.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -149,22 +165,39 @@ fun CampaignChrome(
                     mapName(map), Modifier.weight(1f, fill = false),
                     style = Kw.type.title.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (maps.size > 1) Caret(up = choosing)
                 BasicText("$takenCount taken", style = Kw.type.label.copy(color = Color(0xFFE3CFA5), shadow = KwTextShadow.OnDark), maxLines = 1)
                 KwIconImage(KwIcon.Star, 18.dp)
                 BasicText("$stars/${places.size * 3}", style = Kw.type.number.copy(color = KwColors.LightCream))
             }
-            // Once a second map opens, a pill crosses to the other one.
-            Campaign.CAMPAIGNS.keys.firstOrNull { it != map && Campaign.opened(s, it) }?.let { other ->
-                BasicText(
-                    "${mapName(other)} ›",
-                    Modifier.kwClickable(onClickLabel = "Go to ${mapName(other)}") { onPick((nextGoal(s, other) ?: Campaign.of(other).first()).id) }
-                        .glass().padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = Kw.type.titleSmall.copy(color = KwColors.GoldHi), maxLines = 1,
-                )
+        }
+        if (choosing) Column(
+            Modifier.padding(start = 52.dp, top = 6.dp).glass().padding(vertical = 4.dp),
+        ) {
+            for (m in maps) {
+                val ps = Campaign.of(m)
+                Row(
+                    Modifier.kwClickable(onClickLabel = "Go to ${mapName(m)}", depth = 0.98f) {
+                        choosing = false
+                        if (m != map) onPick((nextGoal(s, m) ?: ps.first()).id)
+                    }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BasicText(
+                        mapName(m), Modifier.widthIn(min = 170.dp),
+                        style = Kw.type.titleSmall.copy(color = if (m == map) KwColors.GoldHi else Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark),
+                        maxLines = 1,
+                    )
+                    KwIconImage(KwIcon.Star, 16.dp)
+                    BasicText("${ps.sumOf { s.stars[it.id] ?: 0 }}/${ps.size * 3}", style = Kw.type.number.copy(color = KwColors.LightCream))
+                }
             }
         }
+        }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            vm.outpostRaid?.let { t ->
+            // An open card reaches the title, and the chip on top of it would cover the header.
+            if (!open) vm.outpostRaid?.let { t ->
                 Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
                     MapChip(KwIcon.Battle, "Outpost") { onPick(t.id); onCard(MapCard.Place) }
                 }
@@ -174,6 +207,20 @@ fun CampaignChrome(
                 MapCard.Home -> HomeCard(vm, open, onOpen, onArmy)
             }
         }
+    }
+}
+
+/** A small open chevron beside the title: the kit's arrow icon read as a download sign at this size. */
+@Composable
+private fun Caret(up: Boolean) {
+    Canvas(Modifier.size(12.dp, 8.dp)) {
+        val w = size.width
+        val h = size.height
+        val (y0, y1) = if (up) h * 0.85f to h * 0.15f else h * 0.15f to h * 0.85f
+        drawPath(
+            Path().apply { moveTo(w * 0.1f, y0); lineTo(w / 2, y1); lineTo(w * 0.9f, y0) },
+            Color(0xFFE3CFA5), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
     }
 }
 
@@ -381,16 +428,23 @@ fun ArmyLine(vm: GameUi, onArmy: () -> Unit, modifier: Modifier = Modifier) {
     val s = vm.state
     Column(modifier) {
         SectionLabel("Your army · ${Village.used(s)} of ${Village.space(s)}")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             val have = Troop.entries.filter { Village.ready(s, it) > 0 }
-            for (t in have) UnitTile(t.icon, Village.ready(s, t))
-            if (have.isNotEmpty()) Column(Modifier.padding(start = 4.dp)) {
-                for (t in have) {
-                    val n = Village.ready(s, t)
-                    BasicText("$n ${if (n == 1) t.label else t.plural}", style = Kw.type.bodySmall.copy(color = KwColors.InkMuted))
+            // The names fit beside two tiles at most. With more kinds they took no width and stood
+            // one letter to a line, so then the tiles scroll alone.
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (t in have) UnitTile(t.icon, Village.ready(s, t))
+                if (have.isEmpty()) Note("Nobody in camp.")
+                else if (have.size <= 2) Column(Modifier.padding(start = 4.dp)) {
+                    for (t in have) {
+                        val n = Village.ready(s, t)
+                        BasicText("$n ${if (n == 1) t.label else t.plural}", style = Kw.type.bodySmall.copy(color = KwColors.InkMuted))
+                    }
                 }
-            } else Note("Nobody in camp.")
-            Spacer(Modifier.weight(1f))
+            }
             BasicText(
                 "Edit",
                 Modifier.kwClickable(onClickLabel = "Open the army", depth = 0.97f, onClick = onArmy).padding(8.dp),
@@ -444,7 +498,8 @@ private fun Plaques(
                     t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0,
                     againLabel = if (Incursions.isOne(t.id)) "Until Monday" else "Raid again",
                     // Only the picked place shows its name; the card under the map holds the rest.
-                    compact = t.id != picked || home,
+                    // The next place only says so, even when picked.
+                    compact = state == PlaceState.Next || t.id != picked || home,
                 )
             }
             val said = when (siege) {
@@ -467,17 +522,15 @@ private fun Plaques(
             val dot = 16.dp.toPx()
             val taken = ids.map { Rect(place(it), dot) }.toMutableList()
             fun clampX(x: Float, w: Int) = x.coerceIn(edge, (c.maxWidth - w - edge).coerceAtLeast(edge))
-            // The Next plaque points at its place from the right, so it goes first, then the picked
-            // place's full plaque; the others sit
-            // above their place, or below or beside it when that spot is already taken.
+            // The Next plaque goes first so it gets the spot above its place, then the picked
+            // place's full plaque; the others sit above their place, or below or beside it when
+            // that spot is already taken.
             val order = ps.indices.sortedBy { if (kinds[it] == PlaceState.Next) 0 else if (ids[it] == picked) 1 else 2 }
             for (i in order) {
                 val pl = ps[i]
                 val p = place(ids[i])
                 val size = Size(pl.width.toFloat(), pl.height.toFloat())
-                val r = if (kinds[i] == PlaceState.Next) {
-                    Rect(Offset(clampX(p.x + gap, pl.width), p.y - pl.height / 2f), size)
-                } else {
+                val r = run {
                     val x = clampX(p.x - pl.width / 2f, pl.width)
                     val left = clampX(p.x - gap - pl.width, pl.width)
                     val right = clampX(p.x + gap, pl.width)

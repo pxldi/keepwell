@@ -11,10 +11,10 @@
 Keepwell turns habits and focus sessions into the resources of a small village. You build farms, lumber camps, houses and towers, train troops and lead them against the bandits, forts and towns on the campaign map. The hearth's level sets what you can build, and each level has a name: Spark, Kindling, Ember.
 
 <p align="center">
-<img src="docs/screenshots/village.png" width="200" alt="A village at Hearth 3, with the hall, houses, farms and a forge">
-<img src="docs/screenshots/battle.png" width="200" alt="Clay brutes and wicker archers attacking the ford tower">
-<img src="docs/screenshots/army.png" width="200" alt="The army on parade with training and forge research">
-<img src="docs/screenshots/campaign.png" width="200" alt="The campaign map with roads, a river and fog over places not yet reached">
+<img src="docs/screenshots/village.png" width="200" alt="A walled village at Hearth 5 with towers, houses, farms and a forge">
+<img src="docs/screenshots/battle.png" width="200" alt="Clay brutes and wicker archers raiding the imp camp">
+<img src="docs/screenshots/army.png" width="200" alt="The army sheet with the Keeper and the troops to train">
+<img src="docs/screenshots/campaign.png" width="200" alt="The campaign map with the Hearth, a raider camp besieging it, roads, a river and the places taken">
 </p>
 
 ## How it plays

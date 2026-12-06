@@ -1,5 +1,12 @@
 package app.keepwell.ui
 
+import android.app.Activity
+import android.content.ContextWrapper
+import android.view.View
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -338,6 +345,8 @@ private enum class Foot { Tiles, Place, Wall, Trap }
 private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
     val age = Village.hearth(vm.state)
     var tools by remember { mutableStateOf(false) }
+    var bare by remember { mutableStateOf(false) }
+    val view = LocalView.current
     Column(modifier) {
         ProfileBadge(
             Village.hearthName(age), "Hearth $age · ${dateLine(vm.today)}", age,
@@ -355,6 +364,8 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
                 // Replay starts a new village at the tour's first step, as a fresh install does.
                 KwButton("Replay tour", { tools = false; vm.debugReplayTour() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
                 KwButton("Samples", vm::debugSamples, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                // Screenshots for the README and the store leave out Android's own bars.
+                KwButton(if (bare) "Bars" else "No bars", { bare = !bare; systemBars(view, shown = !bare) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
             }
             Spacer(Modifier.height(8.dp))
             // Hand-laid villages for screenshots; three full labels would not fit on one row.
@@ -365,6 +376,17 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Shows or hides the status and navigation bars. Hidden, a swipe from an edge brings them back for a moment. */
+private fun systemBars(view: View, shown: Boolean) {
+    var c = view.context
+    while (c is ContextWrapper && c !is Activity) c = c.baseContext
+    val window = (c as? Activity)?.window ?: return
+    WindowCompat.getInsetsController(window, view).run {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (shown) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
     }
 }
 
