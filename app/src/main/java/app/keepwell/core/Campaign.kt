@@ -26,6 +26,8 @@ data class Target(
     val mix: Map<Troop, Int> = mapOf(Troop.Warden to 60, Troop.Archer to 40),
     /** Which campaign map it is on: 1 the Blight Lands, 2 the Drowned Marsh. */
     val campaign: Int = 1,
+    /** The colours of its battle field. */
+    val ground: Terrain = Terrain.Meadow,
 )
 
 object Campaign {
@@ -60,6 +62,7 @@ object Campaign {
             mapX = 0.2f, mapY = 0.72f,
             advice = "Wolves are quick but weak. Any troops will do.",
             mix = mapOf(Troop.Warden to 100),
+            ground = Terrain.Forest,
         ),
         Target(
             "mill", "Old Mill outpost", "Rot imps hold the old mill on the river. Take it and it grinds for you.", 1, "den",
@@ -97,6 +100,7 @@ object Campaign {
             mapX = 0.62f, mapY = 0.78f,
             advice = "The ford tower hits hard. Moss colossi go for towers first.",
             mix = mapOf(Troop.Warden to 30, Troop.Archer to 20, Troop.Rider to 50),
+            ground = Terrain.Heath,
         ),
         Target(
             "hill", "Hill fort", "The fort on the hill watches every road. It keeps an iron hoard in its vault.", 2, "ford",
@@ -114,6 +118,7 @@ object Campaign {
             mapX = 0.7f, mapY = 0.5f,
             advice = "Walls ring the fort and bats roost in it. Archers shoot over the walls and bring the bats down while brutes break through.",
             mix = mapOf(Troop.Warden to 40, Troop.Archer to 50, Troop.Rider to 10),
+            ground = Terrain.Heath,
         ),
         Target(
             "abbey", "Abbey ruins", "Blight champions camp in the ruined abbey and guard its library.", 3, "hill",
@@ -129,6 +134,7 @@ object Campaign {
             mapX = 0.56f, mapY = 0.22f,
             advice = "Champions hit hard up close and spiders web whoever comes near. Keep archers behind a line of brutes.",
             mix = mapOf(Troop.Warden to 40, Troop.Archer to 40, Troop.Rider to 20),
+            ground = Terrain.Blight,
         ),
         Target(
             "varn", "City of Varn", "The old capital, where the Blight King holds court. Take it and every road pays you.", 3, "abbey",
@@ -149,8 +155,9 @@ object Campaign {
             mapX = 0.84f, mapY = 0.2f,
             advice = "The Blight King's fog slows everyone near him. Archers can shoot him from outside it; colossi take the towers.",
             mix = mapOf(Troop.Warden to 20, Troop.Archer to 50, Troop.Rider to 30),
+            ground = Terrain.Blight,
         ),
-    ) + marsh().map { it.copy(campaign = 2) }).map { t ->
+    ) + marsh().map { it.copy(campaign = 2, ground = Terrain.Marsh) }).map { t ->
         t.copy(
             posts = t.posts.map { it.copy(level = t.age) },
             sites = t.sites.map { it.copy(hp = it.hp * (6 + 2 * t.age) / 5) },

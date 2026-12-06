@@ -30,6 +30,45 @@ const GROUNDS := ["ground", "field"]
 const TUFTS := ["tuft_grass_a", "tuft_grass_b", "tuft_flower", "tuft_flower_red", "tuft_white"]
 ## The tile materials of those grounds, drawn with godot/grass.gdshader.
 const GRASS := ["turf", "turf_dark", "plot", "plot_dark"]
+## The colours of a battle field by the palette the app names (core/Terrain.kt), over [GROUND]. Colours
+## are sRGB; turf scales every grass tile from its own colour; foliage recolours the green of the
+## tufts and the trees (ground.gdshaderinc) by foliage_mix; bare is the earth, mud or ash that
+## breaks through the grass (grass.gdshader); dead is the share of tufts lying withered.
+const GROUND := {
+	"turf": Color("#4c8a34"), "warm": Vector3(1.09, 1.07, 0.88), "cool": Vector3(0.87, 0.93, 1.0),
+	"bare": Color("#7a5232"), "bare_mix": 0.0, "soil": Color("#7a5232"),
+	"foliage": Color("#4f9a35"), "foliage_mix": 0.0, "water": Color.WHITE, "desat": 0.0, "tint": Color.WHITE,
+	"dead": 0.0, "dead_colour": Color("#8c7f62"),
+}
+const GROUND_PALETTES := {
+	"meadow": {},
+	# Round the wolf den: deep blue-green grass, moss and leaf litter, dark trees.
+	"forest": {
+		"turf": Color("#336a3d"), "warm": Vector3(1.05, 1.08, 0.92), "cool": Vector3(0.8, 0.9, 1.02),
+		"bare": Color("#4d5530"), "bare_mix": 0.3, "soil": Color("#4e3a26"),
+		"foliage": Color("#25603f"), "foliage_mix": 0.8, "tint": Color("#eaf2ef"),
+	},
+	# The high ground towards the blight: dry golden grass, sandy earth, trees turning.
+	"heath": {
+		"turf": Color("#a59a55"), "warm": Vector3(1.1, 1.05, 0.85), "cool": Vector3(0.9, 0.92, 0.97),
+		"bare": Color("#a2875a"), "bare_mix": 0.5, "soil": Color("#8b6338"),
+		"foliage": Color("#c79a3c"), "foliage_mix": 0.8, "dead": 0.15, "dead_colour": Color("#b49b6a"),
+	},
+	# The Drowned Marsh: dark olive grass, mud, murky water, a cooler light.
+	"marsh": {
+		"turf": Color("#5c6e3c"), "warm": Vector3(1.05, 1.05, 0.9), "cool": Vector3(0.86, 0.93, 0.98),
+		"bare": Color("#4d4130"), "bare_mix": 0.6, "soil": Color("#463626"),
+		"foliage": Color("#566c39"), "foliage_mix": 0.8, "water": Color("#a09a58"), "tint": Color("#eef2f2"),
+		"dead": 0.12, "dead_colour": Color("#7d7350"),
+	},
+	# Where the blight has the land: sick grey-violet grass, ash, grey tufts, many of them dead.
+	"blight": {
+		"turf": Color("#6f6a7c"), "warm": Vector3(1.06, 1.02, 1.04), "cool": Vector3(0.9, 0.9, 1.0),
+		"bare": Color("#86817f"), "bare_mix": 0.5, "soil": Color("#4a4048"),
+		"foliage": Color("#6d6878"), "foliage_mix": 1.0, "water": Color("#a088b8"), "desat": 0.55,
+		"tint": Color("#f2eef6"), "dead": 0.35, "dead_colour": Color("#8f8576"),
+	},
+}
 ## The corner and size in tiles of the map of tiles the tufts hide on (_block): the village and
 ## the battle fields with room round them.
 const BLOCKED_AT := Vector4(-16.0, -16.0, 64.0, 64.0)
@@ -53,6 +92,15 @@ var sway := ShaderMaterial.new()
 var sway_ink := ShaderMaterial.new()
 var blocked := Image.create(int(BLOCKED_AT.z), int(BLOCKED_AT.w), false, Image.FORMAT_R8)
 var blocked_tex: ImageTexture
+## The battle field's own materials, which take its palette (_ground). The village's ground never
+## draws with them, so a raid's colours cannot stay on it.
+var field_grass := {}
+var field_cel := ShaderMaterial.new()
+var field_sway := ShaderMaterial.new()
+var field_sway_ink := ShaderMaterial.new()
+var field_soil: BaseMaterial3D
+## The palette on the field's materials now.
+var palette := ""
 
 
 func _ready() -> void:
@@ -66,10 +114,12 @@ func _ready() -> void:
 
 func _stage() -> void:
 	cel.shader = load("res://cel.gdshader")
-	for m in [sway, sway_ink]:
+	field_cel.shader = load("res://fieldcel.gdshader")
+	for m in [sway, sway_ink, field_sway, field_sway_ink]:
 		m.shader = load("res://sway.gdshader")
 		m.set_shader_parameter("blocked_at", BLOCKED_AT)
-	sway_ink.set_shader_parameter("ink", true)
+	for m in [sway_ink, field_sway_ink]:
+		m.set_shader_parameter("ink", true)
 	for name in ["terrain", "mapcloud"]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://%s.gdshader" % name)
@@ -248,6 +298,7 @@ func apply_scene(s: Dictionary) -> void:
 
 	_backdrop(s)
 	_block(s.get("fog"))
+	_ground(str(s.get("ground", "meadow")))
 	if OS.is_debug_build():
 		var wrong := _verify(s)
 		if not wrong.is_empty() and bridge != null:
@@ -359,10 +410,42 @@ func _block(fog) -> void:
 					blocked.set_pixel(x, z, Color.WHITE)
 	if blocked_tex == null:
 		blocked_tex = ImageTexture.create_from_image(blocked)
-		for m in [sway, sway_ink]:
+		for m in [sway, sway_ink, field_sway, field_sway_ink]:
 			m.set_shader_parameter("blocked", blocked_tex)
 	else:
 		blocked_tex.update(blocked)
+
+
+## Puts palette [name] (GROUND_PALETTES) on the battle field's materials. Every scene sets one, and
+## a scene that names none sets the meadow, so the field never keeps an old raid's colours.
+func _ground(name: String) -> void:
+	if name == palette:
+		return
+	palette = name
+	var p: Dictionary = GROUND.duplicate()
+	p.merge(GROUND_PALETTES.get(name, {}), true)
+	# Each tile keeps its shade against the turf, in linear light, so the meadow is exactly today's.
+	var scale: Color = (p["turf"] as Color).srgb_to_linear() / (GROUND["turf"] as Color).srgb_to_linear()
+	for key in field_grass:
+		var g: ShaderMaterial = field_grass[key]
+		var own: Color = g.get_meta("own")
+		var c := own.srgb_to_linear() * scale
+		g.set_shader_parameter("base", Color(c.r, c.g, c.b).linear_to_srgb())
+		g.set_shader_parameter("warm", p["warm"])
+		g.set_shader_parameter("cool", p["cool"])
+		g.set_shader_parameter("bare", p["bare"])
+		g.set_shader_parameter("bare_mix", p["bare_mix"])
+	if field_soil != null:
+		field_soil.albedo_color = field_soil.get_meta("own") if name == "meadow" else p["soil"]
+	for m in [field_cel, field_sway, field_sway_ink]:
+		m.set_shader_parameter("foliage", p["foliage"])
+		m.set_shader_parameter("foliage_mix", p["foliage_mix"])
+		m.set_shader_parameter("water_tint", p["water"])
+		m.set_shader_parameter("desat", p["desat"])
+		m.set_shader_parameter("tint", p["tint"])
+	for m in [field_sway, field_sway_ink]:
+		m.set_shader_parameter("dead", p["dead"])
+		m.set_shader_parameter("dead_colour", p["dead_colour"])
 
 
 ## Checks in debug builds that every item of [s] has a live node in the tree with the item's model,
@@ -473,7 +556,7 @@ func _springs(dt: float) -> void:
 ## model map_tree_<kind>) or puff_<place>_<n> (map_puff), as tools/art/campaign.py lays out the
 ## campaign maps' woods and cloud, or tuft_<kind>_<n> (tuft_<kind>), as tools/art/terrain.py lays
 ## out the grass. One small model per kind draws a whole forest in a few calls.
-func _plant(root: Node) -> void:
+func _plant(root: Node, field := false) -> void:
 	var groups := {}
 	var found := root.find_children("tree_*", "Node3D", true, false) + root.find_children("puff_*", "Node3D", true, false)
 	found += root.find_children("tuft_*", "Node3D", true, false)
@@ -510,7 +593,8 @@ func _plant(root: Node) -> void:
 			if str(key[1]).begins_with("tuft_"):
 				# Tufts sway, so they draw with their own shader; they are too small to cast a shadow.
 				var m := mm.mesh.surface_get_material(0)
-				mmi.material_override = sway_ink if m != null and m.resource_name == "ink" else sway
+				var ink := m != null and m.resource_name == "ink"
+				mmi.material_override = (field_sway_ink if ink else field_sway) if field else (sway_ink if ink else sway)
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			key[0].add_child(mmi)
 		tree.free()
@@ -527,11 +611,11 @@ func _instance(model: String) -> Node3D:
 		ps = load(path)
 		scenes[model] = ps
 	var n := ps.instantiate() as Node3D
-	_fix(n)
+	_fix(n, model == "field")
 	if model.ends_with("_ground"):
 		_land(n, model)
 	if model.ends_with("_trees") or model.ends_with("_clouds") or GROUNDS.has(model):
-		_plant(n)
+		_plant(n, model == "field")
 	return n
 
 
@@ -556,8 +640,9 @@ func _land(n: Node, model: String) -> void:
 
 ## The models are cel-baked: their light is in the vertex colours and their ink hull is flat, so
 ## only the ground and the building patches are lit. Godot's glTF import does not flag every file
-## the same way, so each material is set once by its name.
-func _fix(n: Node) -> void:
+## the same way, so each material is set once by its name. The battle field's [field] gets its own
+## grass, soil and cel materials, which take the raid's palette (_ground).
+func _fix(n: Node, field := false) -> void:
 	if n is MeshInstance3D and n.mesh != null:
 		var mesh: Mesh = n.mesh
 		var lit := true
@@ -567,17 +652,29 @@ func _fix(n: Node) -> void:
 				lit = false
 				continue
 			if m.resource_name == "cel":
-				mesh.surface_set_material(i, cel)
+				mesh.surface_set_material(i, field_cel if field else cel)
 				lit = false
 				continue
 			if GRASS.has(m.resource_name):
 				# Lit like the tile it stands in for, so it keeps the shadows.
-				if not grass.has(m.resource_name):
+				var cache := field_grass if field else grass
+				if not cache.has(m.resource_name):
 					var g := ShaderMaterial.new()
 					g.shader = load("res://grass.gdshader")
 					g.set_shader_parameter("base", m.albedo_color)
-					grass[m.resource_name] = g
-				mesh.surface_set_material(i, grass[m.resource_name])
+					g.set_meta("own", m.albedo_color)
+					cache[m.resource_name] = g
+					# A new field material has no palette yet, so the next _ground sets it again.
+					palette = ""
+				mesh.surface_set_material(i, cache[m.resource_name])
+				continue
+			if field and m.resource_name == "soil":
+				if field_soil == null:
+					_fix_material(m)
+					field_soil = m.duplicate() as BaseMaterial3D
+					field_soil.set_meta("own", m.albedo_color)
+					palette = ""
+				mesh.surface_set_material(i, field_soil)
 				continue
 			if swaps.has(m.resource_name):
 				# The campaign land keeps its shadow, since its hills are not flat; cloud casts none.
@@ -597,7 +694,7 @@ func _fix(n: Node) -> void:
 		if lit:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children():
-		_fix(c)
+		_fix(c, field)
 
 
 ## The one material every model uses for what [m] draws: ink, a glow or a lit colour.
