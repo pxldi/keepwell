@@ -86,6 +86,7 @@ import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.StarRating
+import app.keepwell.ui.kit.kwReducedMotion
 import app.keepwell.ui.kit.rowCard
 import kotlin.math.abs
 import kotlin.math.cos
@@ -124,6 +125,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     var started by remember { mutableStateOf(defence) }
     var hint by remember { mutableStateOf<String?>(null) }
     val clock = remember { FloatArray(2) } // last frame time, time owed to the sim
+    val reduced = kwReducedMotion()
+    val fx = remember { BattleFx(b, motion = !reduced) }
 
     BackHandler { if (f.result != null) vm.closeFight() else if (started) b.retreat() else vm.closeFight() }
 
@@ -141,11 +144,14 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 val dt = if (clock[0] == 0f) 0f else (t - clock[0]).coerceAtMost(0.1f)
                 clock[0] = t
                 if (started && !b.ended) {
-                    clock[1] += dt * (if (fast) 2f else 1f)
-                    while (clock[1] >= Battle.DT && !b.ended) {
+                    // A hit stop: the fight holds for a moment when the main building falls.
+                    if (fx.hold > 0f) fx.hold -= dt else clock[1] += dt * (if (fast) 2f else 1f)
+                    while (clock[1] >= Battle.DT && !b.ended && fx.hold <= 0f) {
                         clock[1] -= Battle.DT
                         for (fi in b.fighters) tracks.getOrPut(fi.id) { Track(fi.x, fi.z) }.let { it.px = fi.x; it.pz = fi.z }
+                        fx.before()
                         b.step()
+                        fx.after(b.events)
                         for (e in b.events) {
                             // A broken wall tile drops stones; a building comes down with a crash.
                             if (e is BattleEvent.Razed && b.structures[e.id].site.wall) Audio.play(Sfx.Stone, 0.6f)
@@ -160,7 +166,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                             }
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true
-                                is BattleEvent.Fell -> tracks[e.id]?.diedAt = b.time
+                                is BattleEvent.Fell -> tracks[e.id]?.diedAt = fx.fallsAt(e.id)
                                 is BattleEvent.Sprung -> { sprung[e.index] = true; flashes += Flash(e, b.time) }
                                 else -> flashes += Flash(e, b.time)
                             }
@@ -171,6 +177,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 // Also after a retreat, which ends the battle between ticks.
                 if (started && b.ended && f.result == null) vm.settleFight()
                 val a = if (b.ended) 1f else alpha()
+                fx.frame(b.time + a * Battle.DT)
                 for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, b.time, t) }
                 flashes.removeAll { b.time - it.at > 0.6f }
                 tick++
@@ -180,19 +187,23 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 val sp = spell
                 when {
                     defence || b.ended -> {}
-                    sp != null -> if (b.cast(sp, g.x, g.z)) {
-                        spell = null
-                        hint = null
-                        started = true
-                        // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
-                        for (e in b.events) when (e) {
-                            is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
-                            is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
-                            is BattleEvent.Fell -> { tracks[e.id]?.diedAt = b.time; b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
-                            else -> {}
-                        }
-                        b.events.clear()
-                    } else hint = "No ${sp.label.lowercase()} left"
+                    sp != null -> {
+                        fx.before()
+                        if (b.cast(sp, g.x, g.z)) {
+                            fx.after(b.events)
+                            spell = null
+                            hint = null
+                            started = true
+                            // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
+                            for (e in b.events) when (e) {
+                                is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
+                                is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
+                                is BattleEvent.Fell -> { tracks[e.id]?.diedAt = fx.fallsAt(e.id); b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
+                                else -> {}
+                            }
+                            b.events.clear()
+                        } else hint = "No ${sp.label.lowercase()} left"
+                    }
                     t == null -> hint = "Everyone is on the field"
                     !b.canDeploy(g.x, g.z) -> hint = "Too close to a building. Send them in from the open grass."
                     b.deploy(t, g.x, g.z) -> {
@@ -208,6 +219,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     }
                 }
             },
+            fx = fx.out,
             overlay = { size -> Overlay(b, cam, size, tracks, flashes, tick, started, ::alpha) },
         )
 
@@ -262,7 +274,8 @@ private fun place(poses: Poses, f: Fighter, tr: Track?, a: Float, time: Float, w
     val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
     val yaw = Math.toDegrees(f.facing.toDouble()).toFloat()
     if (!f.alive) {
-        val since = time - (tr?.diedAt ?: time)
+        // A fighter killed by an arrow falls when the arrow lands, a moment after the tick.
+        val since = maxOf(time - (tr?.diedAt ?: time), 0f)
         poses.add(f.id, x, -minOf(maxOf(since - 1.2f, 0f) * 0.4f, 0.5f), z, yaw, tilt = -minOf(since * 300f, 85f), visible = since < 3f)
         return
     }

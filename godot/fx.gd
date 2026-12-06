@@ -1,0 +1,380 @@
+extends Node3D
+## The battle's one-off effects, as the app sends them (stage/Fx.kt): a unit that is hurt flashes
+## white and is knocked back a little, a building that is hit shakes, one that falls crumbles in
+## dust and chunks and shakes the camera, and a fighter that falls goes down in a small poof.
+## The dust and chunks are one-shot CPU particles, as in fire.gd, and free themselves.
+
+## Floats per effect: kind, id, x, y, z, size.
+const STRIDE := 6
+const HURT := 1
+const HIT_SITE := 2
+const HIT_WALL := 3
+const RAZE := 4
+const POOF := 5
+const SHAKE := 6
+## Seconds a hurt unit draws white.
+const FLASH := 0.1
+## Seconds a knock, a squash or a building's shake takes to settle.
+const KICK := 0.2
+
+## main.gd, for its actors, its items and its camera.
+var main: Node3D
+var white := StandardMaterial3D.new()
+var dust_mat := StandardMaterial3D.new()
+var chunk_mat: Material
+var puff_tex: Texture2D
+var cube := BoxMesh.new()
+## The puffs' quad, turned to face the camera (_facing), and the camera turn it was made for.
+var quad: ArrayMesh
+var quad_for := Basis()
+## What is shaking or flashing now: one entry per moved node.
+var kicks := []
+## Particle bursts and the time they are freed at. Each starts hidden (_burst).
+var bursts := []
+var clock := 0.0
+var shake_amp := 0.0
+var shake_len := 0.0
+var shake_t := 0.0
+
+
+func _ready() -> void:
+	# The flash draws like the ink: unshaded, flat and back-culled, so it shares the ink's shader
+	# and the first hit of a battle compiles nothing.
+	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	white.albedo_color = Color(1.0, 0.97, 0.92)
+	white.vertex_color_use_as_albedo = false
+	white.cull_mode = BaseMaterial3D.CULL_BACK
+	puff_tex = _puff_texture()
+	# The dust is drawn over the ground and what stands in front, since a puff cut off where it
+	# meets the ground reads as a flat-bottomed card.
+	dust_mat.no_depth_test = true
+	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_mat.vertex_color_use_as_albedo = true
+	dust_mat.albedo_texture = puff_tex
+	dust_mat.render_priority = 2
+	dust_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cube.size = Vector3(1, 1, 1)
+	chunk_mat = main.cel if main != null else null
+	_warm()
+
+
+## Plays the effects in [f] (stage/Fx.kt), oldest first.
+func play(f: PackedFloat32Array) -> void:
+	for j in f.size() / STRIDE:
+		var o := j * STRIDE
+		var id := int(f[o + 1])
+		var at := Vector3(f[o + 2], 0.0, f[o + 4])
+		var move := f[o + 3] > 0.5
+		match int(f[o]):
+			HURT:
+				_hurt(id, Vector3(f[o + 2], 0.0, f[o + 4]), f[o + 5], move)
+			HIT_SITE:
+				if move:
+					_rattle(main.items.get("s:%d" % id), f[o + 5])
+			HIT_WALL:
+				if move:
+					_rattle(main.items.get("wall:%d:%d" % [int(f[o + 2]), int(f[o + 4])]), f[o + 5])
+			RAZE:
+				_raze(at, f[o + 5], f[o + 3])
+			POOF:
+				_poof(at, f[o + 5])
+			SHAKE:
+				if f[o + 5] >= shake_amp * (1.0 - shake_t / maxf(shake_len, 0.01)):
+					shake_amp = f[o + 5]
+					shake_len = f[o + 3]
+					shake_t = 0.0
+
+
+## Shakes [cam] on top of the place main.gd has just put it, so call it after apply_camera.
+func shake(cam: Camera3D) -> void:
+	if shake_t >= shake_len or cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return
+	var k := 1.0 - shake_t / shake_len
+	var a := shake_amp * k * k
+	# Two out-of-step waves on each axis, so the shake is not a plain circle.
+	cam.h_offset += a * (sin(shake_t * 71.0) * 0.7 + sin(shake_t * 43.0 + 1.1) * 0.3)
+	cam.v_offset += a * (cos(shake_t * 59.0) * 0.7 + sin(shake_t * 37.0 + 2.3) * 0.3)
+
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	clock += delta
+	shake_t += delta
+	var i := 0
+	while i < kicks.size():
+		var k: Dictionary = kicks[i]
+		k.t += delta
+		var alive := _kick(k)
+		if not alive:
+			kicks.remove_at(i)
+		else:
+			i += 1
+	i = 0
+	while i < bursts.size():
+		# Shown from its second frame, once the emitter has placed its particles. A particle not
+		# placed yet draws as a black quad on the Compatibility renderer.
+		(bursts[i][0] as Node3D).visible = true
+		if clock >= bursts[i][1]:
+			bursts[i][0].queue_free()
+			bursts.remove_at(i)
+		else:
+			i += 1
+
+
+## Flashes actor [id] white; with [move] it also squashes and is knocked along [dir] by [hard] 0..1.
+func _hurt(id: int, dir: Vector3, hard: float, move: bool) -> void:
+	var a = main.actors.get(id)
+	if a == null:
+		return
+	var root: Node3D = a.node
+	var body: Node3D = null
+	for c in root.get_children():
+		if c is Node3D:
+			body = c
+			break
+	if body == null:
+		return
+	var meshes: Array = root.get_meta("fx_meshes") if root.has_meta("fx_meshes") else []
+	if meshes.is_empty():
+		for m in root.find_children("*", "MeshInstance3D", true, false):
+			if not str(m.name).ends_with("_ink"):
+				meshes.append(m)
+		root.set_meta("fx_meshes", meshes)
+	# The knock is in the actor's own frame, which apply_poses turns and tips.
+	var local := root.basis.inverse() * dir if move else Vector3.ZERO
+	_start({"node": body, "t": 0.0, "hard": hard if move else 0.0, "dir": local, "meshes": meshes, "kind": HURT})
+
+
+## Shakes a building or wall [e] (an entry of main.items) by [hard] 0..1. Its ground patch stays.
+func _rattle(e, hard: float) -> void:
+	if e == null or not is_instance_valid(e.node):
+		return
+	for c in (e.node as Node3D).get_children():
+		if c is MeshInstance3D and not str(c.name).ends_with("_patch"):
+			_start({"node": c, "t": 0.0, "hard": hard, "dir": Vector3.ZERO, "meshes": [], "kind": HIT_SITE})
+
+
+func _start(k: Dictionary) -> void:
+	var n: Node3D = k.node
+	if not n.has_meta("fx_base"):
+		n.set_meta("fx_base", [n.position, n.scale])
+	for old in kicks:
+		if old.node == n:
+			kicks.erase(old)
+			break
+	kicks.append(k)
+	_kick(k)
+
+
+## Poses one kick at its time; false once it has settled and the node is back as it was.
+func _kick(k: Dictionary) -> bool:
+	var n: Node3D = k.node
+	if not is_instance_valid(n):
+		return false
+	var base: Array = n.get_meta("fx_base")
+	var u: float = k.t / KICK
+	var done := u >= 1.0
+	for m in k.meshes:
+		if is_instance_valid(m):
+			(m as GeometryInstance3D).material_override = white if k.t < FLASH else null
+	if done:
+		n.position = base[0]
+		n.scale = base[1]
+		return false
+	var e := (1.0 - u) * (1.0 - u)
+	var hard: float = k.hard
+	if k.kind == HURT:
+		# Out fast, back slowly; squashed at the moment of the blow.
+		var out := minf(u / 0.2, 1.0) * (1.0 - u)
+		n.position = base[0] + (k.dir as Vector3) * 0.14 * hard * out
+		n.scale = (base[1] as Vector3) * Vector3(1.0 + 0.16 * hard * e, 1.0 - 0.2 * hard * e, 1.0 + 0.16 * hard * e)
+	else:
+		var j := sin(k.t * 70.0) * 0.06 * hard * e
+		n.position = base[0] + Vector3(j, 0.0, -j * 0.6)
+		n.scale = (base[1] as Vector3) * Vector3(1.0 + 0.03 * hard * e, 1.0 - 0.05 * hard * e, 1.0 + 0.03 * hard * e)
+	return true
+
+
+## A building of [size] tiles comes down at [at]: a burst of dust, a ring of it along the ground
+## and chunks thrown out. [kind] is 1 for the main building, which throws more, and -1 for a wall tile.
+func _raze(at: Vector3, size: float, kind: float) -> void:
+	var s := size if kind >= 0.0 else 0.6
+	var big := kind > 0.5
+	var holder := Node3D.new()
+	holder.position = at
+	add_child(holder)
+	var dust := _dust(int(8 + 5 * s + (6 if big else 0)), 0.2 + 0.4 * s, 1.1 + 0.25 * s)
+	dust.emission_sphere_radius = 0.3 * s
+	dust.position.y = 0.25 * s
+	dust.direction = Vector3.UP
+	dust.spread = 70.0
+	dust.initial_velocity_min = 0.6 + 0.4 * s
+	dust.initial_velocity_max = 1.4 + 0.7 * s
+	holder.add_child(dust)
+	var ring := _dust(int(6 + 4 * s), 0.15 + 0.25 * s, 0.9 + 0.2 * s)
+	ring.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	ring.emission_ring_axis = Vector3.UP
+	ring.emission_ring_radius = 0.42 * s
+	ring.emission_ring_inner_radius = 0.3 * s
+	ring.emission_ring_height = 0.05
+	ring.position.y = 0.1
+	ring.direction = Vector3.UP
+	ring.spread = 90.0
+	ring.flatness = 0.85
+	ring.initial_velocity_min = 1.2 + 0.5 * s
+	ring.initial_velocity_max = 2.0 + 0.8 * s
+	holder.add_child(ring)
+	var chunks := _chunks(int(3 + 2 * s + (4 if big else 0)), s)
+	holder.add_child(chunks)
+	_burst(holder, 2.2)
+
+
+## A fighter fell at [at]: a small puff of dust about [width] across.
+func _poof(at: Vector3, width: float) -> void:
+	var p := _dust(9, 0.3 * width, 0.55)
+	p.position = at + Vector3(0.0, 0.1, 0.0)
+	p.emission_sphere_radius = 0.22 * width
+	p.direction = Vector3.UP
+	p.spread = 90.0
+	p.flatness = 0.8
+	p.initial_velocity_min = 0.9
+	p.initial_velocity_max = 1.7
+	add_child(p)
+	_burst(p, 1.0)
+
+
+func _burst(n: Node3D, life: float) -> void:
+	n.visible = false
+	bursts.append([n, clock + life])
+
+
+## A one-shot burst of [n] dust puffs of about [scale] tiles that lives [life] seconds.
+func _dust(n: int, scale: float, life: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = maxi(n, 1)
+	p.lifetime = life
+	p.one_shot = true
+	# All at once: a particle still waiting its turn draws as a black quad (see _process).
+	p.explosiveness = 1.0
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.gravity = Vector3(0, 0.25, 0)
+	p.damping_min = 2.5
+	p.damping_max = 4.0
+	p.scale_amount_min = scale * 0.7
+	p.scale_amount_max = scale * 1.3
+	var grow := Curve.new()
+	grow.max_value = 1.25
+	grow.add_point(Vector2(0.0, 0.45))
+	grow.add_point(Vector2(0.25, 1.0))
+	grow.add_point(Vector2(1.0, 1.25))
+	p.scale_amount_curve = grow
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.96, 0.92, 0.84, 0.9))
+	ramp.set_color(1, Color(0.78, 0.72, 0.62, 0.0))
+	ramp.add_point(0.55, Color(0.86, 0.8, 0.7, 0.7))
+	p.color_ramp = ramp
+	p.mesh = _facing()
+	p.material_override = dust_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	return p
+
+
+## A unit quad that faces the camera. The puffs are not billboards: the Compatibility renderer
+## draws billboard particles at full size whatever their scale, so they could not grow or vary.
+## The battle camera only pans and zooms, so the quad is made again only when it turns.
+func _facing() -> ArrayMesh:
+	var cam := get_viewport().get_camera_3d()
+	var b := cam.global_basis.orthonormalized() if cam != null else Basis()
+	if quad != null and b.is_equal_approx(quad_for):
+		return quad
+	quad_for = b
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var normals := PackedVector3Array()
+	for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		verts.append(b.x * (c.x - 0.5) + b.y * (0.5 - c.y))
+		uvs.append(c)
+		normals.append(b.z)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	quad = ArrayMesh.new()
+	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return quad
+
+
+## [n] chunks of stone and timber thrown up and out from a building [s] tiles wide.
+func _chunks(n: int, s: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = maxi(n, 1)
+	p.lifetime = 0.9
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.25 * s
+	p.position.y = 0.35 * s
+	p.direction = Vector3.UP
+	p.spread = 55.0
+	p.gravity = Vector3(0, -14.0, 0)
+	p.initial_velocity_min = 3.0 + 0.4 * s
+	p.initial_velocity_max = 4.5 + 0.6 * s
+	p.angular_velocity_min = -540.0
+	p.angular_velocity_max = 540.0
+	p.particle_flag_rotate_y = true
+	p.scale_amount_min = 0.1 + 0.02 * s
+	p.scale_amount_max = 0.17 + 0.03 * s
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 1.0))
+	shrink.add_point(Vector2(0.75, 1.0))
+	shrink.add_point(Vector2(1.0, 0.0))
+	p.scale_amount_curve = shrink
+	# Stone grey to timber brown. The cel shader encodes vertex colours to sRGB, so they go in linear.
+	var mix := Gradient.new()
+	mix.set_color(0, Color("6f6a62").srgb_to_linear())
+	mix.set_color(1, Color("6a4a2e").srgb_to_linear())
+	mix.add_point(0.5, Color("9a8a70").srgb_to_linear())
+	p.color_initial_ramp = mix
+	p.mesh = cube
+	p.material_override = chunk_mat
+	p.emitting = true
+	return p
+
+
+## Draws one puff and one chunk for a frame under the camera, too small to see, so their shaders
+## compile while the village loads and not when the first building falls.
+func _warm() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var d := _dust(1, 0.001, 0.2)
+	var c := _chunks(1, 0.001)
+	c.scale_amount_min = 0.001
+	c.scale_amount_max = 0.001
+	for p in [d, c]:
+		p.gravity = Vector3.ZERO
+		p.initial_velocity_min = 0.0
+		p.initial_velocity_max = 0.0
+		p.position = Vector3.ZERO
+		cam.add_child(p)
+		p.position = Vector3(0, 0, -2.0)
+		_burst(p, 0.3)
+
+
+static func _puff_texture() -> Texture2D:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for j in n:
+		for i in n:
+			var d := Vector2((i + 0.5) / n * 2.0 - 1.0, (j + 0.5) / n * 2.0 - 1.0).length()
+			# A flat disc with a short soft rim, so the dust reads as cartoon puffs, not haze, and
+			# a shade towards the lower right, away from the sun.
+			var shade := 1.0 - 0.16 * smoothstep(0.1, 0.9, (i + j) / float(2 * n) + d * 0.3)
+			img.set_pixel(i, j, Color(shade, shade, shade * 0.97, clampf((1.0 - d) / 0.18, 0.0, 1.0)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
