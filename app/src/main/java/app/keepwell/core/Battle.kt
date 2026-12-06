@@ -33,6 +33,8 @@ data class Site(
     val blind: Float = 0f,
     /** An air post: it aims only at fliers. */
     val airOnly: Boolean = false,
+    /** A storage, stoneworks or loft: raiders pass it by while any other building stands. */
+    val passed: Boolean = false,
 )
 
 /** A defender standing at ([x], [z]) when the battle starts. */
@@ -606,7 +608,9 @@ class Battle(
         // A ram walks past troops to the nearest standing wall, and fights like any other once none is left.
         if (f.kind.rams) structures.filter { it.alive && it.site.wall }.minByOrNull { dist(f, it.x, it.z) }?.let { return it }
         foes.filter { dist(f, it.x, it.z) < AGGRO }.minByOrNull { dist(f, it.x, it.z) }?.let { return it }
-        val standing = structures.filter { it.alive && it.site.hp > 0 && !it.site.wall }
+        // The storages and the training buildings came after the daily defence was balanced
+        // (DefenceBalanceTest), so a raid does not stall on them and a bigger village holds no more often.
+        val standing = structures.filter { it.alive && it.site.hp > 0 && !it.site.wall }.let { all -> all.filter { !it.site.passed }.ifEmpty { all } }
         if (f.kind.prefersDefence) {
             standing.filter { it.site.damage > 0 }.minByOrNull { dist(f, it.x, it.z) - it.radius }?.let { return it }
         }
