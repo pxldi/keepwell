@@ -11,4 +11,11 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_lantern</item>
         <item name="android:windowSplashScreenBrandingImage">@drawable/splash_wordmark</item>
     </style>
+
+    <!-- The screen lock has no splash: it opens over another app, not from the launcher. -->
+    <style name="Theme.Keepwell.Lock" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/glass_deep</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

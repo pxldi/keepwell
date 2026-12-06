@@ -12,6 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.keepwell.audio.Audio
 import app.keepwell.audio.AudioSettings
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import app.keepwell.ui.kit.Chevron
+import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwStepper
@@ -19,12 +24,22 @@ import app.keepwell.ui.kit.KwToggle
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.rowCard
 
-/** Music, effects and ambience levels, a mute, and the credits for the sound. Opened from the Hearth's medallion. */
+/**
+ * The settings, opened from the Hearth's medallion: the way to the screen lock, then music,
+ * effects and ambience levels, a mute, and the credits for the sound.
+ */
 @Composable
-fun SoundSheet(visible: Boolean, onClose: () -> Unit) {
+fun SoundSheet(visible: Boolean, onClose: () -> Unit, onScreenTime: () -> Unit = {}) {
     val s = Audio.settings
-    Sheet(visible, onClose, "Sound") {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp).rowCard().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Sheet(visible, onClose, "Settings") {
+        Spacer(Modifier.height(12.dp))
+        TapRow(onScreenTime, clickLabel = "Open the screen time settings", vertical = 8.dp) {
+            Medal(KwIcon.Lock, 40.dp)
+            RowText("Screen time", "Lock distracting apps until habits are kept", Modifier.weight(1f))
+            Chevron()
+        }
+        SectionLabel("Sound")
+        Row(Modifier.fillMaxWidth().rowCard().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 BasicText("Mute", style = Kw.type.title.copy(color = KwColors.Ink))
                 BasicText("Effects also stay quiet while the phone is on silent.", style = Kw.type.body.copy(color = KwColors.InkSoft))

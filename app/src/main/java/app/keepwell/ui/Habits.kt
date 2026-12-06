@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.describe
 import app.keepwell.core.Habit
 import app.keepwell.core.Routines
+import app.keepwell.core.ScreenLock
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
 import app.keepwell.core.Trader
@@ -175,6 +176,10 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
     }
     Column(Modifier.fillMaxWidth().kwGlow(dayCheer)) {
         SectionLabel("Habits · ${counted.count { today in it.doneOn }} of ${counted.size} kept", Modifier.kwPop(dayCheer, delay = KwMotion.Stamp))
+        vm.screen?.let { lock ->
+            val bank = ScreenLock.bank(ScreenLock.kept(habits, today), lock.plan.on(today).perHabit, lock.focusMinutes)
+            ScreenTimeLine(lock, bank, today, Modifier.padding(bottom = 8.dp))
+        }
         // A routine's habits stand together under its cue, where its first habit stands in the list.
         val shown = mutableSetOf<String>()
         for (h in habits) {

@@ -61,6 +61,8 @@ import app.keepwell.core.describe
 import app.keepwell.data.StateStore
 import app.keepwell.focus.Focus
 import app.keepwell.remind.KeptInbox
+import app.keepwell.screen.ScreenTime
+import app.keepwell.screen.ScreenTimeModel
 import app.keepwell.remind.Reminders
 import java.time.Instant
 import java.time.LocalDate
@@ -123,6 +125,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             // Sets every alarm on each launch, which also covers a fresh install or an update.
             withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
+            ScreenTime.publish(app, state, today)
+            screen.refresh()
             keepBuilding()
             keepTime()
             for (next in saves) withContext(Dispatchers.IO) { store.save(next) }
@@ -147,6 +151,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val piled = !(next.pile - state.pile).isEmpty
         state = next
         saves.trySend(next)
+        // The lock service reads the day's habits from here, so a kept habit banks its minutes at once.
+        ScreenTime.publish(app, next, today)
         if (newDay && !yielded.isEmpty) {
             dayMessage = "A new day in the village: ${yielded.describe()} came in." + if (piled) " Tap the piles to collect." else ""
             Audio.playLater(Sfx.Coins, 700)
@@ -171,6 +177,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     // Habits kept from a reminder while the app is open come in at once.
     private val keptListener = KeptInbox.listen(app) { takeKept() }
+
+    /** The screen lock: its settings, permissions and today's minutes in locked apps. */
+    override val screen = ScreenTimeModel(app, viewModelScope)
 
     override fun onCleared() {
         KeptInbox.stop(app, keptListener)
@@ -725,6 +734,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         observeNudge()
         resumeFocus()
         keepBuilding()
+        ScreenTime.publish(app, state, today)
+        screen.refresh()
     }
 
     /**
@@ -757,6 +768,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         tick()
         // A session that ended while the phone slept counts for the day it ended on.
         val day = Instant.ofEpochMilli(minOf(at, session.endsAt)).atZone(ZoneId.systemDefault()).toLocalDate()
+        if (result.finished) screen.addFocus(day, result.minutesDone)
         update(Actions.finishFocus(state, result, day))
         focusJob?.cancel()
         Focus.stop(app)

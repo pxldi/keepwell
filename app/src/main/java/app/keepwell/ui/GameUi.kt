@@ -109,6 +109,8 @@ interface GameUi {
     fun closeFight()
 
     // Focus.
+    /** The screen lock ([ScreenTimeUi]), or null where there is none, as in most screenshot tests. */
+    val screen: ScreenTimeUi? get() = null
     var focusPlanned: Int
     val focusSecondsLeft: Int?
     val focusMinutes: Int
