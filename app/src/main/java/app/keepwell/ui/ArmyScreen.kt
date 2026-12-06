@@ -145,7 +145,7 @@ private fun ColumnScope.Troops(vm: GameUi) {
     // Said once here, not on every troop it stops.
     Training.roomNote(s)?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)) }
     Spacer(Modifier.height(6.dp))
-    KeeperRow(s)
+    KeeperRow(vm)
     for (k in Training.TROOP_KINDS) {
         Spacer(Modifier.height(4.dp))
         QueueHeader(s, k)
@@ -236,11 +236,15 @@ private fun TroopRow(vm: GameUi, t: Troop) {
     }
 }
 
-/** The Keeper: his level comes from steady days, so once awake the row says how many more make the next one. */
+/** The Keeper: his level comes from steady days, and his iron gear is tempered with war iron. */
 @Composable
-private fun KeeperRow(s: GameState) {
+private fun KeeperRow(vm: GameUi) {
+    val s = vm.state
+    val kw = rememberKwHaptics()
     val awake = Keeper.awake(s)
     val level = Keeper.level(s)
+    val nextCost = Keeper.nextGearCost(s)
+    val temperBlock = Keeper.blockedTemper(s)
     TapRow(null, faded = !awake, vertical = 6.dp) {
         Box(
             Modifier.size(56.dp).alpha(if (awake) 1f else 0.6f)
@@ -248,12 +252,30 @@ private fun KeeperRow(s: GameState) {
             contentAlignment = Alignment.Center,
         ) { KwIconImage(KwIcon.Crown, 40.dp, dull = !awake) }
         Column(Modifier.weight(1f)) {
-            RowText(if (awake) "The Keeper · level $level" else "The Keeper", "Joins every attack and defence and rallies the troops round him")
+            RowText(
+                if (awake) "The Keeper · level $level" + if (s.keeperGear > 0) " · Iron gear rank ${s.keeperGear}" else "" else "The Keeper",
+                "Joins every attack and defence and rallies the troops round him",
+            )
             val next = Keeper.toNext(s)
             if (!awake) Warning("Wakes at ${Village.hearthTitle(Keeper.HEARTH)}", Modifier.padding(top = 2.dp))
-            else Note(
-                "${if (next == 1) "1 more steady day" else "$next more steady days"} to level ${level + 1}. A steady day keeps every daily habit.",
-                Modifier.padding(top = 2.dp), small = true,
+            else {
+                Note(
+                    "${if (next == 1) "1 more steady day" else "$next more steady days"} to level ${level + 1}. A steady day keeps every daily habit.",
+                    Modifier.padding(top = 2.dp), small = true,
+                )
+                if (nextCost == null) Note("Iron gear at highest rank", Modifier.padding(top = 2.dp), small = true)
+                else if (temperBlock != null) Warning(temperBlock, Modifier.padding(top = 2.dp))
+            }
+        }
+        if (awake && nextCost != null) {
+            ActButton(
+                "Temper",
+                { if (temperBlock == null) kw.firm(); vm.temperKeeper() },
+                enabled = temperBlock == null,
+                size = ButtonSize.Small,
+                tone = app.keepwell.ui.kit.ButtonTone.Gold,
+                costIcon = KwIcon.Iron,
+                cost = "${nextCost.iron}",
             )
         }
     }

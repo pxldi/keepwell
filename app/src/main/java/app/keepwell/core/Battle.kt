@@ -38,7 +38,7 @@ data class Site(
 )
 
 /** A defender standing at ([x], [z]) when the battle starts. */
-data class Post(val kind: UnitKind, val x: Float, val z: Float, val level: Int = 1, val troop: Troop? = null)
+data class Post(val kind: UnitKind, val x: Float, val z: Float, val level: Int = 1, val troop: Troop? = null, val boost: Float = 1f)
 
 /** Raiders that arrive at [at] seconds into a defence, fighting at [level]. */
 data class Wave(val at: Float, val units: List<UnitKind>, val level: Int = 1)
@@ -161,6 +161,8 @@ class Battle(
     private val toughness: Float = 1f,
     /** The Keeper's level when he joins the attack with the first troop sent in, or 0. */
     private val keeper: Int = 0,
+    /** The Keeper's iron gear rank ([Keeper.GEAR_STEP] health and damage per rank). */
+    private val keeperGear: Int = 0,
     /** Spells the player can cast. */
     spells: Map<Spell, Int> = emptyMap(),
     /** Armed traps of the defending village ([Traps]). No one sees them; a raider on foot sets one off. */
@@ -213,7 +215,7 @@ class Battle(
     private var auras: List<Fighter> = emptyList()
 
     init {
-        for (p in posts) fighters += Fighter(nextId++, Side.Defend, p.kind, p.troop, p.level, p.x, p.z, if (p.troop != null) toughness else 1f).also { it.timer = rng.nextFloat() * 0.5f }
+        for (p in posts) fighters += Fighter(nextId++, Side.Defend, p.kind, p.troop, p.level, p.x, p.z, if (p.troop != null) toughness else 1f, p.boost).also { it.timer = rng.nextFloat() * 0.5f }
     }
 
     /** True while the player may drop a troop at ([x], [z]): on the field, off the walls and clear of every standing building. */
@@ -239,7 +241,7 @@ class Battle(
         // The Keeper comes with the first troop, a step behind it.
         if (keeper > 0 && !keeperOut) {
             keeperOut = true
-            fighters += Fighter(nextId++, Side.Attack, UnitKind.Keeper, null, keeper, x - jx, z - jz - 0.4f)
+            fighters += Fighter(nextId++, Side.Attack, UnitKind.Keeper, null, keeper, x - jx, z - jz - 0.4f, boost = Keeper.gearMult(keeperGear))
         }
         return true
     }

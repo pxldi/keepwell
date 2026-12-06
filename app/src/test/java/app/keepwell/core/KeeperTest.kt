@@ -115,9 +115,64 @@ class KeeperTest {
     }
 
     @Test fun theNewFieldsSurviveASave() {
-        val s = village().copy(steady = Steady(9, day), spells = mapOf(Spell.Rally to 2))
+        val s = village().copy(steady = Steady(9, day), spells = mapOf(Spell.Rally to 2), keeperGear = 2)
         val back = Save.decode(Save.encode(s))
         assertEquals(s.steady, back.steady)
         assertEquals(s.spells, back.spells)
+        assertEquals(2, back.keeperGear)
+    }
+
+    @Test fun temperGatesCheckKindlingForgeHearthCapAndIron() {
+        assertEquals("The Keeper joins at Kindling", Keeper.blockedTemper(village(hearth = 1)))
+        assertEquals("Build a forge first", Keeper.blockedTemper(village(hearth = 2)))
+
+        val withForge = village(hearth = 2).let { it.copy(buildings = it.buildings + Building(50, Kind.Forge, 1, 4, 4)) }
+        assertEquals("Needs 25 more iron", Keeper.blockedTemper(withForge))
+        assertEquals("Needs 10 more iron", Keeper.blockedTemper(withForge.copy(store = withForge.store + Stock(iron = 15))))
+
+        val ready = withForge.copy(store = withForge.store + Stock(iron = 30))
+        assertNull(Keeper.blockedTemper(ready))
+
+        // Hearth 2 caps gear at rank 1.
+        val tempered = Keeper.temper(ready)!!
+        assertEquals(1, tempered.keeperGear)
+        assertEquals(5, tempered.store.iron)
+        assertEquals("Raise the Hearth first", Keeper.blockedTemper(tempered.copy(store = tempered.store + Stock(iron = 50))))
+        assertNull(Keeper.temper(tempered.copy(store = tempered.store + Stock(iron = 50))))
+
+        // Highest rank reached.
+        val maxed = withForge.copy(keeperGear = Keeper.GEAR_COSTS.size)
+        assertNull(Keeper.nextGearCost(maxed))
+        assertEquals("Keeper gear is at its highest rank", Keeper.blockedTemper(maxed))
+    }
+
+    @Test fun temperedGearBoostsKeeperHpAndDamageInAttackAndDefence() {
+        val t = Campaign.TARGETS.first()
+        val baseAttack = Battle(t.sites, t.posts, mapOf(Troop.Warden to 1), emptyMap(), seed = 3, field = Campaign.FIELD, keeper = 3, keeperGear = 0)
+        baseAttack.deploy(Troop.Warden, -1f, -1f)
+        val baseKeeper = baseAttack.fighters.first { it.kind == UnitKind.Keeper }
+
+        val gearedAttack = Battle(t.sites, t.posts, mapOf(Troop.Warden to 1), emptyMap(), seed = 3, field = Campaign.FIELD, keeper = 3, keeperGear = 2)
+        gearedAttack.deploy(Troop.Warden, -1f, -1f)
+        val gearedKeeper = gearedAttack.fighters.first { it.kind == UnitKind.Keeper }
+
+        assertEquals((UnitKind.Keeper.hp * Keeper.mult(3, 2)).toInt(), gearedKeeper.maxHp)
+        assertEquals((UnitKind.Keeper.damage * Keeper.mult(3, 2)).toInt(), gearedKeeper.damage)
+        assertTrue(gearedKeeper.maxHp > baseKeeper.maxHp)
+        assertTrue(gearedKeeper.damage > baseKeeper.damage)
+
+        // Defence posts also carry the iron gear boost.
+        val s = village(hearth = 4).copy(keeperGear = 2)
+        val defence = Battle(emptyList(), Keeper.posts(s), seed = 1, field = Village.SIZE)
+        val defender = defence.fighters.single { it.kind == UnitKind.Keeper }
+        assertEquals((UnitKind.Keeper.hp * Keeper.mult(1, 2)).toInt(), defender.maxHp)
+        assertEquals((UnitKind.Keeper.damage * Keeper.mult(1, 2)).toInt(), defender.damage)
+    }
+
+    @Test fun saveDecodeDefaultsOmittedKeeperGearToZero() {
+        val encoded = Save.encode(village()).replace("\"keeperGear\":0,", "").replace(",\"keeperGear\":0", "")
+        assertFalse(encoded.contains("keeperGear"))
+        val decoded = Save.decode(encoded)
+        assertEquals(0, decoded.keeperGear)
     }
 }

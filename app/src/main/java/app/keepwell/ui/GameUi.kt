@@ -96,6 +96,8 @@ interface GameUi {
     /** Takes the last [t] off its queue and pays it back. */
     fun untrain(t: Troop) {}
     fun research(t: Troop)
+    /** Tempers the Keeper's iron gear by one rank ([app.keepwell.core.Keeper.temper]). */
+    fun temperKeeper() {}
     fun attack(t: Target)
     fun defend()
     /** True while raiders wait at the fog edge for the owner to choose. */
