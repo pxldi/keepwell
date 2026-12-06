@@ -28,7 +28,7 @@ enum class Tour(val title: String) {
 }
 
 /** A habit the welcome screen offers to start with. [goal] is preset in the editor and can be changed there. */
-data class Starter(val name: String, val yields: Res, val goal: Goal?)
+data class Starter(val name: String, val goal: Goal)
 
 /** Where the keep step stands: the habit can be kept now, its window is shut, or it was kept. */
 sealed interface KeepStage {
@@ -61,11 +61,11 @@ sealed interface FightStage {
  */
 object Onboarding {
     val STARTERS = listOf(
-        Starter("Wake up", Res.Timber, Goal.Sleep),
-        Starter("Walk", Res.Timber, Goal.Exercise),
-        Starter("Cook", Res.Food, Goal.Other),
-        Starter("Read", Res.Food, Goal.Study),
-        Starter("Stretch", Res.Timber, Goal.Exercise),
+        Starter("Wake up", Goal.Sleep),
+        Starter("Walk", Goal.Exercise),
+        Starter("Cook", Goal.Other),
+        Starter("Read", Goal.Study),
+        Starter("Stretch", Goal.Exercise),
     )
 
     /** The building the tour builds: the workshop, because the fight after it needs troops. */

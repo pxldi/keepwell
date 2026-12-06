@@ -256,7 +256,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onTrader = { overlays.trading = true },
             )
             TraderSheet(vm, overlays.trading, onClose = { overlays.trading = false })
-            SoundSheet(overlays.sound, onClose = { overlays.sound = false }, onScreenTime = { overlays.sound = false; overlays.screen = true })
+            SoundSheet(vm, overlays.sound, onClose = { overlays.sound = false }, onScreenTime = { overlays.sound = false; overlays.screen = true })
             ScreenTimeSheet(
                 vm.screen, vm.state.habits.size, vm.today, overlays.screen,
                 onClose = { overlays.screen = false }, onPick = { overlays.apps = true },
@@ -276,6 +276,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 // Closing the editor drops a harder version the owner was writing.
                 onClose = { overlays.editing = null; vm.growing = null },
                 tip = if (vm.state.tour == Tour.Habit) { { HabitTip() } } else null,
+                short = vm.state.tour == Tour.Habit,
             )
             if (vm.state.tour == Tour.Welcome) {
                 WelcomeScreen(

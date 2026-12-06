@@ -70,7 +70,7 @@ fun tourBuild(s: GameState): Kind? = when {
 
 /** A new habit as the welcome's [pick] suggests it; null is "My own", a blank one. */
 fun starterHabit(id: String, pick: Starter?): Habit =
-    if (pick == null) Habit(id, "") else Habit(id, pick.name, yields = pick.yields, goal = pick.goal)
+    if (pick == null) Habit(id, "") else Habit(id, pick.name, yields = pick.goal.pays, goal = pick.goal)
 
 private fun kicker(t: Tour) = "${t.title} · ${t.number} of ${Tour.STEPS.size}"
 
@@ -102,7 +102,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, onSkip: () -> Unit) {
             FramedPanel(Modifier.padding(top = 18.dp).fillMaxWidth(), contentPadding = 12.dp) {
                 BasicText("Pick a first habit", Modifier.fillMaxWidth(), style = Kw.type.sheetTitle.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
                 BasicText(
-                    "Each habit you keep brings the village something it needs.",
+                    "Each habit you keep brings in a share of the harvest. Its goal raises a building of its own.",
                     Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 10.dp, start = 8.dp, end = 8.dp),
                     style = Kw.type.body.copy(color = KwColors.InkMuted, textAlign = TextAlign.Center),
                 )
@@ -111,9 +111,9 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, onSkip: () -> Unit) {
                         for (i in row) {
                             val p = picks[i]
                             ChoiceCard(
-                                p?.yields?.icon ?: KwIcon.Plus, p?.name ?: "My own", chosen == i, { chosen = i },
+                                p?.goal?.kind?.icon ?: KwIcon.Plus, p?.name ?: "My own", chosen == i, { chosen = i },
                                 Modifier.weight(1f).semantics { role = Role.RadioButton },
-                                detail = p?.let { "brings ${it.yields.label}" } ?: "you choose",
+                                detail = p?.goal?.kind?.label?.lowercase() ?: "you choose",
                             )
                         }
                     }
@@ -135,17 +135,17 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, onSkip: () -> Unit) {
 fun HabitTip(modifier: Modifier = Modifier) {
     CoachMark(
         kicker(Tour.Habit), "Make it yours",
-        "Change the name if you like. A goal raises its own building in the village. A set time is optional: " +
-            "kept inside its window, it brings the trader. Then tap Add habit.",
+        "Change the name if you like. Its goal raises a building in the village. Then tap Add habit.",
         modifier,
     )
 }
 
 /**
- * Where a coach mark sits: high on the screen, clear of an open sheet; low over the village, under
- * the scene and clear of the bottom row's pointers; or at the foot, over a list that is done with.
+ * Where a coach mark sits: high on the screen, clear of an open sheet; under the map's title pill;
+ * low over the village, under the scene and clear of the bottom row's pointers; or at the foot, over
+ * a list that is done with.
  */
-private enum class Place { Top, Middle, Bottom }
+private enum class Place { Top, UnderTitle, Middle, Bottom }
 
 private class Coach(
     val title: String,
@@ -155,6 +155,8 @@ private class Coach(
     val action: String? = null,
     val onAction: () -> Unit = {},
     val skippable: Boolean = true,
+    /** False rings the target without an arrow, where an arrow would cover the words round it. */
+    val pointed: Boolean = true,
 )
 
 /**
@@ -171,9 +173,10 @@ fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: ()
     val coach = coachFor(vm, overlays, screen, keep, onNewHabit) ?: return
     val targets = LocalCoachTargets.current
     Box(Modifier.fillMaxSize()) {
-        coach.target?.let { key -> targets?.get(key)?.let { CoachPointer(it) } }
+        coach.target?.let { key -> targets?.get(key)?.let { CoachPointer(it, pointed = coach.pointed) } }
         val place = when (coach.place) {
             Place.Top -> Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)
+            Place.UnderTitle -> Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp)
             Place.Middle -> Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 250.dp)
             Place.Bottom -> Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
         }
@@ -241,10 +244,8 @@ private fun buildCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
     val s = vm.state
     val site = s.sites.firstOrNull { it.kind == Onboarding.BUILD && !it.upgrade }
     return when {
-        vm.placing != null -> Coach(
-            "A spot by the Hearth", "Tap Build here. To put it somewhere else, tap the grass first.",
-            Place.Top, target = "place",
-        )
+        // The placing bar already says how to move it, and an arrow would sit on those words.
+        vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
         o.building -> Coach(
             "The workshop", "Tap it. It is paid from the store and wakes troops for your first fight.",
             Place.Top, target = "row:${Onboarding.BUILD.name}",
@@ -266,7 +267,7 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
         FightStage.Workshop -> when {
             screen != TourScreen.Village -> null
             o.building -> Coach("The workshop", "Tap it. Troops need one to wake.", Place.Top, target = "row:${Onboarding.BUILD.name}")
-            vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place")
+            vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
             s.sites.any { it.kind == Onboarding.BUILD } -> if (sheet) null else Coach("Builders at work", "The workshop is nearly up.")
             sheet -> null
             else -> Coach("Build a workshop first", "Troops need one to wake. Tap Build.", target = "build")
@@ -277,7 +278,7 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
             when (screen) {
                 TourScreen.Army -> Coach(
                     "Train $what", "Tap the plus${if (n > 1) " $n times" else ""}. Each costs ${Troop.Warden.cost.food} food, trains at the workshop and then waits in camp.",
-                    Place.Top, target = "train:${Troop.Warden.name}",
+                    Place.Bottom, target = "train:${Troop.Warden.name}",
                 )
                 TourScreen.Village -> if (sheet) null else Coach(
                     "Make a small army", "The $target is next. Train ${if (n == 1) "1 more clay brute" else "$n more clay brutes"} first. Tap Army.", target = "army",
@@ -297,7 +298,7 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
             screen == TourScreen.Army -> Coach("Your army is ready", "Close the army and tap Battle.", Place.Bottom)
             screen == TourScreen.Campaign -> Coach(
                 "Attack the $target", "Fog wolves hold it. In the fight, pick clay brutes and tap the grass to send them in, all from one side.",
-                Place.Top, target = "attack",
+                Place.UnderTitle, target = "attack",
             )
             screen != TourScreen.Village -> null
             sheet -> null

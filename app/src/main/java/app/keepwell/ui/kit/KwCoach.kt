@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,24 +102,23 @@ fun CoachMark(
 }
 
 /**
- * Rings the control at [target] in ember and points a bobbing gold arrow at it, from above when it
- * sits in the lower half of the screen and from below otherwise. [target] is in root coordinates.
- * It takes no touches, so the control under the ring still works.
+ * Rings the control at [target] in ember and points a bobbing gold arrow at it. The arrow comes in
+ * at a slant from the corner that faces the middle of the screen, so it stays off the rows and
+ * columns the control sits in; a target near the middle gets it straight from above or below. A target wider than most of the screen, or [pointed] false, gets the
+ * ring alone. [target] is in root coordinates. It takes no touches, so the control under the ring
+ * still works.
  */
 @Composable
-fun CoachPointer(target: Rect, modifier: Modifier = Modifier, corner: Dp = 14.dp, arrow: Dp = 40.dp) {
+fun CoachPointer(target: Rect, modifier: Modifier = Modifier, corner: Dp = 14.dp, arrow: Dp = 40.dp, pointed: Boolean = true) {
     var origin by remember { mutableStateOf(Offset.Zero) }
-    var height by remember { mutableStateOf(0f) }
     val bob by rememberInfiniteTransition(label = "pointer").animateFloat(
         0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "bob",
     )
     val density = LocalDensity.current
-    Box(
-        modifier.fillMaxSize().onGloballyPositioned {
-            origin = it.positionInRoot()
-            height = it.size.height.toFloat()
-        },
-    ) {
+    // The size comes from the constraints, so the first frame already knows which way to point.
+    BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+        val width = constraints.maxWidth.toFloat()
+        val height = constraints.maxHeight.toFloat()
         val r = target.translate(-origin)
         val pad = with(density) { 4.dp.toPx() }
         val ring = r.inflate(pad)
@@ -131,13 +131,27 @@ fun CoachPointer(target: Rect, modifier: Modifier = Modifier, corner: Dp = 14.dp
             drawRoundRect(KwColors.Outline, tl, sz, radius, style = Stroke(4.5.dp.toPx()))
             drawRoundRect(KwColors.EmberHi, tl, sz, radius, style = Stroke(2.5.dp.toPx()))
         }
-        val below = r.center.y < height * 0.5f
+        if (!pointed || r.width > width * 0.6f) return@BoxWithConstraints
+        // +1 puts the arrow right of or below the ring, toward the middle of the screen. A target near
+        // the middle gets a straight arrow, since a slanted one would reach the controls beside it.
+        val sx = when {
+            kotlin.math.abs(r.center.x - width * 0.5f) < width * 0.12f -> 0f
+            r.center.x < width * 0.5f -> 1f
+            else -> -1f
+        }
+        val sy = if (r.center.y < height * 0.5f) 1f else -1f
         val size = with(density) { arrow.toPx() }
-        val gap = with(density) { (10.dp + 8.dp * bob).toPx() }
-        val x = r.center.x - size / 2
-        val y = if (below) ring.bottom + gap else ring.top - gap - size
-        Box(Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }) {
-            KwIconImage(KwIcon.Forward, arrow, Modifier.width(arrow).rotate(if (below) -90f else 90f))
+        val reach = with(density) { (4.dp + 6.dp * bob).toPx() } + size * 0.5f
+        val cx = when {
+            sx > 0 -> ring.right + reach
+            sx < 0 -> ring.left - reach
+            else -> ring.center.x
+        }
+        val cy = (if (sy > 0) ring.bottom else ring.top) + sy * reach
+        // The icon points right; turned to point back at the ring's corner.
+        val angle = Math.toDegrees(kotlin.math.atan2(-sy.toDouble(), -sx.toDouble())).toFloat()
+        Box(Modifier.offset { IntOffset((cx - size / 2).roundToInt(), (cy - size / 2).roundToInt()) }) {
+            KwIconImage(KwIcon.Forward, arrow, Modifier.width(arrow).rotate(angle))
         }
     }
 }

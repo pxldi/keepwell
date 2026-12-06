@@ -55,7 +55,10 @@ data class Habit(
     val doneOn: Set<LocalDate> = emptySet(),
     /** The time of day to be reminded, or null for no reminder. */
     val remindAt: LocalTime? = null,
-    /** What keeping it brings to the village. */
+    /**
+     * No longer read by the rules: since storage caps every kept habit brings its share of every
+     * resource ([Rules.harvestShare]). Kept so saves load; it still picks the habit's medal and sound.
+     */
     val yields: Res = Res.Food,
     /** The time it is kept at, or null for any time of day. */
     val window: Window? = null,

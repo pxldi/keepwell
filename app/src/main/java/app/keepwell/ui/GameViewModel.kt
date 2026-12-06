@@ -1,6 +1,7 @@
 package app.keepwell.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -34,6 +35,7 @@ import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
 import app.keepwell.core.Habit
+import app.keepwell.core.Hint
 import app.keepwell.core.Hints
 import app.keepwell.core.Keeper
 import app.keepwell.core.Kind
@@ -47,6 +49,7 @@ import app.keepwell.core.Res
 import app.keepwell.core.Routines
 import app.keepwell.core.Piles
 import app.keepwell.core.Rules
+import app.keepwell.core.Save
 import app.keepwell.core.Schedule
 import app.keepwell.core.Stock
 import app.keepwell.core.Storage
@@ -148,7 +151,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         // A system the owner meets for the first time gets one line, once.
         val hint = Hints.due(advanced, today)
         val next = if (hint != null) Hints.seen(advanced, hint) else advanced
-        if (hint != null) hintMessage = hint.text
+        // An owner who already uses the lock needs no word about it; the hint still counts as seen.
+        if (hint != null && !(hint == Hint.Lock && screen.plan.wanted.on)) hintMessage = hint.text
         if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
         val newDay = next.activeDays.size > state.activeDays.size
         val yielded = Actions.arrival(state, today)
@@ -277,21 +281,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             Audio.playLater(Cues.star(3), 700)
             val feast = Festivals.today(state, today)?.takeIf { Festivals.today(before, today) == null }
             feast?.let { Audio.playLater(Cues.feast(it), 1300); Audio.playLater(Sfx.Festival, 2100) }
-            message = "${habit.name}: kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers." +
+            message = "${habit.name} kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers." +
                 (feast?.let { " ${it.label}: ${it.blurb}" } ?: "")
             return
         }
         if (!Rules.isDue(habit, today)) {
-            message = "${habit.name}: kept. This week's count is already met, so it brings nothing more."
+            message = "${habit.name} kept. This week's count is already met, so it brings nothing more."
             return
         }
         val share = if (shares == 1) "today's whole harvest" else "1/$shares of today's harvest"
         val piled = reward.parts.any { (r, _) -> state.pile[r] > before.pile[r] }
-        message = "${habit.name}: brought in $share: " + reward.parts.joinToString(", ") { (r, n) -> "+$n ${r.label}" } +
-            (if (piled) ", waiting in the piles" else "") + when {
-            grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
-            habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
-            w != null -> ", +${Rules.TIMED_EMBERS} embers for keeping it in its window."
+        message = "${habit.name} kept: " + reward.parts.joinToString(", ") { (r, n) -> "+$n ${r.label}" } + ", $share." +
+            (if (piled) " It waits in the piles." else "") + when {
+            grown != null -> " The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
+            habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> " The bell rings, so builders work faster for an hour."
+            w != null -> " +${Rules.TIMED_EMBERS} embers for keeping it in its window."
             else -> ""
         }
     }
@@ -355,7 +359,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
         message = when {
             raised != null -> "${habit.name.trim()} saved. ${aOrAn(raised.kind.label.lowercase()).replaceFirstChar { it.uppercase() }} stands in the village for it.".also { Audio.play(Sfx.BuildDone) }
-            added -> "${habit.name.trim()} added. It brings ${habit.yields.label}."
+            added -> "${habit.name.trim()} added. Keep it to bring in its share of the harvest."
             else -> "Saved"
         }
     }
@@ -845,18 +849,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** Throws the village away for a hand-laid one, as it should look in a screenshot. */
     override fun debugShowcase(stage: Showcase.Stage) {
-        focusJob?.cancel()
-        Focus.stop(app)
-        fight = null
-        placing = null
-        selected = null
-        wallDraft = null
-        selectedWall = null
-        val next = Showcase.village(stage, today, System.currentTimeMillis())
-        Reminders.sync(app, state.habits, next.habits)
-        // Set straight, not through update(): its new-day line and raiders would cover the shot.
-        state = next
-        saves.trySend(next)
+        replaceVillage(Showcase.village(stage, today, System.currentTimeMillis()))
         message = "Loaded the ${stage.label} showcase"
     }
 
@@ -877,8 +870,52 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         message = "Added sample habits"
     }
 
-    /** Throws the village away and starts a new one at the tour's first step, as a fresh install does. */
-    override fun debugReplayTour() {
+    // Settings.
+
+    override fun replayTour() = replaceVillage(firstRun().let { if (Chronicle.unstarted(it)) Chronicle.close(it, today) else it })
+
+    override fun exportSave(uri: Uri) {
+        val text = Save.encode(state)
+        viewModelScope.launch {
+            // "wt" truncates, so a file picked to be overwritten keeps no tail of a longer old save.
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.encodeToByteArray()) } }.isSuccess
+            }
+            if (ok) message = "Save exported" else fail("Could not write the save there")
+        }
+    }
+
+    override var pendingImport by mutableStateOf<GameState?>(null)
+        private set
+
+    override fun readImport(uri: Uri) {
+        viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                runCatching { app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.mapCatching(Save::decode)
+            }
+            read.onSuccess { pendingImport = it }.onFailure { e ->
+                fail(if (e.message?.contains("newer") == true) "That save comes from a newer Keepwell. Update the app first." else "That file is not a Keepwell save.")
+            }
+        }
+    }
+
+    override fun confirmImport() {
+        val next = pendingImport ?: return
+        pendingImport = null
+        replaceVillage(next)
+        resumeFocus()
+        message = "Save imported"
+    }
+
+    override fun cancelImport() {
+        pendingImport = null
+    }
+
+    /**
+     * Throws the village away for [next]: a new game, an imported save or a showcase. It is set
+     * straight, not through update(), whose new-day line and raiders belong to a day played here.
+     */
+    private fun replaceVillage(next: GameState) {
         focusJob?.cancel()
         Focus.stop(app)
         fight = null
@@ -886,9 +923,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         selected = null
         wallDraft = null
         selectedWall = null
-        Reminders.sync(app, state.habits, emptyList())
-        state = Onboarding.start()
-        saves.trySend(state)
+        Reminders.sync(app, state.habits, next.habits)
+        state = next
+        saves.trySend(next)
+        ScreenTime.publish(app, next, today)
     }
 
     override val debug: Boolean get() = BuildConfig.DEBUG

@@ -361,6 +361,7 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
         ProfileBadge(
             Village.hearthName(age), "Hearth $age · ${dateLine(vm.today)}", age,
             Modifier.combinedClickable(onClickLabel = "Open the settings", onClick = onSound, onLongClick = { if (vm.debug) tools = !tools }),
+            settings = true,
         )
         if (tools) {
             Spacer(Modifier.height(12.dp))
@@ -372,7 +373,7 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Replay starts a new village at the tour's first step, as a fresh install does.
-                KwButton("Replay tour", { tools = false; vm.debugReplayTour() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton("Replay tour", { tools = false; vm.replayTour() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
                 KwButton("Samples", vm::debugSamples, tone = ButtonTone.Gold, size = ButtonSize.Small)
                 // Screenshots for the README and the store leave out Android's own bars.
                 KwButton(if (bare) "Bars" else "No bars", { bare = !bare; systemBars(view, shown = !bare) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
@@ -434,9 +435,10 @@ private fun PlacementBar(vm: GameUi) {
         )
         if (p.moving == null) CostRow(p.kind.levels[0].cost, vm.state.store, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            KwButton("Cancel", { vm.placing = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
-            ActButton(if (p.moving != null) "Move here" else "Build here", vm::confirmPlace, Modifier.weight(1.3f).coachTarget("place"), enabled = vm.placeFits)
+        // Cancel is a quiet word, so the one enamel button is the build.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            GhostButton("Cancel", { vm.placing = null }, color = KwColors.InkMuted)
+            ActButton(if (p.moving != null) "Move here" else "Build here", vm::confirmPlace, Modifier.weight(1f).coachTarget("place"), enabled = vm.placeFits)
         }
     }
 }
@@ -701,7 +703,7 @@ private fun percent(f: Float) = "${(f * 100 + 0.5f).toInt()}%"
 private fun nextEffect(b: Building): String? {
     val n = b.kind.levels[b.level]
     return when {
-        !n.yields.isEmpty -> "Brings ${n.yields.describe()} a day"
+        !n.yields.isEmpty -> "Harvest +${n.yields.describe()}"
         n.space > 0 -> "Room for ${n.space} troops"
         !n.holds.isEmpty && b.kind != Kind.Hall -> "Holds ${n.holds.describe()}"
         b.kind in Training.TROOP_KINDS -> Troop.entries.filter { it.building == b.kind && it.level == b.level + 1 }.takeIf { it.isNotEmpty() }?.let { t -> "Trains " + t.joinToString(" and ") { it.plural } }
