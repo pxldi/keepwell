@@ -121,6 +121,8 @@ class Overlays {
     var trading by mutableStateOf(false)
     var growth by mutableStateOf(false)
     var sound by mutableStateOf(false)
+    var screen by mutableStateOf(false)
+    var apps by mutableStateOf(false)
 }
 
 @Composable
@@ -343,7 +345,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
 
 private enum class Foot { Tiles, Place, Wall, Trap }
 
-/** The Hearth's medallion and name. A tap opens the sound settings; debug builds hide shortcuts behind a long press. */
+/** The Hearth's medallion and name. A tap opens the settings; debug builds hide shortcuts behind a long press. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
@@ -354,7 +356,7 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
     Column(modifier) {
         ProfileBadge(
             Village.hearthName(age), "Hearth $age · ${dateLine(vm.today)}", age,
-            Modifier.combinedClickable(onClickLabel = "Open the sound settings", onClick = onSound, onLongClick = { if (vm.debug) tools = !tools }),
+            Modifier.combinedClickable(onClickLabel = "Open the settings", onClick = onSound, onLongClick = { if (vm.debug) tools = !tools }),
         )
         if (tools) {
             Spacer(Modifier.height(12.dp))

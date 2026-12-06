@@ -27,6 +27,10 @@ object KeptInbox {
     /** True when something kept on [day] still waits, so the noon nudge stays quiet. */
     fun has(context: Context, day: LocalDate): Boolean = prefs(context).all.keys.any { it.endsWith("\n$day") }
 
+    /** The habits kept on [day] that still wait, without taking them out. */
+    fun waiting(context: Context, day: LocalDate): Set<String> =
+        prefs(context).all.keys.filter { it.endsWith("\n$day") }.map { it.substringBefore("\n") }.toSet()
+
     /** Every waiting entry, oldest first, and the inbox emptied. */
     fun drain(context: Context): List<Entry> {
         val p = prefs(context)

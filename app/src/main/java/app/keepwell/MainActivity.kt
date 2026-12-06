@@ -69,6 +69,8 @@ import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.SelectionSheet
 import app.keepwell.ui.SoundSheet
+import app.keepwell.ui.ScreenTimeSheet
+import app.keepwell.ui.AppPickerSheet
 import app.keepwell.ui.TodaySheet
 import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.VillageScreen
@@ -252,7 +254,12 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onTrader = { overlays.trading = true },
             )
             TraderSheet(vm, overlays.trading, onClose = { overlays.trading = false })
-            SoundSheet(overlays.sound, onClose = { overlays.sound = false })
+            SoundSheet(overlays.sound, onClose = { overlays.sound = false }, onScreenTime = { overlays.sound = false; overlays.screen = true })
+            ScreenTimeSheet(
+                vm.screen, vm.state.habits.size, vm.today, overlays.screen,
+                onClose = { overlays.screen = false }, onPick = { overlays.apps = true },
+            )
+            AppPickerSheet(vm.screen, vm.today, overlays.apps, onClose = { overlays.apps = false })
             GrowthSheet(vm, overlays.growth, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
             ChronicleSheet(vm.chronicle, onClose = vm::closeChronicle)
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
