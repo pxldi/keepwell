@@ -191,7 +191,10 @@ fun villageScene(
     val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
         List(villagers) { i -> Actor(VILLAGER_ID_BASE + i, VILLAGER_MODEL) }
     val fog = Village.open(Village.hearth(s)).takeIf { it < Village.SIZE }?.let { Fog(it, Village.SIZE) }
-    return Scene(g.items, actors, fog)
+    val map = if (app.keepwell.core.Campaign.opened(s, 2)) 2 else 1
+    val board = CampaignMap.board(map)
+    val preload = listOf("${board.name}_ground", "${board.name}_trees", "${board.name}_clouds", "lm_ring", "lm_siege", "lm_den", "tent", "tent_b", "rot_imp", "bog_slinger")
+    return Scene(g.items, actors, fog, preload = preload)
 }
 
 private const val MAX_WALKERS = 18

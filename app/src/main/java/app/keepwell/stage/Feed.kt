@@ -92,12 +92,12 @@ object Feed {
      * Waits until Godot draws [owner]'s scene, or [maxMs] passes. A scene whose models are not
      * loaded yet can take seconds on a slow phone, and until then Godot draws the old one.
      */
-    suspend fun awaitShown(owner: Any, maxMs: Long = 4000) {
+    suspend fun awaitShown(owner: Any, maxMs: Long = 15000) {
         withTimeoutOrNull(maxMs) { while (top() !== owner || !drawn()) delay(16) }
     }
 
     /** Waits until Godot draws the scene of a layer other than [from]'s, or [maxMs] passes. */
-    suspend fun awaitSwap(from: Any?, maxMs: Long = 4000) {
+    suspend fun awaitSwap(from: Any?, maxMs: Long = 15000) {
         withTimeoutOrNull(maxMs) { while (top() === from || !drawn()) delay(16) }
     }
 
