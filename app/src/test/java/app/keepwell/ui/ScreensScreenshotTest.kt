@@ -222,7 +222,9 @@ private fun held(): Fight {
         result = b.run()
         held = true
         firstToday = true
-        paid = Campaign.defenceReward(Village.hearth(Village3))
+        val o = app.keepwell.core.Defence.outcome(b)
+        paid = app.keepwell.core.Defence.reward(Village.hearth(Village3), 0, o.standing, o.whole)
+        ladder = 0 to 1
     }
 }
 
