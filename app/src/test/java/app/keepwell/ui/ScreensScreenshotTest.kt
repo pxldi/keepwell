@@ -129,6 +129,7 @@ private class FakeGame(
     override var growing: String? = null
     override fun acceptGrowth(next: Habit) {}
     override fun declineGrowth() {}
+    override fun brew(spell: app.keepwell.core.Spell) {}
     override val chronicle: Week? = null
     override fun closeChronicle() {}
     override fun fightRaiders() {}

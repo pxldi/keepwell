@@ -1,5 +1,10 @@
 package app.keepwell.ui
 
+import app.keepwell.ui.kit.KwIcon
+import app.keepwell.core.Stock
+import app.keepwell.core.Spells
+import app.keepwell.core.Spell
+import app.keepwell.core.Keeper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,18 +104,28 @@ fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
     // The army's sheet comes with the screen, so it rustles open with it; its close button rustles it shut.
     LaunchedEffect(Unit) { Audio.play(Sfx.SheetOpen) }
     Box(Modifier.fillMaxSize()) {
-        StoreBars(s, (if (tab == 0) BarsOn.Troops else BarsOn.Forge).bars(s.store), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp))
+        StoreBars(s, (when (tab) { 0 -> BarsOn.Troops; 1 -> BarsOn.Forge; else -> BarsOn.Shrine }).bars(s.store), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp))
         Box(Modifier.align(Alignment.BottomCenter)) {
             SheetBody(
                 onClose, "Army",
                 bottomBar = {
                     SheetTabs(
-                        listOf(SheetTab("${Village.used(s)}/${Village.space(s)}", "Troops"), SheetTab("Lv ${Village.level(s, Kind.Forge)}", "Forge")),
+                        listOf(
+                            SheetTab("${Village.used(s)}/${Village.space(s)}", "Troops"),
+                            SheetTab("Lv ${Village.level(s, Kind.Forge)}", "Forge"),
+                            SheetTab("${Spells.held(s)}/${Spells.capacity(s)}", "Shrine"),
+                        ),
                         tab, { tab = it },
                     )
                 },
             ) {
-                TabSwap(tab) { if (it == 0) Troops(vm) else Forge(vm) }
+                TabSwap(tab) {
+                    when (it) {
+                        0 -> Troops(vm)
+                        1 -> Forge(vm)
+                        else -> Shrine(vm)
+                    }
+                }
             }
         }
     }
@@ -124,6 +139,8 @@ private fun ColumnScope.Troops(vm: GameUi) {
         Village.used(s).toFloat() / Village.space(s).coerceAtLeast(1),
         "${Village.used(s)} of ${Village.space(s)} in the camps", fill = KwFill.Work, height = 24.dp,
     )
+    Spacer(Modifier.height(6.dp))
+    KeeperRow(s)
     Spacer(Modifier.height(6.dp))
     for (t in Troop.entries) {
         TroopRow(vm, t)
@@ -168,6 +185,53 @@ private fun TroopRow(vm: GameUi, t: Troop) {
             StepButton(true, { vm.train(t) }, Modifier.coachTarget("train:${t.name}").semantics { role = Role.Button; contentDescription = "Train a ${t.label}" })
         }
     }
+}
+
+/** The Keeper: his level comes from steady days, so the row says how many more make the next one. */
+@Composable
+private fun KeeperRow(s: GameState) {
+    val awake = Keeper.awake(s)
+    val level = Keeper.level(s)
+    TapRow(null, faded = !awake, vertical = 6.dp) {
+        Box(
+            Modifier.size(56.dp).alpha(if (awake) 1f else 0.6f)
+                .kwFrame(Corners(12.dp), CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.SelectedHi, 1f to Color(0xFFE8CF9C))), rings = listOf(Ring(1.dp, KwColors.RowLine))),
+            contentAlignment = Alignment.Center,
+        ) { KwIconImage(KwIcon.Crown, 40.dp, dull = !awake) }
+        Column(Modifier.weight(1f)) {
+            RowText("The Keeper · level $level", "Joins every attack and defence and rallies the troops round him")
+            val next = Keeper.toNext(s)
+            if (!awake) Warning("Wakes at ${Village.hearthTitle(Keeper.HEARTH)}", Modifier.padding(top = 2.dp))
+            Note(
+                "${if (next == 1) "1 more steady day" else "$next more steady days"} to level ${level + 1}. A steady day keeps every daily habit.",
+                Modifier.padding(top = 2.dp), small = true,
+            )
+        }
+    }
+}
+
+/** The ember shrine: brew spells with embers, each used once in an attack. */
+@Composable
+private fun ColumnScope.Shrine(vm: GameUi) {
+    val s = vm.state
+    val shrine = Village.level(s, Kind.Shrine)
+    SectionLabel(if (shrine == 0) "No ember shrine yet" else "Ember shrine level $shrine · holds ${Spells.capacity(s)}")
+    if (shrine == 0) Note("Build an ember shrine to brew spells from embers.", Modifier.padding(horizontal = 4.dp))
+    Spacer(Modifier.height(4.dp))
+    for (sp in Spell.entries) {
+        val block = Spells.blocked(s, sp)
+        TapRow(null, faded = Village.hearth(s) < sp.hearth, vertical = 6.dp) {
+            Medal(KwIcon.Embers, 48.dp)
+            Column(Modifier.weight(1f)) {
+                RowText("${sp.label} · ${s.spells[sp] ?: 0} ready", sp.blurb)
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { CostRow(Stock(embers = sp.cost), s.store, iconSize = 15.dp) }
+                if (block != null) Warning(block, Modifier.padding(top = 2.dp))
+            }
+            ActButton("Brew", { vm.brew(sp) }, enabled = block == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+    Note("Pick a spell in an attack, then tap the field. Spells cast are used up, win or lose.", Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true)
 }
 
 @Composable

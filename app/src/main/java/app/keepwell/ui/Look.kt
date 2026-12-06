@@ -132,6 +132,7 @@ val Kind.icon: KwIcon
         Kind.Mortar -> KwIcon.Defend
         Kind.Forge -> KwIcon.Work
         Kind.Watermill -> KwIcon.Menhir
+        Kind.Shrine -> KwIcon.Embers
         Kind.BellTower -> KwIcon.Belltower
         Kind.TrainingYard -> KwIcon.Yard
         Kind.Scriptorium -> KwIcon.Scriptorium

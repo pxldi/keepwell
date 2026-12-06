@@ -70,7 +70,8 @@ class PlaythroughTest {
         // Pacing targets from docs/CONTENT.md: Kindling on day 7, Ember on day 19.
         assertTrue("Hearth 2 on day ${ageDay[2]}", ageDay[2]!! in 6..9)
         assertTrue("Hearth 3 on day ${ageDay[3]}", ageDay[3]!! in 18..21)
-        assertTrue("Varn and the Blight King fell on day $varn", varn in 40..52)
+        // The Keeper fights from Kindling, so a steady player takes Varn a few days sooner.
+        assertTrue("Varn and the Blight King fell on day $varn", varn in 36..52)
         // The plain player raises the Hearth to Flame after Varn; the marsh takes about three weeks, one drop.
         assertTrue("Hearth 4 on day ${ageDay[4]}", ageDay[4]!! in varn + 1..varn + 7)
         val nest = takenDay["nest"]!!

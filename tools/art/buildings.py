@@ -467,6 +467,46 @@ def forge(level):
     return m
 
 
+def shrine(level):
+    """The ember shrine: a bronze brazier of hearth fire out in the open on a stepped stone plinth, in
+    front of a small tiled canopy over a rune altar, where embers are brewed into spells. The canopy
+    stands at the back corner so the camera always sees the fire. Level 2 adds lanterns at the
+    canopy's front posts; level 3 has stone posts, a gold finial and runestones at the corners."""
+    m = Model(f"shrine_{level}")
+    pad(m, 2)
+    t = tier(level)
+    eave, rh = EAVE_BY_TIER[t], ROOF_BY_TIER[t]
+    m.box("stone", (0, PAD + 0.05, 0), (1.32, 0.1, 1.32), bevel=0.03)
+    m.box("stone_dark", (0, PAD + 0.14, 0), (1.04, 0.08, 1.04), bevel=0.025)
+    base = PAD + 0.18
+    post = "stone_dark" if level >= 3 else "darkwood"
+    # The canopy over the back corner, away from the camera.
+    cx, cz, half = -0.24, -0.24, 0.26
+    for x in (cx - half, cx + half):
+        for z in (cz - half, cz + half):
+            m.box(post, (x, (eave + base) / 2, z), (0.09, eave - base, 0.09), bevel=0.025)
+    m.box("beam", (cx, eave - 0.035, cz), (2 * half + 0.08, 0.07, 2 * half + 0.08), bevel=0.02)
+    tile_roof(m, (cx, eave, cz), 2 * half + 0.04, 2 * half + 0.1, rh, kind="tile", overhang=0.08)
+    m.box("stone", (cx, base + 0.1, cz), (0.3, 0.2, 0.3), bevel=0.02)
+    m.box("runestone", (cx, base + 0.22, cz), (0.22, 0.04, 0.22), bevel=0.01)
+    # The brazier: a bronze bowl on a short stem, full of the hearth's fire, at the front corner.
+    bx, bz = 0.24, 0.24
+    m.cyl("bronze_dark", (bx, base, bz), 0.07, 0.18, n=10, bevel=0.01)
+    m.cyl("bronze", (bx, base + 0.18, bz), 0.2, 0.1, r_top=0.25, n=14, bevel=0.02)
+    m.ball("fire", (bx, base + 0.3, bz), 0.17, squash=(1.2, 0.9, 1.2), detail=1)
+    m.ball("ember", (bx + 0.05, base + 0.38, bz + 0.03), 0.08, detail=1)
+    if level >= 2:
+        for x, z in ((cx + half, cz - half), (cx - half, cz + half)):
+            torch(m, x, eave - 0.32, z + 0.06, flame="ember")
+    if level >= 3:
+        for x in (-0.62, 0.62):
+            for z in (-0.62, 0.62):
+                m.box("runestone", (x, PAD + 0.13, z), (0.1, 0.22, 0.1), rot=(0, 30, 0), bevel=0.02)
+        finial(m, cx, eave + rh + 0.02, cz)
+    m.join()
+    return m
+
+
 def watermill():
     """A mill house with a thatch roof, a big wheel in a stone channel of blue water, and flour sacks."""
     m = Model("watermill")

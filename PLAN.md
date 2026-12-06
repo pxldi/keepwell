@@ -92,6 +92,12 @@ brutes instead of four (leaving the tour before its fight gives the two back), t
 is built in 15 seconds, and raiders do not gather at noon. Debug builds start the same way; the
 debug menu has Replay tour (a new village) and Samples (three habits).
 
+### The Keeper (`core/Keeper.kt`)
+The village's hero. His level comes from consistency, not from resources: a steady day is one on which every daily habit was kept (weekly habits never break a day), and every 7 steady days add a level, with no top. A missed day takes nothing away. From Kindling he joins every attack with the first troop sent in, and stands by the Hearth in every defence. He is never spent. Every 8 seconds he rallies the allies within 3 tiles: they heal an eighth of their health and move a third faster for 3 seconds. He gains 8% health and damage per level. The Army sheet shows his level and the steady days to the next.
+
+### Ember shrine and spells (`core/Spells.kt`)
+The ember shrine opens at Kindling and holds 2, 3 or 4 spells by level. Spells are brewed at once from embers and used once in an attack: a rally horn (20 embers, every troop heals a fifth and moves faster for 6 seconds), an ember burst from Ember (30 embers, 140 damage to raiders within 2.5 tiles and 40% of that to buildings) and a fog lift from Flame (40 embers, bosses lose their fog and webs fall away for 10 seconds). In an attack the owner picks a spell under the troops and taps the field. Spells cast are used up, win or lose.
+
 ### Weekly chronicle (`core/Chronicle.kt`)
 On the first open of a week, one card looks back on the week before: each habit kept on so many of the days it asked for, with a line in the words of its goal, the longest run, and what was built, taken and defended. One tap closes it. The game keeps a ledger of the village as it was when the last card closed (building levels, places taken, banners) and compares with it, so nothing is logged as it happens. A village's first open only starts the ledger, and the card waits while the first-run tour runs.
 

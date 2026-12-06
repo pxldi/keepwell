@@ -58,6 +58,7 @@ import app.keepwell.core.Res
 import app.keepwell.core.Rules
 import app.keepwell.core.Trader
 import app.keepwell.core.Troop
+import app.keepwell.core.Spells
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.describe
@@ -684,6 +685,7 @@ private fun effect(s: GameState, b: Building): String? {
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
         b.kind == Kind.Hall -> "${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
+        b.kind == Kind.Shrine -> "Holds ${Spells.CAPACITY[b.level]} spells. ${Spells.held(s)} brewed. Brew them on the Army sheet."
         b.kind == Kind.Barracks -> if (b.level >= 2) "Wakes clay brutes, wicker archers and moss colossi." else "Wakes clay brutes and wicker archers."
         else -> null
     }

@@ -29,7 +29,10 @@ import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
 import app.keepwell.core.Habit
+import app.keepwell.core.Keeper
 import app.keepwell.core.Kind
+import app.keepwell.core.Spell
+import app.keepwell.core.Spells
 import app.keepwell.core.Playthrough
 import app.keepwell.core.Prop
 import app.keepwell.core.Props
@@ -463,6 +466,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Audio.playLater(Cues.troop(t), 120)
     }
 
+    override fun brew(spell: Spell) {
+        Spells.blocked(state, spell)?.let { fail(it); return }
+        update(Spells.brew(state, spell) ?: return)
+        Audio.play(Sfx.SpellHeal)
+        message = "${spell.label} brewed"
+    }
+
     override fun research(t: Troop) {
         Actions.blockedResearch(state, t)?.let { fail(it); return }
         update(Actions.research(state, t) ?: return)
@@ -486,7 +496,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Gates.blocked(state, t, today)?.let { fail(it); return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { fail("Nobody is in camp. Train troops in the Army tab."); return }
-        fight = Fight(Battle(t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state)), t)
+        fight = Fight(
+            Battle(
+                t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state),
+                keeper = Keeper.fighting(state), spells = state.spells,
+            ),
+            t,
+        )
     }
 
     override fun defend() {
