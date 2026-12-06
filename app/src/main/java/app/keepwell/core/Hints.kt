@@ -6,7 +6,7 @@ import java.time.LocalDate
 /** A one-time explanation, the first time a system shows up. The names are part of the save format. */
 @Serializable
 enum class Hint(val text: String) {
-    Piles("Dew and gold now wait in piles at the farms and lumber camps. Tap a pile to collect it. Nothing in a pile is ever lost."),
+    Piles("Dew and gold now wait in piles at the dew catchers and gold mines. Tap a pile to collect it. Nothing in a pile is ever lost."),
     Festival("A whole routine kept brings a village event: the bell in the morning, a market by day, the festival fire in the evening."),
     Blight("Blight camps stand at the fog edge of the map this week. They pay iron and embers, and new ones come every Monday."),
     Traps("Raiders set off a trap. Tap the tray or the trap to set every sprung trap again."),
@@ -15,7 +15,7 @@ enum class Hint(val text: String) {
         "Builders work ${Village.FOCUS_BUILD_SPEED} times faster and troops train ${Training.FOCUS_SPEED} times faster while you focus. " +
             "Open Today and pick Focus to start a session.",
     ),
-    Full("Part of the store is full. What does not fit waits in the piles. Build or upgrade a granary, timber yard, ember chest, or forge to hold more."),
+    Full("Part of the store is full. What does not fit waits in the piles. Build or upgrade a dew basin, gold vault, ember chest, or forge to hold more."),
     Lock("Settings, behind the Hearth badge, can lock the apps that pull you away until your habits are kept."),
 }
 

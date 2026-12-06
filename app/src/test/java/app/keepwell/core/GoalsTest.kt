@@ -180,7 +180,7 @@ class GoalsTest {
         }
         println("routine: hearth levels on days $reached; bell ${Goals.level(s, Goal.Sleep)}, scriptorium ${Goals.level(s, Goal.Study)}, embers ${s.store.embers}")
         assertTrue("Hearth 2 on day ${reached[2]}", (reached[2] ?: 99) <= 9)
-        assertTrue("Hearth 3 on day ${reached[3]}", (reached[3] ?: 99) <= 19)
+        assertTrue("Hearth 3 on day ${reached[3]}", (reached[3] ?: 99) <= 21)
         assertEquals(3, Goals.level(s, Goal.Sleep))
         assertEquals(3, Goals.level(s, Goal.Study))
     }

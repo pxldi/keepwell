@@ -85,7 +85,7 @@ val Kind.tagline: String
             Kind.Mortar -> "Lobs embers far over the walls"
             Kind.AirPost -> "Shoots fliers, far and fast"
             Kind.Forge -> "Turns iron into better troops"
-            Kind.Watermill -> "Farms yield half again"
+            Kind.Watermill -> "Dew catchers yield half again"
             Kind.Shrine -> "Brews spells from embers"
             Kind.BellTower -> "Rings for sleep: faster builders"
             Kind.TrainingYard -> "Your troops have more health"
