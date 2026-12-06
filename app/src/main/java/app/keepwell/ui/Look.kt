@@ -62,6 +62,7 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Stock
+import app.keepwell.core.TrapKind
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.ui.kit.coachTarget
@@ -99,8 +100,7 @@ import app.keepwell.ui.kit.LocalAppearOrder
 import app.keepwell.ui.kit.kwAppear
 import app.keepwell.ui.kit.kwPress
 
-// Icons. Things in the world use the kit's 3D renders; the kit has no building or troop
-// portraits yet, so those borrow the nearest world icon until it does.
+// Icons. Things in the world use the kit's 3D renders.
 
 val Res.icon: KwIcon
     get() = when (this) {
@@ -119,25 +119,31 @@ val Res.fill: KwFill
         Res.Embers -> KwFill.Embers
     }
 
+/** Each building's icon, rendered from the model the village shows (tools/ui/building_icons.py). */
 val Kind.icon: KwIcon
     get() = when (this) {
-        Kind.Hall -> KwIcon.Flame
-        Kind.House -> KwIcon.Builder
-        Kind.Camp -> KwIcon.Army
-        Kind.Farm -> KwIcon.Food
-        Kind.Lumber -> KwIcon.Timber
-        Kind.Barracks -> KwIcon.Yard
-        Kind.Tower -> KwIcon.Defend
-        // The kit has no mortar icon yet; it shares the tower's, as both shoot raiders.
-        Kind.Mortar -> KwIcon.Defend
-        Kind.AirPost -> KwIcon.Defend
-        Kind.Forge -> KwIcon.Work
-        Kind.Watermill -> KwIcon.Menhir
-        Kind.Shrine -> KwIcon.Embers
+        Kind.Hall -> KwIcon.Hall
+        Kind.House -> KwIcon.House
+        Kind.Camp -> KwIcon.Camp
+        Kind.Farm -> KwIcon.Farm
+        Kind.Lumber -> KwIcon.Lumber
+        Kind.Barracks -> KwIcon.Workshop
+        Kind.Tower -> KwIcon.Tower
+        Kind.Mortar -> KwIcon.Mortar
+        Kind.AirPost -> KwIcon.Airpost
+        Kind.Forge -> KwIcon.Forge
+        Kind.Watermill -> KwIcon.Watermill
+        Kind.Shrine -> KwIcon.Shrine
         Kind.BellTower -> KwIcon.Belltower
         Kind.TrainingYard -> KwIcon.Yard
         Kind.Scriptorium -> KwIcon.Scriptorium
         Kind.StandingStone -> KwIcon.Menhir
+    }
+
+val TrapKind.icon: KwIcon
+    get() = when (this) {
+        TrapKind.Spike -> KwIcon.Spikepit
+        TrapKind.Fire -> KwIcon.Firejar
     }
 
 val Troop.icon: KwIcon

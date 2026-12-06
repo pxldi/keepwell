@@ -343,6 +343,10 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         val vm = FakeGame(WithSite)
         Village(vm, Overlays().apply { building = true }) { BuildSheet(vm, true) {} }
     },
+    "build_walls" to {
+        val vm = FakeGame(WithSite)
+        Village(vm, Overlays().apply { building = true; buildTab = 1 }) { BuildSheet(vm, true, tab = 1) {} }
+    },
     "building" to {
         val vm = FakeGame()
         Village(vm) { SelectionSheet(vm, farm(vm.state).id, true, {}, {}) }

@@ -153,6 +153,10 @@ takes any Painter.
 - Things in the world (resources, items, units, buildings) are 3D renders. `tools/ui/icons3d.py`
   takes the 256 px PNGs (kept in `tools/ui/icons3d`), writes `kw_icon_<name>.webp` into the
   density buckets for a 48 dp base (192 px at xxxhdpi), and deletes the vector of that name.
+- Buildings, the wall and the traps are rendered from the game's own models by
+  `tools/ui/building_icons.py` (Blender), with the camera, sun and ink of the troop icons. Those
+  renders are 512 px, and `icons3d.py` installs a render of 512 px or more for a 96 dp base,
+  because the Build sheet draws them at about 96 dp.
 - Any world icon without a render yet stays a vector converted from its SVG.
 
 `tools/ui/svg2vd.py` converts the SVGs into `res/drawable/kw_icon_*.xml` and rewrites `KwIcon.kt`,

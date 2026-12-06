@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,11 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -57,7 +52,6 @@ import app.keepwell.core.Growth
 import app.keepwell.core.Feast
 import app.keepwell.core.Festivals
 import app.keepwell.core.Nudges
-import app.keepwell.core.TrapKind
 import app.keepwell.core.Traps
 import app.keepwell.core.Piles
 import app.keepwell.core.Kind
@@ -71,7 +65,6 @@ import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.describe
 import app.keepwell.ui.kit.coachTarget
-import app.keepwell.ui.kit.animatedFill
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.ButtonSize
@@ -94,18 +87,14 @@ import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.LabeledProgressBar
 import app.keepwell.ui.kit.LevelCoin
-import app.keepwell.ui.kit.LockBadge
 import app.keepwell.ui.kit.ProfileBadge
 import app.keepwell.ui.kit.ResourceChip
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetFoot
-import app.keepwell.ui.kit.SheetTab
-import app.keepwell.ui.kit.SheetTabs
 import app.keepwell.ui.kit.TileTone
 import app.keepwell.ui.kit.kwFrame
-import app.keepwell.ui.kit.painter
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
@@ -267,7 +256,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             Traps.sprung(s).takeIf { it.isNotEmpty() }?.let { sprung ->
                 Spacer(Modifier.height(10.dp))
                 EventTray(
-                    KwIcon.Defend, "Traps sprung", "Re-arm ${sprung.size} for ${Traps.rearmCost(s).describe()}",
+                    KwIcon.Spikepit, "Traps sprung", "Re-arm ${sprung.size} for ${Traps.rearmCost(s).describe()}",
                     expanded = true, onToggle = vm::rearmTraps,
                     modifier = Modifier.semantics { role = Role.Button; contentDescription = "Re-arm ${sprung.size} sprung traps" },
                 )
@@ -454,169 +443,6 @@ private fun TrapBar(vm: GameUi) {
     }
 }
 
-// The build sheet.
-
-/** Everything that can be built, what each costs, and why some cannot be built yet. */
-@Composable
-fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit = {}, onClose: () -> Unit) {
-    val s = vm.state
-    Sheet(
-        visible, onClose, "Build",
-        bottomBar = {
-            SheetTabs(
-                listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Buildings"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls")),
-                tab, onTab,
-            )
-        },
-        // The storage bars stay in view above the list, so the player sees what each build leaves.
-        maxHeight = 0.68f,
-    ) {
-        TabSwap(tab) { if (it == 0) Buildings(vm, onClose) else WallsTab(vm, onClose) }
-    }
-}
-
-@Composable
-private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
-    val s = vm.state
-    Note(
-        "${Village.buildersFree(s)} of ${Village.builders(s)} builders free. They work ${Village.FOCUS_BUILD_SPEED} times faster while you focus.",
-        Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
-    )
-    if (s.sites.isNotEmpty()) {
-        SectionLabel("At work")
-        for (c in s.sites) {
-            BuildRow(
-                c.kind, c.kind.label,
-                if (c.upgrade) "Rising to level ${c.level}" else "New",
-                trailingTop = shortTime(Actions.timeLeft(s, c, s.focus != null)),
-                cost = null, progress = c.progress,
-                clickLabel = "Open the ${c.kind.label.lowercase()}",
-            ) { onClose(); vm.selected = c.id }
-            Spacer(Modifier.height(6.dp))
-        }
-    }
-    // The first-run tour puts the building it suggests at the top, lit.
-    val suggested = tourBuild(s)
-    val kinds = Kind.entries.filter { it != Kind.Hall }.sortedBy { if (it == suggested) 0 else 1 }
-    val (open, shut) = kinds.partition { Village.blockedBuild(s, it) == null }
-    if (open.isNotEmpty()) {
-        SectionLabel("Ready to build")
-        for (k in open) {
-            BuildRow(
-                k, k.label, if (Village.count(s, k) == 0) k.blurb else "${Village.count(s, k)} of ${Village.maxCount(s, k)} built",
-                trailingTop = buildTime(k.levels[0].minutes), cost = k.levels[0].cost, store = s.store,
-                clickLabel = "Build ${k.label}", live = k == suggested, modifier = Modifier.coachTarget("row:${k.name}"),
-            ) { onClose(); vm.beginBuild(k) }
-            Spacer(Modifier.height(6.dp))
-        }
-    }
-    if (shut.isNotEmpty()) {
-        SectionLabel("Not yet")
-        for (k in shut) {
-            BuildRow(
-                k, k.label, Village.blockedBuild(s, k) ?: k.blurb,
-                trailingTop = buildTime(k.levels[0].minutes), cost = k.levels[0].cost, store = s.store, locked = true,
-                clickLabel = "Build ${k.label}",
-            ) { onClose(); vm.beginBuild(k) }
-            Spacer(Modifier.height(6.dp))
-        }
-    }
-    Note(
-        "Embers come from focus sessions, finished steps and timed habits. Everything else comes from habits, your buildings and war.",
-        Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
-    )
-}
-
-/**
- * A building in the build list. The kit's BuildingCard shows a single cost, and most buildings
- * cost two or three things, so this row lays out the same parts with a full cost.
- */
-@Composable
-private fun BuildRow(
-    kind: Kind,
-    name: String,
-    detail: String,
-    trailingTop: String,
-    cost: app.keepwell.core.Stock?,
-    store: app.keepwell.core.Stock? = null,
-    progress: Float? = null,
-    locked: Boolean = false,
-    clickLabel: String,
-    live: Boolean = false,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val done = if (progress != null) animatedFill(progress) else 0f
-    TapRow(
-        onClick, clickLabel = clickLabel, faded = locked, live = live,
-        modifier = modifier then if (progress != null) Modifier.drawBehind {
-            drawRoundRect(Color(0x59A7D65A), size = size.copy(width = size.width * done), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
-        } else Modifier,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Thumb(kind, Modifier.alpha(if (locked) 0.6f else 1f))
-            if (locked) LockBadge(null, size = 26.dp)
-        }
-        // A cost of three or more parts does not fit beside the name, so it goes under it.
-        val wide = cost?.takeIf { it.parts.size > 2 }
-        Column(Modifier.weight(1f)) {
-            RowText(name, detail)
-            wide?.let { CostRow(it, store, Modifier.padding(top = 4.dp), iconSize = 15.dp) }
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            BasicText(trailingTop, style = Kw.type.number.copy(color = KwColors.InkMuted))
-            if (wide == null && cost != null) CostRow(cost, store, iconSize = 15.dp)
-        }
-    }
-}
-
-/** A building's thumbnail: its stand-in icon in the kit's brass frame. */
-@Composable
-fun Thumb(kind: Kind, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 52.dp) {
-    Box(
-        modifier.size(size).kwFrame(Corners(10.dp), KwBrush.vertical(KwColors.SelectedHi, KwColors.Brass), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid))).clip(Corners(10.dp).shape),
-        contentAlignment = Alignment.Center,
-    ) { Image(kind.icon.painter(), null, Modifier.size(size * 0.8f), contentScale = ContentScale.Fit) }
-}
-
-@Composable
-private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
-    val s = vm.state
-    val full = s.walls.size >= Walls.max(s)
-    SectionLabel("Walls")
-    TapRow({ onClose(); vm.beginWalls() }, clickLabel = "Lay wall", faded = full) {
-        Medal(KwIcon.Defend)
-        RowText("Wall", if (full) "More at the next Hearth level" else "Lay a line of wall, a tile at a time. No builders needed.", Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End) {
-            BasicText("a tile", style = Kw.type.number.copy(color = KwColors.InkMuted))
-            CostRow(Walls.LEVELS[0].cost, s.store, iconSize = 15.dp)
-        }
-    }
-    Note(
-        "${s.walls.size} of ${Walls.max(s)} tiles laid. Tap a wall in the village to raise or take it down.",
-        Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
-    )
-    SectionLabel("Traps")
-    val h = Village.hearth(s)
-    for (k in TrapKind.entries) {
-        val why = Traps.blocked(s, k)
-        val locked = h < k.hearth
-        TapRow({ onClose(); vm.beginTrap(k) }, clickLabel = "Set a ${k.label.lowercase()}", faded = why != null) {
-            Medal(if (k == TrapKind.Fire) KwIcon.Flame else KwIcon.Defend)
-            RowText(k.label, if (locked) "Opens at ${Village.hearthTitle(k.hearth)}" else k.blurb, Modifier.weight(1f))
-            Column(horizontalAlignment = Alignment.End) {
-                BasicText(if (locked) "" else "${Traps.count(s, k)}/${Traps.limit(k, h)}", style = Kw.type.number.copy(color = KwColors.InkMuted))
-                CostRow(k.cost, s.store, iconSize = 15.dp)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-    }
-    Note(
-        "A trap goes off once. One tap on a sprung trap sets every trap again.",
-        Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true,
-    )
-}
-
 /** The sheet for a trap tapped in the village: whether it is set, re-arming every sprung one, taking it up. */
 @Composable
 fun TrapSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> Unit) {
@@ -638,7 +464,7 @@ fun TrapSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
         },
     ) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Medal(if (t.kind == TrapKind.Fire) KwIcon.Flame else KwIcon.Defend, 56.dp)
+            Medal(t.kind.icon, 56.dp)
             RowText(
                 if (t.armed) "Set · ${t.kind.damage} damage" else "Sprung",
                 if (t.armed) t.kind.blurb else "A raider set it off. It does nothing until it is set again.",
@@ -774,7 +600,7 @@ fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
         },
     ) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Medal(KwIcon.Defend, 56.dp)
+            Medal(KwIcon.Wall, 56.dp)
             RowText("Level ${w.level} · ${spec.hp} hit points", "Raiders walk round a wall when the way round is short and break through when it is not.", Modifier.weight(1f))
         }
         if (next != null) {
@@ -803,7 +629,7 @@ fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
 }
 
 /** "Builds in 45 min". */
-private fun buildTime(minutes: Int) = if (minutes <= 0) "At once" else shortTime(minutes * 60_000L)
+internal fun buildTime(minutes: Int) = if (minutes <= 0) "At once" else shortTime(minutes * 60_000L)
 
 private fun effect(s: GameState, b: Building): String? {
     val l = b.spec
