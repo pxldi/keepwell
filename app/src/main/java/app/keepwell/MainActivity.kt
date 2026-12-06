@@ -226,6 +226,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             EditorSheet(
                 visible = overlays.editing != null,
                 start = lastDraft,
+                today = vm.today,
                 onSaveHabit = { vm.saveHabit(it); overlays.editing = null },
                 onDelete = { vm.deleteHabit(it.id); overlays.editing = null },
                 // Closing the editor drops a harder version the owner was writing.

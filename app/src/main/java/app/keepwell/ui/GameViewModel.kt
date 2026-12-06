@@ -49,6 +49,7 @@ import app.keepwell.core.Walls
 import app.keepwell.core.describe
 import app.keepwell.data.StateStore
 import app.keepwell.focus.Focus
+import app.keepwell.remind.KeptInbox
 import app.keepwell.remind.Reminders
 import java.time.Instant
 import java.time.LocalDate
@@ -105,6 +106,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             if (Chronicle.unstarted(state)) state = Chronicle.close(state, today).also { saves.trySend(it) }
             loaded = true
             tick()
+            takeKept()
             // Sets every alarm on each launch, which also covers a fresh install or an update.
             withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
@@ -145,6 +147,25 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     var message by mutableStateOf<String?>(null)
 
     private val app get() = getApplication<Application>()
+
+    // Habits kept from a reminder while the app is open come in at once.
+    private val keptListener = KeptInbox.listen(app) { takeKept() }
+
+    override fun onCleared() {
+        KeptInbox.stop(app, keptListener)
+    }
+
+    /** Takes in the habits kept from a reminder's "Kept" button, each on the day it was pressed. */
+    private fun takeKept() {
+        if (!loaded) return
+        val kept = KeptInbox.drain(app)
+        val names = kept.mapNotNull { e -> state.habits.firstOrNull { it.id == e.habitId && e.day !in it.doneOn }?.name }.distinct()
+        var s = state
+        for (e in kept) s = Actions.checkHabit(s, e.habitId, e.day, e.at, e.millis)
+        if (s == state) return
+        update(s)
+        message = "Kept from the reminder: ${names.joinToString()}."
+    }
 
     // Habits.
 
@@ -208,7 +229,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             fail(if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window.")
             return
         }
-        val reward = Rules.habitReward(habit, today)
+        val reward = Rules.pays(habit, today)
         tick()
         val before = state
         update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
@@ -216,6 +237,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
         habitSounds(habit, before)
         if (grown != null) Audio.playLater(Sfx.BuildDone, 900)
+        if (reward == 0) {
+            message = "${habit.name}: kept. This week's count is already met, so it brings nothing more."
+            return
+        }
         message = "${habit.name}: +$reward ${habit.yields.label}" + when {
             grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
             habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
@@ -574,6 +599,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     fun onAppStart() {
         if (!loaded) return
         tick()
+        takeKept()
         observeNudge()
         resumeFocus()
         keepBuilding()

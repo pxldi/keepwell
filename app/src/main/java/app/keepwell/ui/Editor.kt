@@ -69,6 +69,7 @@ import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SegmentedChoice
 import app.keepwell.ui.kit.SheetFoot
 import app.keepwell.ui.kit.kwFrame
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import app.keepwell.core.Window
@@ -93,6 +94,8 @@ fun EditorSheet(
     onClose: () -> Unit,
     /** A word from the first-run tour over the fields, or null. */
     tip: (@Composable () -> Unit)? = null,
+    /** Today, to show a saved habit's history under its fields; null shows none. */
+    today: LocalDate? = null,
 ) {
     var draft by remember(start) { mutableStateOf(start) }
     val d = draft
@@ -121,6 +124,7 @@ fun EditorSheet(
                 tip()
             }
             HabitFields(d.habit) { draft = d.copy(habit = it) }
+            if (!d.isNew && today != null) HabitHistory(d.habit, today)
             if (armed) Warning("Tap Sure? to delete. What it earned stays.", Modifier.padding(top = 10.dp, start = 4.dp))
         }
     }
@@ -164,12 +168,13 @@ private fun ColumnScope.HabitFields(h: Habit, onChange: (Habit) -> Unit) {
         }
     }
     FieldLabel("Goal")
+    // Picking a goal also picks its resource above (roadmap H10); the owner can still change it there.
     // Four cards fit a row only with short names; a second tap on the chosen one clears it.
     val short = mapOf(Goal.Sleep to "Sleep", Goal.Exercise to "Exercise", Goal.Study to "Study", Goal.Other to "Other")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (g in Goal.entries) {
             ChoiceCard(
-                g.kind.icon, short.getValue(g), h.goal == g, { onChange(h.copy(goal = if (h.goal == g) null else g)) },
+                g.kind.icon, short.getValue(g), h.goal == g, { onChange(if (h.goal == g) h.copy(goal = null) else h.copy(goal = g, yields = g.pays)) },
                 Modifier.weight(1f).semantics { role = Role.RadioButton },
             )
         }

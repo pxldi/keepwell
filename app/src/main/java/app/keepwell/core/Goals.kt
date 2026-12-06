@@ -8,11 +8,11 @@ import java.time.LocalDate
 
 /** What a habit works towards. Each goal gives the village one building. The names are save ids. */
 @Serializable
-enum class Goal(val label: String, val kind: Kind) {
-    Sleep("Sleep and waking", Kind.BellTower),
-    Exercise("Exercise", Kind.TrainingYard),
-    Study("Study and reading", Kind.Scriptorium),
-    Other("Another goal", Kind.StandingStone),
+enum class Goal(val label: String, val kind: Kind, val pays: Res) {
+    Sleep("Sleep and waking", Kind.BellTower, Res.Timber),
+    Exercise("Exercise", Kind.TrainingYard, Res.Timber),
+    Study("Study and reading", Kind.Scriptorium, Res.Food),
+    Other("Another goal", Kind.StandingStone, Res.Food),
 }
 
 /**

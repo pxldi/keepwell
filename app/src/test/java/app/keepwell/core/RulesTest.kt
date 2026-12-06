@@ -37,6 +37,36 @@ class RulesTest {
         assertEquals(true, Rules.isDue(h.copy(doneOn = days(1, 6)), today))
     }
 
+    @Test fun aWeeklyHabitKeptOnEveryAskedDayReachesTheCap() {
+        // Three a week asks six days in two weeks; all six kept is full momentum, like 14 of 14 for a daily one.
+        val h = Habit("r", "Run", Schedule.TimesPerWeek(3), doneOn = days(1, 3, 5, 8, 10, 12))
+        assertEquals(6, Rules.asked(h))
+        assertEquals(Rules.MOMENTUM_CAP, Rules.momentum(h, today))
+        // Half its days kept is half of the scale.
+        assertEquals(7, Rules.momentum(h.copy(doneOn = days(1, 8, 10)), today))
+    }
+
+    @Test fun aWeeklyHabitComesBackAfterAShortWeek() {
+        // 2026-12-04 is a Friday. Last week (23 to 29 Nov) had one run of three.
+        val short = Habit("r", "Run", Schedule.TimesPerWeek(3), doneOn = days(9))
+        assertTrue(Rules.comeback(short, today))
+        // A full last week is no comeback, and neither is a second keep this week.
+        assertEquals(false, Rules.comeback(short.copy(doneOn = days(7, 9, 11)), today))
+        assertEquals(false, Rules.comeback(short.copy(doneOn = days(1, 9)), today))
+        // A habit never kept has nothing to come back from.
+        assertEquals(false, Rules.comeback(short.copy(doneOn = emptySet()), today))
+    }
+
+    @Test fun aWeeklyHabitPastItsCountPaysNothingButIsStillKept() {
+        val h = Habit("r", "Run", Schedule.TimesPerWeek(2), doneOn = days(1, 3))
+        assertEquals(0, Rules.pays(h, today))
+        val s = GameState(habits = listOf(h))
+        val after = Actions.checkHabit(s, "r", today)
+        assertEquals("nothing paid once the count is met", s.store.food, after.store.food)
+        assertTrue("the day is still on the record", today in after.habits.single().doneOn)
+        assertTrue(Rules.pays(h.copy(doneOn = days(1)), today) > 0)
+    }
+
     @Test fun leavingFocusEarlyKeepsHalfAndTakesNothing() {
         val s = GameState(store = Stock(embers = 50))
         val after = Actions.finishFocus(s, FocusResult(minutesDone = 10, minutesPlanned = 25), today)
