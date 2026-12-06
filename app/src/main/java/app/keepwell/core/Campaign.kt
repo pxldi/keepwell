@@ -384,6 +384,10 @@ object Campaign {
     const val MORTAR_COOLDOWN = 4f
     const val MORTAR_BLIND = 2f
 
+    /** An air post reaches further than a tower and shoots faster, but only at fliers. */
+    const val AIR_RANGE = 7f
+    const val AIR_COOLDOWN = 0.9f
+
     /** A defence of [s]: its buildings and ready troops against the waves of its Hearth level, out of the fog. */
     fun defence(s: GameState, seed: Long): Battle {
         val level = Village.hearth(s)
@@ -392,11 +396,13 @@ object Campaign {
 
     /** Your buildings as battle sites. The hall is the one that must stand. */
     fun villageSites(s: GameState): List<Site> = s.buildings.map { b ->
+        val air = b.kind == Kind.AirPost
         Site(
             model = Models.building(b), x = b.cx, z = b.cz, size = b.kind.size, hp = b.spec.hp,
             main = b.kind == Kind.Hall, damage = b.spec.damage, label = b.kind.label,
-            range = if (b.spec.splash > 0f) MORTAR_RANGE else 5.5f, cooldown = if (b.spec.splash > 0f) MORTAR_COOLDOWN else 1.3f,
-            splash = b.spec.splash, blind = if (b.spec.splash > 0f) MORTAR_BLIND else 0f,
+            range = when { b.spec.splash > 0f -> MORTAR_RANGE; air -> AIR_RANGE; else -> 5.5f },
+            cooldown = when { b.spec.splash > 0f -> MORTAR_COOLDOWN; air -> AIR_COOLDOWN; else -> 1.3f },
+            splash = b.spec.splash, blind = if (b.spec.splash > 0f) MORTAR_BLIND else 0f, airOnly = air,
         )
     } + s.walls.map { w -> Site(Models.wall(w.level), w.x + 0.5f, w.z + 0.5f, 1, Walls.LEVELS[w.level - 1].hp, label = "Wall", wall = true) }
 

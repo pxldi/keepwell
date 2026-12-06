@@ -433,6 +433,50 @@ def tower(level):
     return m
 
 
+def airpost(level):
+    """The air post on one tile: an open platform with a great crossbow tilted at the sky, for bats
+    and other fliers. Timber at level 1, a stone base at 2, stone with gold and a banner at 3."""
+    m = Model(f"airpost_{level}")
+    pad(m, 1)
+    floor = {1: 0.66, 2: 0.86, 3: 1.06}[level]
+    if level == 1:
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                m.box("darkwood", (sx * 0.22, (floor + PAD) / 2, sz * 0.22), (0.08, floor - PAD, 0.08), bevel=0.02)
+        for sz in (-1, 1):
+            m.box("wood", (0, (floor + PAD) / 2, sz * 0.22), (0.5, 0.05, 0.04), rot=(0, 0, 50 * sz), bevel=0.01)
+        m.box("wood", (0, floor * 0.45, 0), (0.44, 0.24, 0.44), bevel=0.03)
+    else:
+        wall = "stone" if level == 3 else "cobble"
+        m.box("stone_dark", (0, PAD + 0.06, 0), (0.58, 0.12, 0.58), bevel=0.03)
+        m.box(wall, (0, (floor + PAD) / 2 + 0.04, 0), (0.5, floor - PAD - 0.08, 0.5), bevel=0.03)
+        door(m, 0.0, PAD + 0.1, 0.22, w=0.16, h=0.24, step=False)
+    m.box("wood", (0, floor, 0), (0.6, 0.06, 0.6), bevel=0.02)
+    for sx, sz in ((-1, -1), (-1, 1), (1, -1)):
+        m.box("darkwood", (sx * 0.26, floor + 0.08, sz * 0.26), (0.06, 0.12, 0.06), bevel=0.015)
+    # The crossbow on a turning post, aimed up towards the camera's side of the sky.
+    with m.at(0, floor + 0.03, 0):
+        m.cyl("darkwood", (0, 0, 0), 0.08, 0.14, n=10, bevel=0.015)
+        m.cyl("bronze", (0, 0.14, 0), 0.09, 0.03, n=10, bevel=0.008)
+        # The stock points out over the camera's corner, raised 25 degrees; the bow spans across its tip.
+        m.box("darkwood", (0.05, 0.27, 0.05), (0.09, 0.08, 0.5), rot=(-25, 45, 0), bevel=0.018)
+        m.box("bronze_dark", (-0.08, 0.22, -0.08), (0.11, 0.1, 0.1), rot=(-25, 45, 0), bevel=0.015)
+        # The bow is kept short enough to stay inside the one tile's margin.
+        m.box("wood", (0.12, 0.34, 0.12), (0.46, 0.06, 0.07), rot=(0, 45, 0), bevel=0.015)
+        for sx in (1, -1):
+            m.ball("bronze", (0.12 + sx * 0.155, 0.34, 0.12 - sx * 0.155), 0.035)
+        m.cone("bronze", (0.2, 0.38, 0.2), 0.035, 0.1, rot=(-25, 45, 0))
+    if level >= 2:
+        torch(m, -0.26, floor + 0.04, 0.26, flame="ember")
+    if level == 3:
+        banner(m, 0.0, floor - 0.1, 0.27, h=0.26, w=0.14)
+        finial(m, -0.26, floor + 0.16, -0.26)
+    else:
+        flag(m, -0.26, -0.26, floor + 0.1, 0.18)
+    m.join()
+    return m
+
+
 def forge(level):
     """A stone smithy: a smoke-grey roof, an open front over a glowing hearth, an anvil and the ember
     chimney. Level 2 is taller and adds a water trough."""
