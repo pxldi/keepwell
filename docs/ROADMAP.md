@@ -20,7 +20,7 @@ list short; the row's amount already includes the momentum.
    the app, because the window and the trader are the event.
 
 ## Phase B: the daily loop and routines (the heart of it)
-1. **Collect (G1):** a kept habit fills a visible pile at its farm or lumber camp, and the
+1. **Collect (G1), built 2026-12-06 (`core/Piles.kt`):** a kept habit fills a visible pile at its farm or lumber camp, and the
    buildings' daily yield fills too. Tapping collects it, with a sound and a number flying to the
    HUD. Nothing is lost if you never tap; it collects on the next one.
 2. **Storages (G2):** add a granary and a timber yard. Their level sets a limit that grows with the
@@ -31,7 +31,7 @@ list short; the row's amount already includes the momentum.
    Kindling, 5 at Ember, then +1 every other level. You can track any number of habits, but only
    that many pay, and you choose which. This builds "start small" into the progression, and a new
    slot becomes a Hearth reward.
-4. **Routines (H6), built 2026-12-06 as cues and an embers bonus; the village event, the slot and moving the window up are still open:** group 2–5 habits in order behind one cue ("after I wake up"), with an
+4. **Routines (H6), built 2026-12-06 as cues, an embers bonus and the village event (`core/Festivals.kt`: bell, market or festival fire by the time of day); the slot and moving the window up are still open:** group 2–5 habits in order behind one cue ("after I wake up"), with an
    optional window. Keeping the whole routine on a day pays a routine bonus of embers and fires a
    village event, such as the bell, a market or a festival fire, depending on the routine. A
    routine counts as one slot, so stacking habits is rewarded instead of spreading them out. The
@@ -49,14 +49,14 @@ list short; the row's amount already includes the momentum.
    from embers: a rally horn (faster troops), an ember burst (area damage) and later a fog lift
    (cancels a boss's aura). That turns focus minutes into tactical power and gives embers a
    regular use.
-3. **A troop at every Hearth level (G3), built 2026-12-06 without the per-troop research costs (G9):** for example, a shield-bearer at Kindling that soaks
+3. **A troop at every Hearth level (G3), built 2026-12-06, with per-troop research costs (G9) since #64:** for example, a shield-bearer at Kindling that soaks
    tower fire, a sling thrower at Ember that hits fliers, then the wisp and ram as now. Research
    costs per troop (G9).
 4. **Real army costs (G4):** roughly 3× troop costs and a short training time (2–10 minutes) that
    focus speeds up like building does, so focus pays twice.
-5. **More defences (G6), the air post built 2026-12-06; traps still open:** an air post against bats from Kindling, and hidden traps (a spike pit,
+5. **More defences (G6), built 2026-12-06: the air post (#58) and traps (`core/Traps.kt`):** an air post against bats from Kindling, and hidden traps (a spike pit,
    a fire jar) that are cheap, placed and re-armed in one tap. Layout starts to matter.
-6. **Endless content (G8):** blight incursions. Each week a few generated camps appear at the fog
+6. **Endless content (G8), built 2026-12-06 (`core/Incursions.kt`):** blight incursions. Each week a few generated camps appear at the fog
    edge of the map, scaled to the Hearth and the army, and pay iron and embers. That gives a
    reason to attack between drops and keeps iron flowing after the campaign.
 7. **Goal buildings keep growing (H9), built 2026-12-06:** their maximum level follows the Hearth like everything
@@ -69,6 +69,53 @@ Built on 2026-12-06 (`core/Chronicle.kt`, `ui/ChronicleSheet.kt`).
 - **A weekly chronicle** on Monday's first open: one card listing the habits kept, the longest
   run, what was built and taken, and one line in the habit's own words ("You read on 6 of 7
   days. The scriptorium's scholars copied 49 food."). One tap closes it.
+
+## Phase E: the next content drop (proposal, 2026-12-06)
+
+Hearth 5 (Blaze) is the top today, and the Drowned Marsh is the last map. A player who keeps
+most habits reaches Blaze in about 120 days (`PlaythroughTest`). This drop adds three Hearth
+levels and a map, so a steady player has about 100 more days of new things. Every number is a
+target for `PlaythroughTest`.
+
+1. **Hearth 6 to 8 (Bonfire, Beacon, Pyre).** Each level opens one building level for every
+   building, 2 more wall tiles per level, and one new thing from the list below. Days to reach
+   each: 25, 30 and 35 after the one before.
+2. **A third map, the Ashen Peaks (campaign 3).** Seven places on a mountain road, opened by
+   taking the Mire Mother's nest. New foes: the ash golem (slow, breaks walls, immune to fire
+   jars), the cinder wraith (a flier that sets buildings burning for a few seconds) and the
+   boss, the Ember Tyrant, who calls golems from lava vents. The map uses the same art pipeline
+   as the Vale and the Marsh (`tools/art/campaign.py`).
+3. **One troop per new level.** Bonfire: the thorn druid, who roots raiders in place for 2 s.
+   Beacon: the ember archer, whose arrows burn. Pyre: the hearth giant, a 4-place troop that
+   only targets defences. Each gets its own research ladder (G9) and icon.
+4. **One defence per new level.** Bonfire: a ballista that does triple damage to bosses.
+   Beacon: a beacon tower that slows every raider in range. Pyre: a third trap, the snare,
+   which holds one raider for 4 s.
+5. **The Keeper learns.** At Keeper levels 5, 10 and 20 he gains a second ability: a shield
+   wall (allies take half damage for 4 s), a war cry (raiders flee for 2 s) and a heal of the
+   whole field. Levels still only come from steady weeks (C1).
+6. **More village events (B4).** A weekly market day on the day with the most habits kept, a
+   harvest feast when every habit was kept for a whole week, and a lantern night after 30 steady
+   days. Each is a short scene in the village with a sound and a small reward, never a penalty.
+
+## Phase F: polish (proposal, 2026-12-06)
+
+Small, separate PRs that each make the game feel better without changing a rule.
+
+1. **Village life.** Villagers walk between their houses and the yards, carry sacks to the farm
+   pile and logs from the lumber camp, and gather round the hearth at night. No rule depends on
+   them.
+2. **Day and night.** The village light follows the real time of day: dawn, noon, dusk and a
+   lit night, with the lanterns on. The night ambience already exists.
+3. **Weather.** A light rain or snow some days, drawn by Godot, with its own ambience bed.
+4. **Battle feel.** A short camera shake on a collapse, hit sparks, a slow-motion beat on the
+   last building, and a replay of the last attack from the campaign card.
+5. **Tutorial for the new systems.** One coach mark each the first time a pile, a festival, a
+   blight camp or a sprung trap appears.
+6. **Haptics.** A light tick on a collect, a stronger one on a star and on a Hearth level.
+7. **Pinch to zoom** on the village and the campaign map, within the current limits.
+8. **Accessibility.** Every new control gets a content description, and text scales with the
+   system font size up to 1.3×.
 
 ## Decided by the owner
 - **2026-12-06: habits only.** The game has no tasks or to-do list, and no easier version of a
@@ -83,3 +130,5 @@ Built on 2026-12-06 (`core/Chronicle.kt`, `ui/ChronicleSheet.kt`).
 3. Should the Keeper count all habit slots kept, or "most of them" (for example ≥ 75 %)?
 4. Training time for troops (C4). Is it worth the friction?
 5. Order of work. My recommendation is A, then B1–B4, then C1–C2, then the rest.
+6. Phase E: the three new Hearth levels and the Ashen Peaks, or a smaller drop of one level first.
+7. Phase F: which polish items first. My recommendation is 5 (tutorial for the new systems), then 1 and 2.
