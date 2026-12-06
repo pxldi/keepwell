@@ -45,6 +45,8 @@ enum class BarsOn(private val fixed: List<Res>, val priced: Boolean = false) {
     Troops(listOf(Food, Timber, Iron)),
     /** The forge's research costs food and iron. */
     Forge(listOf(Food, Iron)),
+    /** The ember shrine brews spells from embers. */
+    Shrine(listOf(Embers)),
     ;
 
     /**

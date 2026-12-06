@@ -60,7 +60,9 @@ class Fighter(
     tough: Float = 1f,
 ) {
     // Raiders grow past the levels the forge can give troops; a troop's level stops at the forge's top.
-    private val mult = (if (troop == null) Village.FOE_MULT else Village.LEVEL_MULT).let { it[(level - 1).coerceIn(0, it.lastIndex)] }
+    // The Keeper grows with steady days and has no top.
+    private val mult = if (kind == UnitKind.Keeper) Keeper.mult(level)
+    else (if (troop == null) Village.FOE_MULT else Village.LEVEL_MULT).let { it[(level - 1).coerceIn(0, it.lastIndex)] }
     val maxHp = (kind.hp * mult * tough).toInt()
     val damage = (kind.damage * mult).toInt()
     val heal = (kind.heals * mult).toInt()
@@ -78,6 +80,12 @@ class Fighter(
 
     /** Battle time until which a web slows this fighter. */
     var webbedUntil = 0f
+
+    /** Battle time until which a rally speeds this fighter up ([Battle.HASTE]). */
+    var hastedUntil = 0f
+
+    /** True for the village's own side that is not a raider: troops and the Keeper. */
+    val ours: Boolean get() = troop != null || kind == UnitKind.Keeper
 
     /** A wall this fighter is breaking because walking round it would take too long. */
     var breach: Structure? = null
@@ -102,6 +110,10 @@ sealed interface BattleEvent {
     data class Heal(val x: Float, val z: Float) : BattleEvent
     data class Fell(val id: Int, val side: Side) : BattleEvent
     data class Razed(val id: Int) : BattleEvent
+    /** The Keeper's rally, or a rally horn, round ([x], [z]). */
+    data class Rallied(val x: Float, val z: Float) : BattleEvent
+    /** A spell cast at ([x], [z]). */
+    data class Cast(val spell: Spell, val x: Float, val z: Float) : BattleEvent
 }
 
 data class BattleResult(
@@ -112,6 +124,8 @@ data class BattleResult(
     val spent: Map<Troop, Int>,
     val foesFallen: Int,
     val seconds: Int,
+    /** Spells cast in the attack. They are used up. */
+    val cast: Map<Spell, Int> = emptyMap(),
 ) {
     /** One for half the buildings, one for the main building, one for all of them. */
     val stars: Int get() = (if (destroyed >= 0.5f) 1 else 0) + (if (mainDown) 1 else 0) + (if (destroyed >= 0.999f) 1 else 0)
@@ -137,6 +151,10 @@ class Battle(
     val ring: Int = 0,
     /** How much more health the village's own troops have, from its training yard ([Goals.toughness]). */
     private val toughness: Float = 1f,
+    /** The Keeper's level when he joins the attack with the first troop sent in, or 0. */
+    private val keeper: Int = 0,
+    /** Spells the player can cast. */
+    spells: Map<Spell, Int> = emptyMap(),
 ) {
     private val rng = Random(seed)
     val structures = sites.mapIndexed { i, s -> Structure(i, s) }
@@ -159,6 +177,16 @@ class Battle(
     val events = mutableListOf<BattleEvent>()
     val isDefence = waves.isNotEmpty()
     private var deployed = 0
+    val spells: MutableMap<Spell, Int> = spells.filterValues { it > 0 }.toMutableMap()
+    private val cast = mutableMapOf<Spell, Int>()
+
+    /** Battle time until which a fog lift clears bosses' fog and webs. */
+    var liftedUntil = 0f
+        private set
+
+    /** True once the Keeper has come onto the field. */
+    var keeperOut = false
+        private set
 
     /** Fighters whose fog slows their foes, gathered once a tick. */
     private var auras: List<Fighter> = emptyList()
@@ -187,6 +215,41 @@ class Battle(
         val jz = (rng.nextFloat() - 0.5f) * 0.3f
         fighters += Fighter(nextId++, Side.Attack, t.unit, t, levels[t] ?: 1, x + jx, z + jz, toughness).also { it.timer = rng.nextFloat() * 0.4f }
         deployed++
+        // The Keeper comes with the first troop, a step behind it.
+        if (keeper > 0 && !keeperOut) {
+            keeperOut = true
+            fighters += Fighter(nextId++, Side.Attack, UnitKind.Keeper, null, keeper, x - jx, z - jz - 0.4f)
+        }
+        return true
+    }
+
+    /** True while [spell] can be cast at ([x], [z]): one is left and the point is on the field. */
+    fun canCast(spell: Spell, x: Float, z: Float): Boolean =
+        !isDefence && !ended && (spells[spell] ?: 0) > 0 && x >= -1.5f && z >= -1.5f && x <= field + 1.5f && z <= field + 1.5f
+
+    /** Casts [spell] at ([x], [z]). A rally horn and a fog lift work on the whole field; the burst falls where it is cast. */
+    fun cast(spell: Spell, x: Float, z: Float): Boolean {
+        if (!canCast(spell, x, z)) return false
+        spells[spell] = (spells[spell] ?: 0) - 1
+        cast[spell] = (cast[spell] ?: 0) + 1
+        events += BattleEvent.Cast(spell, x, z)
+        when (spell) {
+            Spell.Rally -> for (f in fighters) if (f.alive && f.side == Side.Attack && f.ours) {
+                f.hp = minOf(f.maxHp, f.hp + (f.maxHp * Spells.RALLY_HEAL).toInt())
+                f.hastedUntil = time + Spells.RALLY_SECONDS
+            }
+            Spell.Burst -> {
+                for (f in fighters.toList()) if (f.alive && f.side != Side.Attack && hypot(f.x - x, f.z - z) <= Spells.BURST_RADIUS) hurt(f, Spells.BURST_DAMAGE)
+                for (st in structures) if (st.alive && !st.site.wall && hypot(st.x - x, st.z - z) - st.radius <= Spells.BURST_RADIUS) {
+                    st.hp -= (Spells.BURST_DAMAGE * Spells.BURST_ON_BUILDINGS).toInt()
+                    if (!st.alive) events += BattleEvent.Razed(st.id)
+                }
+            }
+            Spell.Lift -> {
+                liftedUntil = time + Spells.LIFT_SECONDS
+                for (f in fighters) if (f.side == Side.Attack) f.webbedUntil = 0f
+            }
+        }
         return true
     }
 
@@ -201,7 +264,8 @@ class Battle(
         events.clear()
         time += DT
         sendWaves()
-        auras = fighters.filter { it.alive && it.kind.aura > 0f }
+        auras = if (time < liftedUntil) emptyList() else fighters.filter { it.alive && it.kind.aura > 0f }
+        rally()
         for (f in fighters.toList()) if (f.alive) { if (f.kind.heals > 0) tend(f) else act(f) }
         brood()
         for (s in structures) if (s.alive && s.site.damage > 0) shoot(s)
@@ -224,9 +288,10 @@ class Battle(
             destroyed = if (counted.isEmpty()) 0f else down.toFloat() / counted.size,
             mainDown = structures.any { it.site.main && !it.alive },
             spent = spent,
-            foesFallen = fighters.count { it.side == Side.Attack && !it.alive && it.troop == null } +
-                fighters.count { it.side == Side.Defend && !it.alive },
+            foesFallen = fighters.count { it.side == Side.Attack && !it.alive && !it.ours } +
+                fighters.count { it.side == Side.Defend && !it.alive && it.kind != UnitKind.Keeper },
             seconds = time.toInt(),
+            cast = cast.toMap(),
         )
     }
 
@@ -264,6 +329,19 @@ class Battle(
         val mended = allies.filter { dist(f, it.x, it.z) <= f.kind.range && it.hp < it.maxHp }
         for (a in mended) a.hp = minOf(a.maxHp, a.hp + f.heal)
         if (mended.isNotEmpty()) events += BattleEvent.Heal(f.x, f.z)
+    }
+
+    /** On every [RALLY_EVERY] beat, a rallying fighter heals and speeds up the allies round it. */
+    private fun rally() {
+        val beat = (time / RALLY_EVERY).toInt() != ((time - DT) / RALLY_EVERY).toInt()
+        if (!beat) return
+        for (r in fighters.filter { it.alive && it.kind.rally > 0f }) {
+            for (a in fighters) if (a.alive && a.side == r.side && dist(r, a.x, a.z) <= r.kind.rally) {
+                a.hp = minOf(a.maxHp, a.hp + (a.maxHp * RALLY_HEAL).toInt())
+                a.hastedUntil = time + RALLY_SECONDS
+            }
+            events += BattleEvent.Rallied(r.x, r.z)
+        }
     }
 
     /** Broods spawned so far, against [BROOD_MAX]. */
@@ -428,11 +506,12 @@ class Battle(
     fun fogged(f: Fighter): Boolean = auras.any { it.side != f.side && it.alive && dist(f, it.x, it.z) <= it.kind.aura }
 
     /** True while [f] is in a foe's fog or caught in a web. */
-    fun slowed(f: Fighter): Boolean = time < f.webbedUntil || fogged(f)
+    fun slowed(f: Fighter): Boolean = (time < f.webbedUntil && time >= liftedUntil) || fogged(f)
 
     private fun walk(f: Fighter, tx: Float, tz: Float, d: Float) {
         if (d < 1e-4f) return
-        val stepLen = minOf(f.kind.speed * DT / if (slowed(f)) FOG_SLOW else 1f, d)
+        val haste = if (time < f.hastedUntil) HASTE else 1f
+        val stepLen = minOf(f.kind.speed * haste * DT / if (slowed(f)) FOG_SLOW else 1f, d)
         val nx = f.x + (tx - f.x) / d * stepLen
         val nz = f.z + (tz - f.z) / d * stepLen
         f.facing = atan2(tx - f.x, tz - f.z)
@@ -542,6 +621,12 @@ class Battle(
 
         /** In a foe's fog or a web, a fighter walks this many times slower and waits this many times longer between blows. */
         const val FOG_SLOW = 2f
+
+        /** Seconds between rallies, the share of health a rally heals, how long its speed lasts and how much faster. */
+        const val RALLY_EVERY = 8f
+        const val RALLY_HEAL = 0.12f
+        const val RALLY_SECONDS = 3f
+        const val HASTE = 1.35f
 
         /** How close to a blow's target others stand to be hit by a cleaving blow. */
         const val CLEAVE_REACH = 0.7f

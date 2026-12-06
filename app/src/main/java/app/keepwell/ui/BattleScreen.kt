@@ -57,6 +57,8 @@ import app.keepwell.core.Fighter
 import app.keepwell.core.Models
 import app.keepwell.core.Side
 import app.keepwell.core.Troop
+import app.keepwell.core.Spells
+import app.keepwell.core.Spell
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
 import app.keepwell.stage.Fog
@@ -107,6 +109,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     var count by remember { mutableIntStateOf(b.fighters.size) }
     var tick by remember { mutableIntStateOf(0) }
     var pick by remember { mutableStateOf(Troop.entries.firstOrNull { (b.reserve[it] ?: 0) > 0 }) }
+    // A spell picked for the next tap; picking a troop clears it.
+    var spell by remember { mutableStateOf<Spell?>(null) }
     // Stars already chimed, so each one rings once as it is won.
     val chimed = remember { intArrayOf(0) }
     var fast by remember { mutableStateOf(false) }
@@ -164,8 +168,22 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
             },
             onTap = { _, _, g ->
                 val t = pick
+                val sp = spell
                 when {
                     defence || b.ended -> {}
+                    sp != null -> if (b.cast(sp, g.x, g.z)) {
+                        spell = null
+                        hint = null
+                        started = true
+                        // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
+                        for (e in b.events) when (e) {
+                            is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
+                            is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
+                            is BattleEvent.Fell -> { tracks[e.id]?.diedAt = b.time; b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
+                            else -> {}
+                        }
+                        b.events.clear()
+                    } else hint = "No ${sp.label.lowercase()} left"
                     t == null -> hint = "Everyone is on the field"
                     !b.canDeploy(g.x, g.z) -> hint = "Too close to a building. Send them in from the open grass."
                     b.deploy(t, g.x, g.z) -> {
@@ -193,7 +211,11 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
             }
             if (f.result == null) {
                 if (defence) DefenceBar(b, tick, fast, onFast = { fast = !fast }, onLeave = { b.retreat() })
-                else DeployBar(b, tick, pick, started, fast, onPick = { pick = it }, onFast = { fast = !fast }, onEnd = { if (started) b.retreat() else vm.closeFight() })
+                else DeployBar(
+                    b, tick, pick, started, fast, onPick = { pick = it; spell = null }, onFast = { fast = !fast },
+                    onEnd = { if (started) b.retreat() else vm.closeFight() },
+                    spell = spell, onSpell = { spell = if (spell == it) null else it; if (spell != null) hint = "Tap the field to cast the ${it.label.lowercase()}" },
+                )
             }
         }
         AnimatedVisibility(f.result != null, enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.92f), exit = fadeOut()) {
@@ -314,6 +336,23 @@ private fun Overlay(
                     val p = at(e.x, 0.5f, e.z)
                     drawCircle(Color.White.copy(alpha = 0.85f * (1 - age / 0.18f)), unit * (0.08f + age), p, style = Stroke(unit * 0.05f))
                 }
+                // A rally rings out gold round the Keeper.
+                is BattleEvent.Rallied -> {
+                    val k = (age / 0.6f).coerceIn(0f, 1f)
+                    drawCircle(KwColors.BronzeHi.copy(alpha = 0.8f * (1 - k)), unit * (0.4f + k * 2.6f), at(e.x, 0.1f, e.z), style = Stroke(unit * 0.08f))
+                }
+                is BattleEvent.Cast -> {
+                    val k = (age / 0.6f).coerceIn(0f, 1f)
+                    val p = at(e.x, 0.1f, e.z)
+                    when (e.spell) {
+                        Spell.Burst -> {
+                            drawCircle(Color(0xFFFF8A3D).copy(alpha = 0.55f * (1 - k)), unit * Spells.BURST_RADIUS * (0.4f + 0.6f * k), p)
+                            drawCircle(Color(0xFFFFD27A).copy(alpha = 0.9f * (1 - k)), unit * Spells.BURST_RADIUS, p, style = Stroke(unit * 0.08f))
+                        }
+                        Spell.Rally -> drawCircle(KwColors.BronzeHi.copy(alpha = 0.7f * (1 - k)), unit * (1f + k * 6f), p, style = Stroke(unit * 0.1f))
+                        Spell.Lift -> drawCircle(Color(0xFFDDEBFF).copy(alpha = 0.6f * (1 - k)), unit * (1f + k * 8f), p, style = Stroke(unit * 0.14f))
+                    }
+                }
                 else -> {}
             }
         }
@@ -368,6 +407,8 @@ internal fun DeployBar(
     onPick: (Troop) -> Unit,
     onFast: () -> Unit,
     onEnd: () -> Unit,
+    spell: Spell? = null,
+    onSpell: (Spell) -> Unit = {},
 ) {
     @Suppress("UNUSED_EXPRESSION") tick
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -387,6 +428,26 @@ internal fun DeployBar(
                     ) {
                         UnitTile(t.icon, left, size = 40.dp, dark = !on)
                         BasicText(t.plural.capitalised(), style = Kw.type.titleSmall.copy(color = if (left > 0) KwColors.Ink else KwColors.InkFaint))
+                    }
+                }
+            }
+            if (b.spells.values.any { it > 0 } || b.events.any { it is BattleEvent.Cast }) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (sp in Spell.entries) {
+                        val left = b.spells[sp] ?: 0
+                        if (left == 0) continue
+                        val on = spell == sp
+                        Row(
+                            Modifier.rowCard(selected = on)
+                                .clickable(role = Role.RadioButton, onClickLabel = "Cast ${sp.label.lowercase()}") { onSpell(sp) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            UnitTile(KwIcon.Embers, left, size = 36.dp, dark = !on)
+                            BasicText(sp.label, style = Kw.type.titleSmall.copy(color = KwColors.Ink))
+                        }
                     }
                 }
             }

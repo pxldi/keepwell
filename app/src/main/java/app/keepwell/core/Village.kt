@@ -180,6 +180,15 @@ enum class Kind(
         listOf(Level(Stock(timber = 180, iron = 25, embers = 20), 160, minutes = 120)),
         "Farms yield half again as much food.",
     ),
+    Shrine(
+        "Ember shrine", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 3, 3),
+        listOf(
+            Level(Stock(timber = 140, embers = 30), 150, minutes = 60),
+            Level(Stock(food = 60, timber = 260, embers = 45), 190, minutes = 180),
+            Level(Stock(food = 120, timber = 420, iron = 20, embers = 60), 230, minutes = 360),
+        ),
+        "Brews spells from embers: a rally horn, then an ember burst and a fog lift. Each is used once in an attack.",
+    ),
 
     // Goal buildings come with a habit's goal, not from the build list ([Goals]). Their cost is in
     // embers and is only paid when a timed habit serves the goal; otherwise they level by days kept.
@@ -383,6 +392,8 @@ enum class UnitKind(
     val brood: Int = 0,
     /** Goes for the nearest wall first and hits walls [Battle.RAM_WALL] times as hard. */
     val rams: Boolean = false,
+    /** Every [Battle.RALLY_EVERY] seconds it heals and speeds up the allies within this many tiles. */
+    val rally: Float = 0f,
 ) {
     Warden("Clay brute", "clay brutes", 120, 9, 0.6f, 1.0f, 1.3f),
     Archer("Wicker archer", "wicker archers", 64, 8, 3.8f, 1.1f, 1.3f, ranged = true),
@@ -400,6 +411,8 @@ enum class UnitKind(
     Spiderling("Bog spiderling", "bog spiderlings", 40, 5, 0.4f, 0.8f, 2.0f, girth = 0.18f),
     MireMother("the Mire Mother", "Mire Mothers", 1100, 22, 2.4f, 1.5f, 0.7f, ranged = true, web = 3f, girth = 0.6f, boss = true, brood = 2),
     Ram("Stone ram", "stone rams", 480, 16, 0.6f, 1.5f, 1.1f, girth = 0.35f, rams = true),
+    /** The hero ([Keeper]). He grows with steady days, never with resources. */
+    Keeper("the Keeper", "Keepers", 300, 15, 0.6f, 1.0f, 1.4f, girth = 0.3f, rally = 3f),
 }
 
 /** The numbers for the village. Pure, so they can be tuned and tested without a device. */

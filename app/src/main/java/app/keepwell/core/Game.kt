@@ -124,6 +124,10 @@ data class GameState(
     val tour: Tour = Tour.Done,
     /** The village when the last weekly chronicle closed ([Chronicle]). */
     val ledger: Ledger = Ledger(),
+    /** Steady days, which level the Keeper ([Keeper]). */
+    val steady: Steady = Steady(),
+    /** Spells brewed at the ember shrine and not used yet ([Spells]). */
+    val spells: Map<Spell, Int> = emptyMap(),
 )
 
 /**
@@ -216,7 +220,7 @@ object Actions {
         val reward = Stock.of(habit.yields, Rules.habitReward(habit, day)) + if (habit.window != null) Stock(embers = Rules.TIMED_EMBERS) else Stock()
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val kept = markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
-        return NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day)
+        return Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day)
     }
 
     /** A second start while one runs is ignored, so a double tap cannot reset the clock. */
@@ -373,6 +377,7 @@ object Actions {
             stars = s.stars + (targetId to best),
             taken = if (r.stars > 0 && !t.repeatable) s.taken + targetId else s.taken,
             army = army,
+            spells = Spells.spend(s, r.cast).spells,
         )
     }
 

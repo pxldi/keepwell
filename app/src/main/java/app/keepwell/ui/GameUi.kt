@@ -36,6 +36,9 @@ interface GameUi {
     fun acceptGrowth(next: Habit)
     fun declineGrowth()
 
+    // The ember shrine.
+    fun brew(spell: Spell)
+
     // The weekly chronicle, on the first open of a week.
     val chronicle: Week?
     fun closeChronicle()

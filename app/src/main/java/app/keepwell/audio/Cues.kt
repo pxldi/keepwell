@@ -5,6 +5,7 @@ import app.keepwell.core.BattleEvent
 import app.keepwell.core.Kind
 import app.keepwell.core.Res
 import app.keepwell.core.Side
+import app.keepwell.core.Spell
 import app.keepwell.core.Troop
 import app.keepwell.core.UnitKind
 
@@ -47,6 +48,12 @@ object Cues {
         is BattleEvent.Heal -> Sfx.SpellHeal
         is BattleEvent.Fell -> Sfx.UnitFall
         is BattleEvent.Razed -> Sfx.Collapse
+        is BattleEvent.Rallied -> Sfx.SpellHeal
+        is BattleEvent.Cast -> when (e.spell) {
+            Spell.Rally -> Sfx.RaidersHorn
+            Spell.Burst -> Sfx.Mortar
+            Spell.Lift -> Sfx.Wisps
+        }
     }
 
     /**

@@ -35,12 +35,12 @@ Four phases. Each is about one PR and keeps the save backwards-compatible as now
    with an override in the editor. One less decision when adding a habit.
 
 ## Phase C: army and war depth (where the CoC fun is)
-1. **The Keeper, a hero (G7 and H9):** a hero whose level comes from **consistency, not
+1. **The Keeper, a hero (G7 and H9), built 2026-12-06:** a hero whose level comes from **consistency, not
    resources**. One level per 7 days on which every habit slot was kept, with no maximum, and
    misses never take a level away. The Keeper joins every attack and defence with one ability
    (a rally that heals and speeds nearby troops). This is the clearest link between the game and
    your habits: the strongest unit is how steady you've been.
-2. **Spells, paid in embers (G5):** an ember shrine opens at Kindling. Each spell is one use, made
+2. **Spells, paid in embers (G5), built 2026-12-06:** an ember shrine opens at Kindling. Each spell is one use, made
    from embers: a rally horn (faster troops), an ember burst (area damage) and later a fog lift
    (cancels a boss's aura). That turns focus minutes into tactical power and gives embers a
    regular use.

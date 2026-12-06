@@ -387,7 +387,7 @@ object Campaign {
     /** A defence of [s]: its buildings and ready troops against the waves of its Hearth level, out of the fog. */
     fun defence(s: GameState, seed: Long): Battle {
         val level = Village.hearth(s)
-        return Battle(villageSites(s), villagePosts(s) + NightWatch.posts(s), waves = waves(level), seed = seed, field = Village.SIZE, ring = Village.openStart(level), toughness = Goals.toughness(s))
+        return Battle(villageSites(s), villagePosts(s) + NightWatch.posts(s) + Keeper.posts(s), waves = waves(level), seed = seed, field = Village.SIZE, ring = Village.openStart(level), toughness = Goals.toughness(s))
     }
 
     /** Your buildings as battle sites. The hall is the one that must stand. */
@@ -476,6 +476,7 @@ object Models {
         UnitKind.Spiderling -> "bog_spiderling"
         UnitKind.MireMother -> "mire_mother"
         UnitKind.Ram -> "stone_ram"
+        UnitKind.Keeper -> Keeper.MODEL
     }
 
     /** How tall a unit's model stands, in tiles; its health bar floats above. */
@@ -495,5 +496,6 @@ object Models {
         UnitKind.Spiderling -> 0.2f
         UnitKind.MireMother -> 0.75f
         UnitKind.Ram -> 0.6f
+        UnitKind.Keeper -> 0.85f
     }
 }
