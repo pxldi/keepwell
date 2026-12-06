@@ -356,7 +356,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override var placing by mutableStateOf<Placement?>(null)
 
     /** The building whose card is open. */
-    override var selected by mutableStateOf<Int?>(null)
+    private var picked by mutableStateOf<Int?>(null)
+
+    /** The building whose card is open. Tapping one gives its own knock (see [Cues.select]). */
+    override var selected: Int?
+        get() = picked
+        set(id) {
+            if (id != null && id != picked) state.buildings.firstOrNull { it.id == id }?.let { Audio.play(Cues.select(it.kind)) }
+                ?: state.sites.firstOrNull { it.id == id }?.let { Audio.play(Sfx.BuildWork, 0.4f, 1.2f) }
+            picked = id
+        }
 
     /** The wall line being laid, while the owner is laying wall. */
     override var wallDraft by mutableStateOf<WallDraft?>(null)
@@ -373,6 +382,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun aimWall(x: Int, z: Int) {
         val d = wallDraft ?: return
+        Audio.play(Sfx.Tap, 0.35f, 1.6f)
         wallDraft = if (d.start == null) WallDraft(x to z, x to z) else d.copy(end = x to z)
     }
 
@@ -397,6 +407,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun removeWall(x: Int, z: Int) {
         update(Actions.removeWall(state, x, z))
+        Audio.play(Sfx.Stone, 0.6f)
         selectedWall = null
     }
 
@@ -426,6 +437,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val level = Village.hearth(state)
         val x = (tileX - off).coerceIn(Village.openStart(level), Village.openEnd(level) - p.kind.size)
         val z = (tileZ - off).coerceIn(Village.openStart(level), Village.openEnd(level) - p.kind.size)
+        if (x != p.x || z != p.z) Audio.play(Sfx.Tap, 0.35f, 1.6f)
         placing = p.copy(x = x, z = z)
     }
 
@@ -507,6 +519,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Actions.blockedTrain(state, t)?.let { fail(it); return }
         update(Actions.train(state, t) ?: return)
         Audio.play(Sfx.TroopTrained)
+        Audio.playLater(Cues.troop(t), 120)
     }
 
     override fun research(t: Troop) {

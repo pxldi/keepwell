@@ -2,7 +2,10 @@ package app.keepwell.audio
 
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleEvent
+import app.keepwell.core.Kind
 import app.keepwell.core.Res
+import app.keepwell.core.Side
+import app.keepwell.core.Troop
 import app.keepwell.core.UnitKind
 
 /** Which music, beds and effects fit what the game shows. Pure, so the choices are tested on the JVM. */
@@ -15,11 +18,14 @@ object Cues {
         else -> Mood.Attack
     }
 
-    /** The beds under [mood] at [hour]: birds by day and crickets from 21:00, the Hearth's fire and the forge in the village. */
-    fun beds(mood: Mood?, hour: Int, forge: Boolean): Set<Ambience> {
+    /**
+     * The beds under [mood] at [hour]: birds by day and crickets from 21:00, the Hearth's fire, the
+     * forge and, while anything is [building], the builders' hammers in the village.
+     */
+    fun beds(mood: Mood?, hour: Int, forge: Boolean, building: Boolean = false): Set<Ambience> {
         val day = if (hour in 6..20) Ambience.Day else Ambience.Night
         return when (mood) {
-            Mood.Village, Mood.Welcome -> setOfNotNull(day, Ambience.Fire, Ambience.Forge.takeIf { forge })
+            Mood.Village, Mood.Welcome -> setOfNotNull(day, Ambience.Fire, Ambience.Forge.takeIf { forge }, Ambience.Build.takeIf { building })
             Mood.Map -> setOf(Ambience.Wind)
             else -> emptySet()
         }
@@ -42,6 +48,54 @@ object Cues {
         is BattleEvent.Fell -> Sfx.UnitFall
         is BattleEvent.Razed -> Sfx.Collapse
     }
+
+    /**
+     * How a fallen fighter sounds: the owner's constructs crumble a little higher than raiders, big
+     * ones low and heavy, and a boss comes down like a building.
+     */
+    fun fell(kind: UnitKind, side: Side): Voice = when {
+        kind == UnitKind.BlightKing || kind == UnitKind.MireMother -> Voice(Sfx.Collapse, 0.8f)
+        kind in HEAVY -> Voice(Sfx.UnitFall, 0.75f, 1.2f)
+        kind == UnitKind.Bats || kind == UnitKind.Spiderling -> Voice(Sfx.UnitFall, 1.5f, 0.6f)
+        kind == UnitKind.Wisp -> Voice(Sfx.Wisps, 1.4f, 0.5f)
+        side == Side.Attack -> Voice(Sfx.UnitFall, 1.15f)
+        else -> Voice(Sfx.UnitFall)
+    }
+
+    private val HEAVY = setOf(UnitKind.Rider, UnitKind.Knight, UnitKind.Ram)
+
+    /** The troop's own sound when it is trained or sent onto the field. */
+    fun troop(t: Troop): Voice = when (t) {
+        Troop.Warden -> Voice(Sfx.BlowThud, 0.8f, 0.8f)
+        Troop.Archer -> Voice(Sfx.ArrowShot, 1.2f, 0.7f)
+        Troop.Rider -> Voice(Sfx.TroopTrained, 0.65f, 1.2f)
+        Troop.Wisp -> Voice(Sfx.Wisps, 1.25f, 0.6f)
+        Troop.Ram -> Voice(Sfx.RamWall, 1.3f, 0.6f)
+    }
+
+    /**
+     * The knock a building gives when the owner taps it: wood for most, and the sound of its work
+     * where it has one, kept short and quiet so tapping around the village never gets loud.
+     */
+    fun select(kind: Kind): Voice = when (kind) {
+        Kind.Hall -> Voice(Sfx.HearthRoar, 1.3f, 0.35f)
+        Kind.Camp, Kind.Barracks -> Voice(Sfx.TroopTrained, 0.9f, 0.6f)
+        Kind.Tower -> Voice(Sfx.TowerShot, 1.1f, 0.4f)
+        Kind.Mortar -> Voice(Sfx.BlowThud, 0.6f, 0.7f)
+        Kind.Forge -> Voice(Sfx.BuildWork, 1.2f, 0.4f)
+        Kind.Lumber -> Voice(Sfx.Timber, 1.1f, 0.5f)
+        Kind.Farm, Kind.Watermill -> Voice(Sfx.Coins, 1.2f, 0.35f)
+        Kind.BellTower -> Voice(Sfx.TraderBell, 0.8f, 0.45f)
+        Kind.Scriptorium -> Voice(Sfx.Tab, 0.9f)
+        Kind.StandingStone -> Voice(Sfx.Wisps, 0.8f, 0.5f)
+        else -> Voice(Sfx.Tap, 0.75f)
+    }
+
+    /** The owner's horn when an attack starts: the raiders' horn, higher and brighter. */
+    val ATTACK_HORN = Voice(Sfx.RaidersHorn, 1.26f, 0.8f)
+
+    /** A star won in a battle: the chime climbs with each one. */
+    fun star(n: Int): Voice = Voice(Sfx.Streak, 0.9f + 0.15f * n.coerceIn(1, 3), 0.9f)
 
     /** Fighters that strike with an edge; the rest hit with clay, stone, claws or fists. */
     private val BLADES = setOf(UnitKind.Bandit, UnitKind.Knight, UnitKind.BlightKing)
