@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.IntSize
 import app.keepwell.core.Ground
 import app.keepwell.core.IsoView
 import app.keepwell.stage.Feed
+import app.keepwell.stage.Fx
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import kotlin.math.floor
@@ -72,7 +73,7 @@ fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, m
  * and where on the window the view sits, and owns the touches. One finger pans, two pinch, and a
  * tap reports the tile under it, worked out from the same [IsoView] Godot's camera is set from.
  * [onFrame] runs once a frame and poses the scene's actors. [overlay] draws over the scene in
- * screen space and gets the size.
+ * screen space and gets the size. Effects added to [fx] go to Godot after each frame's poses.
  */
 @Composable
 fun IsoStage(
@@ -81,6 +82,7 @@ fun IsoStage(
     modifier: Modifier = Modifier,
     onFrame: ((nanos: Long, poses: Poses) -> Unit)? = null,
     onTap: ((tileX: Int, tileZ: Int, ground: Ground) -> Unit)? = null,
+    fx: Fx? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
     val owner = remember { Any() }
@@ -107,6 +109,7 @@ fun IsoStage(
                 poses.clear()
                 frame?.invoke(nanos, poses)
                 Feed.poses(owner, poses.toArray())
+                if (fx != null) Feed.fx(owner, fx.drain())
             }
         }
     }

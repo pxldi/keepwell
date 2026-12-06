@@ -5,6 +5,7 @@ extends Node3D
 
 const Clouds := preload("res://clouds.gd")
 const Fire := preload("res://fire.gd")
+const Fx := preload("res://fx.gd")
 
 ## Clip names by the number the app sends in a pose.
 const CLIPS := ["Idle", "Walk", "Attack"]
@@ -81,6 +82,8 @@ var lands := {}
 var world: Node3D
 var cam: Camera3D
 var clouds: Node3D
+## The battle's one-off effects (fx.gd).
+var fx: Node3D
 var sky: ShaderMaterial
 var reported := false
 ## Imported materials by what they draw, so every model shares one ink and one material per colour.
@@ -170,6 +173,9 @@ func _stage() -> void:
 	add_child(world)
 	clouds = Clouds.new()
 	add_child(clouds)
+	fx = Fx.new()
+	fx.main = self
+	add_child(fx)
 
 
 func _process(delta: float) -> void:
@@ -193,7 +199,9 @@ func _process(delta: float) -> void:
 					if not reported and not items.is_empty():
 						bridge.mark("loaded")
 		apply_camera(bridge.camera())
+		fx.shake(cam)
 		apply_poses(bridge.poses())
+		fx.play(bridge.fx())
 	_springs(delta)
 	if bridge != null and not reported and not items.is_empty():
 		reported = true

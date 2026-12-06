@@ -86,7 +86,30 @@ import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.StarRating
+import app.keepwell.ui.kit.kwReducedMotion
 import app.keepwell.ui.kit.rowCard
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import app.keepwell.ui.kit.BoxShadow
+import app.keepwell.ui.kit.Corners
+import app.keepwell.ui.kit.CssRadial
+import app.keepwell.ui.kit.KwBrush
+import app.keepwell.ui.kit.Ring
+import app.keepwell.ui.kit.kwFrame
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -124,6 +147,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     var started by remember { mutableStateOf(defence) }
     var hint by remember { mutableStateOf<String?>(null) }
     val clock = remember { FloatArray(2) } // last frame time, time owed to the sim
+    val reduced = kwReducedMotion()
+    val fx = remember { BattleFx(b, motion = !reduced) }
 
     BackHandler { if (f.result != null) vm.closeFight() else if (started) b.retreat() else vm.closeFight() }
 
@@ -141,11 +166,14 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 val dt = if (clock[0] == 0f) 0f else (t - clock[0]).coerceAtMost(0.1f)
                 clock[0] = t
                 if (started && !b.ended) {
-                    clock[1] += dt * (if (fast) 2f else 1f)
-                    while (clock[1] >= Battle.DT && !b.ended) {
+                    // A hit stop: the fight holds for a moment when the main building falls.
+                    if (fx.hold > 0f) fx.hold -= dt else clock[1] += dt * (if (fast) 2f else 1f)
+                    while (clock[1] >= Battle.DT && !b.ended && fx.hold <= 0f) {
                         clock[1] -= Battle.DT
                         for (fi in b.fighters) tracks.getOrPut(fi.id) { Track(fi.x, fi.z) }.let { it.px = fi.x; it.pz = fi.z }
+                        fx.before()
                         b.step()
+                        fx.after(b.events)
                         for (e in b.events) {
                             // A broken wall tile drops stones; a building comes down with a crash.
                             if (e is BattleEvent.Razed && b.structures[e.id].site.wall) Audio.play(Sfx.Stone, 0.6f)
@@ -160,7 +188,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                             }
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true
-                                is BattleEvent.Fell -> tracks[e.id]?.diedAt = b.time
+                                is BattleEvent.Fell -> tracks[e.id]?.diedAt = fx.fallsAt(e.id)
                                 is BattleEvent.Sprung -> { sprung[e.index] = true; flashes += Flash(e, b.time) }
                                 else -> flashes += Flash(e, b.time)
                             }
@@ -171,6 +199,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 // Also after a retreat, which ends the battle between ticks.
                 if (started && b.ended && f.result == null) vm.settleFight()
                 val a = if (b.ended) 1f else alpha()
+                fx.frame(b.time + a * Battle.DT)
                 for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, b.time, t) }
                 flashes.removeAll { b.time - it.at > 0.6f }
                 tick++
@@ -180,19 +209,23 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 val sp = spell
                 when {
                     defence || b.ended -> {}
-                    sp != null -> if (b.cast(sp, g.x, g.z)) {
-                        spell = null
-                        hint = null
-                        started = true
-                        // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
-                        for (e in b.events) when (e) {
-                            is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
-                            is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
-                            is BattleEvent.Fell -> { tracks[e.id]?.diedAt = b.time; b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
-                            else -> {}
-                        }
-                        b.events.clear()
-                    } else hint = "No ${sp.label.lowercase()} left"
+                    sp != null -> {
+                        fx.before()
+                        if (b.cast(sp, g.x, g.z)) {
+                            fx.after(b.events)
+                            spell = null
+                            hint = null
+                            started = true
+                            // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
+                            for (e in b.events) when (e) {
+                                is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
+                                is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
+                                is BattleEvent.Fell -> { tracks[e.id]?.diedAt = fx.fallsAt(e.id); b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
+                                else -> {}
+                            }
+                            b.events.clear()
+                        } else hint = "No ${sp.label.lowercase()} left"
+                    }
                     t == null -> hint = "Everyone is on the field"
                     !b.canDeploy(g.x, g.z) -> hint = "Too close to a building. Send them in from the open grass."
                     b.deploy(t, g.x, g.z) -> {
@@ -208,6 +241,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     }
                 }
             },
+            fx = fx.out,
             overlay = { size -> Overlay(b, cam, size, tracks, flashes, tick, started, ::alpha) },
         )
 
@@ -262,7 +296,8 @@ private fun place(poses: Poses, f: Fighter, tr: Track?, a: Float, time: Float, w
     val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
     val yaw = Math.toDegrees(f.facing.toDouble()).toFloat()
     if (!f.alive) {
-        val since = time - (tr?.diedAt ?: time)
+        // A fighter killed by an arrow falls when the arrow lands, a moment after the tick.
+        val since = maxOf(time - (tr?.diedAt ?: time), 0f)
         poses.add(f.id, x, -minOf(maxOf(since - 1.2f, 0f) * 0.4f, 0.5f), z, yaw, tilt = -minOf(since * 300f, 85f), visible = since < 3f)
         return
     }
@@ -420,6 +455,13 @@ private fun Tip(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The attack's bar: one small square tile per troop and spell on one row, so most of the field
+ * stays in view. Tiles stay big enough to hit mid-battle ([MIN_TILE]); when they do not all fit,
+ * the row scrolls, fades out at the edge that has more, and brings the picked tile into view. The
+ * picked one is raised in a gold ring and its name shows above the bar for a moment, so a new
+ * player learns the icons.
+ */
 @Composable
 internal fun DeployBar(
     b: Battle,
@@ -434,52 +476,135 @@ internal fun DeployBar(
     onSpell: (Spell) -> Unit = {},
 ) {
     @Suppress("UNUSED_EXPRESSION") tick
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        if (!started) Tip("Pick a troop, then tap the grass to send it in. Each tap sends one.", Modifier.padding(bottom = 12.dp))
-        FramedPanel(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (t in Troop.entries) {
-                    val left = b.reserve[t] ?: 0
-                    if (left == 0 && !b.fighters.any { it.troop == t }) continue
-                    val on = pick == t
-                    Row(
-                        Modifier.kwClickable(role = Role.RadioButton, onClickLabel = "Send ${t.plural}", depth = 0.95f, sound = if (left > 0) Sfx.Tab else Sfx.Error) { if (left > 0) onPick(t) }
-                            .rowCard(selected = on)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        UnitTile(t.icon, left, size = 40.dp, dark = !on)
-                        BasicText(t.plural.capitalised(), style = Kw.type.titleSmall.copy(color = if (left > 0) KwColors.Ink else KwColors.InkFaint))
-                    }
-                }
+    val troops = Troop.entries.filter { (b.reserve[it] ?: 0) > 0 || b.fighters.any { f -> f.troop == it } }
+    // A spell stays as an empty tile once cast, as a troop does once all are sent in.
+    val spells = Spell.entries.filter { it in b.spells }
+    val name = spell?.label ?: pick?.let { "${it.plural.capitalised()} · ${b.reserve[it] ?: 0} left" }
+    var named by remember { mutableStateOf(true) }
+    LaunchedEffect(pick, spell) {
+        named = true
+        kotlinx.coroutines.delay(1800)
+        named = false
+    }
+    Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!started) Tip("Pick a troop, then tap the grass to send it in. Each tap sends one.", Modifier.padding(bottom = 8.dp))
+        AnimatedVisibility(named && name != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(400))) {
+            FramedPanel(Modifier.padding(bottom = 6.dp), style = PanelStyle.Wood, contentPadding = 6.dp) {
+                BasicText(name.orEmpty(), Modifier.padding(horizontal = 6.dp), style = Kw.type.bodySmall.copy(color = KwColors.LightCream))
             }
-            if (b.spells.values.any { it > 0 } || b.events.any { it is BattleEvent.Cast }) {
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (sp in Spell.entries) {
+        }
+        FramedPanel(Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val n = (troops.size + spells.size).coerceAtLeast(1)
+                val split = troops.isNotEmpty() && spells.isNotEmpty()
+                // The gaps, the divider and the row's own edge, which leaves room for the picked tile's ring.
+                val room = maxWidth - TILE_GAP * (n - 1 + if (split) 2 else 0) - (if (split) 2.dp else 0.dp) - EDGE * 2
+                val tile = (room / n).coerceIn(MIN_TILE, MAX_TILE)
+                val scroll = rememberScrollState()
+                Row(
+                    Modifier.fadedEdges(scroll).horizontalScroll(scroll).padding(horizontal = EDGE),
+                    horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (t in troops) {
+                        val left = b.reserve[t] ?: 0
+                        PickTile(t.icon, left, pick == t, tile, t.plural.capitalised(), "Send ${t.plural}", if (left > 0) Sfx.Tab else Sfx.Error) {
+                            if (left > 0) onPick(t)
+                        }
+                    }
+                    if (split) Box(Modifier.width(2.dp).height(tile * 0.7f).background(KwColors.RowLine, RoundedCornerShape(1.dp)))
+                    for (sp in spells) {
                         val left = b.spells[sp] ?: 0
-                        if (left == 0) continue
-                        val on = spell == sp
-                        Row(
-                            Modifier.rowCard(selected = on)
-                                .clickable(role = Role.RadioButton, onClickLabel = "Cast ${sp.label.lowercase()}") { onSpell(sp) }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            UnitTile(KwIcon.Embers, left, size = 36.dp, dark = !on)
-                            BasicText(sp.label, style = Kw.type.titleSmall.copy(color = KwColors.Ink))
+                        PickTile(sp.icon, left, spell == sp, tile, sp.label, "Cast ${sp.label.lowercase()}", if (left > 0) Sfx.Tab else Sfx.Error) {
+                            if (left > 0) onSpell(sp)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                KwButton(if (started) "Call them back" else "Leave", onEnd, Modifier.weight(1f), tone = ButtonTone.Gold)
-                KwButton(if (fast) "Speed 2×" else "Speed 1×", onFast, Modifier.weight(1f), tone = ButtonTone.Gold)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KwButton(if (started) "Call them back" else "Leave", onEnd, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton(if (fast) "Speed 2×" else "Speed 1×", onFast, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
             }
         }
+    }
+}
+
+/** Tiles grow to fill the bar up to this size. */
+private val MAX_TILE = 48.dp
+
+/** Tiles shrink to fit every troop and spell on one row down to this size, which a thumb still hits mid-battle; past it the row scrolls. */
+private val MIN_TILE = 44.dp
+private val TILE_GAP = 4.dp
+private val EDGE = 4.dp
+private val FADE = 28.dp
+
+/** Fades a scrolling row out at each edge that has more to show, so a cut-off tile reads as more. */
+private fun Modifier.fadedEdges(scroll: ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val f = FADE.toPx()
+            if (scroll.value > 0) {
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, f), size = Size(f, size.height), blendMode = BlendMode.DstIn)
+            }
+            if (scroll.value < scroll.maxValue) {
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - f, size.width),
+                    topLeft = Offset(size.width - f, 0f), size = Size(f, size.height), blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+
+/** The icon each spell's tile shows. */
+private val Spell.icon: KwIcon
+    get() = when (this) {
+        Spell.Rally -> KwIcon.Belltower
+        Spell.Burst -> KwIcon.Flame
+        Spell.Lift -> KwIcon.Embers
+    }
+
+/**
+ * One square tile of the attack's bar: [icon] with how many are [left] on a badge. A picked tile
+ * sits raised in a gold ring; an empty one is greyed. [label] is what a screen reader says.
+ */
+@Composable
+private fun PickTile(icon: KwIcon, left: Int, on: Boolean, size: Dp, label: String, action: String, sound: Sfx, onClick: () -> Unit) {
+    val lift = if (on) 4.dp else 0.dp
+    val view = remember { BringIntoViewRequester() }
+    // The picked tile scrolls into view, as after a troop runs out and the next one is picked.
+    if (on) LaunchedEffect(Unit) {
+        withFrameNanos { }
+        view.bringIntoView()
+    }
+    Box(
+        Modifier.size(size, size + 6.dp)
+            .bringIntoViewRequester(view)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$label, $left left"
+                selected = on
+            }
+            .kwClickable(role = Role.RadioButton, onClickLabel = action, depth = 0.92f, sound = sound, onClick = onClick),
+    ) {
+        Box(
+            Modifier.align(Alignment.BottomStart).padding(bottom = 2.dp).offset(y = -lift).size(size)
+                .kwFrame(
+                    Corners(10.dp),
+                    if (on) KwBrush.Selected else CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.RowFill, 1f to Color(0xFFE8CF9C))),
+                    rings = if (on) listOf(Ring(2.5.dp, KwColors.GoldHi), Ring(1.dp, KwColors.GoldLo)) else listOf(Ring(1.dp, KwColors.RowLine)),
+                    shadows = if (on) listOf(BoxShadow(y = 4.dp, blur = 6.dp, color = Color(0x553A240C))) else emptyList(),
+                ),
+            contentAlignment = Alignment.Center,
+        ) { KwIconImage(icon, size * 0.78f, dull = left == 0) }
+        Box(
+            Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = -lift)
+                .kwFrame(
+                    Corners(9.dp),
+                    if (left > 0) KwBrush.vertical(KwColors.WoodHi, KwColors.Wood) else KwBrush.vertical(KwColors.InkFaint, KwColors.InkFaint),
+                    rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)),
+                )
+                .padding(horizontal = 4.dp),
+        ) { BasicText("$left", style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.72f, color = Color.White)) }
     }
 }
 

@@ -62,4 +62,13 @@ class FeedTest {
             open.forEach { Feed.close(it) }
         }
     }
+
+    @Test fun effectsReachGodotOnceAndOnlyFromTheTopLayer() {
+        val under = Any().also { owners += it; Feed.open(it) }
+        val top = Any().also { owners += it; Feed.open(it) }
+        Feed.fx(under, floatArrayOf(Fx.POOF.toFloat(), 1f, 0f, 0f, 0f, 1f))
+        Feed.fx(top, floatArrayOf(Fx.HURT.toFloat(), 2f, 0f, 1f, 0f, 1f))
+        assertEquals(listOf(Fx.HURT.toFloat(), 2f, 0f, 1f, 0f, 1f), Feed.takeFx().toList())
+        assertEquals(0, Feed.takeFx().size)
+    }
 }

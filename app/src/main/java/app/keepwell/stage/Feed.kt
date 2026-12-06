@@ -13,9 +13,11 @@ object Feed {
         var scene = EMPTY
         var camera = FloatArray(0)
         var poses = FloatArray(0)
+        var fx = FloatArray(0)
     }
 
     private const val EMPTY = "{}"
+    private const val FX_CAP = 100 * Fx.STRIDE
     private val layers = ArrayList<Layer>()
     private var version = 0
     private var shown = 0
@@ -44,6 +46,25 @@ object Feed {
 
     @Synchronized fun poses(owner: Any, p: FloatArray) {
         layers.lastOrNull { it.owner === owner }?.poses = p
+    }
+
+    /**
+     * Queues one-off effects ([Fx]) for Godot to play. Only the top layer's reach it: a screen
+     * under another one has nothing on show to play them on, so they are dropped.
+     */
+    @Synchronized fun fx(owner: Any, f: FloatArray) {
+        val l = layers.lastOrNull() ?: return
+        if (l.owner !== owner || f.isEmpty()) return
+        // A cap, in case Godot stops pulling while it loads; old effects are worth nothing late.
+        l.fx = if (l.fx.size + f.size > FX_CAP) f.copyOf() else l.fx + f
+    }
+
+    /** The effects queued since Godot last asked, which it plays once. */
+    @Synchronized fun takeFx(): FloatArray {
+        val l = layers.lastOrNull() ?: return FloatArray(0)
+        val out = l.fx
+        l.fx = FloatArray(0)
+        return out
     }
 
     @Synchronized fun version(): Int = version
