@@ -1,6 +1,13 @@
 package app.keepwell.ui
 
+import app.keepwell.ui.kit.kwClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -55,6 +62,8 @@ import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.describe
 import app.keepwell.ui.kit.coachTarget
+import app.keepwell.ui.kit.animatedFill
+import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
@@ -97,6 +106,7 @@ import java.util.Locale
 class Overlays {
     var editing by mutableStateOf<Draft?>(null)
     var building by mutableStateOf(false)
+    var buildTab by mutableIntStateOf(0)
     var today by mutableStateOf(false)
     var todayTab by mutableIntStateOf(0)
     var battle by mutableStateOf(false)
@@ -137,19 +147,27 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
     }
 }
 
-/**
- * The resources the village HUD shows. The Today sheet spends nothing, so it shows none. Iron shows
- * once there is some, so a new owner meets it with their first raid.
- */
+/** The storage bars over the village: those of the sheet on top, or of the village itself ([BarsOn]). */
 private fun hudKeys(vm: GameUi, o: Overlays): List<Res> {
     val s = vm.state
-    val goal = s.buildings.firstOrNull { it.id == vm.selected }?.let { Goals.goalOf(it.kind) } != null
+    val b = s.buildings.firstOrNull { it.id == vm.selected }
+    val site = s.sites.firstOrNull { it.id == vm.selected }
+    // The sheets are listed from the one drawn on top down.
     return when {
-        o.today || o.editing != null -> emptyList()
-        o.trading -> listOf(Res.Food, Res.Timber, Res.Iron)
-        goal -> listOf(Res.Embers)
-        o.battle -> listOf(Res.Food, Res.Timber, Res.Iron)
-        else -> listOf(Res.Food, Res.Timber) + (if (s.store.iron > 0) listOf(Res.Iron) else emptyList()) + Res.Embers
+        o.editing != null -> BarsOn.Editor.bars(s.store)
+        o.growth -> BarsOn.Growth.bars(s.store)
+        o.sound -> BarsOn.Sound.bars(s.store)
+        o.trading -> BarsOn.Trader.bars(s.store)
+        o.today -> BarsOn.Today.bars(s.store)
+        vm.selectedWall != null -> BarsOn.Wall.bars(s.store)
+        b != null && Goals.goalOf(b.kind) != null -> BarsOn.Goal.bars(s.store)
+        b != null -> BarsOn.Building.bars(s.store, if (b.level < b.kind.levels.size && s.sites.none { it.upgrade && it.id == b.id }) b.kind.levels[b.level].cost else app.keepwell.core.Stock())
+        site != null -> BarsOn.Site.bars(s.store)
+        o.building -> (if (o.buildTab == 1) BarsOn.Walls else BarsOn.Build).bars(s.store)
+        o.battle -> BarsOn.Battle.bars(s.store)
+        vm.wallDraft != null -> BarsOn.Walls.bars(s.store)
+        vm.placing?.moving == null && vm.placing != null -> BarsOn.Placing.bars(s.store, vm.placing!!.kind.levels[0].cost)
+        else -> BarsOn.Village.bars(s.store)
     }
 }
 
@@ -211,17 +229,31 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             }
         }
         StoreBars(s, hudKeys(vm, overlays), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp))
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            when {
-                vm.wallDraft != null -> WallBar(vm)
-                vm.placing != null -> PlacementBar(vm)
-                else -> {
+        // The foot swaps between the tiles and the bar for placing a building or laying a wall.
+        val foot = when {
+            vm.wallDraft != null -> Foot.Wall
+            vm.placing != null -> Foot.Place
+            else -> Foot.Tiles
+        }
+        AnimatedContent(
+            foot, Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            transitionSpec = {
+                (fadeIn(KwMotion.enter()) + slideInVertically(KwMotion.enter()) { it / 3 }) togetherWith
+                    (fadeOut(KwMotion.exit()) + slideOutVertically(KwMotion.exit()) { it / 3 })
+            },
+            contentAlignment = Alignment.BottomCenter,
+            label = "foot",
+        ) { shown -> Column(Modifier.fillMaxWidth()) {
+            when (shown) {
+                Foot.Wall -> WallBar(vm)
+                Foot.Place -> PlacementBar(vm)
+                Foot.Tiles -> {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         val ready = Troop.entries.sumOf { Village.ready(s, it) }
-                        ResourceChip(KwIcon.Army, "Army $ready", Modifier.coachTarget("army").clickable(role = Role.Button, onClickLabel = "Open the army", onClick = onArmy))
+                        ResourceChip(KwIcon.Army, "Army $ready", Modifier.coachTarget("army").kwClickable(onClickLabel = "Open the army", onClick = onArmy))
                         Spacer(Modifier.weight(1f))
                         vm.focusSecondsLeft?.let { left ->
-                            ResourceChip(KwIcon.Focus, "%d:%02d".format(left / 60, left % 60), Modifier.clickable(role = Role.Button, onClickLabel = "Open the focus session", onClick = onFocus))
+                            ResourceChip(KwIcon.Focus, "%d:%02d".format(left / 60, left % 60), Modifier.kwClickable(onClickLabel = "Open the focus session", onClick = onFocus))
                             Spacer(Modifier.weight(1f))
                         }
                         ResourceChip(KwIcon.Builder, "${Village.buildersFree(s)}/${Village.builders(s)}", Modifier.semantics { contentDescription = "${Village.buildersFree(s)} of ${Village.builders(s)} builders free" })
@@ -247,9 +279,11 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     }
                 }
             }
-        }
+        } }
     }
 }
+
+private enum class Foot { Tiles, Place, Wall }
 
 /** The Hearth's medallion and name. A tap opens the sound settings; debug builds hide shortcuts behind a long press. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -353,21 +387,20 @@ private fun WallBar(vm: GameUi) {
 
 /** Everything that can be built, what each costs, and why some cannot be built yet. */
 @Composable
-fun BuildSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
+fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit = {}, onClose: () -> Unit) {
     val s = vm.state
-    var tab by remember { mutableIntStateOf(0) }
     Sheet(
         visible, onClose, "Build",
         bottomBar = {
             SheetTabs(
                 listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Buildings"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls")),
-                tab, { tab = it },
+                tab, onTab,
             )
         },
         // The storage bars stay in view above the list, so the player sees what each build leaves.
         maxHeight = 0.68f,
     ) {
-        if (tab == 0) Buildings(vm, onClose) else WallsTab(vm, onClose)
+        TabSwap(tab) { if (it == 0) Buildings(vm, onClose) else WallsTab(vm, onClose) }
     }
 }
 
@@ -442,10 +475,11 @@ private fun BuildRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val done = if (progress != null) animatedFill(progress) else 0f
     TapRow(
         onClick, clickLabel = clickLabel, faded = locked, live = live,
         modifier = modifier then if (progress != null) Modifier.drawBehind {
-            drawRoundRect(Color(0x59A7D65A), size = size.copy(width = size.width * progress.coerceIn(0f, 1f)), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            drawRoundRect(Color(0x59A7D65A), size = size.copy(width = size.width * done), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
         } else Modifier,
     ) {
         Box(contentAlignment = Alignment.Center) {

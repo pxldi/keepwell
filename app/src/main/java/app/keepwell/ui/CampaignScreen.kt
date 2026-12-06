@@ -1,5 +1,6 @@
 package app.keepwell.ui
 
+import app.keepwell.ui.kit.kwClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,7 +119,7 @@ fun CampaignChrome(vm: GameUi, target: Target, onBack: () -> Unit, onArmy: () ->
                 if (other != null) {
                     BasicText(
                         "To ${mapName(other)} ›",
-                        Modifier.padding(top = 6.dp).clickable(role = Role.Button) { onPick((nextGoal(s, other) ?: Campaign.of(other).first()).id) }
+                        Modifier.padding(top = 6.dp).kwClickable { onPick((nextGoal(s, other) ?: Campaign.of(other).first()).id) }
                             .kwFrame(Corners(12.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         style = Kw.type.titleSmall.copy(color = KwColors.GoldHi),
@@ -260,7 +261,7 @@ fun ArmyLine(vm: GameUi, onArmy: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
             BasicText(
                 "Edit",
-                Modifier.clickable(role = Role.Button, onClickLabel = "Open the army", onClick = onArmy).padding(8.dp),
+                Modifier.kwClickable(onClickLabel = "Open the army", depth = 0.97f, onClick = onArmy).padding(8.dp),
                 style = Kw.type.section.copy(color = KwColors.Crimson, textAlign = TextAlign.End),
             )
         }
@@ -297,7 +298,7 @@ private fun Plaques(s: GameState, places: List<Target>, place: (String) -> Offse
     Layout(
         {
             for ((t, state) in open.zip(states)) {
-                PlaceMarker(t.name, state, Modifier.clickable(role = Role.Button, onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0)
+                PlaceMarker(t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0)
             }
         },
         Modifier.fillMaxSize(),

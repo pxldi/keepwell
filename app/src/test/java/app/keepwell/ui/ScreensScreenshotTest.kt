@@ -34,11 +34,13 @@ import app.keepwell.core.Village
 import app.keepwell.core.Wall
 import app.keepwell.core.Battle
 import app.keepwell.ui.kit.KwTheme
+import app.keepwell.ui.kit.stillMotion
 import app.keepwell.ui.kit.CoachTargets
 import app.keepwell.ui.kit.ProvideCoachTargets
 import app.keepwell.core.Onboarding
 import androidx.compose.runtime.remember
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -56,6 +58,8 @@ import java.time.LocalTime
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
 class ScreensScreenshotTest(private val name: String) {
+    @Before fun still() = stillMotion()
+
     @Test
     fun screen() {
         val case = Cases.getValue(name)

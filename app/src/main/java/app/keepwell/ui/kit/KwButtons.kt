@@ -1,6 +1,5 @@
 package app.keepwell.ui.kit
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,10 +58,11 @@ fun KwButton(
     val style = (if (size == ButtonSize.Small) type.buttonSmall else if (size == ButtonSize.Large) type.button.copy(fontSize = type.button.fontSize * 1.15f) else type.button)
         .copy(color = tone.text, shadow = tone.shadow)
     Row(
+        // The press scales the frame too, so it comes before it.
         modifier
+            .kwClickable(onClick = { Audio.play(Sfx.Tap); onClick() })
             .height(size.height)
             .kwFrame(Corners(size.radius), KwBrush.enamel(tone.hi, tone.lo), rings = KwShadow.ButtonRings, shadows = KwShadow.Button)
-            .clickable(onClick = { Audio.play(Sfx.Tap); onClick() })
             .padding(horizontal = size.padding),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -81,7 +81,7 @@ fun KwButton(
 fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     BasicText(
         text,
-        modifier.clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+        modifier.kwClickable(depth = 0.92f, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
         style = Kw.type.section.copy(fontSize = Kw.type.section.fontSize * 1.07f, color = KwColors.BronzeHi),
     )
 }
@@ -94,13 +94,13 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 fun EmberPill(kicker: String, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
+            .kwClickable(depth = 0.96f, onClick = onClick)
             .height(58.dp)
             .kwFrame(
                 Corners(KwRadius.Card), KwBrush.vertical(KwColors.EmberPillHi, KwColors.EmberLo),
                 rings = KwShadow.TileRings.let { listOf(Ring(2.5.dp, KwColors.BronzeHi), it[1]) },
                 shadows = listOf(BoxShadow(y = 0.dp, blur = 18.dp, color = Color(0x73FF8A1F))) + KwShadow.Gloss,
             )
-            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -138,6 +138,7 @@ fun CornerTile(
     Box(modifier.width(76.dp).height(80.dp)) {
         Column(
             Modifier
+                .kwClickable(depth = 0.92f, onClick = onClick)
                 .fillMaxWidth()
                 .height(80.dp)
                 .kwFrame(
@@ -148,8 +149,7 @@ fun CornerTile(
                         BoxShadow(y = (-6).dp, blur = 10.dp, color = Color.Black.copy(alpha = 0.28f), inset = true),
                         BoxShadow(y = 4.dp, blur = 6.dp, color = Color.White.copy(alpha = 0.28f), inset = true),
                     ),
-                )
-                .clickable(onClick = onClick),
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

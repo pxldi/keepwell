@@ -94,7 +94,7 @@ fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val s = vm.state
     Box(Modifier.fillMaxSize()) {
-        StoreBars(s, listOf(Res.Food, Res.Timber, Res.Iron), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp))
+        StoreBars(s, (if (tab == 0) BarsOn.Troops else BarsOn.Forge).bars(s.store), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp))
         Box(Modifier.align(Alignment.BottomCenter)) {
             SheetBody(
                 onClose, "Army",
@@ -105,7 +105,7 @@ fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
                     )
                 },
             ) {
-                if (tab == 0) Troops(vm) else Forge(vm)
+                TabSwap(tab) { if (it == 0) Troops(vm) else Forge(vm) }
             }
         }
     }
