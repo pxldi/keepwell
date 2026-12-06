@@ -196,12 +196,12 @@ object Playthrough {
             val nextHall = hall.kind.levels.getOrNull(hall.level)?.takeUnless { holdsHall(s) }
             // Saving starts the day before the days allow the level, so its cost is in store on the day they do.
             val due = nextHall != null && s.activeDays.size + 1 >= nextHall.activeDays
-            if (due && Storage.tooBig(s, nextHall!!.cost) != null) {
+            if (due && Storage.tooBig(s, nextHall.cost) != null) {
                 store(s, nextHall.cost, now)?.let { s = it; changed = true }
                 if (changed) continue
             }
-            val saving = due && Storage.tooBig(s, nextHall!!.cost) == null
-            fun spare(next: GameState?) = next?.takeIf { !saving || it.store.covers(nextHall!!.cost) }
+            val saving = due && Storage.tooBig(s, nextHall.cost) == null
+            fun spare(next: GameState?) = next?.takeIf { !saving || it.store.covers(nextHall.cost) }
             for (k in Order) {
                 val spot = spot(s, k) ?: continue
                 val built = Actions.build(s, k, spot.first, spot.second, now)

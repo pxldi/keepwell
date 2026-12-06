@@ -15,7 +15,7 @@ enum class Hint(val text: String) {
         "Builders work ${Village.FOCUS_BUILD_SPEED} times faster and troops train ${Training.FOCUS_SPEED} times faster while you focus. " +
             "Open Today and pick Focus to start a session.",
     ),
-    Full("Part of the store is full. What does not fit waits in the piles. A granary, timber yard or ember chest holds more."),
+    Full("Part of the store is full. What does not fit waits in the piles. Build or upgrade a granary, timber yard, ember chest, or forge to hold more."),
     Lock("Settings, behind the Hearth badge, can lock the apps that pull you away until your habits are kept."),
 }
 

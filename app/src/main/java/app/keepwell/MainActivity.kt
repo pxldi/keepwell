@@ -8,16 +8,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -63,7 +70,13 @@ import app.keepwell.ui.ChronicleSheet
 import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.kit.FlightLayer
+import app.keepwell.ui.kit.FramedPanel
+import app.keepwell.ui.kit.GhostButton
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.PanelStyle
+import app.keepwell.ui.kit.kwClickable
 import app.keepwell.ui.kit.kwReducedMotion
 import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
@@ -184,12 +197,11 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     vm.selectedWall?.let { lastWall = it }
     var lastTrap by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     vm.selectedTrap?.let { lastTrap = it }
+    var lastHint by remember { mutableStateOf<String?>(null) }
+    vm.hintMessage?.let { lastHint = it }
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
-    }
-    LaunchedEffect(vm.hintMessage) {
-        vm.hintMessage?.let { snackbar.showSnackbar(it, duration = androidx.compose.material3.SnackbarDuration.Long); vm.hintMessage = null }
     }
     LaunchedEffect(vm.dayMessage) {
         vm.dayMessage?.let { snackbar.showSnackbar(it); vm.dayMessage = null }
@@ -323,7 +335,35 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         }
         // Over the battle, so the cloud rolls in over its result before the map comes back.
         VeilLayer(veil)
+        // One-time system hints stay visible in their own dismissible banner so snackbars never overwrite them.
+        AnimatedVisibility(
+            visible = vm.hintMessage != null && vm.fight == null,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 16.dp),
+            enter = fadeIn(KwMotion.enter(KwMotion.Base)) + slideInVertically(KwMotion.enter(KwMotion.Base)) { -it / 2 },
+            exit = fadeOut(KwMotion.exit(KwMotion.Fast)) + slideOutVertically(KwMotion.exit(KwMotion.Fast)) { -it / 2 },
+        ) {
+            lastHint?.let { HintBanner(it, onDismiss = { vm.hintMessage = null }) }
+        }
         // Messages sit under the storage bars, clear of the HUD.
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 200.dp)) { Message(it.visuals.message) }
     } }
+}
+
+/** A dismissible dark-wood banner for one-time system hints, separate from transient snackbars. */
+@Composable
+private fun HintBanner(text: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    FramedPanel(
+        modifier.fillMaxWidth().kwClickable(onClickLabel = "Dismiss", onClick = onDismiss),
+        style = PanelStyle.Wood,
+        contentPadding = 14.dp,
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(text, Modifier.weight(1f), style = Kw.type.body.copy(color = KwColors.LightCream))
+            GhostButton("OK", onClick = onDismiss, color = KwColors.BronzeHi)
+        }
+    }
 }
