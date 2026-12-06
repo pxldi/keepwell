@@ -151,7 +151,7 @@ below keep the names of the time they were written in.
    today included", counted on active days. The rule lives apart from the campaign so other steps
    can use it. The one gate so far is on the place that ends a campaign: one that no other place
    follows and that is not repeatable, so the City of Varn and the Mire Mother's nest, and each new campaign's last
-   place without more code. The plain playthrough still takes Varn on day 44; a player who keeps
+   place without more code. The plain playthrough takes Varn on day 44; a player who keeps
    every other day takes the abbey but never the city.
 7. **Harder battles and the first boss** (done). Defence waves come from a table per Hearth level.
    Each place has a scouts' line and a fitting army. A camp is full only when every camp the
@@ -161,6 +161,17 @@ below keep the names of the time they were written in.
    troops within 2.6 tiles to half speed. Archers outrange it. A full camp of clay brutes takes no
    star from Varn, and the fitting army takes two only after forge research. The ordinary raider
    once called "Blight king" is now "blight champion".
+
+   The daily defence is a tower defence, as in Clash of Clans: towers, the ember mortar, air
+   posts, walls, traps, the Keeper and the night watch's wisp hold the Hearth, and no troop from
+   the camps fights or is spent. The waves grow from 5 raiders at Hearth 1 to 30 at Blaze. The
+   plain playthrough builds every defence its Hearth allows and lays square rings of wall round
+   the Hearth before anything else it saves for. `DefenceBalanceTest` checks its village on the
+   days it has all of that: it holds 81, 87, 77, 85 and 96 % of defences at Hearth 1 to 5, and
+   37, 40, 41, 41 and 36 % with its walls taken away. Without traps it holds 0 to 10 points less.
+   One level 1 tower and no walls hold at most 9 % from Hearth 2 on, and a village with nothing
+   that fights never holds. Holding pays 1 + the Hearth level in iron and 10 food per level, once
+   a day; it pays little because a walled village holds most days.
 8. **Nudges.** If nothing is done by noon, raiders gather at the fog edge. The owner chooses
    whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
    iron. This keeps the rule that the owner starts every fight.
@@ -170,7 +181,8 @@ below keep the names of the time they were written in.
    Hearth level, standing inside the fog edge as props. They take nothing. Keeping a habit after
    noon does not send them away; only a fight does. The fight is optional and ignoring them costs
    nothing. Holding them pays iron in proportion to the share of buildings left standing, up to
-   2 + 2 per Hearth level (4, 6, 8) and at least 1, once a day, so a well-built defence pays more.
+   1 + the Hearth level (2, 3, 4) and at least 1, once a day, so a well-built defence pays more.
+   They are fought with the troops in camp, unlike the daily defence.
    The amounts are provisional. A noon notification on its own "Nudges" channel says they are there; it reads the
    save when it fires and stays quiet once a habit is kept.
 
@@ -216,10 +228,10 @@ goes into the many small upgrades.
 
 ### Drop 2: Blaze (Hearth 5)
 
-Shipped. The plain player takes the Mire Mother's nest on day 69 and raises the Hearth to Blaze on
+Shipped. The plain player takes the Mire Mother's nest on day 68 and raises the Hearth to Blaze on
 day 74, as soon as it has 72 active days, the iron and a relic. It holds Blaze until the nest falls,
-as it holds Flame until Varn. Blaze then gives it something new every day or two until day 93, 19
-days. After that it has nothing left to build, so Drop 3 should land by about day 93. Every number
+as it holds Flame until Varn. Blaze then gives it something new every day or two until day 94, 20
+days. After that it has nothing left to build, so Drop 3 should land by about day 94. Every number
 below is provisional.
 
 - Level 4 for farms, lumber camps, quarries and the library. (Done. Stone band: the build turns

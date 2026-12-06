@@ -195,8 +195,8 @@ class BattleTest {
     }
 
     @Test fun scoutsSayWhoIsComing() {
-        assertEquals(listOf(UnitKind.Wolf to 4, UnitKind.Bandit to 4, UnitKind.Bowman to 2), Campaign.scout(Campaign.waves(1)))
-        assertEquals("Scouts see 4 fog wolves, 4 rot imps and 2 bog slingers in 3 waves.", Campaign.scoutLine(Campaign.waves(1)))
+        assertEquals(listOf(UnitKind.Wolf to 3, UnitKind.Bandit to 2), Campaign.scout(Campaign.waves(1)))
+        assertEquals("Scouts see 3 fog wolves and 2 rot imps in 3 waves.", Campaign.scoutLine(Campaign.waves(1)))
         assertTrue(Campaign.scoutLine(Campaign.waves(4)).contains("bat swarms"))
     }
 
@@ -224,17 +224,18 @@ class BattleTest {
         return s
     }
 
-    @Test fun aDefenceWithTheAgeArmyMostlyHoldsAndAnEmptyVillageFalls() {
+    @Test fun theCampStaysOutOfADefenceAndAVillageWithoutDefencesFalls() {
         for (level in 1..4) {
             val s = villageIn(level)
             val (army, levels) = AgeArmy[level]!!
-            val held = (1L..8L).count { seed ->
-                Campaign.defence(s.copy(army = army, troopLevels = levels), seed).also { it.run() }.holding
-            }
-            val empty = (1L..8L).count { seed -> Campaign.defence(s.copy(army = emptyMap()), seed).also { it.run() }.holding }
-            println("defence at Hearth $level: the age army holds $held of 8, an empty village $empty of 8")
-            assertTrue("Hearth $level: held $held of 8", held >= 4)
-            assertEquals("Hearth $level with nobody home", 0, empty)
+            fun held(v: GameState) = (1L..8L).count { seed -> Campaign.defence(v, seed).also { it.run() }.holding }
+            val armed = s.copy(army = army, troopLevels = levels)
+            val empty = s.copy(army = emptyMap())
+            assertEquals("Hearth $level: the same defenders", Campaign.defence(empty, 1).fighters.size, Campaign.defence(armed, 1).fighters.size)
+            assertEquals("Hearth $level: the same result", held(empty), held(armed))
+            val bare = s.copy(walls = emptyList(), traps = emptyList(), buildings = s.buildings.filter { it.spec.damage == 0 })
+            println("defence at Hearth $level: the playthrough village holds ${held(s)} of 8, without towers, walls and traps ${held(bare)} of 8")
+            assertEquals("Hearth $level with no defences", 0, held(bare))
         }
     }
 }

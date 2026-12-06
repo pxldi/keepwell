@@ -55,7 +55,9 @@ list short; the row's amount already includes the momentum.
 4. **Real army costs (G4):** roughly 3× troop costs and a short training time (2–10 minutes) that
    focus speeds up like building does, so focus pays twice.
 5. **More defences (G6), built 2026-12-06: the air post (#58) and traps (`core/Traps.kt`):** an air post against bats from Kindling, and hidden traps (a spike pit,
-   a fire jar) that are cheap, placed and re-armed in one tap. Layout starts to matter.
+   a fire jar) that are cheap, placed and re-armed in one tap. Layout starts to matter. Since
+   `DefenceBalanceTest` the daily defence uses no troops from the camps: it is held by the
+   defences, walls, traps, the Keeper and the night watch's wisp alone.
 6. **Endless content (G8), built 2026-12-06 (`core/Incursions.kt`):** blight incursions. Each week a few generated camps appear at the fog
    edge of the map, scaled to the Hearth and the army, and pay iron and embers. That gives a
    reason to attack between drops and keeps iron flowing after the campaign.

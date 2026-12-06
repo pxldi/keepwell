@@ -159,15 +159,15 @@ class BlazeTest {
 }
 
 class BlazeDefenceTest {
-    @Test fun aBlazeVillageWithAFullCampMostlyHoldsAndAnEmptyOneFalls() {
+    @Test fun aBlazeVillageWithItsDefencesMostlyHoldsAndABareOneFalls() {
         var s = Playthrough.start()
         var d = LocalDate.of(2026, 1, 1)
         while (Village.hearth(s) < 5 || s.buildings.none { it.kind == Kind.Mortar }) { s = Playthrough.day(s, d); d = d.plusDays(1) }
-        val (army, levels) = AgeArmy[4]!!
-        val held = (1L..8L).count { seed -> Campaign.defence(s.copy(army = army, troopLevels = levels), seed).also { it.run() }.holding }
-        val empty = (1L..8L).count { seed -> Campaign.defence(s.copy(army = emptyMap()), seed).also { it.run() }.holding }
-        println("defence at Hearth 5: a full camp holds $held of 8, an empty village $empty of 8")
-        assertTrue("held $held of 8", held >= 4)
-        assertEquals("nobody home", 0, empty)
+        fun held(v: GameState) = (1L..8L).count { seed -> Campaign.defence(v, seed).also { it.run() }.holding }
+        val bare = s.copy(walls = emptyList(), traps = emptyList(), buildings = s.buildings.filter { it.spec.damage == 0 })
+        val built = held(s)
+        println("defence at Hearth 5: the playthrough village holds $built of 8, a bare one ${held(bare)} of 8")
+        assertTrue("held $built of 8", built >= 4)
+        assertEquals("nothing that fights", 0, held(bare))
     }
 }
