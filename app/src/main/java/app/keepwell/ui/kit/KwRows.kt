@@ -1,15 +1,7 @@
 package app.keepwell.ui.kit
 
 import androidx.compose.foundation.Image
-import androidx.compose.animation.core.Animatable
 import app.keepwell.audio.Sfx
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,26 +41,10 @@ enum class SealState { Open, Kept, Missed, Now }
  */
 @Composable
 fun WaxSeal(state: SealState, modifier: Modifier = Modifier, size: Dp = 34.dp) {
-    // A seal pressed while the owner watches lands from above with a thump; one already kept just sits there.
-    val stamp = remember { Animatable(1f) }
-    var was by remember { mutableStateOf(state) }
-    val reduced = kwReducedMotion()
-    LaunchedEffect(state) {
-        if (state == SealState.Kept && was != SealState.Kept && !reduced) {
-            stamp.snapTo(1.6f)
-            stamp.animateTo(1f, tween(KwMotion.Base, easing = KwMotion.Enter))
-        }
-        was = state
-    }
+    // A seal pressed while the owner watches stamps down, squashes and settles; one already kept just sits there.
+    val stamped = rememberCheer(state == SealState.Kept)
     if (state == SealState.Kept) {
-        KwIconImage(
-            KwIcon.Seal, size + 2.dp,
-            modifier.graphicsLayer {
-                scaleX = stamp.value
-                scaleY = stamp.value
-                alpha = (2.2f - stamp.value * 1.2f).coerceIn(0f, 1f)
-            },
-        )
+        KwIconImage(KwIcon.Seal, size + 2.dp, modifier.kwStamp(stamped))
         return
     }
     Box(

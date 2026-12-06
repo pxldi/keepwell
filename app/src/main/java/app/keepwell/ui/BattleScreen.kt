@@ -88,6 +88,15 @@ import app.keepwell.ui.kit.rowCard
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.KwRays
+import app.keepwell.ui.kit.countUp
+import app.keepwell.ui.kit.kwPop
+import app.keepwell.ui.kit.kwStamp
+import app.keepwell.ui.kit.rememberKwHaptics
 
 /** An arrow or a blow on screen, born at [at] seconds of battle time. */
 private class Flash(val e: BattleEvent, val at: Float)
@@ -504,12 +513,25 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val r = f.result ?: return
     val t = f.target
     val won = if (t != null) r.stars > 0 else f.held
+    // A win plays once as the screen opens: the emblem stamps down over soft rays, the stars stamp
+    // in one by one with a knock each, then the spoils count up from nothing. A loss stays still.
+    val cheer = if (won) 1 else 0
+    val haptics = rememberKwHaptics()
+    val starsAt = KwMotion.Stamp * 2
+    val spoilsAt = if (t != null) starsAt + (r.stars - 1).coerceAtLeast(0) * KwMotion.StarGap + KwMotion.Stamp else KwMotion.Base
+    var raysAt by remember { mutableStateOf(Offset.Zero) }
+    var emblemAt by remember { mutableStateOf<Offset?>(null) }
     Box(Modifier.fillMaxSize().background(Backdrop).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+        // The rays sit outside the scrolling column, which would clip them.
+        KwRays(cheer, emblemAt?.let { it - raysAt }, Modifier.onGloballyPositioned { raysAt = it.positionInRoot() })
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            KwIconImage(if (t == null) KwIcon.Defend else if (won) KwIcon.Victory else KwIcon.Defeat, 92.dp)
+            KwIconImage(
+                if (t == null) KwIcon.Defend else if (won) KwIcon.Victory else KwIcon.Defeat, 92.dp,
+                Modifier.onGloballyPositioned { emblemAt = it.boundsInRoot().center }.kwStamp(cheer, from = 1.35f),
+            )
             val title = when {
                 t == null && f.outpost != null -> if (f.held) "The outpost held" else if (f.stopped) "Called off" else "The raiders hold on"
                 t == null -> if (f.held) "The hall held" else if (f.stopped) "Called off" else "The hall fell"
@@ -546,14 +568,21 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 Modifier.padding(top = 4.dp),
                 style = Kw.type.section.copy(color = Color(0xFFF2C98A), textAlign = TextAlign.Center),
             )
-            if (t != null) StarRating(r.stars, Modifier.padding(top = 8.dp), size = 58.dp, raisedMiddle = true)
+            if (t != null) StarRating(
+                r.stars, Modifier.padding(top = 8.dp), size = 58.dp, raisedMiddle = true,
+                stampAfter = if (won) starsAt else null, onStar = { haptics.firm() },
+            )
             val spent = r.spent.filterValues { it > 0 }
             val showCard = !f.paid.isEmpty || (t != null && (spent.isNotEmpty() || r.stars == 0))
             if (showCard) FramedPanel(Modifier.padding(top = 12.dp).fillMaxWidth(), contentPadding = 12.dp) {
                 if (!f.paid.isEmpty) {
                     SectionLabel(if (won) "Spoils" else "You keep what you took")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)) {
-                        for ((res, n) in f.paid.parts) Amount(res.icon, "$n", iconSize = 34.dp, large = true)
+                        for ((i, part) in f.paid.parts.withIndex()) {
+                            val (res, n) = part
+                            val at = spoilsAt + i * KwMotion.Stagger * 3
+                            Amount(res.icon, "${countUp(n, cheer, delay = at)}", iconSize = 34.dp, large = true, iconModifier = Modifier.kwPop(cheer, delay = at))
+                        }
                     }
                 }
                 if (t != null && r.stars > 0 && !t.repeatable && !t.tribute.isEmpty) {

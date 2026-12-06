@@ -52,6 +52,22 @@ object KwMotion {
     /** Rows after this many arrive together, so a long list never waits. */
     const val StaggerCap = 8
 
+    // Rewards (KwCelebrate.kt). Each stays under about 1.2 s; only the fanfare is longer.
+    /** A seal, star or badge dropping onto the page. The squash and settle after it is a spring. */
+    const val Stamp = 160
+    /** Sparks flying out from something earned, and fading. */
+    const val Burst = 700
+    /** The gap between stars stamping in on a result screen. */
+    const val StarGap = 220
+    /** A group of rows glowing once when the day or a whole routine is kept. */
+    const val Glow = 1100
+    /** Rays turning behind a won battle's banner. */
+    const val Rays = 1200
+    /** A one-line toast on a row: long enough to read. */
+    const val Toast = 1600
+    /** The full-screen moment for a new Hearth level or a festival. */
+    const val Fanfare = 2500
+
     /** Things arriving: fast out of the gate, settling gently. */
     val Enter: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     /** Things leaving: a gentle start, then gone. */

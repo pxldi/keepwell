@@ -52,6 +52,7 @@ import app.keepwell.ui.ArmyScreen
 import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.CampaignScreen
+import app.keepwell.ui.Celebrations
 import app.keepwell.ui.Veil
 import app.keepwell.ui.VeilLayer
 import app.keepwell.ui.Draft
@@ -287,6 +288,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                     onNewHabit = { overlays.editing = Draft.HabitDraft(starterHabit(vm.newId(), null), isNew = true) },
                 )
             }
+            Celebrations(vm)
         }
         VeilLayer(veil)
         vm.fight?.let { BattleScreen(vm, it, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village") }

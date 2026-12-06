@@ -114,7 +114,7 @@ private val Kept: GameState = Actions.checkHabit(Timed, "wake", Today, LocalTime
 /** The harder version the game would suggest for stretching. */
 private val Stretch: Suggestion = Village3.habits.first { it.name == "Stretch" }.let { Suggestion(it.id, "Stretch for 10 minutes", it.copy(name = "Stretch for 10 minutes")) }
 
-private class FakeGame(
+internal class FakeGame(
     override var state: GameState = Village3,
     override val focusSecondsLeft: Int? = null,
     override val fight: Fight? = null,

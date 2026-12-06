@@ -17,6 +17,7 @@ import app.keepwell.core.Battle
 import app.keepwell.core.BattleResult
 import app.keepwell.core.Campaign
 import app.keepwell.core.Festivals
+import app.keepwell.core.Streaks
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
@@ -279,9 +280,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Audio.play(Sfx.HabitKeptBody)
         Audio.playLater(Cues.income(habit.yields), 280)
         if (habit.window != null) Audio.playLater(Sfx.HabitTimed, 520)
-        val kept = state.habits.firstOrNull { it.id == habit.id }?.doneOn.orEmpty()
-        val run = generateSequence(today) { it.minusDays(1) }.takeWhile { it in kept }.count()
-        if (run >= 7 && run % 7 == 0) Audio.playLater(Sfx.Streak, 700)
+        // The Today list flares the habit's flame on the same runs.
+        if (state.habits.firstOrNull { it.id == habit.id }?.let { Streaks.milestone(it, today) } != null) Audio.playLater(Sfx.Streak, 700)
         if (state.bellAt != before.bellAt) Audio.playLater(Sfx.BellTower, 900)
         if (state.watch != before.watch) Audio.playLater(Sfx.Wisps, 900)
     }

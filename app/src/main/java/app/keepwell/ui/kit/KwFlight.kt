@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -28,12 +31,18 @@ import kotlin.math.roundToInt
 /**
  * Resource icons flying to their storage bar when something is earned. They start where the owner
  * last tapped, since earning nearly always follows a tap, or at the bottom of the screen when the
- * tap was a while ago (a day turning over, a focus session ending, a sheet just closed).
+ * tap was a while ago (a day turning over, a focus session ending, a sheet just closed). The last
+ * icon of each flight lands with a small sparkle.
+ *
+ * A thing that is not a storage bar can take flights too: it names itself with [flightTarget],
+ * and [target] tells where it stands.
  */
 class Flights {
-    internal class Flight(val id: Long, val icon: KwIcon, val from: Offset, val to: Offset, val delay: Int)
+    internal class Flight(val id: Long, val icon: KwIcon, val from: Offset, val to: Offset, val delay: Int, val last: Boolean, val fade: Boolean)
 
     internal val items = mutableStateListOf<Flight>()
+    internal val sparkles = mutableStateListOf<Pair<Long, Offset>>()
+    internal val targets = mutableMapOf<String, Offset>()
     private var ids = 0L
     private var tap: Offset? = null
     private var tapAt = 0L
@@ -45,12 +54,36 @@ class Flights {
         tapAt = System.nanoTime()
     }
 
-    /** Sends [count] of [icon] to [to], a point in root coordinates. */
-    fun launch(icon: KwIcon, to: Offset, count: Int = 3) {
+    /**
+     * Sends [count] of [icon] to [to], a point in root coordinates. With [fade] the icons fade out
+     * as they get there and land without a sparkle, for a place the owner cannot see just now.
+     */
+    fun launch(icon: KwIcon, to: Offset, count: Int = 3, fade: Boolean = false) {
         val recent = tap?.takeIf { System.nanoTime() - tapAt < 900_000_000L }
         val from = recent ?: Offset(size.x / 2f, size.y * 0.8f)
-        repeat(count) { i -> items += Flight(ids++, icon, from, to - origin, i * 70) }
+        repeat(count) { i -> items += Flight(ids++, icon, from, to - origin, i * 70, i == count - 1, fade) }
     }
+
+    /** Sends [count] of [icon] straight up from the last tap to [top], in root coordinates, fading as they go. */
+    fun launchUp(icon: KwIcon, top: Float, count: Int = 2) {
+        val from = tap?.takeIf { System.nanoTime() - tapAt < 900_000_000L } ?: Offset(size.x / 2f, size.y * 0.8f)
+        launch(icon, Offset(from.x + origin.x, top), count, fade = true)
+    }
+
+    /** Where the thing named [name] by [flightTarget] last stood, in root coordinates, or null. */
+    fun target(name: String): Offset? = targets[name]
+
+    internal fun landed(f: Flight) {
+        items.remove(f)
+        if (f.last && !f.fade) sparkles += f.id to f.to
+    }
+}
+
+/** Names this thing as a place flights can land ([Flights.target]), at its centre. */
+fun Modifier.flightTarget(name: String): Modifier = composed {
+    val flights = LocalFlights.current ?: return@composed this
+    DisposableEffect(name) { onDispose { flights.targets.remove(name) } }
+    onGloballyPositioned { flights.targets[name] = it.boundsInRoot().center }
 }
 
 val LocalFlights = staticCompositionLocalOf<Flights?> { null }
@@ -79,7 +112,10 @@ fun FlightLayer(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
             },
     ) {
         CompositionLocalProvider(LocalFlights provides flights) { content() }
-        for (f in flights.items) key(f.id) { FlyingIcon(f) { flights.items.remove(f) } }
+        for (f in flights.items) key(f.id) { FlyingIcon(f) { flights.landed(f) } }
+        for (sp in flights.sparkles) key(sp.first) {
+            BurstAt(sp.first.toInt(), CheerColors.Gold, BurstStyle.Sparkle, count = 6, reach = 22.dp, ms = KwMotion.Burst / 2, onDone = { flights.sparkles.remove(sp) }) { sp.second }
+        }
     }
 }
 
@@ -103,7 +139,7 @@ private fun FlyingIcon(f: Flights.Flight, onLanded: () -> Unit) {
         Modifier
             .offset { IntOffset((x - half).roundToInt(), (y - half).roundToInt()) }
             .graphicsLayer {
-                alpha = if (p == 0f) 0f else minOf(1f, p * 6f)
+                alpha = if (p == 0f) 0f else minOf(1f, p * 6f, if (f.fade) (1f - p) * 3f else 1f)
                 val s = 1.15f - 0.45f * p
                 scaleX = s
                 scaleY = s

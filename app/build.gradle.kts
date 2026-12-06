@@ -141,6 +141,9 @@ androidComponents {
 
 // The music test checks every track in the checkout against the gain table, when there is one.
 tasks.withType<Test>().configureEach { systemProperty("keepwell.audioDir", audioDir?.path ?: "") }
+// RewardFramesTest draws the reward animations' key frames only when -Pkeepwell.frames names a folder.
+val framesDir: String? = providers.gradleProperty("keepwell.frames").orNull
+tasks.withType<Test>().configureEach { framesDir?.let { systemProperty("keepwell.frames", it) } }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
