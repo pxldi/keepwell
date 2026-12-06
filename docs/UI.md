@@ -21,7 +21,7 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
 | Screen or sheet | Bars | Why |
 | --- | --- | --- |
 | Village, nothing open | food, timber, iron, embers | habits and buildings pay food, timber and embers; raids pay iron |
-| Today, editor, sound | none | they spend nothing; Today pays, but keeps its earlier rule of no bars |
+| Today, editor, sound, weekly chronicle | none | they spend nothing; Today pays, but keeps its earlier rule of no bars |
 | Build, Buildings tab | food, timber, iron, embers | the buildings cost all four |
 | Build, Walls tab, and laying a wall | timber, iron | wall tiles |
 | Placing a new building | what it costs | |

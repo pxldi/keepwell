@@ -154,6 +154,7 @@ private fun hudKeys(vm: GameUi, o: Overlays): List<Res> {
     val site = s.sites.firstOrNull { it.id == vm.selected }
     // The sheets are listed from the one drawn on top down.
     return when {
+        vm.chronicle != null -> BarsOn.Chronicle.bars(s.store)
         o.editing != null -> BarsOn.Editor.bars(s.store)
         o.growth -> BarsOn.Growth.bars(s.store)
         o.sound -> BarsOn.Sound.bars(s.store)
