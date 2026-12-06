@@ -95,6 +95,7 @@ import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.KwRays
 import app.keepwell.ui.kit.countUp
 import app.keepwell.ui.kit.kwPop
+import app.keepwell.ui.kit.kwHold
 import app.keepwell.ui.kit.kwStamp
 import app.keepwell.ui.kit.rememberKwHaptics
 
@@ -518,7 +519,8 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val cheer = if (won) 1 else 0
     val haptics = rememberKwHaptics()
     val starsAt = KwMotion.Stamp * 2
-    val spoilsAt = if (t != null) starsAt + (r.stars - 1).coerceAtLeast(0) * KwMotion.StarGap + KwMotion.Stamp else KwMotion.Base
+    // The spoils count up alongside the stars; their icons show from the start.
+    val spoilsAt = if (t != null) starsAt else KwMotion.Base
     var raysAt by remember { mutableStateOf(Offset.Zero) }
     var emblemAt by remember { mutableStateOf<Offset?>(null) }
     Box(Modifier.fillMaxSize().background(Backdrop).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.Center) {
@@ -581,7 +583,10 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                         for ((i, part) in f.paid.parts.withIndex()) {
                             val (res, n) = part
                             val at = spoilsAt + i * KwMotion.Stagger * 3
-                            Amount(res.icon, "${countUp(n, cheer, delay = at)}", iconSize = 34.dp, large = true, iconModifier = Modifier.kwPop(cheer, delay = at))
+                            Amount(
+                                res.icon, "${countUp(n, cheer, delay = at)}", iconSize = 34.dp, large = true,
+                                iconModifier = Modifier.kwPop(cheer, delay = at, growIn = false), textModifier = Modifier.kwHold(cheer, at),
+                            )
                         }
                     }
                 }

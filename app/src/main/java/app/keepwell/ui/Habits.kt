@@ -245,11 +245,13 @@ private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boo
             RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || met || closed) KwColors.InkFaint else KwColors.Ink)
             // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
             if (n > 0) Amount(
-                h.yields.icon, "+${countUp(n, cheer, delay = KwMotion.Stamp)}",
+                // The count starts with the stamp and from 1, so it never reads "+0".
+                h.yields.icon, "+${countUp(n, cheer, from = minOf(1, n))}",
                 Modifier.kwPop(cheer, delay = KwMotion.Stamp + KwMotion.Count).clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" },
             )
         }
-        if (streak != null) KwToast("$streak days in a row", KwIcon.Flame, cheer, Modifier.align(Alignment.TopCenter).offset(x = 24.dp, y = (-18).dp))
+        // Inside the kept row, left of its amount, so it covers no other row.
+        if (streak != null) KwToast("$streak days in a row", KwIcon.Flame, cheer, Modifier.align(Alignment.CenterEnd).offset(x = (-72).dp))
     }
     Spacer(Modifier.height(6.dp))
 }

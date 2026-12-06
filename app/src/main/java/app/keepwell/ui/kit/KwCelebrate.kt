@@ -282,12 +282,12 @@ fun Modifier.kwStamp(key: Int, from: Float = 1.7f, delay: Int = 0, onLand: (() -
 
 /**
  * A bump: the thing swells by [by] and springs back, after [delay]. For a counter landing, a
- * pile taking a gain, an icon arriving. With [key] above 0 on the first composition the thing
- * starts small and pops in, as a won battle's spoils do.
+ * pile taking a gain, an icon arriving. With [key] above 0 on the first composition and
+ * [growIn], the thing starts small and pops in; without [growIn] it shows at once and bumps.
  */
-fun Modifier.kwPop(key: Int, delay: Int = 0, by: Float = 0.22f): Modifier = composed {
+fun Modifier.kwPop(key: Int, delay: Int = 0, by: Float = 0.22f, growIn: Boolean = true): Modifier = composed {
     if (kwReducedMotion()) return@composed this
-    val s = remember { Animatable(if (key > 0) 0f else 1f) }
+    val s = remember { Animatable(if (key > 0 && growIn) 0f else 1f) }
     LaunchedEffect(key) {
         if (key == 0) return@LaunchedEffect
         if (s.value == 0f) {
@@ -300,6 +300,22 @@ fun Modifier.kwPop(key: Int, delay: Int = 0, by: Float = 0.22f): Modifier = comp
         s.animateTo(1f, KwMotion.release())
     }
     graphicsLayer { scaleX = s.value; scaleY = s.value }
+}
+
+/**
+ * Keeps the thing invisible for [delay] ms each time [key] rises, as a number waiting for its
+ * count to begin. With [key] above 0 on the first composition it starts invisible.
+ */
+fun Modifier.kwHold(key: Int, delay: Int): Modifier = composed {
+    if (kwReducedMotion()) return@composed this
+    var shown by remember { mutableStateOf(key == 0) }
+    LaunchedEffect(key) {
+        if (key == 0) return@LaunchedEffect
+        shown = false
+        delay(delay.toLong())
+        shown = true
+    }
+    graphicsLayer { alpha = if (shown) 1f else 0f }
 }
 
 /**

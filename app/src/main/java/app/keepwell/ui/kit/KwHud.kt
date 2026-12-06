@@ -217,14 +217,14 @@ fun ResourceChip(icon: KwIcon, text: String, modifier: Modifier = Modifier) {
 
 /**
  * An icon and an amount, inline on parchment. [short] paints it red when you have too little.
- * [iconModifier] moves the icon alone, as a reward popping it does.
+ * [iconModifier] and [textModifier] move the icon or the number alone, as a reward does.
  */
 @Composable
-fun Amount(icon: KwIcon, text: String, modifier: Modifier = Modifier, short: Boolean = false, iconSize: Dp = 20.dp, large: Boolean = false, iconModifier: Modifier = Modifier) {
+fun Amount(icon: KwIcon, text: String, modifier: Modifier = Modifier, short: Boolean = false, iconSize: Dp = 20.dp, large: Boolean = false, iconModifier: Modifier = Modifier, textModifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         KwIconImage(icon, iconSize, iconModifier)
         val style = if (large) Kw.type.titleLarge.copy(fontSize = Kw.type.titleLarge.fontSize * 1.24f) else Kw.type.amount
-        BasicText(text, style = style.copy(color = if (short) KwColors.Short else KwColors.Ink))
+        BasicText(text, textModifier, style = style.copy(color = if (short) KwColors.Short else KwColors.Ink))
     }
 }
 
