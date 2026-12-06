@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.keepwell.audio.Audio
 import app.keepwell.audio.AudioSettings
-import app.keepwell.audio.Sfx
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwStepper
@@ -34,7 +33,7 @@ fun SoundSheet(visible: Boolean, onClose: () -> Unit) {
         }
         SectionLabel("Levels")
         Level("Music", s.music) { Audio.update(s.copy(music = it)) }
-        Level("Effects", s.effects) { Audio.update(s.copy(effects = it)); Audio.play(Sfx.Tap) }
+        Level("Effects", s.effects) { Audio.update(s.copy(effects = it)) }
         Level("Ambience", s.ambience) { Audio.update(s.copy(ambience = it)) }
         SectionLabel("Credits")
         BasicText(

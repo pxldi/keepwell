@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.semantics.Role
+import app.keepwell.audio.Sfx
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
@@ -72,7 +73,7 @@ fun KwToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Mod
 fun StepButton(plus: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 30.dp, enabled: Boolean = true) {
     Box(
         modifier
-            .kwClickable(enabled = enabled, depth = 0.86f, onClick = onClick)
+            .kwClickable(depth = 0.86f, sound = if (enabled) Sfx.Tap else Sfx.Error, onClick = { if (enabled) onClick() })
             .size(size)
             .kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid)))
             .drawBehind {
@@ -136,7 +137,7 @@ fun SegmentedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Uni
                     label,
                     Modifier
                         .weight(1f)
-                        .kwClickable(role = Role.RadioButton, depth = 0.95f) { onSelect(i) }
+                        .kwClickable(role = Role.RadioButton, depth = 0.95f, sound = if (i != selected) Sfx.Tab else null) { onSelect(i) }
                         .padding(vertical = 7.dp),
                     style = Kw.type.amount.copy(color = ink, textAlign = TextAlign.Center),
                 )

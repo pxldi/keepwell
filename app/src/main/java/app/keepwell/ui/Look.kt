@@ -298,7 +298,7 @@ fun TapRow(
             .then(
                 if (tappable) Modifier.combinedClickable(
                     interactionSource = source, indication = null,
-                    role = Role.Button, onClickLabel = clickLabel, onClick = onClick ?: {},
+                    role = Role.Button, onClickLabel = clickLabel, onClick = { if (onClick != null) { Audio.play(Sfx.Tap); onClick() } },
                     onLongClickLabel = longClickLabel, onLongClick = onLongClick,
                 ) else Modifier,
             )

@@ -9,6 +9,8 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Sfx
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -97,17 +99,23 @@ fun Modifier.kwPress(source: MutableInteractionSource, depth: Float = 0.94f): Mo
 
 /**
  * The kit's click: [kwPress] instead of a ripple, since a rectangular ripple does not fit painted
- * rounded frames. Every tappable kit component goes through it.
+ * rounded frames, and [sound] after it. Every tappable kit component goes through it, so every
+ * press sounds the same way. Pass null for a press whose result already makes a sound.
  */
 fun Modifier.kwClickable(
     enabled: Boolean = true,
     role: Role? = Role.Button,
     onClickLabel: String? = null,
     depth: Float = 0.94f,
+    sound: Sfx? = Sfx.Tap,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
-    kwPress(source, depth).clickable(source, null, enabled, onClickLabel, role, onClick)
+    // The sound follows the click, so a press that changes the effects volume is heard at the new one.
+    kwPress(source, depth).clickable(source, null, enabled, onClickLabel, role) {
+        onClick()
+        sound?.let(Audio::play)
+    }
 }
 
 /**

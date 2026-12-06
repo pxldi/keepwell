@@ -132,7 +132,7 @@ fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 3
     Box(
         modifier
             .size(size)
-            .kwClickable(onClickLabel = "Close", depth = 0.88f, onClick = onClick)
+            .kwClickable(onClickLabel = "Close", depth = 0.88f, sound = Sfx.SheetClose, onClick = onClick)
             .kwFrame(Corners(10.dp), KwBrush.vertical(KwColors.CloseHi, KwColors.CloseLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)))
             .drawBehind {
                 val s = this.size.minDimension
@@ -202,7 +202,7 @@ fun SheetTabs(tabs: List<SheetTab>, selected: Int, onSelect: (Int) -> Unit, modi
                 val note by animateColorAsState(if (on) KwColors.InkSoft else KwColors.TabText, KwMotion.move(KwMotion.Fast), label = "tabNote")
                 Column(
                     Modifier
-                        .kwClickable(role = Role.Tab, depth = 0.95f) { if (i != selected) Audio.play(Sfx.Tab); onSelect(i) }
+                        .kwClickable(role = Role.Tab, depth = 0.95f, sound = if (i != selected) Sfx.Tab else null) { onSelect(i) }
                         .weight(1f)
                         .fillMaxHeight(),
                     horizontalAlignment = Alignment.CenterHorizontally,
