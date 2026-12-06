@@ -16,10 +16,13 @@ class OnboardingTest {
     /** What the game does after each action: the tour moves on for every goal met. */
     private fun act(s: GameState) = Onboarding.advance(s)
 
-    @Test fun aNewGameStartsAtTheWelcomeWithRoomToTrain() {
+    @Test fun aNewGameStartsAtTheWelcomeWithHearthOnlyAndNoLooseTroops() {
         val s = Onboarding.start()
         assertEquals(Tour.Welcome, s.tour)
-        assertEquals(Onboarding.START_ARMY, s.army[Troop.Warden])
+        assertTrue(s.army.isEmpty())
+        assertTrue(Camps.troops(s).isEmpty())
+        assertEquals(listOf(Kind.Hall), s.buildings.map { it.kind })
+        assertEquals(1, Village.builders(s))
         assertEquals(Start.village().buildings, s.buildings)
         assertEquals(Start.village().store, s.store)
         assertTrue(Village.used(s) < Village.space(s))
@@ -44,25 +47,44 @@ class OnboardingTest {
 
         s = Onboarding.next(s)
         assertEquals(Tour.Build, s.tour)
-        val spot = Village.freeSpot(s, Onboarding.BUILD)!!
+        assertEquals(Kind.Camp, Onboarding.nextBuild(s))
+        val campSpot = Village.freeSpot(s, Kind.Camp)!!
         val t0 = 1_000_000L
-        s = act(Onboarding.quick(Actions.build(s, Onboarding.BUILD, spot.first, spot.second, t0)!!))
-        val site = s.sites.single()
-        assertEquals(Onboarding.QUICK_MS, site.left)
-        assertEquals("the bar starts empty", 0f, site.progress, 0.001f)
+        s = act(Actions.build(s, Kind.Camp, campSpot.first, campSpot.second, t0)!!)
+        val campSite = s.sites.single()
+        assertEquals(Onboarding.QUICK_MS, campSite.left)
+        assertEquals("the bar starts empty", 0f, campSite.progress, 0.001f)
         assertEquals(Tour.Build, s.tour)
-        s = act(Actions.advance(s, t0 + Onboarding.QUICK_MS))
+        assertEquals(Kind.Barracks, Onboarding.nextBuild(s))
+        val t1 = t0 + Onboarding.QUICK_MS
+        s = act(Actions.advance(s, t1))
+        assertEquals(1, Village.level(s, Kind.Camp))
+        assertEquals("still in Build until the workshop stands too", Tour.Build, s.tour)
+        assertEquals(Kind.Barracks, Onboarding.nextBuild(s))
+
+        val shopSpot = Village.freeSpot(s, Kind.Barracks)!!
+        s = act(Actions.build(s, Kind.Barracks, shopSpot.first, shopSpot.second, t1)!!)
+        val shopSite = s.sites.single()
+        assertEquals(Onboarding.QUICK_MS, shopSite.left)
+        assertEquals("the bar starts empty", 0f, shopSite.progress, 0.001f)
+        assertEquals(Tour.Build, s.tour)
+        assertNull(Onboarding.nextBuild(s))
+        val t2 = t1 + Onboarding.QUICK_MS
+        s = act(Actions.advance(s, t2))
         assertEquals(1, Village.level(s, Kind.Barracks))
         assertEquals(Tour.Fight, s.tour)
 
+        assertEquals(FightStage.Train(4), Onboarding.fight(s))
+        s = act(Actions.train(s, Troop.Warden, t2)!!)
+        assertEquals(FightStage.Train(3), Onboarding.fight(s))
+        s = act(Actions.train(s, Troop.Warden, t2)!!)
         assertEquals(FightStage.Train(2), Onboarding.fight(s))
-        val t1 = t0 + Onboarding.QUICK_MS
-        s = act(Actions.train(s, Troop.Warden, t1)!!)
+        s = act(Actions.train(s, Troop.Warden, t2)!!)
         assertEquals(FightStage.Train(1), Onboarding.fight(s))
-        s = act(Actions.train(s, Troop.Warden, t1)!!)
-        assertEquals("the troops still train", FightStage.Waiting(2), Onboarding.fight(s))
+        s = act(Actions.train(s, Troop.Warden, t2)!!)
+        assertEquals("the troops still train", FightStage.Waiting(4), Onboarding.fight(s))
         // The tour's troops train within seconds.
-        s = act(Actions.advance(s, t1 + 2 * Training.QUICK_MS))
+        s = act(Actions.advance(s, t2 + 4 * Training.QUICK_MS))
         assertEquals(FightStage.Attack, Onboarding.fight(s))
 
         val den = Campaign.target(Onboarding.TARGET)!!
@@ -81,9 +103,11 @@ class OnboardingTest {
         assertEquals(Tour.Build, s.tour)
     }
 
-    @Test fun skippingTheBuildWhenTheWorkshopStandsGoesToTheFight() {
-        val s = Onboarding.start().copy(tour = Tour.Keep, buildings = Onboarding.start().buildings + Building(9, Kind.Barracks, 1, 4, 4))
-        assertEquals(Tour.Fight, Onboarding.next(s).tour)
+    @Test fun skippingTheBuildRequiresBothCampAndWorkshop() {
+        val onlyShop = Onboarding.start().copy(tour = Tour.Keep, buildings = Onboarding.start().buildings + Building(9, Kind.Barracks, 1, 4, 4))
+        assertEquals(Tour.Build, Onboarding.next(onlyShop).tour)
+        val both = onlyShop.copy(buildings = onlyShop.buildings + Building(10, Kind.Camp, 1, 8, 4))
+        assertEquals(Tour.Fight, Onboarding.next(both).tour)
     }
 
     @Test fun everyStepCanBeSkippedToTheEnd() {
@@ -94,10 +118,13 @@ class OnboardingTest {
         assertTrue(seen.size <= Tour.entries.size)
     }
 
-    @Test fun leavingBeforeTheFightGivesTheStartersBrutesBack() {
+    @Test fun leavingOrSkippingBeforeTheFightAddsNoFreeTroops() {
         val left = Onboarding.end(Onboarding.start())
         assertEquals(Tour.Done, left.tour)
-        assertEquals(Start.village().army, left.army)
+        assertTrue(left.army.isEmpty())
+        val skipped = Onboarding.skip(Onboarding.start())
+        assertEquals(Tour.Done, skipped.tour)
+        assertTrue(skipped.army.isEmpty())
     }
 
     @Test fun leavingDuringTheFightGivesNothingBack() {
@@ -112,14 +139,30 @@ class OnboardingTest {
         assertEquals(s, Onboarding.advance(s))
     }
 
-    @Test fun onlyTheToursWorkshopIsQuick() {
+    @Test fun onlyTheToursCampAndWorkshopAreQuick() {
         val s = Onboarding.start().copy(tour = Tour.Build)
-        val (x, z) = Village.freeSpot(s, Kind.Farm)!!
-        val farm = Actions.build(s, Kind.Farm, x, z, 0L)!!
+        val (fx, fz) = Village.freeSpot(s, Kind.Farm)!!
+        val farm = Actions.build(s, Kind.Farm, fx, fz, 0L)!!
+        assertEquals(Kind.Farm.levels[0].minutes * 60_000L, farm.sites.single().total)
         assertEquals(farm, Onboarding.quick(farm))
-        val later = Actions.build(s.copy(tour = Tour.Done), Kind.Barracks, x, z, 0L)!!
-        assertEquals(later, Onboarding.quick(later))
-        assertEquals(Kind.Barracks.levels[0].minutes * 60_000L, later.sites.single().total)
+
+        val (cx, cz) = Village.freeSpot(s, Kind.Camp)!!
+        val camp = Actions.build(s, Kind.Camp, cx, cz, 0L)!!
+        assertEquals(Onboarding.QUICK_MS, camp.sites.single().left)
+        assertEquals(Onboarding.QUICK_MS, camp.sites.single().total)
+
+        val (bx, bz) = Village.freeSpot(s, Kind.Barracks)!!
+        val shop = Actions.build(s, Kind.Barracks, bx, bz, 0L)!!
+        assertEquals(Onboarding.QUICK_MS, shop.sites.single().left)
+        assertEquals(Onboarding.QUICK_MS, shop.sites.single().total)
+
+        val laterCamp = Actions.build(s.copy(tour = Tour.Done), Kind.Camp, cx, cz, 0L)!!
+        assertEquals(laterCamp, Onboarding.quick(laterCamp))
+        assertEquals(Kind.Camp.levels[0].minutes * 60_000L, laterCamp.sites.single().total)
+
+        val laterShop = Actions.build(s.copy(tour = Tour.Done), Kind.Barracks, bx, bz, 0L)!!
+        assertEquals(laterShop, Onboarding.quick(laterShop))
+        assertEquals(Kind.Barracks.levels[0].minutes * 60_000L, laterShop.sites.single().total)
     }
 
     @Test fun aTimedHabitOutsideItsWindowSaysWhenItOpens() {
@@ -132,16 +175,23 @@ class OnboardingTest {
         assertEquals(KeepStage.Open(s.habits[0]), Onboarding.keep(s, day, LocalTime.of(7, 5)))
     }
 
-    @Test fun theFightAsksForAWorkshopWhenNobodyCanTrain() {
-        val s = Onboarding.start().copy(tour = Tour.Fight, army = emptyMap())
-        assertEquals(FightStage.Workshop, Onboarding.fight(s))
-        assertEquals("brutes in camp can attack without one", FightStage.Attack, Onboarding.fight(Onboarding.start()))
+    @Test fun theFightAsksForACampThenAWorkshopWhenNobodyCanTrain() {
+        val bare = Onboarding.start().copy(tour = Tour.Fight, army = emptyMap())
+        assertEquals(FightStage.Camp, Onboarding.fight(bare))
+        val withCamp = bare.copy(buildings = bare.buildings + Building(9, Kind.Camp, 1, 4, 4))
+        assertEquals(FightStage.Workshop, Onboarding.fight(withCamp))
+        assertEquals("brutes in camp can attack without a workshop", FightStage.Attack, Onboarding.fight(withCamp.copy(army = mapOf(Troop.Warden to 2))))
     }
 
     @Test fun aLostFightSendsThePlayerBackToTrain() {
-        val s = Onboarding.start().copy(tour = Tour.Fight, army = emptyMap(), buildings = Onboarding.start().buildings + Building(9, Kind.Barracks, 1, 4, 4))
+        val s = Onboarding.start().copy(
+            tour = Tour.Fight,
+            army = emptyMap(),
+            buildings = Onboarding.start().buildings + Building(9, Kind.Camp, 1, 4, 4) + Building(10, Kind.Barracks, 1, 8, 4),
+        )
         assertEquals(FightStage.Train(Onboarding.ARMY), Onboarding.fight(s))
-        assertTrue("the start's food trains a second army", s.store.covers(Troop.Warden.cost * (Onboarding.ARMY * 2 - Onboarding.START_ARMY)))
+        val starterNeed = Kind.Camp.levels[0].cost + Kind.Barracks.levels[0].cost + Troop.Warden.cost * Onboarding.ARMY + Kind.Farm.levels[0].cost + Kind.House.levels[0].cost
+        assertTrue("the starting store covers camp, workshop, four brutes, dew catcher, and first house", Start.village().store.covers(starterNeed))
     }
 
     @Test fun fourBrutesTakeTheDenFromAnySide() {

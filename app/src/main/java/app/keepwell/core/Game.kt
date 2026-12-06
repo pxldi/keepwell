@@ -372,7 +372,9 @@ object Actions {
     fun build(s: GameState, kind: Kind, x: Int, z: Int, now: Long): GameState? {
         val cost = kind.levels[0].cost
         if (Village.blockedBuild(s, kind) != null || !s.store.covers(cost) || !Village.fits(s, kind.size, x, z)) return null
-        val site = Construction(s.nextId, kind, 1, x, z, kind.levels[0].minutes * 60_000L)
+        val quick = Onboarding.active(s) && (kind == Kind.Camp || kind == Kind.Barracks)
+        val duration = if (quick) Onboarding.QUICK_MS else kind.levels[0].minutes * 60_000L
+        val site = Construction(s.nextId, kind, 1, x, z, duration, length = if (quick) Onboarding.QUICK_MS else null)
         return begin(s.copy(store = s.store - cost, nextId = s.nextId + 1), site, now)
     }
 
@@ -547,16 +549,16 @@ object Actions {
 /** Where a new village starts. */
 object Start {
     /**
-     * A fresh install: the hall, one house for a second builder, a little stock and four clay
-     * brutes, so the first build and the first attack are open.
+     * A fresh install: only the Hearth with one builder, no loose troops, and enough stock to
+     * build an army camp, a workshop, four clay brutes, a dew catcher, and the first builder house.
      */
     fun village(): GameState {
         val hallX = (Village.SIZE - 3) / 2
         return GameState(
-            buildings = listOf(Building(1, Kind.Hall, 1, hallX, hallX), Building(2, Kind.House, 1, hallX - 5, hallX)),
-            store = Stock(food = 80, timber = 160, embers = 40),
-            army = mapOf(Troop.Warden to 4),
-            nextId = 3,
+            buildings = listOf(Building(1, Kind.Hall, 1, hallX, hallX)),
+            store = Stock(food = 130, timber = 160, embers = 40),
+            army = emptyMap(),
+            nextId = 2,
         )
     }
 }

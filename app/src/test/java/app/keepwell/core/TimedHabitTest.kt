@@ -167,7 +167,9 @@ class TimedHabitTest {
 
     @Test fun aBruteNeedsRoomInCamp() {
         val d = dayWith(Offer.Brute)
-        assertEquals("No room in camp", Trader.blockedOffer(state(wake), d, t(7, 0)))
+        val base = state(wake)
+        val full = base.copy(army = mapOf(Troop.Warden to Village.space(base) / Troop.Warden.space))
+        assertEquals("No room in camp", Trader.blockedOffer(full, d, t(7, 0)))
     }
 
     @Test fun aBruteCountsQueuedTroopsAgainstCampRoom() {

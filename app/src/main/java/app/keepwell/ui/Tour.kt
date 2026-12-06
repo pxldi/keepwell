@@ -49,7 +49,6 @@ import app.keepwell.ui.kit.CoachMark
 import app.keepwell.ui.kit.CoachPointer
 import app.keepwell.ui.kit.FlameMedallion
 import app.keepwell.ui.kit.FramedPanel
-import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
@@ -61,10 +60,14 @@ import app.keepwell.ui.kit.StepDots
 /** The full screens the tour can find the player on. */
 enum class TourScreen { Village, Army, Campaign, Other }
 
+private fun hasCamp(s: GameState): Boolean =
+    s.buildings.any { it.kind == Kind.Camp } || s.sites.any { it.kind == Kind.Camp }
+
 /** The building the tour points to in the build sheet, or null when it points to none. */
 fun tourBuild(s: GameState): Kind? = when {
-    s.tour == Tour.Build -> Onboarding.BUILD
-    s.tour == Tour.Fight && Onboarding.fight(s) == FightStage.Workshop -> Onboarding.BUILD
+    s.tour == Tour.Build -> if (!hasCamp(s)) Kind.Camp else Kind.Barracks
+    s.tour == Tour.Fight && Onboarding.fight(s) == FightStage.Camp -> Kind.Camp
+    s.tour == Tour.Fight && Onboarding.fight(s) == FightStage.Workshop -> Kind.Barracks
     else -> null
 }
 
@@ -79,7 +82,7 @@ private fun kicker(t: Tour) = "${t.title} · ${t.number} of ${Tour.STEPS.size}"
  * idea in one line, and a first habit to pick. "Light the hearth" opens the editor with the pick.
  */
 @Composable
-fun WelcomeScreen(onPick: (Starter?) -> Unit, onSkip: () -> Unit) {
+fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSkip: () -> Unit = {}) {
     val picks: List<Starter?> = Onboarding.STARTERS + listOf(null)
     var chosen by remember { mutableIntStateOf(1) }
     Box(
@@ -124,7 +127,6 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, onSkip: () -> Unit) {
                 "Light the hearth", { onPick(picks[chosen]) }, Modifier.padding(top = 16.dp).fillMaxWidth(),
                 tone = ButtonTone.Ember, size = ButtonSize.Large, icon = KwIcon.Begin,
             )
-            Box(Modifier.padding(top = 6.dp)) { GhostButton("Skip the tour", onSkip) }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -154,7 +156,6 @@ private class Coach(
     val target: String? = null,
     val action: String? = null,
     val onAction: () -> Unit = {},
-    val skippable: Boolean = true,
     /** False rings the target without an arrow, where an arrow would cover the words round it. */
     val pointed: Boolean = true,
 )
@@ -186,7 +187,6 @@ fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: ()
             kicker(s.tour), coach.title, coach.body,
             place.padding(horizontal = 16.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
             action = coach.action, onAction = coach.onAction,
-            quiet = if (coach.skippable) listOf("Skip step" to vm::tourNext, "End tour" to vm::tourEnd) else emptyList(),
         )
     }
 }
@@ -208,7 +208,7 @@ private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStag
             "Its spoils are in the store. Next comes the Hearth: it reaches ${Village.hearthName(2)} after " +
                 "${Kind.Hall.levels[1].activeDays} days you show up, and opens more to build. " +
                 (s.habits.firstOrNull()?.let { "Come back tomorrow and keep ${it.name}." } ?: "Come back tomorrow."),
-            action = "To the village", onAction = vm::tourNext, skippable = false,
+            action = "To the village", onAction = vm::tourNext,
         )
         else -> null
     }
@@ -242,19 +242,25 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
 private fun buildCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boolean): Coach? {
     if (screen != TourScreen.Village || o.editing != null) return null
     val s = vm.state
-    val site = s.sites.firstOrNull { it.kind == Onboarding.BUILD && !it.upgrade }
+    val needCamp = !hasCamp(s)
+    val campSite = s.sites.firstOrNull { it.kind == Kind.Camp && !it.upgrade }
+    val workshopSite = s.sites.firstOrNull { it.kind == Kind.Barracks && !it.upgrade }
     return when {
         // The placing bar already says how to move it, and an arrow would sit on those words.
         vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
-        o.building -> Coach(
+        o.building -> if (needCamp) Coach(
+            "The army camp", "Tap it. Your troops gather here between fights.",
+            Place.Top, target = "row:${Kind.Camp.name}",
+        ) else Coach(
             "The workshop", "Tap it. It is paid from the store and wakes troops for your first fight.",
-            Place.Top, target = "row:${Onboarding.BUILD.name}",
+            Place.Top, target = "row:${Kind.Barracks.name}",
         )
-        site != null -> if (sheet) null else Coach(
+        workshopSite != null || (campSite != null && Village.buildersFree(s) <= 0) -> if (sheet) null else Coach(
             "Builders at work",
             "This first one is quick. Later buildings take minutes or hours, and builders work ${Village.FOCUS_BUILD_SPEED} times faster while you focus.",
         )
         sheet -> null
+        needCamp -> Coach("Build an army camp", "Your troops gather here between fights. Tap Build.", target = "build")
         else -> Coach("Build a workshop", "It wakes troops for the fight ahead. Tap Build.", target = "build")
     }
 }
@@ -264,11 +270,19 @@ private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
     val s = vm.state
     val target = "Wolf den"
     return when (val stage = Onboarding.fight(s)) {
+        FightStage.Camp -> when {
+            screen != TourScreen.Village -> null
+            o.building -> Coach("The army camp", "Tap it. Troops need a camp to gather in.", Place.Top, target = "row:${Kind.Camp.name}")
+            vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
+            s.sites.any { it.kind == Kind.Camp } -> if (sheet) null else Coach("Builders at work", "The army camp is nearly up.")
+            sheet -> null
+            else -> Coach("Build an army camp first", "Troops need a camp to gather in. Tap Build.", target = "build")
+        }
         FightStage.Workshop -> when {
             screen != TourScreen.Village -> null
-            o.building -> Coach("The workshop", "Tap it. Troops need one to wake.", Place.Top, target = "row:${Onboarding.BUILD.name}")
+            o.building -> Coach("The workshop", "Tap it. Troops need one to wake.", Place.Top, target = "row:${Kind.Barracks.name}")
             vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
-            s.sites.any { it.kind == Onboarding.BUILD } -> if (sheet) null else Coach("Builders at work", "The workshop is nearly up.")
+            s.sites.any { it.kind == Kind.Barracks } -> if (sheet) null else Coach("Builders at work", "The workshop is nearly up.")
             sheet -> null
             else -> Coach("Build a workshop first", "Troops need one to wake. Tap Build.", target = "build")
         }

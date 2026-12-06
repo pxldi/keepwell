@@ -77,8 +77,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 
 /**
- * The village in 3D. Ready troops wander their army camps ([Camps.pose]); [placing] shows a ghost and its
- * footprint, green where it fits and red where it does not. [selected] gets a footprint frame.
+ * The village in 3D. Ready troops wander their army camps ([Camps.pose]) and peaceful villagers
+ * stroll round the Hearth ([Camps.villagerPose]); [placing] shows a ghost and its footprint, green
+ * where it fits and red where it does not. [selected] gets a footprint frame.
  */
 @Composable
 fun VillageScene(
@@ -109,12 +110,14 @@ fun VillageScene(
     val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping) {
         villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping)
     }
-    val walkers = scene.actors.size
+    val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
+    val villagerCount = scene.actors.count { it.i >= VILLAGER_ID_BASE }
     IsoStage(
         cam, scene, modifier,
         onFrame = { nanos, poses ->
             val t = nanos / 1e9f
-            for (i in 0 until walkers) stroll(poses, Camps.pose(s, i, t), i, t)
+            for (i in 0 until troopCount) stroll(poses, Camps.pose(s, i, t), i, i, t)
+            for (i in 0 until villagerCount) stroll(poses, Camps.villagerPose(s, i, t), VILLAGER_ID_BASE + i, i, t)
         },
         onTap = onTap,
         overlay = { size ->
@@ -184,11 +187,16 @@ fun villageScene(
             ?: s.sites.firstOrNull { it.id == id }?.let { g.footprint("selframe", it.x, it.z, it.kind.size, SelectFrame) }
     }
     val troops = Camps.troops(s).take(MAX_WALKERS)
+    val villagers = Camps.villagerCount(s)
+    val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
+        List(villagers) { i -> Actor(VILLAGER_ID_BASE + i, VILLAGER_MODEL) }
     val fog = Village.open(Village.hearth(s)).takeIf { it < Village.SIZE }?.let { Fog(it, Village.SIZE) }
-    return Scene(g.items, troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) }, fog)
+    return Scene(g.items, actors, fog)
 }
 
 private const val MAX_WALKERS = 18
+private const val VILLAGER_ID_BASE = 1000
+private const val VILLAGER_MODEL = "keeper"
 
 /** Thin lines along every tile edge of the open plot at Hearth [level], just over the grass. */
 private fun grid(g: SceneBuilder, level: Int) {
@@ -449,12 +457,12 @@ fun wallPieces(g: SceneBuilder, key: String, posts: Map<Pair<Int, Int>, String>,
     }
 }
 
-/** Poses troop [i] where [Camps.pose] says, with its walk or idle clip. */
-private fun stroll(poses: Poses, p: Camps.Pose, i: Int, t: Float) {
+/** Poses an actor [id] at [p], with its walk or idle clip offset by [seed]. */
+private fun stroll(poses: Poses, p: Camps.Pose, id: Int, seed: Int, t: Float) {
     // Walk clips are made for 1.3 tiles a second; a stroll is slower, so its steps are too.
     poses.add(
-        i, p.x.coerceIn(0.3f, Village.SIZE - 0.3f), 0f, p.z.coerceIn(0.3f, Village.SIZE - 0.3f), Math.toDegrees(p.facing.toDouble()).toFloat(),
+        id, p.x.coerceIn(0.3f, Village.SIZE - 0.3f), 0f, p.z.coerceIn(0.3f, Village.SIZE - 0.3f), Math.toDegrees(p.facing.toDouble()).toFloat(),
         clip = if (p.moving) Poses.WALK else Poses.IDLE,
-        time = if (p.moving) p.walked / 1.3f + i * 0.37f else t + i * 0.61f,
+        time = if (p.moving) p.walked / 1.3f + seed * 0.37f else t + seed * 0.61f,
     )
 }
