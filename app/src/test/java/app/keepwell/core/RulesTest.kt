@@ -77,6 +77,14 @@ class RulesTest {
         assertEquals(30, Rules.focusReward(FocusResult(25, 25)))
     }
 
+    @Test fun aWeeklyHabitWithItsCountMetLeavesTheDaysCount() {
+        // Friday: Tuesday and Thursday already met twice a week.
+        val met = Habit("r", "Run", Schedule.TimesPerWeek(2), doneOn = days(1, 3))
+        val keptToday = Habit("w", "Walk", doneOn = days(0))
+        val open = Habit("d", "Read")
+        assertEquals(listOf(keptToday, open), Rules.forToday(listOf(met, keptToday, open), today))
+    }
+
     @Test fun aHabitPaysTheResourceItYields() {
         val s = GameState(habits = listOf(Habit("a", "Walk", yields = Res.Timber)))
         val after = Actions.checkHabit(s, "a", today)
