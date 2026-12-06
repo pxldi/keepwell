@@ -200,9 +200,28 @@ enum class PlaceState { Taken, Again, Next }
 /**
  * The plaque that names a place on the campaign map. Taken places show their stars, Again adds
  * a raid-again line, and Next is the crimson plaque with an arrow pointing at the place.
+ * A [compact] plaque shows only the stars, with an iron chip for a place to raid again: the map
+ * keeps the names for the place that is picked, so a crowded map stays readable.
  */
 @Composable
-fun PlaceMarker(name: String, state: PlaceState, modifier: Modifier = Modifier, stars: Int = 0, againLabel: String = "Raid again", nextLabel: String = "Next") {
+fun PlaceMarker(name: String, state: PlaceState, modifier: Modifier = Modifier, stars: Int = 0, againLabel: String = "Raid again", nextLabel: String = "Next", compact: Boolean = false) {
+    if (compact && state != PlaceState.Next) {
+        Row(
+            modifier
+                .kwFrame(
+                    Corners(8.dp), KwBrush.vertical(KwColors.WoodHi, KwColors.Wood),
+                    rings = listOf(Ring(1.dp, KwColors.Bronze), Ring(2.dp, KwColors.OutlineDeep)),
+                    shadows = listOf(BoxShadow(y = 3.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.45f))),
+                )
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            StarRating(stars, size = 12.dp)
+            if (state == PlaceState.Again) KwIconImage(KwIcon.Iron, 13.dp)
+        }
+        return
+    }
     when (state) {
         PlaceState.Next -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(16.dp, 22.dp).drawBehind {
