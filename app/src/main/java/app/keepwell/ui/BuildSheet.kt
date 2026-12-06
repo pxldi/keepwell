@@ -74,7 +74,7 @@ val Kind.tagline: String
         val l = levels[0]
         return when (this) {
             Kind.Hall -> "Opens more buildings and levels"
-            Kind.House -> "Gives the village one more builder"
+            Kind.House -> "A builder for each after the first"
             Kind.Camp -> "Room for ${l.space} more troops"
             Kind.Farm, Kind.Lumber -> "Adds ${l.yields.describe()} to the harvest"
             Kind.Barracks -> "Trains brutes and archers"

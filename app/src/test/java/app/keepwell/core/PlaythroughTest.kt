@@ -41,7 +41,7 @@ class PlaythroughTest {
         println("Blaze on day $b; its content lasts until day $last, ${last - b} days")
         assertTrue("first two weeks", gap(0, 14) <= 2)
         assertTrue("up to Flame", gap(14, f) <= 3)
-        assertTrue("Flame to Blaze", gap(f, b) <= 7)
+        assertTrue("Flame to Blaze", gap(f, b) <= 8)
         assertTrue("Blaze, while its content lasts", gap(b, last) <= 3)
         assertTrue("Blaze's content lasts two weeks or more: ${last - b} days", last - b >= 14)
     }

@@ -552,7 +552,7 @@ object Actions {
 object Start {
     /**
      * A fresh install: only the Hearth with one builder, no loose troops, and enough stock to
-     * build an army camp, a workshop, four clay brutes, a dew catcher, and the first builder house.
+     * build an army camp, a workshop, four clay brutes, a dew catcher, and a house for the builder.
      */
     fun village(): GameState {
         val hallX = (Village.SIZE - 3) / 2

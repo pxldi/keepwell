@@ -120,7 +120,7 @@ enum class Kind(
             Level(Stock(embers = 100), 200, minutes = 180),
             Level(Stock(embers = 150), 240, minutes = 300),
         ),
-        "Home to a builder: each house gives the village one more. Each level up makes every builder a little faster.",
+        "Home to a builder: the first house shelters the builder you start with, and each house after it brings one more. Each level up makes every builder a little faster.",
     ),
     Camp(
         "Army camp", 3, listOf(1, 2, 3, 4, 4), listOf(1, 2, 3, 3, 3),
@@ -597,10 +597,12 @@ object Village {
     const val FOCUS_BUILD_SPEED = 5
 
     /**
-     * How many buildings can be under way at once: one for the Hearth and one per house. Houses past
-     * what the Hearth level allows (old saves had up to six) give no builder.
+     * How many buildings can be under way at once: one per house, and the village's first builder
+     * before any house stands. The first house is that builder's home, so it adds none; each house
+     * after it brings one more. Houses past what the Hearth level allows (old saves had up to six)
+     * give no builder.
      */
-    fun builders(s: GameState): Int = 1 + minOf(s.buildings.count { it.kind == Kind.House }, maxCount(s, Kind.House))
+    fun builders(s: GameState): Int = maxOf(1, minOf(s.buildings.count { it.kind == Kind.House }, maxCount(s, Kind.House)))
 
     /**
      * How fast the builders work, in percent of real time before focus: each house level above the
