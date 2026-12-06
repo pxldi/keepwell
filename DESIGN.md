@@ -165,7 +165,7 @@ The mood is a sunny strategy board seen from above, framed like a board game box
 - **Parchment #f9efd6 to #dcbd88** is the body of every sheet, lit at the top centre and browned at the edge.
 - **Oak #5b3b22 to #3a2515** is the sheet header, the foot bar and the tab bar.
 - **Bronze #c8913a in a dark outline #3a240c** rims every sheet and card. Buttons and tiles take a gold rim #e2b867 in the same outline.
-- **Dark smoke, #120a06 at 68% to 75% (`KwColors.Glass`),** carries the HUD pieces that float on the village: storage bars, chips, event trays and site timers. It has no blur.
+- **Dark smoke, #120a06 at 68% to 75% (`KwColors.Glass`),** carries the HUD pieces that float on the village: storage chips, chips, event trays and site timers. It has no blur.
 - **Row cards** are cream #fffaec at 65% with a hairline #7a5320 at 25%. A live row is lit cream in an ember ring #ff9c34 with a soft orange glow. A selected row is a raised cream tablet in bronze.
 
 ### Enamel
@@ -205,7 +205,7 @@ Grenze Gotisch never carries anything a player must read quickly. Section labels
 - A screen has three layers: the world, the mist, the kit. `Mist` darkens the top 190 dp and the bottom 260 dp of a scene so the HUD reads on bright grass and cloud.
 - There is no tab bar. The village HUD follows a base builder's layout:
   - Top left: the profile badge (the Hearth's flame in a bronze medallion, its level on a gold coin, the Hearth's name on a crimson banner). Event trays stack under it.
-  - Top right: storage bars for the currencies this screen can spend. The village shows food, timber and embers, plus iron once there is some. The trader shows food, timber and iron. A goal building shows embers alone. The Battle sheet shows food, timber and iron. The Today sheet and the editor show none.
+  - Top right: storage chips for the currencies this screen can spend. Food and timber are large chips with a thin storage line; embers and iron sit in a small row under them. The village shows food, timber and embers, plus iron once there is some, and iron's first showing gets a "New: iron" banner once. The trader shows food, timber and iron. A goal building shows embers alone. The Battle sheet shows food, timber and iron. The Today sheet and the editor show none.
   - Bottom corners: the Battle tile (crimson, with an orange pip while today's defence still pays) and the Build tile (gold).
   - Between them: the Today chip (a wax seal per habit).
   - Above that row: the Army chip and the builders chip.
@@ -231,7 +231,7 @@ Radii from `KwRadius`: 8 dp chips, 10 dp input wells, 11 dp small buttons, 12 dp
 [docs/UI.md](docs/UI.md) lists every kit component with its file. This section says how the screens use them.
 
 ### Sheets
-`ParchmentSheet` has an oak header with the title, an optional note or back button at the left and the red close button at the right, then a parchment body. Its optional oak foot holds `SheetTabs` (Today: Habits, Focus; Build: Buildings, Walls) or the sheet's buttons in a `SheetFoot`. A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage bars stay in view.
+`ParchmentSheet` has an oak header with the title, an optional note or back button at the left and the red close button at the right, then a parchment body. Its optional oak foot holds `SheetTabs` (Today: Habits, Focus; Build: Buildings, Walls) or the sheet's buttons in a `SheetFoot`. A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage chips stay in view.
 
 ### Buttons
 `KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Raise · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete. `CornerTile` is the square Battle and Build tile.
@@ -243,7 +243,7 @@ A row card has a leading slot (wax seal, medal, thumbnail, icon), a title over a
 A timed habit whose window is open leads the Today list on a live card: a timer medal, the name, "Open 06:45 to 07:15 · 27 min left", its reward and the embers it brings, an ember Keep it now button, and a line that opens the trader while his cart is here. A closed window fades its row.
 
 ### Event Trays
-Dark smoke tablets under the profile, each with a gold icon disc, a title and one short line ("Trader · A sack of iron", "Raiders · Up to 8 iron", "Ready for more · Stretch"). The copy stays short because the storage bars sit beside them. A tap opens what the tray offers.
+Dark smoke tablets under the profile, each with a gold icon disc, a title and one short line ("Trader · A sack of iron", "Raiders · Up to 8 iron", "Ready for more · Stretch"). The copy stays short because the storage chips sit beside them. A tap opens what the tray offers.
 
 ### Goal Buildings
 The bell tower, training yard, scriptorium and standing stone share one sheet: the building in a brass medal with its level coin, what it does now, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept, the cap until a harder version is taken, and the Hearth's need.
@@ -278,7 +278,8 @@ A bronze lantern with a three-tongue flame on a teal night, rendered in Blender 
 ## Icons
 
 `KwIcon` names every icon and `KwIconImage` draws it. A component never needs to know which kind sits behind the name.
-- **Things in the world are 3D renders**: resources, items, units and buildings. `tools/ui/icons3d.py` installs 256 px renders as WebP in the density buckets for a 48 dp base.
+- **The four resources are flat vectors**: a wheat sheaf, two logs, an ingot and a flame, each a bold silhouette in two or three colours with a dark outline, so they read at 16 dp in cost rows.
+- **Other things in the world are 3D renders**: items, units and buildings. `tools/ui/icons3d.py` installs 256 px renders as WebP in the density buckets for a 48 dp base.
 - **UI glyphs stay vector**: close, back, forward, plus, info, settings, edit, lock, notify, day, focus, today. Their SVG sources are in `tools/ui/icons`, and `tools/ui/svg2vd.py` converts them.
 - **A building's icon always comes from the game's own model**, rendered from the game's camera like the launcher icon, so the thumbnail and the village show the same building.
 - No emoji and no symbol characters in text. Arrows, crosses, plus and minus and play marks are drawn or taken from the icon set.

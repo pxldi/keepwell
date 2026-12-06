@@ -565,6 +565,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Audio.playLater(Cues.troop(t), 120)
     }
 
+    override fun seeResource(r: Res) {
+        if (r !in state.seen) update(state.copy(seen = state.seen + r))
+    }
+
     override fun brew(spell: Spell) {
         Spells.blocked(state, spell)?.let { fail(it); return }
         update(Spells.brew(state, spell) ?: return)

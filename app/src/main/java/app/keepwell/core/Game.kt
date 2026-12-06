@@ -140,6 +140,11 @@ data class GameState(
     val traps: List<Trap> = emptyList(),
     /** One-time explanations already shown ([Hints]). */
     val hints: Set<Hint> = emptySet(),
+    /**
+     * Resources whose "new" moment has played in the HUD. A new village starts with none. Files
+     * from before this field count all four as seen ([Save.decode]), since their owner knows them.
+     */
+    val seen: Set<Res> = emptySet(),
 )
 
 /**

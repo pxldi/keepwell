@@ -138,6 +138,8 @@ object Save {
         }
         if (version < RESOURCES) state = migrateResources(state)
         if (version < HABITS_ONLY) state = JsonObject(state - "tasks")
+        // A file from before the HUD's "new" moments: its owner already knows every resource.
+        if ("seen" !in state) state = JsonObject(state + ("seen" to JsonArray(Res.entries.map { JsonPrimitive(it.name) })))
         var s = json.decodeFromJsonElement(GameState.serializer(), state)
         if (version < 4) {
             val d = shift(version)

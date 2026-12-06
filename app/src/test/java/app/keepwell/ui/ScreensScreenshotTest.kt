@@ -82,7 +82,8 @@ private fun OverScene(content: @Composable BoxScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(Scene), content = content)
 }
 
-private val Base: GameState = Playthrough.villageAt(3)
+// Every resource counts as seen, so no "new" moment shows except in the case made for it.
+private val Base: GameState = Playthrough.villageAt(3).copy(seen = Res.entries.toSet())
 private val Today: LocalDate = Base.activeDays.max().plusDays(1)
 /** Inside the wake-up window of the timed habit some cases add, so its card and the trader show. */
 private val Morning: LocalTime = LocalTime.of(6, 48)
@@ -294,6 +295,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "tour_farewell" to { Toured(FakeGame(TourWon)) },
     "village" to { Village() },
+    "village_new_iron" to { Village(FakeGame(Village3.copy(seen = setOf(Res.Food, Res.Timber, Res.Embers)))) },
     "village_placing" to {
         val vm = FakeGame().apply { placing = Placement(Kind.Farm, 2, 12) }
         Village(vm)

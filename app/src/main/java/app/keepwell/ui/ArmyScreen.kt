@@ -105,7 +105,7 @@ fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
     // The army's sheet comes with the screen, so it rustles open with it; its close button rustles it shut.
     LaunchedEffect(Unit) { Audio.play(Sfx.SheetOpen) }
     Box(Modifier.fillMaxSize()) {
-        StoreBars(s, (when (tab) { 0 -> BarsOn.Troops; 1 -> BarsOn.Forge; else -> BarsOn.Shrine }).bars(s.store), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp))
+        StoreBars(s, (when (tab) { 0 -> BarsOn.Troops; 1 -> BarsOn.Forge; else -> BarsOn.Shrine }).bars(s), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp), onSeen = vm::seeResource)
         Box(Modifier.align(Alignment.BottomCenter)) {
             SheetBody(
                 onClose, "Army",
