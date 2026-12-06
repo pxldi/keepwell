@@ -88,6 +88,7 @@ import app.keepwell.ui.TodaySheet
 import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.VillageScreen
 import app.keepwell.ui.TrapSheet
+import app.keepwell.ui.KeepsakeSheet
 import app.keepwell.ui.WallSheet
 import app.keepwell.ui.HabitTip
 import app.keepwell.ui.TourLayer
@@ -197,6 +198,8 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     vm.selectedWall?.let { lastWall = it }
     var lastTrap by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     vm.selectedTrap?.let { lastTrap = it }
+    var lastKeepsake by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    vm.selectedKeepsake?.let { lastKeepsake = it }
     var lastHint by remember { mutableStateOf<String?>(null) }
     vm.hintMessage?.let { lastHint = it }
 
@@ -294,6 +297,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             ChronicleSheet(vm.chronicle, onClose = vm::closeChronicle)
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
             TrapSheet(vm, lastTrap, vm.selectedTrap != null, onClose = { vm.selectedTrap = null })
+            KeepsakeSheet(vm, lastKeepsake, vm.selectedKeepsake != null, onClose = { vm.selectedKeepsake = null })
             EditorSheet(
                 visible = overlays.editing != null,
                 start = lastDraft,

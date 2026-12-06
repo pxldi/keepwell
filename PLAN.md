@@ -53,7 +53,7 @@ A 32 by 32 tile plot under the blight fog, which leaves 20 tiles across open at 
 | Building | Does |
 |---|---|
 | Hearth (was the town hall) | Its level sets what you may build; each level has a name: 1 Spark, 2 Kindling, 3 Ember |
-| House | One builder each, up to 1, 2, 3 houses at Hearth 1 to 3; each level up makes every builder 5% faster |
+| House | The village starts with one builder and the first house is that builder's home; each house after it brings one more. Up to 1, 2, 3 houses at Hearth 1 to 3; each level up makes every builder 5% faster |
 | Army camp | Holds the army: 6, 8 or 10 places by level, up to 1, 2, 3 camps; troops wander its yard |
 | Farm, lumber camp | Yield food and timber on each active day |
 | Workshop | Wakes clay brutes and wicker archers; level 2 wakes moss colossi |
@@ -103,6 +103,32 @@ The ember shrine opens at Kindling and holds 2, 3 or 4 spells by level. Spells a
 
 ### Weekly chronicle (`core/Chronicle.kt`)
 On the first open of a week, one card looks back on the week before: each habit kept on so many of the days it asked for, with a line in the words of its goal, the longest run, and what was built, taken and defended. One tap closes it. The game keeps a ledger of the village as it was when the last card closed (building levels, places taken, banners) and compares with it, so nothing is logged as it happens. A village's first open only starts the ledger, and the card waits while the first-run tour runs.
+
+### Keepsakes (`core/Keepsakes.kt`)
+Decorations that stand for something the owner did. Each keepsake is unlocked by a milestone in a habit or in focus, and bought with embers once unlocked. It adds no power: no yield, no hit points, no part in a battle. It is a mark in the village of a habit kept.
+
+**Why.** Embers have too few uses after the first days. In `PlaythroughTest`'s player (one 25-minute session a day), embers that do not fit the store grow by about 30 a day from day 6 and pass 300 by day 15, while the store holds 60 to 80. Once embers buy nothing, focus stops paying, and focus is the game's only speed-up. Keepsakes take that surplus without touching the balance of war and defence.
+
+**Rules.**
+- A keepsake is never for sale before its milestone. Nothing is sold for speed, and builders come only from houses.
+- Prices are high, about 150 to 400 embers, so each one is saved for over days. Houses, Hearth levels, goal buildings and spells still come first; keepsakes are where the rest goes.
+- Keepsakes are placed on open ground and moved freely. In a battle raiders walk through them and nothing targets them, so they never block or soak damage and the defence balance (`DefenceBalanceTest`) does not move.
+- Earned is earned: a keepsake is never taken away, even when the habit it names is deleted.
+- The weekly chronicle names the keepsakes bought that week. A statue shows its habit's name on the plinth's plaque in the village.
+
+**First set** (four, one model each, built in `tools/art/` to the rules in `docs/ART.md`):
+
+| Keepsake | Unlocked by | Price |
+|---|---|---|
+| Statue | A run of 30 kept days on one habit; one per habit, with the habit's name on its plinth | 200 embers |
+| Fountain | The first week with every habit kept on every day it asked for | 150 embers |
+| Banner | 100 focus sessions held to the end | 300 embers |
+| Lantern arch | A routine kept whole on 14 days | 400 embers |
+
+**Decided.**
+- The price is paid from the store first and then from the ember pile by the chest, so embers that did not fit the store still count, and early prices need no storage.
+- The build sheet's Keepsakes tab lists the keepsakes put away and ready to place, the ones earned and not bought, and the milestones still ahead with how far along they are.
+- A keepsake tapped in the village can be moved or put away; put away, it waits in the Keepsakes tab and is placed again for nothing.
 
 ### Pacing
 `PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It trains the army each place's scouts advise, and attacks a place only once every camp its level allows stands at its best level. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 47. Every target falls to an army of its level and none falls to three wardens.

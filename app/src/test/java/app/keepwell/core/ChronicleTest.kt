@@ -63,6 +63,15 @@ class ChronicleTest {
         assertEquals(2, w.banners)
     }
 
+    @Test fun itNamesTheKeepsakesBoughtInTheWeek() {
+        val old = Keepsake(KeepsakeKind.Fountain, x = 4, z = 4)
+        val before = Chronicle.close(village().copy(keepsakes = listOf(old)), monday.minusDays(7))
+        // Putting the old fountain away does not make it new.
+        val after = before.copy(keepsakes = listOf(old.copy(x = null, z = null), Keepsake(KeepsakeKind.Statue, "read", "Read 1 page"), Keepsake(KeepsakeKind.Arch)))
+        assertEquals(listOf("the statue of Read 1 page", "a lantern arch"), Chronicle.week(after, monday).keepsakes)
+        assertTrue(Chronicle.week(before, monday).keepsakes.isEmpty())
+    }
+
     @Test fun theTourWaitsForTheChronicle() {
         val s = Chronicle.close(village(), monday.minusDays(7)).copy(tour = Onboarding.start().tour)
         assertNull(Chronicle.due(s, monday))

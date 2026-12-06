@@ -82,6 +82,23 @@ interface GameUi {
     fun placeTrap(x: Int, z: Int) {}
     fun rearmTraps() {}
     fun removeTrap(x: Int, z: Int) {}
+
+    // Keepsakes ([app.keepwell.core.Keepsakes]).
+    /** The keepsake being placed, while the owner taps a tile to set it down. */
+    var placingKeepsake: app.keepwell.core.Keepsake?
+        get() = null
+        set(_) {}
+    /** A tile of the keepsake tapped in the village. */
+    var selectedKeepsake: Pair<Int, Int>?
+        get() = null
+        set(_) {}
+    /** Buys an earned keepsake and starts placing it. */
+    fun buyKeepsake(e: app.keepwell.core.Earned) {}
+    fun beginKeepsake(k: app.keepwell.core.Keepsake) {}
+    fun placeKeepsake(x: Int, z: Int) {}
+    fun putAwayKeepsake(x: Int, z: Int) {}
+    /** Lifts the keepsake on ([x], [z]) and starts placing it again. */
+    fun moveKeepsake(x: Int, z: Int) {}
     /** The last collect from the piles at the farms and lumber camps, so the village flies its numbers up once. */
     val collected: Collect? get() = null
     /** Collects every pile ([app.keepwell.core.Piles]); the owner tapped a farm, a lumber camp or a pile. */

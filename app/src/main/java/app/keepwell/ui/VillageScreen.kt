@@ -63,6 +63,7 @@ import app.keepwell.core.Festivals
 import app.keepwell.core.Incursions
 import app.keepwell.core.Nudges
 import app.keepwell.core.Traps
+import app.keepwell.core.Keepsakes
 import app.keepwell.core.Piles
 import app.keepwell.core.Kind
 import app.keepwell.core.Offer
@@ -158,11 +159,14 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 selectedWall = vm.selectedWall,
                 props = vm.props,
                 selectedTrap = vm.selectedTrap,
+                selectedKeepsake = vm.selectedKeepsake,
+                keepsaking = vm.placingKeepsake != null,
                 onTap = { x, z, g ->
                     when {
                         vm.wallDraft != null -> { kw.light(); vm.aimWall(x, z) }
                         vm.placing != null -> vm.aim(x, z)
                         vm.trapping != null -> { kw.light(); vm.placeTrap(x, z) }
+                        vm.placingKeepsake != null -> { kw.light(); vm.placeKeepsake(x, z) }
                         else -> {
                             val hit = pickAt(s, g)?.let { id -> s.buildings.firstOrNull { it.id == id } }
                             // A farm or a lumber camp with a pile collects on the first tap and opens its card on the next.
@@ -174,6 +178,9 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                                 vm.selected = pickAt(s, g)
                                 vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null
                                 vm.selectedTrap = if (vm.selected == null && vm.selectedWall == null) Traps.at(s, x, z)?.let { it.x to it.z } else null
+                                vm.selectedKeepsake = if (vm.selected == null && vm.selectedWall == null && vm.selectedTrap == null) {
+                                    Keepsakes.at(s, x, z)?.let { x to z }
+                                } else null
                             }
                         }
                     }
@@ -301,6 +308,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             vm.wallDraft != null -> Foot.Wall
             vm.placing != null -> Foot.Place
             vm.trapping != null -> Foot.Trap
+            vm.placingKeepsake != null -> Foot.Keepsake
             else -> Foot.Tiles
         }
         AnimatedContent(
@@ -315,6 +323,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             when (shown) {
                 Foot.Wall -> WallBar(vm)
                 Foot.Trap -> TrapBar(vm)
+                Foot.Keepsake -> KeepsakeBar(vm)
                 Foot.Place -> PlacementBar(vm)
                 Foot.Tiles -> {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -374,7 +383,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
     }
 }
 
-private enum class Foot { Tiles, Place, Wall, Trap }
+private enum class Foot { Tiles, Place, Wall, Trap, Keepsake }
 
 /** The Hearth's medallion and name. A tap opens the settings; debug builds hide shortcuts behind a long press. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -513,6 +522,44 @@ private fun TrapBar(vm: GameUi) {
         CostRow(k.cost, s.store, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
         KwButton("Done", { vm.trapping = null }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+    }
+}
+
+/** The bar while a keepsake is being placed: one tap on a free tile sets it down. */
+@Composable
+private fun KeepsakeBar(vm: GameUi) {
+    val k = vm.placingKeepsake ?: return
+    FramedPanel(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()) {
+        RowText("Place the ${keepsakeName(k.kind, k.name).lowercase()}", null)
+        Note(
+            if (k.kind.size > 1) "Tap a free tile for its corner. It takes ${k.kind.size} by ${k.kind.size} tiles." else "Tap a free tile to set it down.",
+            color = KwColors.InkMuted,
+        )
+        Spacer(Modifier.height(12.dp))
+        KwButton("Later", { vm.placingKeepsake = null }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+    }
+}
+
+/** The sheet for a keepsake tapped in the village: what it marks, and putting it away to place it elsewhere. */
+@Composable
+fun KeepsakeSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> Unit) {
+    val s = vm.state
+    val k = at?.let { (x, z) -> Keepsakes.at(s, x, z) }
+    if (k == null) { Sheet(visible, onClose, "") {}; return }
+    Sheet(
+        visible, onClose, keepsakeName(k.kind, k.name),
+        bottomBar = {
+            SheetFoot {
+                ActButton("Move", { vm.moveKeepsake(k.x!!, k.z!!); onClose() }, Modifier.weight(1f))
+                GhostButton("Put away", { vm.putAwayKeepsake(k.x!!, k.z!!); onClose() }, Modifier.semantics { role = Role.Button })
+            }
+        },
+    ) {
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Medal(k.kind.icon, 56.dp)
+            RowText("Keepsake", k.kind.blurb, Modifier.weight(1f))
+        }
+        Note("It is yours for good. Put away, it waits under Build, Keepsakes.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
     }
 }
 

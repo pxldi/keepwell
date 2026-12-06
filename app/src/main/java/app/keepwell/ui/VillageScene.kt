@@ -44,11 +44,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
 import app.keepwell.core.Camps
 import app.keepwell.core.Construction
 import app.keepwell.core.GameState
+import app.keepwell.core.Keepsakes
+import app.keepwell.core.Keepsake
+import app.keepwell.core.KeepsakeKind
 import app.keepwell.core.Ground
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
@@ -100,6 +105,9 @@ fun VillageScene(
     walling: Boolean = wallDraft.isNotEmpty(),
     /** Traps are being set, so the tile grid shows where they can land. */
     trapping: Boolean = false,
+    selectedKeepsake: Pair<Int, Int>? = null,
+    /** A keepsake is being placed, so the tile grid shows where it can stand. */
+    keepsaking: Boolean = false,
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     /** The last collect, which flies its numbers up from the yards once. */
     collected: Collect? = null,
@@ -107,8 +115,8 @@ fun VillageScene(
     onCollect: (() -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking)
     }
     val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
     val villagerCount = scene.actors.count { it.i >= VILLAGER_ID_BASE }
@@ -123,6 +131,9 @@ fun VillageScene(
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
             BuildPuffs(cam, size, s)
+            if (placing == null) for (k in s.keepsakes) {
+                if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
+            }
             if (onCollect != null && placing == null) {
                 for (b in s.buildings) {
                     // A building can show more than one pile, as the Hearth does before any storage stands.
@@ -151,12 +162,14 @@ fun villageScene(
     selectedTrap: Pair<Int, Int>? = null,
     walling: Boolean = wallDraft.isNotEmpty(),
     trapping: Boolean = false,
+    selectedKeepsake: Pair<Int, Int>? = null,
+    keepsaking: Boolean = false,
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
     // The buildings stand on soft footprints that do not show the tiles, so the grid shows while
     // something is being placed or moved, as Clash of Clans does it.
-    if (placing != null || walling || trapping) grid(g, Village.hearth(s))
+    if (placing != null || walling || trapping || keepsaking) grid(g, Village.hearth(s))
     for (b in s.buildings) {
         if (placing?.moving == b.id) continue
         Models.building(b).let { g.model("b:${b.id}", it, b.cx, 0f, b.cz, drop = true, fire = Models.fire(it)) }
@@ -168,6 +181,14 @@ fun villageScene(
     for (p in props) g.model("prop:${p.model}:${p.x}:${p.z}", p.model, p.x, 0f, p.z, rotY = p.turn)
     for (t in s.traps) g.model("trap:${t.x}:${t.z}", if (t.armed) t.kind.model else t.kind.sprungModel, t.x + 0.5f, 0f, t.z + 0.5f)
     selectedTrap?.let { (x, z) -> g.footprint("trapframe", x, z, 1, SelectFrame) }
+    for (k in s.keepsakes) {
+        val x = k.x ?: continue
+        val z = k.z ?: continue
+        g.model("keepsake:$x:$z", k.kind.model, x + k.kind.size / 2f, 0f, z + k.kind.size / 2f, drop = true)
+    }
+    selectedKeepsake?.let { (x, z) ->
+        Keepsakes.at(s, x, z)?.let { k -> g.footprint("keepsakeframe", k.x!!, k.z!!, k.kind.size, SelectFrame) }
+    }
     val posts = s.walls.associate { (it.x to it.z) to Models.wall(it.level) }
     wallPieces(g, "wall", posts)
     if (wallDraft.isNotEmpty()) {
@@ -437,6 +458,35 @@ private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, 
             Box(Modifier.fillMaxWidth(c.progress).height(4.dp).background(KwColors.EmberHi))
         }
     }
+}
+
+/**
+ * The habit's name on a statue's plinth, as if cut into its gold plaque: the 3D scene draws no text,
+ * so the name sits over the plaque on the plinth's front face.
+ */
+@Composable
+private fun StatuePlaque(cam: IsoCam, size: IntSize, k: Keepsake) {
+    val name = k.name ?: return
+    if (size.width == 0) return
+    val x = k.x ?: return
+    val z = k.z ?: return
+    BasicText(
+        name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = Kw.type.caption.copy(color = KwColors.GoldHi, fontSize = 9.sp, lineHeight = 10.sp),
+        modifier = Modifier
+            .layout { m, c ->
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 64.dp.roundToPx()))
+                layout(p.width, p.height) {
+                    // The plaque's middle: the plinth's front face, a quarter of a tile up.
+                    val at = cam.screen(x + 0.5f, 0.27f, z + 0.74f, size)
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height / 2).toInt())
+                }
+            }
+            .clip(RoundedCornerShape(2.dp))
+            .background(KwColors.GoldLo.copy(alpha = 0.92f))
+            .padding(horizontal = 3.dp, vertical = 1.dp)
+            .semantics { contentDescription = "Statue of $name" },
+    )
 }
 
 private val GhostOk = 0xFFB8D534.toInt()

@@ -14,6 +14,7 @@ import buildings  # noqa: E402
 import campaign  # noqa: E402
 import habits  # noqa: E402
 import landmarks  # noqa: E402
+import keepsakes  # noqa: E402
 import kit  # noqa: E402
 import sites  # noqa: E402
 import terrain  # noqa: E402
@@ -65,6 +66,10 @@ MODELS.update({"trader_cart": habits.trader_cart})
 MODELS.update({
     "trap_spike": lambda: traps.spike(False), "trap_spike_sprung": lambda: traps.spike(True),
     "trap_fire": lambda: traps.fire_jar(False), "trap_fire_sprung": lambda: traps.fire_jar(True),
+})
+MODELS.update({
+    "keepsake_statue": keepsakes.statue, "keepsake_fountain": keepsakes.fountain,
+    "keepsake_banner": keepsakes.banner, "keepsake_arch": keepsakes.arch,
 })
 MODELS.update({f"tuft_{k}": (lambda k=k: terrain.tuft(k)) for k in terrain.TUFTS})
 # The campaign maps: a landmark per place, the banner of a taken one, the ring round the picked
@@ -121,6 +126,7 @@ TILES = {
     "hall": 3, "house": 2, "camp": 3, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1, "airpost": 1,
     "forge": 2, "shrine": 2, "watermill": 2, "belltower": 2, "trainingyard": 2, "scriptorium": 2, "standingstone": 1, "mortar": 2, "outpost": 3,
     "granary": 2, "timberyard": 2, "emberchest": 1, "stoneworks": 2, "loft": 2,
+    "keepsake_statue": 1, "keepsake_fountain": 2, "keepsake_banner": 1, "keepsake_arch": 2,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
     "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "nest": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,
 }
