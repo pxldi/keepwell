@@ -15,7 +15,7 @@ honest. Two kinds of problem stand out:
    campaign ends.
 2. **The habit side rewards ticking more than building habits.** Every habit pays the same, so
    adding easy habits is the best strategy. Weekly habits can be ticked every day for full pay. A
-   tap on "just 2 minutes" counts as an active day. Momentum is invisible. Nothing in the app
+   tap on "just 2 minutes" counts as an active day (gone with the tasks on 2026-12-06). Momentum is invisible. Nothing in the app
    groups habits into a routine.
 
 ---
@@ -67,10 +67,10 @@ honest. Two kinds of problem stand out:
 | H1 | **Every habit pays the same** (10 plus momentum up to 10), whatever it is. | The best strategy is many trivial habits. Habit research says start with **few**. | `Rules.habitReward` |
 | H2 | **A habit that's no longer due can still be ticked for full pay.** A 3×-a-week habit can be ticked 7 days a week. | You're paid for over-ticking, and the schedule means nothing. | `Actions.checkHabit` never checks `isDue` |
 | H3 | **Weekly habits pay less.** Momentum counts days kept in the last 14, so a 3×-a-week habit tops out around 6, while a daily one reaches 10. The comeback bonus is daily-only. | Weekly habits are the right schedule for exercise, but they're punished for it. | `Rules.momentum` |
-| H4 | **"Just 2 minutes" pays 2 embers every 2 minutes, with no limit, and makes the day active.** | It's farmable. It also makes Hearth active days and the campaign gate count days when no habit was kept. | `GameViewModel.startNow`, `Actions.startTask`, `Gates` |
+| H4 | **"Just 2 minutes" pays 2 embers every 2 minutes, with no limit, and makes the day active.** | It's farmable. It also makes Hearth active days and the campaign gate count days when no habit was kept. | Settled on 2026-12-06: the owner removed tasks and the 2-minute start. An active day now needs a habit kept or a focus minute. |
 | H5 | **Momentum and history are invisible.** A habit row says "Every day" or "Kept today" and +N. The village has a 7-day strip for all habits together. | "Don't break the chain" works because you can see it, and here you can't, per habit. | `Habits.habitMeta`, `VillageScreen` |
 | H6 | **No routines.** Habits are a flat list, and nothing chains "after I wake → water → stretch → plan the day". | Stacking habits onto one cue is how routines form. The app's own example timed habit is a morning one, but it stands alone. | none yet |
-| H7 | **No easier version.** Growth only ever suggests harder. The "smallest version" was removed. | When a habit slips, the right move is to shrink it, and the app has no answer. It contradicts "starting beats finishing". | `Growth` |
+| H7 | **No easier version.** Growth only ever suggests harder. The "smallest version" was removed. | When a habit slips, the right move is to shrink it, and the app has no answer. It contradicts "starting beats finishing". | `Growth`. On 2026-12-06 the owner decided against an easier version, so this stays as it is. |
 | H8 | **A reminder can only open the app.** | Each extra step loses a check-in. For untimed habits a "Kept" action is the biggest friction cut. | `Reminders.notify` |
 | H9 | **Goal buildings stop growing.** They level at 7 and 21 days, stop at level 2 until you take a harder habit, and max out at 3. | A habit kept for 3 months looks the same as one kept for 3 weeks. Long-term consistency has no visible payoff. | `Goals.DAYS`, `Goals.cap` |
 | H10 | **Which resource a habit pays is an arbitrary choice** in the editor. | It's a meaningless decision. Goal buildings already give the habit an identity, and the resource could follow from it. | `Habit.yields` |

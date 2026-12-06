@@ -39,7 +39,7 @@ object TimeSerializer : KSerializer<LocalTime> {
  * missing keys take their defaults.
  */
 object Save {
-    const val CURRENT = 6
+    const val CURRENT = 7
 
     /** The first version in which army camps hold the army; older files get camps for their houses. */
     const val CAMPS = 5
@@ -51,6 +51,12 @@ object Save {
      * libraries become lumber camps and farms at the same level and place.
      */
     const val RESOURCES = 6
+
+    /**
+     * The first version without tasks: the game keeps habits only. An older file's tasks and their
+     * steps are dropped on load. The embers their steps paid stay in the store.
+     */
+    const val HABITS_ONLY = 7
 
     /** Iron for one relic of an older file. */
     const val RELIC_IRON = 25
@@ -131,6 +137,7 @@ object Save {
             }
         }
         if (version < RESOURCES) state = migrateResources(state)
+        if (version < HABITS_ONLY) state = JsonObject(state - "tasks")
         var s = json.decodeFromJsonElement(GameState.serializer(), state)
         if (version < 4) {
             val d = shift(version)

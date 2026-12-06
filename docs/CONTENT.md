@@ -64,8 +64,8 @@ The core comes before any drop. It is the base the drops build on.
 
 **Four resources** (save version 6). The village had eight resources; it now has four, as Clash of
 Clans does: timber builds (its gold), food feeds the army and pays for the Hearth and the forge (its
-elixir), iron comes from war (its dark elixir), and embers come from focus, task steps and timed
-habits (its gems). Stone became timber, lore food and each relic 25 iron. Work became embers one for
+elixir), iron comes from war (its dark elixir), and embers come from focus and timed habits
+(its gems). Stone became timber, lore food and each relic 25 iron. Work became embers one for
 one, and each old ember 3 new ones, the work the trader charged for one. The quarry became a lumber camp and the library a farm, so the lumber
 camp and farm allow as many as the two did together. Habits yield food or timber. Places that paid a
 relic on taking pay only their spoils: iron pays for research, so a relic's worth of iron on top

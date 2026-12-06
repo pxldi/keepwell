@@ -22,7 +22,6 @@ CROPS = {
     'sheet_with_back_and_foot': [('habit-coc.png', (0, 90, 780, 340)), ('habit-coc.png', (0, 1520, 780, 1688))],
     'sheet_tabs': [('today-coc.png', (0, 1530, 780, 1688))],
     'buttons': [('belltower-coc.png', (0, 1530, 780, 1688)), ('victory-coc.png', (0, 1290, 780, 1430)), ('trader-coc.png', (0, 1150, 780, 1260))],
-    'ember_pill': [('village-coc.png', (200, 1515, 580, 1655))],
     'corner_tiles': [('village-coc.png', (15, 1460, 780, 1665))],
     'storage_bars': [('village-coc.png', (480, 60, 780, 300))],
     'profile_badge': [('village-coc.png', (10, 60, 400, 200))],

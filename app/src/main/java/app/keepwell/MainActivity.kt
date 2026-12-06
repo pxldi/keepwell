@@ -215,7 +215,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             BuildSheet(vm, overlays.building, overlays.buildTab, { overlays.buildTab = it }, onClose = { overlays.building = false })
             SelectionSheet(
                 vm, lastBuilding, vm.selected != null, onClose = { vm.selected = null },
-                onFocus = { vm.selected = null; overlays.todayTab = 2; overlays.today = true },
+                onFocus = { vm.selected = null; overlays.todayTab = 1; overlays.today = true },
                 onTrader = { overlays.trading = true },
             )
             TraderSheet(vm, overlays.trading, onClose = { overlays.trading = false })
@@ -226,16 +226,8 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             EditorSheet(
                 visible = overlays.editing != null,
                 start = lastDraft,
-                newId = vm::newId,
                 onSaveHabit = { vm.saveHabit(it); overlays.editing = null },
-                onSaveTask = { vm.saveTask(it); overlays.editing = null },
-                onDelete = { del ->
-                    when (del) {
-                        is Draft.HabitDraft -> vm.deleteHabit(del.habit.id)
-                        is Draft.TaskDraft -> vm.deleteTask(del.task.id)
-                    }
-                    overlays.editing = null
-                },
+                onDelete = { vm.deleteHabit(it.id); overlays.editing = null },
                 // Closing the editor drops a harder version the owner was writing.
                 onClose = { overlays.editing = null; vm.growing = null },
                 tip = if (vm.state.tour == Tour.Habit) { { HabitTip() } } else null,

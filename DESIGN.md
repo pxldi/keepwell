@@ -135,12 +135,6 @@ components:
     typography: "{typography.button-small}"
     rounded: "{rounded.small}"
     height: "36dp"
-  ember-pill:
-    backgroundColor: "#ff9c34 to {colors.ember-lo}"
-    textColor: "#ffffff"
-    typography: "{typography.title}"
-    rounded: "{rounded.card}"
-    height: "58dp"
   sheet:
     backgroundColor: "{colors.parchment}"
     textColor: "{colors.ink}"
@@ -177,7 +171,7 @@ The mood is a sunny strategy board seen from above, framed like a board game box
 ### Enamel
 - **Crimson #d9564a to #7a1c1e** is the main action: Attack, Raise, Save, Yes, and the close button.
 - **Gold #f6d67a to #b07a1c** is the secondary action: Move, Map, Cancel, Buy, and the Build tile.
-- **Ember #ffa94a to #c9501a** is the live thing: the start pill, Keep it now, Focus, and the ring of a timed habit whose window is open.
+- **Ember #ffa94a to #c9501a** is the live thing: Keep it now, Focus, and the ring of a timed habit whose window is open.
 - **Blue #5b98e0 to #1f437b** is Defend.
 - **Off #d8c9a8 to #a8946c** is a button that cannot act now. The kit has no disabled state, so the screens swap in this tone and ignore the tap.
 
@@ -213,7 +207,7 @@ Grenze Gotisch never carries anything a player must read quickly. Section labels
   - Top left: the profile badge (the Hearth's flame in a bronze medallion, its level on a gold coin, the Hearth's name on a crimson banner). Event trays stack under it.
   - Top right: storage bars for the currencies this screen can spend. The village shows food, timber and embers, plus iron once there is some. The trader shows food, timber and iron. A goal building shows embers alone. The Battle sheet shows food, timber and iron. The Today sheet and the editor show none.
   - Bottom corners: the Battle tile (crimson, with an orange pip while today's defence still pays) and the Build tile (gold).
-  - Between them: the Today chip (a wax seal per habit) over the ember start pill.
+  - Between them: the Today chip (a wax seal per habit).
   - Above that row: the Army chip and the builders chip.
 - Today, Battle, Build, the trader, the building, site, wall and goal sheets, the growth sheet and the editor slide up over the village. Army and the campaign map are full screens. A running focus session has its own screen.
 - Inside a sheet: 16 dp side padding, rows full width with 6 dp between them, a section label over each group.
@@ -230,17 +224,14 @@ An open sheet dims the village under it with a scrim from 20% black at the top t
 
 ## Shapes
 
-Radii from `KwRadius`: 8 dp chips, 10 dp input wells, 11 dp small buttons, 12 dp rows, 14 dp buttons, 16 dp cards and the ember pill, 20 dp for the top of a sheet. Medals, coins, seals and the stepper buttons are circles. In the world, footprints are square frames of thin bars on the ground.
+Radii from `KwRadius`: 8 dp chips, 10 dp input wells, 11 dp small buttons, 12 dp rows, 14 dp buttons, 16 dp cards, 20 dp for the top of a sheet. Medals, coins, seals and the stepper buttons are circles. In the world, footprints are square frames of thin bars on the ground.
 
 ## Components
 
 [docs/UI.md](docs/UI.md) lists every kit component with its file. This section says how the screens use them.
 
-### Start Pill (signature)
-The glowing ember pill in the middle of the village: a small-caps kicker ("Begin · +2 embers", or the time left) over the next step's name. A tap starts the now-task, a second tap finishes the step. With no task waiting it opens the editor for a new one.
-
 ### Sheets
-`ParchmentSheet` has an oak header with the title, an optional note or back button at the left and the red close button at the right, then a parchment body. Its optional oak foot holds `SheetTabs` (Today: Habits, Tasks, Focus; Build: Buildings, Walls) or the sheet's buttons in a `SheetFoot`. A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage bars stay in view.
+`ParchmentSheet` has an oak header with the title, an optional note or back button at the left and the red close button at the right, then a parchment body. Its optional oak foot holds `SheetTabs` (Today: Habits, Focus; Build: Buildings, Walls) or the sheet's buttons in a `SheetFoot`. A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage bars stay in view.
 
 ### Buttons
 `KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Raise · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete. `CornerTile` is the square Battle and Build tile.
@@ -309,7 +300,6 @@ A bronze lantern with a three-tongue flame on a teal night, rendered in Blender 
 
 ### Gaps (known, not built)
 - `KwButton` has no disabled state. Screens fake one with the Off tone.
-- `EmberPill` has no line limit, so the start banner uses its own one-line copy.
 - A `KwButton` with a label, an icon and a cost wraps when three share a foot bar. The goal sheet moves Move into the body when Raise and Trader both show.
 - `BuildingCard` holds one cost. Most buildings cost two or three things, so the Build sheet uses its own row.
 - Kit rows have no long press and no semantics. The screens wrap them.

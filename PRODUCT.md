@@ -16,7 +16,7 @@ The owner first: one person who wants to keep good habits and stop putting thing
 
 ## Product Purpose
 
-A habit tracker that also fights procrastination, wrapped in a village builder. Habits, task steps and focus minutes become resources; resources build a village, train an army and win a campaign. The village and the war are the reason to come back. Success: the owner opens it daily, keeps more habits, and starts dreaded tasks sooner.
+A habit tracker wrapped in a village builder. Habits and focus minutes become resources; resources build a village, train an army and win a campaign. The village and the war are the reason to come back. Success: the owner opens it daily and keeps more habits.
 
 ## Positioning
 
@@ -26,16 +26,15 @@ The paid apps in this niche (Monke: every feature behind a subscription, 3.0 on 
 
 - Daily check-ins on a phone, often in short bursts: tick a habit, collect the day's yield, build or train, leave.
 - Focus sessions with the phone face-down or in hand, where leaving the app is the failure mode.
-- The moment of procrastination: the user knows the task and cannot start it.
 - Battles are short (15 to 50 seconds) and always started by the user.
 
 ## Capabilities and Constraints
 
 v1 pillars:
-1. Habits build a village: each habit brings in food or timber; focus minutes, finished steps and timed habits kept in their window pay embers, which every building needs; buildings yield on active days.
+1. Habits build a village: each habit brings in food or timber; focus minutes and timed habits kept in their window pay embers, which every building needs; buildings yield on active days.
 2. War the user starts: a campaign map of seven targets over three Hearth levels; deploy-and-watch battles; iron only comes from war; taken places pay tribute.
 3. Defence the user starts: raiders attack the hall in three waves; whatever breaks is repaired at once, win or lose.
-4. Start-helpers: a 2-minute start, tasks split into steps, one "now" task at a time.
+Habits only: the owner decided on 2026-12-06 that the game has no tasks or to-do list, and no easier version of a habit.
 
 Out of v1: gods and myth powers, app blocking (needs Accessibility), other players.
 

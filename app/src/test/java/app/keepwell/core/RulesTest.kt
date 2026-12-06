@@ -53,9 +53,4 @@ class RulesTest {
         assertEquals(Rules.HABIT_BASE, after.store.timber)
         assertEquals(0, after.store.food)
     }
-
-    @Test fun startingATaskPaysBeforeAnyWork() {
-        val s = Actions.startTask(GameState(), today)
-        assertEquals(Rules.START_BONUS, s.store.embers)
-    }
 }

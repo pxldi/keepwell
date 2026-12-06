@@ -82,9 +82,9 @@ class VillageTest {
     @Test fun theVillageYieldsOnceADay() {
         var s = built(start, Kind.Farm, o, o)
         val food = s.store.food
-        s = Actions.startTask(s, day)
+        s = Actions.markActive(s, day)
         assertEquals(food + 12, s.store.food)
-        s = Actions.startTask(s, day)
+        s = Actions.markActive(s, day)
         assertEquals(food + 12, s.store.food)
     }
 

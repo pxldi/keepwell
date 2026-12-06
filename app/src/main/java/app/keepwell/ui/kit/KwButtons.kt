@@ -16,10 +16,8 @@ import app.keepwell.audio.Audio
 import app.keepwell.audio.Sfx
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,41 +82,6 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         modifier.kwClickable(depth = 0.92f, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
         style = Kw.type.section.copy(fontSize = Kw.type.section.fontSize * 1.07f, color = KwColors.BronzeHi),
     )
-}
-
-/**
- * The ember pill in the middle of the village: the next thing to start, with a small-caps
- * [kicker] over the [title] and a drawn play mark. It glows, since it is the one live action.
- */
-@Composable
-fun EmberPill(kicker: String, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .kwClickable(depth = 0.96f, onClick = onClick)
-            .height(58.dp)
-            .kwFrame(
-                Corners(KwRadius.Card), KwBrush.vertical(KwColors.EmberPillHi, KwColors.EmberLo),
-                rings = KwShadow.TileRings.let { listOf(Ring(2.5.dp, KwColors.BronzeHi), it[1]) },
-                shadows = listOf(BoxShadow(y = 0.dp, blur = 18.dp, color = Color(0x73FF8A1F))) + KwShadow.Gloss,
-            )
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.size(16.dp).drawBehind {
-            val p = Path().apply {
-                moveTo(size.width * 0.3f, size.height * 0.175f)
-                lineTo(size.width * 0.8f, size.height * 0.5f)
-                lineTo(size.width * 0.3f, size.height * 0.825f)
-                close()
-            }
-            drawPath(p, Color.White)
-        })
-        Column {
-            BasicText(kicker, style = Kw.type.caption.copy(color = Color(0xFFFFE1B0)))
-            BasicText(title, style = Kw.type.title.copy(color = Color.White, shadow = Shadow(Color(0x4D000000), Offset(0f, 4f), 4f)))
-        }
-    }
 }
 
 /**

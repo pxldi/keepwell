@@ -108,7 +108,6 @@ without Play services. `KwTheme` defaults to `KwFonts.Fallback` (serif only); sc
 | `SectionLabel`, `Modifier.rowCard` | `KwSurfaces.kt` | centred small caps; the card rows sit on (plain, selected, live) |
 | `KwButton` | `KwButtons.kt` | tones Crimson, Gold, Ember, Blue, Off; sizes Small, Regular, Large; leading icon and trailing cost |
 | `GhostButton` | `KwButtons.kt` | quiet text action such as Delete |
-| `EmberPill` | `KwButtons.kt` | the glowing start pill in the village |
 | `CornerTile` | `KwButtons.kt` | Battle, Build, Army tiles with an optional pip |
 | `StorageBar`, `IconDisc` | `KwHud.kt` | HUD storage bar with fill and overhanging icon |
 | `ProfileBadge`, `FlameMedallion`, `LevelCoin` | `KwHud.kt` | flame medallion, level coin, crimson name banner |

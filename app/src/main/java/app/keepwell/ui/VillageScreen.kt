@@ -273,8 +273,6 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         )
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.coachTarget("today")) { TodayChip(vm) { overlays.todayTab = 0; overlays.today = true } }
-                            Spacer(Modifier.height(10.dp))
-                            StartBanner(vm, onAddTask = { overlays.editing = newTaskDraft(vm) })
                         }
                         CornerTile("Build", KwIcon.Build, TileTone.Build, { overlays.building = true }, Modifier.coachTarget("build").semantics { role = Role.Button })
                     }
