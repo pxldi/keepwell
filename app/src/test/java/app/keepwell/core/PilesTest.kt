@@ -91,4 +91,13 @@ class PilesTest {
         assertEquals(Stock(iron = 4), Piles.gained(s, after))
         assertEquals(Stock(), Piles.piled(s, after))
     }
+
+    @Test fun refundGoesToStoreEvenWithAYardAndOverflowsToPile() {
+        val s = withYards(Kind.Farm, Kind.Lumber).copy(store = Stock(food = 190, timber = 50))
+        val after = Piles.refund(s, Stock(food = 20, timber = 15))
+        assertEquals(200, after.store.food)
+        assertEquals(10, after.pile.food)
+        assertEquals(65, after.store.timber)
+        assertEquals(0, after.pile.timber)
+    }
 }

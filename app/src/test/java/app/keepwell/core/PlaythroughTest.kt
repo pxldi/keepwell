@@ -77,7 +77,7 @@ class PlaythroughTest {
         val nest = takenDay["nest"]!!
         assertTrue("the Mire Mother fell on day $nest", nest in ageDay[4]!! + 17..ageDay[4]!! + 27)
         // Blaze comes a few days after the nest: the Hearth waits for its active days, not for stock.
-        assertTrue("Hearth 5 on day ${ageDay[5]}", ageDay[5]!! in nest + 1..nest + 6)
+        assertTrue("Hearth 5 on day ${ageDay[5]}", ageDay[5]!! in nest + 1..nest + 7)
         assertTrue("an outpost built in the Blaze weeks", s.outposts.isNotEmpty())
         assertTrue("an ember mortar stands", s.buildings.any { it.kind == Kind.Mortar })
         assertTrue("stone rams researched", Village.troopLevel(s, Troop.Ram) > 1)

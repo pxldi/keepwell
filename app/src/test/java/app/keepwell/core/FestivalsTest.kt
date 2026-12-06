@@ -29,6 +29,17 @@ class FestivalsTest {
         assertEquals(42L, s.bellAt)
     }
 
+    @Test fun aMorningRoutineBellSpeedsBuildersWithoutABellTower() {
+        val hour = 3_600_000L
+        val start = village().copy(sites = listOf(Construction(90, Kind.Farm, 1, 3, 3, 10 * hour)), clock = 0L)
+        val rung = keepRoutine(start, LocalTime.of(7, 30), now = 0L)
+        assertEquals(0, Goals.level(rung, Goal.Sleep))
+        assertEquals(0L, rung.bellAt)
+        val after = Actions.advance(rung, hour)
+        // Without a Bell Tower, the morning routine bell still speeds builders by level-1 speed (1.5x).
+        assertEquals(10 * hour - hour * 3 / 2, after.sites.single().left)
+    }
+
     @Test fun halfARoutineHoldsNothing() {
         val s = Actions.checkHabit(village(), "water", day, LocalTime.of(7, 30), 1L)
         assertNull(Festivals.today(s, day))

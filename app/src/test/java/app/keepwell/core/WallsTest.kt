@@ -91,4 +91,20 @@ class WallsTest {
         assertEquals(1f, r.destroyed)
         assertEquals(3, r.stars)
     }
+
+    @Test fun aMeleeAttackerAtWallEdgeWithinTileReachBreachesInsteadOfFreezing() {
+        val sites = listOf(
+            Site("hall", 7.5f, 7.5f, 3, 400, main = true),
+            Site("wall", 7.5f, 5.5f, 1, 260, wall = true),
+        )
+        val b = Battle(sites, emptyList(), mapOf(Troop.Warden to 1), field = Village.SIZE, limit = 60f)
+        // Spawn a warden just outside the wall on tile (6, 5) so start-tile centre is within reach of hall
+        // while the straight line crosses the wall at (7, 5).
+        assertTrue(b.deploy(Troop.Warden, 4.5f, 4.5f))
+        val f = b.fighters.first()
+        f.x = 6.99f
+        f.z = 5.01f
+        val r = b.run()
+        assertTrue("the warden breached the wall and razed the hall", r.mainDown)
+    }
 }

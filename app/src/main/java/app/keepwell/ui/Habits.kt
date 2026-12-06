@@ -76,6 +76,7 @@ import androidx.compose.runtime.key
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInRoot
@@ -158,9 +159,13 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
     val live = habits.filter { it.window?.contains(at) == true && today !in it.doneOn }
     // Where the list starts on screen, just under the sheet's header, for flights out of it.
     var top by remember { mutableFloatStateOf(Float.NaN) }
+    // Timed habits kept from LiveHabit while this sheet is open, so their newly mounted HabitLine plays its celebration.
+    var justKept by remember { mutableStateOf(emptySet<String>()) }
     Spacer(Modifier.fillMaxWidth().onGloballyPositioned { top = it.boundsInRoot().top })
     for (h in live) {
-        Box(Modifier.coachTarget("habit:${h.id}")) { LiveHabit(vm, h, onEdit, onTrader) }
+        Box(Modifier.coachTarget("habit:${h.id}")) {
+            LiveHabit(vm, h, onEdit, onTrader, onKeep = { justKept = justKept + h.id })
+        }
         Spacer(Modifier.height(10.dp))
     }
     val counted = Rules.forToday(habits, today)
@@ -187,7 +192,7 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
         for (h in habits) {
             if (h in live) continue
             val cue = h.routine?.takeIf { it in cues }
-            if (cue == null) { HabitLine(vm, h, onEdit, sheetTop = { top }); continue }
+            if (cue == null) { key(h.id) { HabitLine(vm, h, onEdit, sheetTop = { top }, cheered = h.id in justKept) }; continue }
             if (!shown.add(cue)) continue
             val members = Routines.of(vm.state, cue)
             val kept = members.count { today in it.doneOn }
@@ -195,7 +200,7 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
                 val cheer = rememberCheer(kept == members.size)
                 Column(Modifier.fillMaxWidth().kwGlow(cheer)) {
                     RoutineHeader(cue, kept, members.size, Routines.bonus(vm.state, cue), cheer)
-                    for (m in members) if (m !in live) HabitLine(vm, m, onEdit, indent = true, sheetTop = { top })
+                    for (m in members) if (m !in live) key(m.id) { HabitLine(vm, m, onEdit, indent = true, sheetTop = { top }, cheered = m.id in justKept) }
                 }
             }
         }
@@ -206,7 +211,14 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
 
 /** One habit in the Today list: tap to keep it, long press to change it. */
 @Composable
-private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boolean = false, sheetTop: () -> Float = { Float.NaN }) {
+private fun HabitLine(
+    vm: GameUi,
+    h: Habit,
+    onEdit: (Draft) -> Unit,
+    indent: Boolean = false,
+    sheetTop: () -> Float = { Float.NaN },
+    cheered: Boolean = false,
+) {
     val today = vm.today
     val at = vm.timeOfDay
     val haptics = LocalHapticFeedback.current
@@ -217,7 +229,8 @@ private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boo
     val closed = !done && h.window != null && !h.window.contains(at)
     // A habit kept while the owner watches: the seal stamps, sparks fly in its resource's colour,
     // the amount counts up and the gain flies to its pile (a gain for the store flies from its bar).
-    val cheer = rememberCheer(done)
+    // A timed habit kept from LiveHabit mounts here already done, so [cheered] fires the same cheer once.
+    val cheer = rememberCheer(done) + if (done && cheered) 1 else 0
     // A kept habit brings in its share of the day's harvest: some of every resource the yards yield.
     val pay = Rules.harvestShare(vm.state, h, today)
     val n = pay.parts.sumOf { it.second }
@@ -249,7 +262,9 @@ private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boo
             Box {
                 WaxSeal(
                     if (done) SealState.Kept else SealState.Open,
-                    Modifier.kwBurst(cheer, CheerColors.of(h.yields.fill), if (h.yields.organic) BurstStyle.Petals else BurstStyle.Sparks, delay = KwMotion.Stamp),
+                    Modifier
+                        .kwBurst(cheer, CheerColors.of(h.yields.fill), if (h.yields.organic) BurstStyle.Petals else BurstStyle.Sparks, delay = KwMotion.Stamp)
+                        .let { if (done && cheered) it.kwStamp(cheer) else it },
                 )
                 if (streak != null) FlameFlare(cheer, Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-10).dp))
             }
@@ -299,7 +314,7 @@ private fun RoutineHeader(cue: String, kept: Int, of: Int, bonus: Int, cheer: In
  * the trader's cart stands by the Hearth, a line under it opens his sheet.
  */
 @Composable
-private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: () -> Unit) {
+private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: () -> Unit, onKeep: () -> Unit) {
     val w = h.window ?: return
     val at = vm.timeOfDay
     val haptics = LocalHapticFeedback.current
@@ -328,7 +343,7 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WaxSeal(SealState.Now, size = 40.dp)
             KwButton(
-                "Keep it now", { kw.light(); vm.checkHabit(h.id) },
+                "Keep it now", { kw.light(); onKeep(); vm.checkHabit(h.id) },
                 Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Ember,
             )
         }

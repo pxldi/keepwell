@@ -123,7 +123,7 @@ object Training {
         if (i < 0) return null
         val rest = q.troops.toMutableList().apply { removeAt(i) }
         val left = if (i == 0) rest.firstOrNull()?.let { time(at, it) } ?: 0L else q.left
-        return Piles.receive(at.copy(queues = at.queues + (t.building to Queue(troops = rest, left = left))), t.cost)
+        return Piles.refund(at.copy(queues = at.queues + (t.building to Queue(troops = rest, left = left))), t.cost)
     }
 
     /** Pays for [sp] and puts it at the back of the shrine's queue. Checks are [Spells.blocked]. */
@@ -141,7 +141,7 @@ object Training {
         if (i < 0) return null
         val rest = q.spells.toMutableList().apply { removeAt(i) }
         val left = if (i == 0) rest.firstOrNull()?.let { time(at, it) } ?: 0L else q.left
-        return Piles.receive(at.copy(queues = at.queues + (Kind.Shrine to Queue(spells = rest, left = left))), Stock(embers = sp.cost))
+        return Piles.refund(at.copy(queues = at.queues + (Kind.Shrine to Queue(spells = rest, left = left))), Stock(embers = sp.cost))
     }
 
     // Brings the queues to now before one changes, so a new first in line does not count time that passed before it.
