@@ -38,6 +38,7 @@ habit / focus minute ──► resources and embers ──► build, train, rese
 | Habit done while it is due | 10 + momentum of the habit's resource: food or timber. Momentum is the share of the days the habit asked for in the last 14 that were kept, scaled to 14 and capped at 10 |
 | Habit done past its weekly count | Nothing. It still counts for the record, its goal building and the Keeper |
 | First keep after a miss | +5 comeback bonus: a daily habit missed yesterday, or a weekly habit's first keep after a short week |
+| A whole routine kept on one day | +5 embers per habit in it, once, at the keep that completes it |
 | Focus session finished | 1 ember per minute, +20% |
 | Focus session left early | half the minutes done |
 | Any focus time | builders work 5× faster while it runs |

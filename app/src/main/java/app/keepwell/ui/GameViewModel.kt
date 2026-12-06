@@ -37,6 +37,7 @@ import app.keepwell.core.Playthrough
 import app.keepwell.core.Prop
 import app.keepwell.core.Props
 import app.keepwell.core.Res
+import app.keepwell.core.Routines
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
 import app.keepwell.core.Stock
@@ -237,6 +238,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
         habitSounds(habit, before)
         if (grown != null) Audio.playLater(Sfx.BuildDone, 900)
+        val cue = habit.routine
+        if (cue != null && !Routines.complete(before, cue, today) && Routines.complete(state, cue, today)) {
+            Audio.playLater(Cues.star(3), 700)
+            message = "${habit.name}: kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers."
+            return
+        }
         if (reward == 0) {
             message = "${habit.name}: kept. This week's count is already met, so it brings nothing more."
             return

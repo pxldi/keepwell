@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.Goal
 import app.keepwell.core.Habit
 import app.keepwell.core.Res
+import app.keepwell.core.Routines
 import app.keepwell.core.Schedule
 import app.keepwell.core.NightWatch
 import app.keepwell.ui.kit.BackButton
@@ -96,6 +97,8 @@ fun EditorSheet(
     tip: (@Composable () -> Unit)? = null,
     /** Today, to show a saved habit's history under its fields; null shows none. */
     today: LocalDate? = null,
+    /** Routine cues already in use, offered as one-tap choices. */
+    cues: List<String> = emptyList(),
 ) {
     var draft by remember(start) { mutableStateOf(start) }
     val d = draft
@@ -123,7 +126,7 @@ fun EditorSheet(
                 Spacer(Modifier.height(10.dp))
                 tip()
             }
-            HabitFields(d.habit) { draft = d.copy(habit = it) }
+            HabitFields(d.habit, cues) { draft = d.copy(habit = it) }
             if (!d.isNew && today != null) HabitHistory(d.habit, today)
             if (armed) Warning("Tap Sure? to delete. What it earned stays.", Modifier.padding(top = 10.dp, start = 4.dp))
         }
@@ -131,7 +134,7 @@ fun EditorSheet(
 }
 
 @Composable
-private fun ColumnScope.HabitFields(h: Habit, onChange: (Habit) -> Unit) {
+private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, onChange: (Habit) -> Unit) {
     FieldLabel("Name")
     EditWell(h.name, "Read, stretch, water the plants") { onChange(h.copy(name = it)) }
     FieldLabel("Brings the village")
@@ -182,6 +185,19 @@ private fun ColumnScope.HabitFields(h: Habit, onChange: (Habit) -> Unit) {
     Note(
         h.goal?.let { "${it.label}: a ${it.kind.label.lowercase()} stands in the village and grows as you keep it. Tap it again for no goal." }
             ?: "A goal gives the village a building that grows with it.",
+        Modifier.padding(top = 4.dp, start = 4.dp), small = true,
+    )
+    FieldLabel("Routine")
+    EditWell(h.routine.orEmpty(), "After I wake up (or leave empty)") { onChange(h.copy(routine = it.ifEmpty { null })) }
+    // Cues in use, so a habit joins a routine with one tap and the spelling always matches.
+    val others = cues.filter { it != h.routine?.trim() }.take(3)
+    if (others.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (c in others) ChoiceCard(KwIcon.Day, c, false, { onChange(h.copy(routine = c)) }, Modifier.weight(1f).semantics { role = Role.Button })
+        }
+    }
+    Note(
+        "Habits with the same cue form a routine. Keep all of them on one day for ${Routines.EMBERS_PER_HABIT} embers per habit.",
         Modifier.padding(top = 4.dp, start = 4.dp), small = true,
     )
     Spacer(Modifier.height(12.dp))

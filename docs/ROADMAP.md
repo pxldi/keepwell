@@ -31,7 +31,7 @@ list short; the row's amount already includes the momentum.
    Kindling, 5 at Ember, then +1 every other level. You can track any number of habits, but only
    that many pay, and you choose which. This builds "start small" into the progression, and a new
    slot becomes a Hearth reward.
-4. **Routines (H6):** group 2–5 habits in order behind one cue ("after I wake up"), with an
+4. **Routines (H6), built 2026-12-06 as cues and an embers bonus; the village event, the slot and moving the window up are still open:** group 2–5 habits in order behind one cue ("after I wake up"), with an
    optional window. Keeping the whole routine on a day pays a routine bonus of embers and fires a
    village event, such as the bell, a market or a festival fire, depending on the routine. A
    routine counts as one slot, so stacking habits is rewarded instead of spreading them out. The
