@@ -437,10 +437,14 @@ func _preload(names: Array) -> void:
 				warm_queue.append(model)
 
 
-## Instantiates at most one ready heavy model from [warm_queue] into [kept] per frame so the first
-## visit to a campaign map pulls its ground, trees and clouds out of [kept] immediately.
+var warming := false
+
+
+## Instantiates at most one ready heavy model from [warm_queue] into [kept] per frame, briefly
+## drawing it as an invisible sub-pixel speck for one frame so Godot compiles its GLES3 shaders
+## in the background before the player ever opens the campaign map.
 func _prewarm() -> void:
-	if not reported or warm_queue.is_empty():
+	if not reported or warming or warm_queue.is_empty():
 		return
 	for i in warm_queue.size():
 		var model := warm_queue[i]
@@ -468,8 +472,26 @@ func _prewarm() -> void:
 			warm_queue.remove_at(i)
 			var n := _instance(model)
 			if n != null:
-				kept[sig] = n
+				_compile_shader(sig, n)
 			return
+
+
+func _compile_shader(sig: String, n: Node3D) -> void:
+	warming = true
+	n.position = Vector3(16.0, 0.0, 16.0)
+	n.scale = Vector3(0.0001, 0.0001, 0.0001)
+	world.add_child(n)
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(n):
+		if n.get_parent() == world:
+			world.remove_child(n)
+		n.position = Vector3.ZERO
+		n.scale = Vector3.ONE
+		if not kept.has(sig):
+			kept[sig] = n
+		else:
+			n.queue_free()
+	warming = false
 
 
 ## Hides the cloud of every campaign place in [open]. A place that opened since its map last
