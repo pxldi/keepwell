@@ -56,5 +56,5 @@ None. No users, ratings, testimonials or press exist. Do not invent any.
 - The village is never taken away. A defence repairs everything. Troops sent into an attack are spent, as in Clash of Clans; the ones kept back stay in camp. A missed day costs momentum, never the village.
 - War and defence happen only when the user starts them.
 - Starting beats finishing: the smallest possible start is always one tap away.
-- Every game layer serves a habit or a start; decoration that does neither is cut.
+- Every game layer serves a habit or a start; decoration that does neither is cut. The one kind of decoration is the keepsake: each marks a milestone the owner reached in a habit or in focus, and is bought with embers. Nothing in the game is sold for speed, and no decoration is sold without its milestone.
 - Local and private by default.
