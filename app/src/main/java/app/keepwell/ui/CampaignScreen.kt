@@ -342,10 +342,11 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit, onArm
             Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft,
         )
         Note(
-            "Whatever breaks in a defence is repaired at once, win or lose. Troops sent into an attack are spent.",
+            "Towers, walls and traps hold the village; your troops stay in camp. Whatever breaks is repaired at once, win or lose.",
             Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
         )
-        ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
+        // Only the raiders at the fog edge are fought with the troops in camp.
+        if (vm.raiders) ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
     }
 }
 

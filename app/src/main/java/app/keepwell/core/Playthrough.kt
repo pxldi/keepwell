@@ -5,7 +5,8 @@ import java.time.LocalTime
 
 /**
  * A plain player who keeps four habits and holds one 25-minute session a day, builds whatever it
- * can afford, fills its camps and, once they are full, attacks the next target from the west.
+ * can afford, rings its Hearth with walls and traps, fills its camps and, once they are full,
+ * attacks the next target from the west.
  * Every troop it sends in is spent. The tests use it to
  * prove the campaign can be won; debug builds use it to start at a later Hearth level.
  */
@@ -30,7 +31,7 @@ object Playthrough {
 
     private val Order = listOf(
         Kind.Barracks, Kind.Camp, Kind.House, Kind.Farm, Kind.Lumber, Kind.Tower,
-        Kind.Mortar, Kind.Forge, Kind.Watermill,
+        Kind.Mortar, Kind.Forge, Kind.Watermill, Kind.AirPost,
     )
 
     /** One day of play. Returns the new state and a line for each battle. */
@@ -43,6 +44,7 @@ object Playthrough {
         for (h in s.habits) s = Actions.checkHabit(s, h.id, day, h.window?.at, wake)
         // The player collects the piles at the farms and the lumber camps first thing.
         s = Piles.collect(s)
+        Traps.rearm(s)?.let { s = it }
         s = tend(s, day, wake)
         s = Actions.finishFocus(s, FocusResult(25, 25), day)
         var t = wake
@@ -156,6 +158,9 @@ object Playthrough {
                 if (built != null) { s = built; changed = true; break }
             }
             if (changed) continue
+            // The defence holds the village, so its walls come before outposts, research and upgrades.
+            spare(lay(s))?.let { s = it; changed = true }
+            if (changed) continue
             // Outposts, the richest tribute first.
             for (t in Campaign.TARGETS.filter { Outposts.blocked(s, it) == null }.sortedByDescending { it.tribute.parts.sumOf { p -> p.second } }) {
                 spare(Outposts.build(s, t.id))?.let { s = it; changed = true }
@@ -171,13 +176,67 @@ object Playthrough {
             if (changed) continue
             // Camps first: the later places need every place in them. A camp that could go up but
             // is short of something is saved for.
+            var savingForCamp = false
             for (b in s.buildings.sortedWith(compareBy({ it.kind != Kind.Camp }, { it.level }))) {
                 val next = spare(Actions.upgrade(s, b.id, now))
                 if (next != null) { s = next; changed = true; break }
-                if (b.kind == Kind.Camp && Village.blockedUpgrade(s, b) == null) break
+                if (b.kind == Kind.Camp && Village.blockedUpgrade(s, b) == null) { savingForCamp = true; break }
             }
+            if (changed || savingForCamp) continue
+            // Walls and traps get what is left.
+            spare(fortify(s))?.let { s = it; changed = true }
         }
         return s
+    }
+
+    /**
+     * One step of the defence this player lays round the Hearth: the next square ring of wall, a
+     * wall upgrade that costs no iron, or a trap. Null when none is affordable or there is none left.
+     */
+    fun fortify(s: GameState): GameState? {
+        if (Walls.max(s) > s.walls.size) lay(s)?.let { return it }
+        // The lowest walls go up first, a whole level at a time, while it costs only timber.
+        val low = s.walls.minOfOrNull { it.level }
+        if (low != null && low < Walls.maxLevel(s) && Walls.LEVELS[low].cost.iron == 0) {
+            val next = Actions.upgradeWalls(s, s.walls.filter { it.level == low })
+            if (next != null) return next
+        }
+        for (k in TrapKind.entries) {
+            if (Traps.blocked(s, k) != null) continue
+            val spot = trapSpots(s).firstOrNull() ?: return null
+            return Traps.place(s, k, spot.first, spot.second)
+        }
+        return null
+    }
+
+    /**
+     * The next square ring of wall round the Hearth, as far as the Hearth allows, or null when it
+     * is short of timber. Tiles under buildings stay open.
+     */
+    fun lay(s: GameState): GameState? {
+        val hall = s.buildings.first { it.kind == Kind.Hall }
+        val left = Walls.max(s) - s.walls.size
+        if (left <= 0) return null
+        for (k in 1..8) {
+            val lo = hall.x - k
+            val hi = hall.x + hall.kind.size - 1 + k
+            val ring = (lo..hi).flatMap { x -> listOf(x to lo, x to hi) } + (lo + 1 until hi).flatMap { z -> listOf(lo to z, hi to z) }
+            val free = ring.filter { (x, z) -> Walls.free(s, x, z) }
+            if (free.isEmpty()) continue
+            return Actions.buildWalls(s, free.take(left))
+        }
+        return null
+    }
+
+    /** Free tiles just outside the walls round the Hearth, spread round the ring, for traps. */
+    private fun trapSpots(s: GameState): List<Pair<Int, Int>> {
+        val hall = s.buildings.first { it.kind == Kind.Hall }
+        val reach = s.walls.maxOfOrNull { maxOf(kotlin.math.abs(it.x + 0.5f - hall.cx), kotlin.math.abs(it.z + 0.5f - hall.cz)) } ?: 2f
+        val lo = (hall.cx - reach - 1.5f).toInt()
+        val hi = (hall.cx + reach + 1f).toInt()
+        val ring = (lo..hi).flatMap { x -> listOf(x to lo, x to hi) } + (lo + 1 until hi).flatMap { z -> listOf(lo to z, hi to z) }
+        // Every fifth tile round the ring, so the traps cover every side.
+        return ring.withIndex().sortedBy { (i, _) -> (i * 5) % ring.size }.map { it.value }.filter { (x, z) -> Traps.fits(s, x, z) }
     }
 
     /** The food the next hall level needs, once the days allow it, so training does not eat it. */
@@ -230,6 +289,9 @@ object Playthrough {
             if (was == null) out += "built ${b.kind.label.lowercase()}"
             else if (b.level > was) out += "${b.kind.label.lowercase()} to level ${b.level}"
         }
+        val laid = after.walls.size - before.walls.size
+        if (laid > 0) out += "laid $laid tiles of wall"
+        if (after.walls.sumOf { it.level } - before.walls.sumOf { it.level } > laid) out += "walls to level ${after.walls.maxOf { it.level }}"
         if (Village.hearth(after) > Village.hearth(before)) out += "Hearth ${Village.hearth(after)}"
         fun open(s: GameState, t: Troop) = Village.level(s, Kind.Barracks) >= t.barracks && Village.hearth(s) >= t.hearth
         for (t in Troop.entries) {

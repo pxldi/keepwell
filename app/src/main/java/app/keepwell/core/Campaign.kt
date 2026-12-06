@@ -339,34 +339,38 @@ object Campaign {
 
     /**
      * The defence waves for each Hearth level, index 0 for level 1. A level past the table fights the
-     * last entry until a content drop adds its own.
+     * last entry until a content drop adds its own. No troop from the camps defends, so the waves are
+     * sized against the towers, the mortar, the air posts, walls, traps and the Keeper: a village
+     * with every defence its Hearth allows and a wall ring round the Hearth holds about four days in
+     * five, and the same village without its walls about half as often (DefenceBalanceTest).
      */
     val WAVES: List<List<Wave>> = listOf(
+        // The first village has one tower, so the raiders come a few at a time.
         listOf(
-            Wave(1f, n(3, UnitKind.Wolf)),
-            Wave(16f, n(2, UnitKind.Bandit) + n(1, UnitKind.Wolf)),
-            Wave(32f, n(2, UnitKind.Bandit) + n(2, UnitKind.Bowman)),
+            Wave(1f, n(1, UnitKind.Wolf) + n(1, UnitKind.Bandit)),
+            Wave(30f, n(2, UnitKind.Wolf)),
+            Wave(60f, n(1, UnitKind.Bandit)),
         ),
         listOf(
-            Wave(1f, n(4, UnitKind.Wolf) + n(2, UnitKind.Bandit)),
-            Wave(16f, n(3, UnitKind.Bandit) + n(2, UnitKind.Bowman) + n(2, UnitKind.Bats)),
-            Wave(32f, n(4, UnitKind.Guard) + n(3, UnitKind.Bowman) + n(2, UnitKind.Wolf), level = 2),
+            Wave(1f, n(2, UnitKind.Wolf) + n(1, UnitKind.Bandit)),
+            Wave(16f, n(1, UnitKind.Bandit) + n(1, UnitKind.Bats)),
+            Wave(32f, n(2, UnitKind.Guard) + n(1, UnitKind.Wolf), level = 2),
         ),
         listOf(
-            Wave(1f, n(5, UnitKind.Wolf) + n(3, UnitKind.Spider), level = 2),
-            Wave(16f, n(4, UnitKind.Guard) + n(3, UnitKind.Bowman) + n(3, UnitKind.Bats), level = 2),
-            Wave(32f, n(2, UnitKind.Knight) + n(4, UnitKind.Guard) + n(2, UnitKind.Spider) + n(3, UnitKind.Bowman), level = 2),
+            Wave(1f, n(3, UnitKind.Wolf) + n(2, UnitKind.Spider)),
+            Wave(16f, n(2, UnitKind.Guard) + n(2, UnitKind.Bowman) + n(2, UnitKind.Bats)),
+            Wave(32f, n(1, UnitKind.Knight) + n(2, UnitKind.Guard) + n(1, UnitKind.Spider) + n(2, UnitKind.Bowman)),
         ),
         listOf(
-            Wave(1f, n(6, UnitKind.Wolf) + n(4, UnitKind.Spider) + n(2, UnitKind.Bats), level = 3),
-            Wave(16f, n(5, UnitKind.Guard) + n(4, UnitKind.Bowman) + n(3, UnitKind.Bats), level = 3),
-            Wave(32f, n(2, UnitKind.Knight) + n(4, UnitKind.Guard) + n(3, UnitKind.Spider) + n(3, UnitKind.Bowman), level = 3),
+            Wave(1f, n(3, UnitKind.Wolf) + n(3, UnitKind.Spider) + n(1, UnitKind.Bats), level = 2),
+            Wave(16f, n(3, UnitKind.Guard) + n(2, UnitKind.Bowman) + n(2, UnitKind.Bats), level = 2),
+            Wave(32f, n(1, UnitKind.Knight) + n(2, UnitKind.Guard) + n(2, UnitKind.Spider) + n(2, UnitKind.Bowman), level = 2),
         ),
-        // Blaze: bigger packs on foot, which the ember mortar is for.
+        // Blaze: mostly slingers and spiders. Four rings of wall keep trolls and wolves off the Hearth.
         listOf(
-            Wave(1f, n(8, UnitKind.Wolf) + n(4, UnitKind.Spider) + n(3, UnitKind.Bats), level = 3),
-            Wave(16f, n(6, UnitKind.Guard) + n(5, UnitKind.Bowman) + n(3, UnitKind.Bats), level = 3),
-            Wave(32f, n(3, UnitKind.Knight) + n(5, UnitKind.Guard) + n(4, UnitKind.Spider) + n(4, UnitKind.Bowman), level = 3),
+            Wave(1f, n(2, UnitKind.Wolf) + n(5, UnitKind.Spider) + n(3, UnitKind.Bats), level = 2),
+            Wave(16f, n(1, UnitKind.Guard) + n(6, UnitKind.Bowman) + n(2, UnitKind.Bats), level = 2),
+            Wave(32f, n(1, UnitKind.Knight) + n(1, UnitKind.Guard) + n(4, UnitKind.Spider) + n(5, UnitKind.Bowman), level = 2),
         ),
     )
 
@@ -385,8 +389,11 @@ object Campaign {
     /** The waves raiders come in at Hearth [level]. */
     fun waves(level: Int): List<Wave> = WAVES[(level - 1).coerceIn(0, WAVES.lastIndex)]
 
-    /** What holding a defence pays, once a day: iron by Hearth level, and a banner. */
-    fun defenceReward(age: Int) = Stock(iron = 4 * age, food = 20 * age)
+    /**
+     * What holding a defence pays, once a day: iron and food by Hearth level, and a banner. A walled
+     * village holds most days, so the pay is small; more would bring the campaign's end days forward.
+     */
+    fun defenceReward(age: Int) = Stock(iron = 1 + age, food = 10 * age)
 
     /** Campaign targets are laid out on a square field of this many tiles. */
     const val FIELD = 16
@@ -404,7 +411,7 @@ object Campaign {
     fun defence(s: GameState, seed: Long): Battle {
         val level = Village.hearth(s)
         return Battle(
-            villageSites(s), villagePosts(s) + NightWatch.posts(s) + Keeper.posts(s), waves = waves(level), seed = seed, field = Village.SIZE,
+            villageSites(s), NightWatch.posts(s) + Keeper.posts(s), waves = waves(level), seed = seed, field = Village.SIZE,
             ring = Village.openStart(level), toughness = Goals.toughness(s), traps = Traps.armed(s),
         )
     }
@@ -421,7 +428,7 @@ object Campaign {
         )
     } + s.walls.map { w -> Site(Models.wall(w.level), w.x + 0.5f, w.z + 0.5f, 1, Walls.LEVELS[w.level - 1].hp, label = "Wall", wall = true) }
 
-    /** Every troop in the camps stands in a ring around the hall. */
+    /** Every troop in the camps in a ring round the hall, for the raiders at the fog edge ([Nudges]). The daily defence uses none. */
     fun villagePosts(s: GameState): List<Post> {
         val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }
         val cx = hall?.cx ?: (Village.SIZE / 2f)

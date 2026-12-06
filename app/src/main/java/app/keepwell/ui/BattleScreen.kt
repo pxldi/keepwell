@@ -694,7 +694,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     f.nudge && f.held -> "The raiders are gone. The more of the village stood, the more iron they left."
                     f.nudge -> "They are still at the fog edge. Try again, or let them leave at midnight. Everything is repaired."
                     f.stopped -> "Everything is repaired. Hold the hall to the end for today's reward."
-                    !f.held -> "Train more troops or build towers, then try again. Everything is already repaired."
+                    !f.held -> "Build and raise towers, close the walls round the Hearth and set traps, then try again. Everything is already repaired."
                     f.firstToday -> "Everything is repaired. You earned today's reward and a banner."
                     else -> "Everything is repaired. Today's reward was already paid; come back tomorrow."
                 },
