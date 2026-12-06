@@ -100,7 +100,7 @@ fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit, card: Map
     val pick = { id: String -> picked = id; shown = MapCard.Place }
 
     Box(Modifier.fillMaxSize()) {
-        CampaignScene(s, map, target.id, pick, vm.today) { at -> Plaques(s, places, at, pick) }
+        CampaignScene(s, map, target.id, pick, vm.today) { at -> Plaques(s, places, target.id, at, pick) }
         CampaignChrome(vm, target, shown, open, onBack, onArmy, onCard = { shown = it; open = true }, onOpen = { open = it }, onPick = pick)
     }
 }
@@ -403,10 +403,10 @@ fun defenders(t: Target): String {
 
 /** The name plaques over the open places. Hidden places get none. */
 @Composable
-private fun Plaques(s: GameState, places: List<Target>, place: (String) -> Offset, onPick: (String) -> Unit) {
+private fun Plaques(s: GameState, places: List<Target>, picked: String, place: (String) -> Offset, onPick: (String) -> Unit) {
     val goal = nextGoal(s, places.firstOrNull()?.campaign)?.id
     val open = places.filter { Campaign.open(s, it) }
-    val gap = with(LocalDensity.current) { 20.dp.toPx() }
+    val gap = with(LocalDensity.current) { 12.dp.toPx() }
     val edge = with(LocalDensity.current) { 8.dp.toPx() }
     val states = open.map { t ->
         val won = (s.stars[t.id] ?: 0) > 0
@@ -422,6 +422,8 @@ private fun Plaques(s: GameState, places: List<Target>, place: (String) -> Offse
                 PlaceMarker(
                     t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0,
                     againLabel = if (Incursions.isOne(t.id)) "Until Monday" else "Raid again",
+                    // Only the picked place shows its name; the card under the map holds the rest.
+                    compact = t.id != picked,
                 )
             }
         },
@@ -433,9 +435,10 @@ private fun Plaques(s: GameState, places: List<Target>, place: (String) -> Offse
             val dot = 16.dp.toPx()
             val taken = open.map { Rect(place(it.id), dot) }.toMutableList()
             fun clampX(x: Float, w: Int) = x.coerceIn(edge, (c.maxWidth - w - edge).coerceAtLeast(edge))
-            // The Next plaque points at its place from the right, so it goes first; the others sit
+            // The Next plaque points at its place from the right, so it goes first, then the picked
+            // place's full plaque; the others sit
             // above their place, or below or beside it when that spot is already taken.
-            val order = ps.indices.sortedBy { if (states[it] == PlaceState.Next) 0 else 1 }
+            val order = ps.indices.sortedBy { if (states[it] == PlaceState.Next) 0 else if (open[it].id == picked) 1 else 2 }
             for (i in order) {
                 val pl = ps[i]
                 val p = place(open[i].id)
@@ -444,13 +447,24 @@ private fun Plaques(s: GameState, places: List<Target>, place: (String) -> Offse
                     Rect(Offset(clampX(p.x + gap, pl.width), p.y - pl.height / 2f), size)
                 } else {
                     val x = clampX(p.x - pl.width / 2f, pl.width)
+                    val left = clampX(p.x - gap - pl.width, pl.width)
+                    val right = clampX(p.x + gap, pl.width)
                     val spots = listOf(
                         Offset(x, p.y - gap - pl.height),
                         Offset(x, p.y + gap),
-                        Offset(clampX(p.x - gap - pl.width, pl.width), p.y - pl.height / 2f),
-                        Offset(clampX(p.x + gap, pl.width), p.y - pl.height / 2f),
+                        Offset(left, p.y - pl.height / 2f),
+                        Offset(right, p.y - pl.height / 2f),
+                        Offset(left, p.y - gap - pl.height),
+                        Offset(right, p.y - gap - pl.height),
+                        Offset(left, p.y + gap),
+                        Offset(right, p.y + gap),
+                        Offset(x, p.y - 2 * gap - 2 * pl.height),
+                        Offset(x, p.y + 2 * gap + pl.height),
                     ).map { Rect(it, size) }
-                    spots.firstOrNull { spot -> taken.none { it.overlaps(spot) } } ?: spots.first()
+                    // With the map crowded (ten places and the week's blight camps), no spot may be
+                    // free: then the plaque takes the one it covers least of the others with.
+                    fun covered(spot: Rect) = taken.sumOf { t -> spot.intersect(t).let { if (it.isEmpty) 0.0 else (it.width * it.height).toDouble() } }
+                    spots.firstOrNull { spot -> taken.none { it.overlaps(spot) } } ?: spots.minBy(::covered)
                 }
                 taken += r
                 pl.place(r.left.roundToInt(), r.top.roundToInt())

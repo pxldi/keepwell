@@ -180,10 +180,12 @@ object CampaignMap {
         val far: Float,
         val sky: List<String>,
     ) {
-        fun spot(id: String) = spots[id] ?: Incursions.spot(id)?.let { edges[it.second] } ?: error("no spot for $id")
+        fun spot(id: String) = find(id) ?: error("no spot for $id")
 
-        /** The camera target that shows [id] in the open band between the header and the card. */
-        fun focus(id: String) = ((spots[id]?.z ?: home.third) + 7f).coerceIn(far, near)
+        private fun find(id: String) = spots[id] ?: Incursions.spot(id)?.let { edges.getOrNull(it.second) }
+
+        /** The camera target that shows [id] in the open band between the header and the card; the home end for none. */
+        fun focus(id: String) = ((find(id)?.z ?: home.third) + 7f).coerceIn(far, near)
     }
 
     private val SKY = listOf("#c6d6e6", "#b9c9dc", "#a9bcd2", "1500")
@@ -206,7 +208,7 @@ object CampaignMap {
             Spot(-10f, 0.27f, 24f, 1.4f, 20f), Spot(11f, 0.5f, 24f, 1.4f, -20f), Spot(-9f, 0.2f, 0f, 1.4f, 15f),
             Spot(10f, 0.62f, 13f, 1.4f, -15f),
         ),
-        near = 26f, far = -22f, sky = SKY,
+        near = 20f, far = -22f, sky = SKY,
     )
 
     val MARSH = Board(
@@ -225,7 +227,7 @@ object CampaignMap {
             Spot(10f, -0.15f, -12f, 1.4f, -15f), Spot(-10f, 0.06f, -24f, 1.4f, 10f), Spot(10f, 0.02f, -28f, 1.4f, -10f),
             Spot(-10f, -0.13f, 25f, 1.4f, 20f), Spot(11f, -0.06f, 27f, 1.4f, -20f), Spot(-9f, 0.24f, 3f, 1.4f, 15f),
         ),
-        near = 26f, far = -23f, sky = SKY,
+        near = 22f, far = -23f, sky = SKY,
     )
 
     fun board(map: Int) = if (map == 2) MARSH else VALE
