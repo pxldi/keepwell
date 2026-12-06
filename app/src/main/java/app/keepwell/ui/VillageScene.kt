@@ -52,7 +52,6 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Ground
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
-import app.keepwell.core.Paths
 import app.keepwell.core.Prop
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
@@ -130,19 +129,6 @@ fun villageScene(
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
-    val paths = Paths.tiles(s)
-    for ((x, z) in paths) {
-        g.model("path:$x:$z", "path", x + 0.5f, 0.004f, z + 0.5f)
-        // A link runs to the next path tile in +x and +z; the one before draws the link in -x and -z.
-        if (x + 1 to z in paths) g.model("pathx:$x:$z", "path_link", x + 1f, 0.004f, z + 0.5f)
-        if (x to z + 1 in paths) g.model("pathz:$x:$z", "path_link", x + 0.5f, 0.004f, z + 1f, rotY = 90f)
-    }
-    // From each door tile on the network up to its building's door.
-    for (b in s.buildings) {
-        val (x, z) = Paths.door(b)
-        if (x to z !in paths) continue
-        g.model("door:${b.id}", "path_link", x + 0.5f, 0.004f, z.toFloat(), rotY = 90f)
-    }
     for (b in s.buildings) {
         if (placing?.moving == b.id) continue
         Models.building(b).let { g.model("b:${b.id}", it, b.cx, 0f, b.cz, drop = true, fire = Models.fire(it)) }

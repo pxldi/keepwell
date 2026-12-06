@@ -185,7 +185,7 @@ The mood is a sunny strategy board seen from above, framed like a board game box
 There are four, as in Clash of Clans: timber (its gold), food (its elixir), iron (its dark elixir) and embers (its gems). Each has one icon and one bar fill (`KwFill`), used everywhere it appears: food #f6d36a, timber #d39a63, iron #dfe5ea, embers #ffc46a. The kit still holds the stone, lore and relic icons and fills from before save version 6, and the work icon now marks only the forge; the game no longer uses the rest. The work fill #a7d65a stays for progress bars that are not a resource.
 
 ### World
-Grass with a lighter checker, dirt paths, warm roofs (orange, red, blue by building). One sun from the upper left, so the two visible walls of every building differ in shade. A placement ghost's footprint is #b8d534 where it fits and #ff7a59 where something is in the way; a selected building's is #e8d9b0.
+Grass with a lighter checker, warm roofs (orange, red, blue by building). One sun from the upper left, so the two visible walls of every building differ in shade. A placement ghost's footprint is #b8d534 where it fits and #ff7a59 where something is in the way; a selected building's is #e8d9b0.
 
 ## Typography
 

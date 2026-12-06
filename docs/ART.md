@@ -33,10 +33,12 @@ leaves a tile of grass round the new building.
   mass covers 55 to 70 % of the footprint.
 - Raider sites and rubble drawn wider are narrowed to fit in the build; village buildings are drawn
   to fit and fail the check instead.
-- **Paths** of trodden dirt, 0.55 wide, run from every door to the hall's over free tiles. The game
-  lays them from the layout (`core/Paths.kt`) and never saves them; later paths join earlier ones.
 - Walls, posts and doors line up with the tile grid: edges at whole or half tiles where the size
   allows.
+- The grass is one lit colour that `godot/grass.gdshader` breaks into soft patches of warmer and
+  cooler green, with bands of light that roll across it in the wind. Low tufts of grass and flowers
+  (`tuft_*`, `tools/art/terrain.py`), about one a tile, sway in the same wind. Their blades get no
+  ink, and the game hides every tuft on a tile where something stands.
 
 ## Height
 
@@ -133,6 +135,10 @@ is: the Imp camp is one crooked imp house, the Ford tower one tower. Landmarks s
 and keep no footprint rule. A taken place flies a moss and gold banner on its building. A place
 not yet open stays fully under cloud: no landmark, no name, no badge. The cloud uses the fog's
 soft bands, with no dither, and lifts away when the place opens.
+
+The land takes its colours from a picture beside its model, `<map>_ground.png`, at eight texels a
+unit. Its alpha holds the distance to the nearest road, and `godot/terrain.gdshader` cuts the roads
+and their dark edges out of that distance, so they stay sharp at any zoom.
 
 ## Walls
 
