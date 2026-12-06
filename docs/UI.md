@@ -89,7 +89,7 @@ comes back on a spring with one small overshoot.
 | `KwType.kt` | `KwFonts`, `KwTypography`, `KwTheme`, `Kw.type` |
 | `KwMotion.kt` | `KwMotion` (durations, easing), `kwReducedMotion`, `kwClickable`, `kwPress`, `kwAppear`, `animatedFill` |
 | `KwFlight.kt` | `FlightLayer`, `Flights`: resources flying to their bar |
-| `KwIcon.kt` | The 43 hand-drawn icons, generated |
+| `KwIcon.kt` | The 49 icons, generated |
 
 Type:
 

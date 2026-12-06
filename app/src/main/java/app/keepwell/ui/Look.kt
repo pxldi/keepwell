@@ -140,9 +140,16 @@ val Kind.icon: KwIcon
         Kind.StandingStone -> KwIcon.Menhir
     }
 
-@Suppress("UnusedReceiverParameter")
-// The kit has a portrait for the wisp only; the others share the army helmet until theirs are drawn.
-val Troop.icon: KwIcon get() = if (this == Troop.Wisp) KwIcon.Wisp else KwIcon.Army
+val Troop.icon: KwIcon
+    get() = when (this) {
+        Troop.Warden -> KwIcon.Brute
+        Troop.Archer -> KwIcon.Archer
+        Troop.Shield -> KwIcon.Barkshield
+        Troop.Slinger -> KwIcon.Slinger
+        Troop.Rider -> KwIcon.Colossus
+        Troop.Wisp -> KwIcon.Wisp
+        Troop.Ram -> KwIcon.Ram
+    }
 
 fun compact(n: Int): String = when {
     n >= 10_000 -> "${n / 1000}k"

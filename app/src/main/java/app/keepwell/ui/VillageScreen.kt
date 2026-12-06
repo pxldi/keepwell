@@ -886,7 +886,7 @@ fun TraderSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
 
 private val Offer.icon: KwIcon
     get() = when (this) {
-        Offer.Brute -> KwIcon.Army
+        Offer.Brute -> Troop.Warden.icon
         Offer.BuildersHour -> KwIcon.Builder
         Offer.Iron -> KwIcon.Iron
         Offer.Grain -> KwIcon.Food

@@ -152,7 +152,7 @@ private fun ColumnScope.Troops(vm: GameUi) {
     )
 }
 
-/** A troop's portrait. The kit has no troop portraits yet, so the army helmet stands in. */
+/** A troop's portrait: its own icon on a parchment tile. */
 @Composable
 fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolean = false) {
     Box(

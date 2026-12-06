@@ -9,13 +9,17 @@ import app.keepwell.R
 @get:DrawableRes
 internal val KwIcon.smallRes: Int?
     get() = when (this) {
+        KwIcon.Archer -> R.drawable.kw_icon_archer_small
         KwIcon.Army -> R.drawable.kw_icon_army_small
+        KwIcon.Barkshield -> R.drawable.kw_icon_barkshield_small
         KwIcon.Bat -> R.drawable.kw_icon_bat_small
         KwIcon.Battle -> R.drawable.kw_icon_battle_small
         KwIcon.Belltower -> R.drawable.kw_icon_belltower_small
+        KwIcon.Brute -> R.drawable.kw_icon_brute_small
         KwIcon.Build -> R.drawable.kw_icon_build_small
         KwIcon.Builder -> R.drawable.kw_icon_builder_small
         KwIcon.Campaign -> R.drawable.kw_icon_campaign_small
+        KwIcon.Colossus -> R.drawable.kw_icon_colossus_small
         KwIcon.Crown -> R.drawable.kw_icon_crown_small
         KwIcon.Defeat -> R.drawable.kw_icon_defeat_small
         KwIcon.Defend -> R.drawable.kw_icon_defend_small
@@ -25,10 +29,12 @@ internal val KwIcon.smallRes: Int?
         KwIcon.Iron -> R.drawable.kw_icon_iron_small
         KwIcon.Lore -> R.drawable.kw_icon_lore_small
         KwIcon.Menhir -> R.drawable.kw_icon_menhir_small
+        KwIcon.Ram -> R.drawable.kw_icon_ram_small
         KwIcon.Relic -> R.drawable.kw_icon_relic_small
         KwIcon.Reward -> R.drawable.kw_icon_reward_small
         KwIcon.Scriptorium -> R.drawable.kw_icon_scriptorium_small
         KwIcon.Seal -> R.drawable.kw_icon_seal_small
+        KwIcon.Slinger -> R.drawable.kw_icon_slinger_small
         KwIcon.Spider -> R.drawable.kw_icon_spider_small
         KwIcon.Star -> R.drawable.kw_icon_star_small
         KwIcon.Stone -> R.drawable.kw_icon_stone_small
