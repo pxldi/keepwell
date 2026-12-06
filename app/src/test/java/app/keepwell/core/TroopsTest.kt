@@ -36,7 +36,9 @@ class TroopsTest {
 
     @Test fun aSlingerHitsFliersTwiceAsHard() {
         assertEquals(2f, UnitKind.Slinger.vsAir)
-        val b = Battle(emptyList(), listOf(Post(UnitKind.Bats, 2f, 0f, 1)), mapOf(Troop.Slinger to 1), emptyMap(), seed = 1, field = Campaign.FIELD)
+        // A far, sturdy hut keeps the battle going.
+        val hut = Site("hut", 15f, 15f, 1, 100_000)
+        val b = Battle(listOf(hut), listOf(Post(UnitKind.Bats, 2f, 0f, 1)), mapOf(Troop.Slinger to 1), emptyMap(), seed = 1, field = Campaign.FIELD)
         assertTrue(b.deploy(Troop.Slinger, -1f, 0f))
         val bats = b.fighters.first { it.kind == UnitKind.Bats }
         val slinger = b.fighters.first { it.troop == Troop.Slinger }
