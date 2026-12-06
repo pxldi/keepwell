@@ -8,12 +8,13 @@ import java.util.stream.IntStream
 /**
  * The daily defence is a tower defence: no troop from the camps fights in it. This runs the plain
  * playthrough, which builds every tower, mortar and air post its Hearth allows and lays walls and
- * traps round the Hearth, and checks how often its village holds at each Hearth level, with and
- * without its walls and traps, and how a village with only a little defence fares.
+ * traps round the Hearth, and checks how often its village holds at each Hearth level at the foot
+ * of the ladder. Raiders come from two or three sides and bring fliers, sappers and hurlers, so the
+ * mixed defence holds most days and a village that leans on its walls alone does not.
  */
 class DefenceBalanceTest {
     /** Seeds per village; each seed sends the waves in from other sides. */
-    private val seeds = 8
+    private val seeds = 24
 
     /** Every tower, mortar and air post the Hearth allows, none more than a level below its best, and three quarters of the wall. */
     private fun defended(s: GameState): Boolean {
@@ -24,6 +25,11 @@ class DefenceBalanceTest {
             have.size >= k.counts[i] && have.all { it.level >= k.maxLevel[i] - 1 }
         } && s.walls.size >= Walls.max(s) * 3 / 4
     }
+
+    /** Towers and the wall rings only: no air post, no mortar and no traps, the village the old bot defended with. */
+    private fun wallsOnly(s: GameState) = s.copy(traps = emptyList(), buildings = s.buildings.filter { it.kind != Kind.AirPost && it.kind != Kind.Mortar })
+
+    private fun without(s: GameState, k: Kind) = s.copy(buildings = s.buildings.filter { it.kind != k })
 
     /** One tower at level 1, and nothing else that fights. */
     private fun weak(s: GameState) = s.copy(
@@ -39,7 +45,7 @@ class DefenceBalanceTest {
      * random numbers alike, so each seed is spread out by the village's place in the list.
      */
     private fun held(villages: List<GameState>): Int {
-        val jobs = villages.flatMapIndexed { i, v -> (1..seeds).map { v to 7919L * (i * seeds + it) } }
+        val jobs = villages.flatMapIndexed { i, v -> (1..seeds).map { v.copy(ladder = Ladder()) to 7919L * (i * seeds + it) } }
         val won = IntStream.range(0, jobs.size).parallel().filter { i ->
             val (v, seed) = jobs[i]
             Campaign.defence(v, seed).also { it.run() }.holding
@@ -47,7 +53,7 @@ class DefenceBalanceTest {
         return (won * 100 / jobs.size).toInt()
     }
 
-    @Test fun aWalledVillageWithItsDefencesMostlyHolds() {
+    @Test fun aMixedDefenceHoldsAndNoOneKindOfDefenceDoesAlone() {
         // The defended villages of each Hearth level, up to ten of them spread over its days.
         val villages = mutableMapOf<Int, MutableList<GameState>>()
         var s = Playthrough.start()
@@ -62,27 +68,33 @@ class DefenceBalanceTest {
             assertTrue("the playthrough has a defended village at Hearth $level", all.isNotEmpty())
             val v = if (all.size <= 10) all else (0 until 10).map { all[it * (all.size - 1) / 9] }
             val row = Row(
-                level, v.size, held(v), held(v.map { it.copy(walls = emptyList()) }), held(v.map { it.copy(traps = emptyList()) }),
-                held(v.map(::weak)), held(v.map(::bare)), held(v.map { it.copy(army = Playthrough.fill(it).army) }),
+                level, v.size, mixed = held(v), wallsOnly = held(v.map(::wallsOnly)), noAir = held(v.map { without(it, Kind.AirPost) }),
+                noTraps = held(v.map { it.copy(traps = emptyList()) }), noMortar = held(v.map { without(it, Kind.Mortar) }),
+                weak = held(v.map(::weak)), bare = held(v.map(::bare)), full = held(v.map { it.copy(army = Playthrough.fill(it).army) }),
             )
             println(row)
             row
         }
         for (r in rows) {
-            // Blaze allows 100 tiles of wall, four rings round the Hearth, so there the walls count
-            // for more than at the levels before: a little more held with them, less without.
-            val walled = if (r.level < 5) 70..92 else 80..99
-            val open = if (r.level < 5) 30..55 else 25..50
-            assertTrue("$r: walled", r.walled in walled)
-            assertTrue("$r: without walls", r.open in open && r.open <= r.walled - 25)
-            // The first Hearth allows one tower, so there the weak village is the open one.
-            if (r.level > 1) assertTrue("$r: few defences", r.weak <= 25)
+            assertTrue("$r: a mixed defence holds about seven days in ten", r.mixed in 60..82)
+            // The first Hearth allows one tower and no air post, mortar or trap, so there every village leans on walls.
+            if (r.level > 1) {
+                // At Blaze the hurlers and the mortar weigh so much that walls and towers alone hold even less.
+                val walls = if (r.level < 5) 15..45 else 0..45
+                assertTrue("$r: walls and towers alone hold about three days in ten", r.wallsOnly in walls && r.wallsOnly <= r.mixed - 25)
+                assertTrue("$r: without air posts the bat swarms win most days", r.noAir < 50 && r.noAir <= r.mixed - 20)
+                assertTrue("$r: few defences", r.weak <= 25)
+            }
+            if (r.level == 5) assertTrue("$r: hurlers need the mortar", r.noMortar <= r.mixed - 10)
             assertTrue("$r: nothing that fights", r.bare <= 5)
-            assertTrue("$r: the camp does not fight", r.full == r.walled)
-            assertTrue("$r: traps never hurt", r.untrapped <= r.walled)
+            assertTrue("$r: the camp does not fight", r.full == r.mixed)
+            assertTrue("$r: traps never hurt", r.noTraps <= r.mixed)
         }
-        assertTrue("traps help: $rows", rows.sumOf { it.walled - it.untrapped } >= 5)
+        assertTrue("traps help against the sappers: $rows", rows.filter { it.level >= 3 }.sumOf { it.mixed - it.noTraps } >= 9)
     }
 
-    private data class Row(val level: Int, val villages: Int, val walled: Int, val open: Int, val untrapped: Int, val weak: Int, val bare: Int, val full: Int)
+    private data class Row(
+        val level: Int, val villages: Int, val mixed: Int, val wallsOnly: Int, val noAir: Int, val noTraps: Int, val noMortar: Int,
+        val weak: Int, val bare: Int, val full: Int,
+    )
 }

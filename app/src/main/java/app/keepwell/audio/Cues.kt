@@ -40,7 +40,7 @@ object Cues {
             e.mortar -> Sfx.Mortar
             e.tower -> Sfx.TowerShot
             (e.by?.web ?: 0f) > 0f -> Sfx.SpellWeb
-            e.by == UnitKind.Slinger || e.by == UnitKind.Bowman -> Sfx.SlingThrow
+            e.by == UnitKind.Slinger || e.by == UnitKind.Bowman || e.by == UnitKind.Hurler -> Sfx.SlingThrow
             else -> Sfx.ArrowShot
         }
         is BattleEvent.Blow -> when (val k = e.by) {

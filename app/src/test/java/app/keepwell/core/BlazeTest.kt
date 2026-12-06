@@ -162,8 +162,11 @@ class BlazeDefenceTest {
     @Test fun aBlazeVillageWithItsDefencesMostlyHoldsAndABareOneFalls() {
         var s = Playthrough.start()
         var d = LocalDate.of(2026, 1, 1)
-        while (Village.hearth(s) < 5 || s.buildings.none { it.kind == Kind.Mortar }) { s = Playthrough.day(s, d); d = d.plusDays(1) }
-        fun held(v: GameState) = (1L..8L).count { seed -> Campaign.defence(v, seed).also { it.run() }.holding }
+        // Every tower, air post and mortar Blaze allows, so the village fights with the mix the waves are sized against.
+        fun armed(v: GameState) = listOf(Kind.Tower, Kind.AirPost, Kind.Mortar).all { k -> v.buildings.count { it.kind == k } >= k.counts[4] }
+        while (Village.hearth(s) < 5 || !armed(s)) { s = Playthrough.day(s, d); d = d.plusDays(1) }
+        // At the foot of the ladder, which the playthrough may have climbed.
+        fun held(v: GameState) = (1L..8L).count { seed -> Campaign.defence(v.copy(ladder = Ladder()), seed).also { it.run() }.holding }
         val bare = s.copy(walls = emptyList(), traps = emptyList(), buildings = s.buildings.filter { it.spec.damage == 0 })
         val built = held(s)
         println("defence at Hearth 5: the playthrough village holds $built of 8, a bare one ${held(bare)} of 8")

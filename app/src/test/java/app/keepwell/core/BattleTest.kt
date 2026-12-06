@@ -195,8 +195,9 @@ class BattleTest {
     }
 
     @Test fun scoutsSayWhoIsComing() {
-        assertEquals(listOf(UnitKind.Wolf to 3, UnitKind.Bandit to 2), Campaign.scout(Campaign.waves(1)))
-        assertEquals("Scouts see 3 fog wolves and 2 rot imps in 3 waves.", Campaign.scoutLine(Campaign.waves(1)))
+        assertEquals(listOf(UnitKind.Wolf to 4, UnitKind.Bandit to 2), Campaign.scout(Campaign.waves(1)))
+        assertEquals("Scouts see 4 fog wolves and 2 rot imps in 3 waves.", Campaign.scoutLine(Campaign.waves(1)))
+        assertEquals("Scouts see 4 fog wolves and 2 rot imps in 3 waves from two sides.", Campaign.scoutLine(Campaign.waves(1), 2))
         assertTrue(Campaign.scoutLine(Campaign.waves(4)).contains("bat swarms"))
     }
 

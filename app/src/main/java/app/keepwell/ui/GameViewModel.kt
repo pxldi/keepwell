@@ -91,6 +91,8 @@ class Fight(val battle: Battle, val target: Target?, val nudge: Boolean = false,
     var held by mutableStateOf(false)
     var stopped by mutableStateOf(false)
     var firstToday by mutableStateOf(false)
+    /** The defence ladder's step before and after a daily defence was settled. */
+    var ladder by mutableStateOf(0 to 0)
 }
 
 /** The game for the UI. State loads from [StateStore] once and is saved after every change. */
@@ -611,7 +613,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun defend() {
         if (fight != null) return
-        val b = Campaign.defence(state, seed = System.nanoTime())
+        val b = Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay())
         fight = Fight(b, null)
         Audio.play(Sfx.RaidersHorn)
     }
@@ -634,10 +636,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
                 when {
                     f.outpost != null -> Outposts.settle(before, today, f.held, standing = 1f - r.destroyed)
                     f.nudge -> Nudges.settle(before, today, f.held, standing = 1f - r.destroyed)
-                    else -> Actions.settleDefence(before, today, f.held, f.battle.sprung)
+                    else -> Actions.settleDefence(before, today, f.battle)
                 },
             )
             f.paid = state.store - before.store
+            f.ladder = before.ladder.step to state.ladder.step
         }
         f.result = r
         val won = if (f.target != null) r.stars > 0 else f.held

@@ -8,6 +8,7 @@ import math
 
 from mathutils import Matrix, Vector
 
+import kit
 from body import Biped, Figure, Quad, through
 from kit import g2b
 
@@ -503,14 +504,27 @@ def stone_ram():
 
 def rot_imp():
     """A hunched imp of rot under a spotted toadstool cap, blight eyes, a bone knife."""
+    _imp("rot_imp")
+
+
+def rot_sapper():
+    """The daily defence's wall breaker: a rot imp under a dark cap with a banded keg of blight on
+    its back, glowing at the bung, and a lit fuse in its fist instead of the knife. It runs at the
+    nearest wall and bursts there."""
+    _imp("rot_sapper", keg=True)
+
+
+def _imp(name, keg=False):
     B = Biped(ankle=0.03, shin=0.065, thigh=0.065, socket=0.02, belly=0.05, chest=0.1, neck=0.02,
               hip_w=0.045, shoulder_w=0.075, shoulder_drop=0.025, upper=0.075, fore=0.075,
               stride=0.12, lift=0.045, dip=0.015, bob=0.012, sway=0.012, hip_yaw=10.0, foot_x=0.05,
               arm_swing=30.0, arm_out=18.0, elbow=30.0, counter=12.0, lean=18.0, wrist=60.0)
     j = B.joints()
-    fig = Figure("rot_imp", j)
+    fig = Figure(name, j)
     m = fig.m
     hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
+    # The sapper's cap is dark with bone spots, so it reads apart from the imp's toadstool.
+    cap, spot = ("rot_dark", "bone") if keg else ("fungus", "fungus_spot")
     with fig.on("hips"):
         m.ball("rot_dark", (0, hip - 0.01, 0), 0.065, squash=(1.1, 0.8, 1))
         m.box("bog_dark", (0, hip - 0.035, 0.03), (0.1, 0.06, 0.05), rot=(10, 0, 0), bevel=0.012)
@@ -525,10 +539,20 @@ def rot_imp():
             m.ball("blight", (sx * 0.028, hd + 0.065, 0.07), 0.017)
             m.cone("rot", (sx * 0.065, hd + 0.06, 0.0), 0.022, 0.08, rot=(0, 0, -sx * 75))
             m.cone("bone", (sx * 0.018, hd + 0.012, 0.075), 0.007, 0.018, rot=(180, 0, 0))
-        m.ball("fungus", (0, hd + 0.115, 0.0), 0.1, squash=(1, 0.5, 1))
-        m.cyl("fungus_spot", (0, hd + 0.085, 0), 0.06, 0.03, bevel=0.01)
+        m.ball(cap, (0, hd + 0.115, 0.0), 0.1, squash=(1, 0.5, 1))
+        m.cyl(spot, (0, hd + 0.085, 0), 0.06, 0.03, bevel=0.01)
         for x, z in ((0.05, 0.04), (-0.045, 0.05), (0.0, -0.06), (0.065, -0.03), (-0.06, -0.035), (0.0, 0.075)):
-            m.ball("fungus_spot", (x, hd + 0.145, z), 0.016, squash=(1, 0.5, 1))
+            m.ball(spot, (x, hd + 0.145, z), 0.016, squash=(1, 0.5, 1))
+    if keg:
+        with fig.on("chest"):
+            # A keg of blight on the back, nearly as big as the imp, banded in iron and glowing at the bung.
+            kz = -0.1
+            m.cyl("darkwood", (0, ch + 0.0, kz), 0.075, 0.16, n=12, bevel=0.02)
+            m.cyl("wood", (0, ch + 0.0, kz), 0.08, 0.06, n=12, bevel=0.01)
+            for y in (0.012, 0.142):
+                m.cyl("iron", (0, ch + y, kz), 0.079, 0.018, n=12, bevel=0.004)
+            m.cyl("blight", (0, ch + 0.16, kz), 0.035, 0.02, n=8, bevel=0.006)
+            m.box("leather_dark", (0, ch + 0.07, -0.03), (0.13, 0.025, 0.02), rot=(0, 0, 30), bevel=0.006)
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * B.shoulder_w
         sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
@@ -547,7 +571,13 @@ def rot_imp():
     with fig.on("hand_r"):
         x, y = -B.shoulder_w, j["hand_r"][1]
         m.cyl("leather_dark", (x, y - 0.035, 0), 0.014, 0.05, bevel=0.0, n=6)
-        m.cone("bone", (x, y - 0.03, 0), 0.022, 0.1, rot=(180, 0, 0))
+        if keg:
+            # A lit fuse: a short stick with a spark of blight at the end.
+            m.cyl("darkwood", (x, y - 0.1, 0), 0.01, 0.08, bevel=0.0, n=6)
+            m.ball("blight", (x, y - 0.11, 0), 0.022, detail=1)
+            m.ball("ember", (x, y - 0.115, 0), 0.012, detail=1)
+        else:
+            m.cone("bone", (x, y - 0.03, 0), 0.022, 0.1, rot=(180, 0, 0))
 
     def idle(u):
         s = math.sin(2 * math.pi * u)
@@ -572,12 +602,23 @@ def rot_imp():
 
 def bog_slinger():
     """A squat lump of bog with a reed crown and a wide mouth, who whirls a sling of mud."""
+    _bog("bog_slinger")
+
+
+def bog_hurler():
+    """The siege thrower of the daily defence: a bog lump grown half again as big, grey with mire,
+    with a basket of stones on its back and a long staff sling that lobs a stone further than a tower
+    shoots."""
+    _bog("bog_hurler", hurler=True)
+
+
+def _bog(name, hurler=False):
     B = Biped(ankle=0.03, shin=0.07, thigh=0.07, socket=0.02, belly=0.04, chest=0.15, neck=0.0,
               hip_w=0.06, shoulder_w=0.105, shoulder_drop=0.06, upper=0.085, fore=0.085,
               stride=0.12, lift=0.04, dip=0.012, bob=0.015, sway=0.018, hip_yaw=8.0, foot_x=0.07,
               arm_swing=20.0, arm_out=20.0, elbow=20.0, counter=6.0, lean=6.0)
     j = B.joints()
-    fig = Figure("bog_slinger", j)
+    fig = Figure(name, j)
     m = fig.m
     hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
     with fig.on("hips"):
@@ -611,9 +652,22 @@ def bog_slinger():
             m.box("bog_dark", (hx, 0.015, 0.025), (0.07, 0.03, 0.1), bevel=0.012)
     with fig.on("hand_r"):
         x, y = -B.shoulder_w, j["hand_r"][1]
-        m.cyl("leather", (x, y - 0.1, 0), 0.012, 0.1, bevel=0.0, n=6)
-        m.ball("leather_dark", (x, y - 0.11, 0), 0.026, squash=(1, 0.7, 1))
-        m.ball("soil", (x, y - 0.1, 0), 0.022)
+        if hurler:
+            # The staff sling: a long pole up from the fist, leaning forward and out so it shows beside
+            # the body, with a leather cradle and a stone at its top.
+            m.cyl("darkwood", (x, y - 0.03, 0), 0.013, 0.3, rot=(25, 0, -20), bevel=0.0, n=6)
+            m.ball("leather_dark", (x - 0.103, y + 0.226, 0.119), 0.04, squash=(1, 0.6, 1))
+            m.ball("rock", (x - 0.103, y + 0.246, 0.119), 0.036)
+        else:
+            m.cyl("leather", (x, y - 0.1, 0), 0.012, 0.1, bevel=0.0, n=6)
+            m.ball("leather_dark", (x, y - 0.11, 0), 0.026, squash=(1, 0.7, 1))
+            m.ball("soil", (x, y - 0.1, 0), 0.022)
+    if hurler:
+        with fig.on("chest"):
+            # A wicker basket of stones on the back, so it reads as the one that throws far.
+            m.cyl("wicker_dark", (0, ch + 0.02, -0.14), 0.07, 0.12, n=10, r_top=0.08, bevel=0.012)
+            for dx, dz in ((0.03, -0.13), (-0.03, -0.15), (0.0, -0.11)):
+                m.ball("rock", (dx, ch + 0.15, dz), 0.03)
 
     def idle(u):
         s = math.sin(2 * math.pi * u)
@@ -636,6 +690,17 @@ def bog_slinger():
         (0.7, key((-0.02, -0.12, -0.08), 360.0, 16.0, lean=10.0)),
     ]
     _clips(fig, B, idle, attack)
+    if hurler:
+        # Grey with mire instead of green with bog, and grown as a whole so the clips keep their shape.
+        swaps = {"bog": "mire", "bog_dark": "mire_dark"}
+        for ob in fig.ob.children_recursive:
+            for slot in getattr(ob, "material_slots", []):
+                if slot.material and slot.material.name in swaps:
+                    slot.material = kit.material(swaps[slot.material.name])
+        fig.ob.scale = (HURLER_SCALE,) * 3
+
+
+HURLER_SCALE = 1.4
 
 
 def mire_troll():
