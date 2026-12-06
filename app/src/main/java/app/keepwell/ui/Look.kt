@@ -67,6 +67,7 @@ import app.keepwell.core.Storage
 import app.keepwell.core.Spell
 import app.keepwell.core.Piles
 import app.keepwell.core.TrapKind
+import app.keepwell.core.KeepsakeKind
 import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.ui.kit.coachTarget
@@ -148,6 +149,14 @@ val Kind.icon: KwIcon
         Kind.TrainingYard -> KwIcon.Yard
         Kind.Scriptorium -> KwIcon.Scriptorium
         Kind.StandingStone -> KwIcon.Menhir
+    }
+
+val KeepsakeKind.icon: KwIcon
+    get() = when (this) {
+        KeepsakeKind.Statue -> KwIcon.Menhir
+        KeepsakeKind.Fountain -> KwIcon.Reward
+        KeepsakeKind.Banner -> KwIcon.Focus
+        KeepsakeKind.Arch -> KwIcon.Star
     }
 
 val TrapKind.icon: KwIcon

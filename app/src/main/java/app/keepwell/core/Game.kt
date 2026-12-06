@@ -176,6 +176,10 @@ data class GameState(
     val queues: Map<Kind, Queue> = emptyMap(),
     /** When [queues] last moved on, in epoch milliseconds. */
     val trainedAt: Long = 0,
+    /** Keepsakes bought, placed or put away ([Keepsakes]). */
+    val keepsakes: List<Keepsake> = emptyList(),
+    /** Focus sessions held to the end. Files from before this field start at 0. */
+    val focusHeld: Int = 0,
 )
 
 /**
@@ -364,7 +368,8 @@ object Actions {
 
     /** Focus minutes become embers. */
     fun finishFocus(s: GameState, result: FocusResult, day: LocalDate): GameState {
-        val next = Piles.receive(s.copy(focus = null), Stock(embers = Rules.focusReward(result)))
+        val held = if (result.finished) s.focusHeld + 1 else s.focusHeld
+        val next = Piles.receive(s.copy(focus = null, focusHeld = held), Stock(embers = Rules.focusReward(result)))
         return if (result.minutesDone > 0) markActive(next, day) else next
     }
 

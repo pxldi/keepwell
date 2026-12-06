@@ -49,6 +49,7 @@ import app.keepwell.core.Building
 import app.keepwell.core.Camps
 import app.keepwell.core.Construction
 import app.keepwell.core.GameState
+import app.keepwell.core.Keepsakes
 import app.keepwell.core.Ground
 import app.keepwell.core.Kind
 import app.keepwell.core.Models
@@ -100,6 +101,9 @@ fun VillageScene(
     walling: Boolean = wallDraft.isNotEmpty(),
     /** Traps are being set, so the tile grid shows where they can land. */
     trapping: Boolean = false,
+    selectedKeepsake: Pair<Int, Int>? = null,
+    /** A keepsake is being placed, so the tile grid shows where it can stand. */
+    keepsaking: Boolean = false,
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     /** The last collect, which flies its numbers up from the yards once. */
     collected: Collect? = null,
@@ -107,8 +111,8 @@ fun VillageScene(
     onCollect: (() -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking)
     }
     val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
     val villagerCount = scene.actors.count { it.i >= VILLAGER_ID_BASE }
@@ -151,12 +155,14 @@ fun villageScene(
     selectedTrap: Pair<Int, Int>? = null,
     walling: Boolean = wallDraft.isNotEmpty(),
     trapping: Boolean = false,
+    selectedKeepsake: Pair<Int, Int>? = null,
+    keepsaking: Boolean = false,
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
     // The buildings stand on soft footprints that do not show the tiles, so the grid shows while
     // something is being placed or moved, as Clash of Clans does it.
-    if (placing != null || walling || trapping) grid(g, Village.hearth(s))
+    if (placing != null || walling || trapping || keepsaking) grid(g, Village.hearth(s))
     for (b in s.buildings) {
         if (placing?.moving == b.id) continue
         Models.building(b).let { g.model("b:${b.id}", it, b.cx, 0f, b.cz, drop = true, fire = Models.fire(it)) }
@@ -168,6 +174,14 @@ fun villageScene(
     for (p in props) g.model("prop:${p.model}:${p.x}:${p.z}", p.model, p.x, 0f, p.z, rotY = p.turn)
     for (t in s.traps) g.model("trap:${t.x}:${t.z}", if (t.armed) t.kind.model else t.kind.sprungModel, t.x + 0.5f, 0f, t.z + 0.5f)
     selectedTrap?.let { (x, z) -> g.footprint("trapframe", x, z, 1, SelectFrame) }
+    for (k in s.keepsakes) {
+        val x = k.x ?: continue
+        val z = k.z ?: continue
+        g.model("keepsake:$x:$z", k.kind.model, x + k.kind.size / 2f, 0f, z + k.kind.size / 2f, drop = true)
+    }
+    selectedKeepsake?.let { (x, z) ->
+        Keepsakes.at(s, x, z)?.let { k -> g.footprint("keepsakeframe", k.x!!, k.z!!, k.kind.size, SelectFrame) }
+    }
     val posts = s.walls.associate { (it.x to it.z) to Models.wall(it.level) }
     wallPieces(g, "wall", posts)
     if (wallDraft.isNotEmpty()) {

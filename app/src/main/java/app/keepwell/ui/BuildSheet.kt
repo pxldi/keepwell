@@ -32,6 +32,8 @@ import app.keepwell.core.Onboarding
 import app.keepwell.core.Stock
 import app.keepwell.core.Tour
 import app.keepwell.core.TrapKind
+import app.keepwell.core.KeepsakeKind
+import app.keepwell.core.Keepsakes
 import app.keepwell.core.Traps
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
@@ -108,14 +110,24 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
         visible, onClose, "Build",
         bottomBar = {
             SheetTabs(
-                listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Builders free"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls & Traps")),
+                listOf(
+                    SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Builders free"),
+                    SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls & Traps"),
+                    SheetTab("${Keepsakes.forSale(s, vm.today).size + Keepsakes.stored(s).size}", "Keepsakes"),
+                ),
                 tab, onTab,
             )
         },
         // The storage bars stay in view above the list, so the player sees what each build leaves.
         maxHeight = 0.68f,
     ) {
-        TabSwap(tab) { if (it == 0) Buildings(vm, onClose) else WallsTab(vm, onClose) }
+        TabSwap(tab) {
+            when (it) {
+                0 -> Buildings(vm, onClose)
+                1 -> WallsTab(vm, onClose)
+                else -> KeepsakesTab(vm, onClose)
+            }
+        }
     }
 }
 
@@ -428,3 +440,65 @@ private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
         Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
+
+/**
+ * Keepsakes ([Keepsakes]): the ones bought and put away, ready to place; the ones earned and not
+ * bought yet; and the milestones still ahead, with how far along they are.
+ */
+@Composable
+private fun ColumnScope.KeepsakesTab(vm: GameUi, onClose: () -> Unit) {
+    val s = vm.state
+    val embers = Keepsakes.embers(s)
+    Note(
+        "Keepsakes mark what you kept. Reach a milestone, then buy its keepsake with embers, the ones waiting by the ember chest included. They take no part in battles.",
+        Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+    )
+    val stored = Keepsakes.stored(s)
+    if (stored.isNotEmpty()) {
+        SectionLabel("Ready to place")
+        CardGrid(stored) { k, m ->
+            ShopCard(
+                icon = k.kind.icon, name = keepsakeName(k.kind, k.name), line = "Tap a free tile to set it down", warn = false,
+                cost = null, store = s.store, time = null, count = null, full = false, foot = null,
+                locked = false, faded = false, live = true, wide = false, clickLabel = "Place the ${k.kind.label.lowercase()}", modifier = m,
+            ) { onClose(); vm.beginKeepsake(k) }
+        }
+    }
+    val sale = Keepsakes.forSale(s, vm.today)
+    if (sale.isNotEmpty()) {
+        SectionLabel("Earned")
+        CardGrid(sale) { e, m ->
+            val why = Keepsakes.blocked(s, e, vm.today)
+            ShopCard(
+                icon = e.kind.icon, name = e.label, line = e.kind.blurb, warn = false,
+                // The embers in the pile count too, so the chip compares the price with both.
+                cost = Stock(embers = e.kind.price), store = Stock(embers = embers), time = null, count = null, full = false,
+                foot = why, locked = false, faded = why != null, live = why == null, wide = false,
+                clickLabel = "Buy the ${e.label.lowercase()}", modifier = m, blocked = why != null,
+            ) { if (why == null) onClose(); vm.buyKeepsake(e) }
+        }
+    }
+    // Every kind not earned yet, and the statue while some habit has none: the next milestone to reach.
+    val earned = Keepsakes.earned(s, vm.today).map { it.kind }.toSet()
+    val ahead = KeepsakeKind.entries.filter { it !in earned || (it == KeepsakeKind.Statue && s.habits.any { h -> Keepsakes.bestRun(h) < Keepsakes.STATUE_RUN }) }
+    if (ahead.isNotEmpty()) {
+        SectionLabel("Milestones ahead")
+        CardGrid(ahead) { k, m ->
+            val p = Keepsakes.progress(s, k)
+            ShopCard(
+                icon = k.icon, name = k.label, line = k.milestone, warn = false,
+                cost = Stock(embers = k.price), store = Stock(embers = embers), time = null,
+                count = p?.let { (done, need) -> "$done/$need" }, full = false, foot = null,
+                locked = true, faded = true, live = false, wide = false,
+                clickLabel = k.label, modifier = m, blocked = true,
+            ) {}
+        }
+    }
+    Note(
+        "A keepsake is yours for good. Tap one in the village to put it away and place it somewhere else.",
+        Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
+    )
+}
+
+/** "Statue of Walk" for a statue that keeps its habit's name, else the kind's label. */
+fun keepsakeName(kind: KeepsakeKind, habit: String?): String = if (kind == KeepsakeKind.Statue && habit != null) "Statue of $habit" else kind.label

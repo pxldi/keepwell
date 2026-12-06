@@ -104,7 +104,7 @@ The ember shrine opens at Kindling and holds 2, 3 or 4 spells by level. Spells a
 ### Weekly chronicle (`core/Chronicle.kt`)
 On the first open of a week, one card looks back on the week before: each habit kept on so many of the days it asked for, with a line in the words of its goal, the longest run, and what was built, taken and defended. One tap closes it. The game keeps a ledger of the village as it was when the last card closed (building levels, places taken, banners) and compares with it, so nothing is logged as it happens. A village's first open only starts the ledger, and the card waits while the first-run tour runs.
 
-### Keepsakes (decided 2026-12-06, not built yet)
+### Keepsakes (`core/Keepsakes.kt`)
 Decorations that stand for something the owner did. Each keepsake is unlocked by a milestone in a habit or in focus, and bought with embers once unlocked. It adds no power: no yield, no hit points, no part in a battle. It is a mark in the village of a habit kept.
 
 **Why.** Embers have too few uses after the first days. In `PlaythroughTest`'s player (one 25-minute session a day), embers that do not fit the store grow by about 30 a day from day 6 and pass 300 by day 15, while the store holds 60 to 80. Once embers buy nothing, focus stops paying, and focus is the game's only speed-up. Keepsakes take that surplus without touching the balance of war and defence.
@@ -125,9 +125,10 @@ Decorations that stand for something the owner did. Each keepsake is unlocked by
 | Banner | 100 focus sessions held to the end | 300 embers |
 | Lantern arch | A routine kept whole on 14 days | 400 embers |
 
-**Open.**
-- The store holds fewer embers than the dearer prices at early Hearth levels. Either the price may be paid from the ember pile as well as the store, or prices stay under what the store holds at the Hearth level where the milestone is first in reach.
-- Whether keepsakes not yet unlocked show in the build sheet with their milestone, as a goal to work towards.
+**Decided.**
+- The price is paid from the store first and then from the ember pile by the chest, so embers that did not fit the store still count, and early prices need no storage.
+- The build sheet's Keepsakes tab lists the keepsakes put away and ready to place, the ones earned and not bought, and the milestones still ahead with how far along they are.
+- A keepsake tapped in the village can be moved or put away; put away, it waits in the Keepsakes tab and is placed again for nothing.
 
 ### Pacing
 `PlaythroughTest` plays a plain owner: four habits and one 25-minute focus session a day, spending on whatever it can afford, filling its camps while keeping the food for the next Hearth level, and attacking once its camps are full. It raids the bandit camp first while the next Hearth level is short of iron. It puts a builder back to work whenever one is free between 8:00 and 22:00, and its session does not speed the builders up. It trains the army each place's scouts advise, and attacks a place only once every camp its level allows stands at its best level. It reaches Hearth 2 on day 9, Hearth 3 on day 19, and takes the City of Varn on day 47. Every target falls to an army of its level and none falls to three wardens.

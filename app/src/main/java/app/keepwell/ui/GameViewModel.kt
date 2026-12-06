@@ -57,6 +57,9 @@ import app.keepwell.core.Stock
 import app.keepwell.core.Storage
 import app.keepwell.core.Training
 import app.keepwell.core.TrapKind
+import app.keepwell.core.Keepsake
+import app.keepwell.core.Keepsakes
+import app.keepwell.core.Earned
 import app.keepwell.core.Traps
 import app.keepwell.core.Target
 import app.keepwell.core.Trader
@@ -548,6 +551,48 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         selectedTrap = null
     }
 
+    override var placingKeepsake by mutableStateOf<Keepsake?>(null)
+    override var selectedKeepsake by mutableStateOf<Pair<Int, Int>?>(null)
+
+    override fun buyKeepsake(e: Earned) {
+        val next = Keepsakes.buy(state, e, today) ?: run { fail(Keepsakes.blocked(state, e, today)); return }
+        update(next)
+        Audio.play(Sfx.BuildPlace)
+        message = "${e.label} is yours. Tap a free tile to set it down."
+        beginKeepsake(next.keepsakes.last())
+    }
+
+    override fun beginKeepsake(k: Keepsake) {
+        selected = null
+        selectedWall = null
+        selectedTrap = null
+        selectedKeepsake = null
+        trapping = null
+        placingKeepsake = k
+    }
+
+    override fun placeKeepsake(x: Int, z: Int) {
+        val k = placingKeepsake ?: return
+        val next = Keepsakes.place(state, k, x, z) ?: run { fail("Something is in the way"); return }
+        update(next)
+        Audio.play(Sfx.BuildPlace, 0.8f, 1.1f)
+        placingKeepsake = null
+    }
+
+    override fun putAwayKeepsake(x: Int, z: Int) {
+        update(Keepsakes.putAway(state, x, z))
+        Audio.play(Sfx.Timber, 0.6f)
+        selectedKeepsake = null
+        message = "Put away. Place it again from Build, Keepsakes."
+    }
+
+    override fun moveKeepsake(x: Int, z: Int) {
+        val k = Keepsakes.at(state, x, z) ?: return
+        val i = state.keepsakes.indexOf(k)
+        update(Keepsakes.putAway(state, x, z))
+        beginKeepsake(state.keepsakes[i])
+    }
+
     override var collected by mutableStateOf<Collect?>(null)
         private set
 
@@ -970,6 +1015,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         selectedWall = null
         trapping = null
         selectedTrap = null
+        placingKeepsake = null
+        selectedKeepsake = null
         Reminders.sync(app, state.habits, next.habits)
         state = next
         saves.trySend(next)
