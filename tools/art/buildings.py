@@ -227,8 +227,8 @@ def farm(level):
     m = Model(f"farm_{level}")
     pad(m, 2)
     band, level = level, min(level, 3)
-    peak = {1: 1.03, 2: 1.23, 3: 1.43}[level]
-    hood_h = {1: 0.15, 2: 0.15, 3: 0.15}[level]
+    peak = {1: 0.98, 2: 1.16, 3: 1.34}[level]
+    hood_h = {1: 0.24, 2: 0.26, 3: 0.28}[level]
     br = {1: 0.48, 2: 0.54, 3: 0.58}[level]  # basin radius
     span = {1: 0.62, 2: 0.66, 3: 0.70}[level]  # half-span along diagonal
     spread = 0.22  # A-frame leg splay perpendicular to frame
@@ -310,13 +310,16 @@ def farm(level):
         m.strut("wood", (-span * 0.88 * ux, 0.34, -span * 0.88 * uz),
                 (span * 0.88 * ux, 0.34, span * 0.88 * uz), 0.07, bevel=0.015)
 
-        # Compact pitched timber/slate ridge hood crowning the A-frame (gives crisp silhouette & level mass).
-        hood_mat = "slate" if band >= 4 else "wood"
-        hood_edge = "slate_dark" if band >= 4 else "darkwood"
-        hood_len = top_half * 2 + 0.28
-        m.prism(hood_mat, (0, peak - 0.03, 0), hood_len, 0.34, hood_h, rot=(0, 45, 0), overhang=0.08, thick=0.08, bevel=0.025)
-        m.strut(hood_edge, (-hood_len * 0.5 * ux, peak - 0.03 + hood_h, -hood_len * 0.5 * uz),
-                (hood_len * 0.5 * ux, peak - 0.03 + hood_h, hood_len * 0.5 * uz), 0.085, bevel=0.02)
+        # A short, steep thatch roof over the ridge: it keeps the rain off the silk and reads as a roof,
+        # not a board, so the webs under it stay in view. The _c look swaps the thatch for tile.
+        hood_mat = "slate" if band >= 4 else "thatch"
+        hood_edge = "slate_dark" if band >= 4 else "thatch_dark"
+        hood_len = top_half * 2 + 0.22
+        # Its ridge points at the camera, so the gable shows and both slopes fall away to the sides.
+        roof_len = 0.5
+        m.prism(hood_mat, (0, peak - 0.03, 0), roof_len, hood_len, hood_h, rot=(0, -45, 0), overhang=0.06, thick=0.06, bevel=0.025, ridge=0.04)
+        m.strut(hood_edge, (-roof_len * 0.5 * nx, peak - 0.03 + hood_h + 0.03, -roof_len * 0.5 * nz),
+                (roof_len * 0.5 * nx, peak - 0.03 + hood_h + 0.03, roof_len * 0.5 * nz), 0.075, bevel=0.02)
 
         # Primary silk spider-web & hanging dew drops.
         web_panel(ux, uz, peak - 0.04, span, drop_scale=0.95 + 0.12 * level)
@@ -1061,10 +1064,15 @@ def granary(level):
         for deg in spout_angles:
             a = math.radians(deg + 22.5)
             cx, cz = math.cos(a), math.sin(a)
-            # Outer brass pipe rising up the side and arcing over the rim.
-            m.cyl("bronze", (cx * (r + 0.06), 0.10, cz * (r + 0.06)), 0.045, rim_y + 0.09, n=8, bevel=0.01)
-            m.strut("brass", (cx * (r + 0.06), rim_y + 0.17, cz * (r + 0.06)),
-                    (cx * (r - 0.16), rim_y + 0.11, cz * (r - 0.16)), 0.07, bevel=0.015)
+            # A brass pipe fitted flat against the vat, held by two brackets, that bends over the rim at
+            # an elbow and pours into the basin.
+            pr = r + 0.045
+            m.cyl("brass", (cx * pr, 0.1, cz * pr), 0.035, rim_y + 0.02, n=8, bevel=0.008)
+            for hy in (0.2, rim_y - 0.18):
+                m.box("darkwood", (cx * (pr + 0.01), hy + 0.03, cz * (pr + 0.01)), (0.1, 0.05, 0.1), rot=(0, -deg - 22.5, 0), bevel=0.012)
+            m.ball("brass", (cx * pr, rim_y + 0.12, cz * pr), 0.05, detail=1)
+            m.strut("brass", (cx * pr, rim_y + 0.12, cz * pr), (cx * (r - 0.16), rim_y + 0.1, cz * (r - 0.16)), 0.06, bevel=0.012)
+            m.cyl("bronze_dark", (cx * (r - 0.16), rim_y + 0.06, cz * (r - 0.16)), 0.045, 0.05, n=8, bevel=0.008)
             # Glowing dew pour stream & splash bead.
             m.cyl("dew_light", (cx * (r - 0.16), rim_y + 0.01, cz * (r - 0.16)), 0.032, 0.12, n=8, bevel=0.0)
             m.ball("dew_light", (cx * (r - 0.16), rim_y + 0.03, cz * (r - 0.16)), 0.058, squash=(1.2, 0.45, 1.2), detail=1)
@@ -1086,7 +1094,10 @@ def granary(level):
         if level == 3:
             m.cyl("brass", (0, eave + 0.05 + rh - 0.02, 0), 0.045, 0.10, n=8, bevel=0.0)
             m.ball("dew_light", (0, eave + 0.05 + rh + 0.11, 0), 0.075, detail=2)
-            banner(m, post_r * 0.72, eave - 0.06, post_r * 0.72 + 0.10, facing="z", h=0.28, w=0.16)
+            # The banner flies from its own post beside the trough, outside the canopy, so it never
+            # hangs over the dew.
+            m.cyl("darkwood", (-0.62, 0, 0.5), 0.03, 0.92, n=8, bevel=0.0)
+            banner(m, -0.5, 0.86, 0.5, facing="z", h=0.3, w=0.16)
         else:
             m.ball("brass", (0, eave + 0.05 + rh + 0.01, 0), 0.06, detail=1)
 
