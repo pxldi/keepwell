@@ -2,6 +2,7 @@ package app.keepwell.ui.kit
 
 import androidx.compose.foundation.Image
 import androidx.compose.animation.core.Animatable
+import app.keepwell.audio.Sfx
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,7 +106,8 @@ fun HabitRow(
     modifier: Modifier = Modifier,
 ) {
     val kept = state == SealState.Kept
-    ListRow(onClick, modifier, faded = kept, vertical = 6.dp) {
+    // Keeping a habit plays its own sound, so the row's tap stays quiet.
+    ListRow(onClick, modifier, faded = kept, vertical = 6.dp, sound = null) {
         WaxSeal(state)
         RowText(title, detail, Modifier.weight(1f), titleColor = if (kept) KwColors.InkFaint else KwColors.Ink)
         Amount(rewardIcon, reward)
@@ -123,12 +125,13 @@ fun ListRow(
     faded: Boolean = false,
     live: Boolean = false,
     vertical: Dp = 8.dp,
+    sound: Sfx? = Sfx.Tap,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier
             .kwAppear()
-            .then(if (onClick != null) Modifier.kwClickable(depth = 0.98f, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.kwClickable(depth = 0.98f, sound = sound, onClick = onClick) else Modifier)
             .fillMaxWidth()
             .then(if (faded) Modifier.fadedCard() else Modifier.rowCard(live = live))
             .padding(horizontal = 10.dp, vertical = vertical),

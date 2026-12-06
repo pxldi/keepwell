@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import app.keepwell.audio.Audio
+import app.keepwell.audio.Sfx
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +96,8 @@ fun ArmyScreen(vm: GameUi, onClose: () -> Unit) {
 fun ArmyHud(vm: GameUi, onClose: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val s = vm.state
+    // The army's sheet comes with the screen, so it rustles open with it; its close button rustles it shut.
+    LaunchedEffect(Unit) { Audio.play(Sfx.SheetOpen) }
     Box(Modifier.fillMaxSize()) {
         StoreBars(s, (if (tab == 0) BarsOn.Troops else BarsOn.Forge).bars(s.store), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 12.dp))
         Box(Modifier.align(Alignment.BottomCenter)) {

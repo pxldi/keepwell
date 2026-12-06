@@ -379,7 +379,7 @@ internal fun DeployBar(
                     if (left == 0 && !b.fighters.any { it.troop == t }) continue
                     val on = pick == t
                     Row(
-                        Modifier.kwClickable(enabled = left > 0, role = Role.RadioButton, onClickLabel = "Send ${t.plural}", depth = 0.95f) { onPick(t) }
+                        Modifier.kwClickable(role = Role.RadioButton, onClickLabel = "Send ${t.plural}", depth = 0.95f, sound = if (left > 0) Sfx.Tab else Sfx.Error) { if (left > 0) onPick(t) }
                             .rowCard(selected = on)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,

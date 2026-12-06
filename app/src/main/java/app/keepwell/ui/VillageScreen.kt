@@ -315,10 +315,7 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
 fun dateLine(d: LocalDate) =
     "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}"
 
-/**
- * A kit button that can say no. The kit's button has no disabled state, so a button that cannot
- * act wears the Off enamel and ignores the tap.
- */
+/** A kit button that can say no, and says why to a screen reader. */
 @Composable
 fun ActButton(
     text: String,
@@ -332,9 +329,9 @@ fun ActButton(
     cost: String? = null,
 ) {
     KwButton(
-        text, { if (enabled) onClick() },
+        text, onClick,
         modifier.semantics { role = Role.Button; if (!enabled) contentDescription = "$text, not possible yet" },
-        tone = if (enabled) tone else ButtonTone.Off, size = size, icon = icon, costIcon = costIcon, cost = cost,
+        tone = tone, size = size, icon = icon, costIcon = costIcon, cost = cost, enabled = enabled,
     )
 }
 

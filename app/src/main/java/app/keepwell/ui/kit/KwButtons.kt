@@ -39,7 +39,8 @@ enum class ButtonSize(val height: Dp, val radius: Dp, val padding: Dp, val icon:
 
 /**
  * The primary button: enamel in a gold rim with gloss on the upper half. [icon] leads the label;
- * [cost] and [costIcon] follow it, for prices such as "Raise, 30 embers".
+ * [cost] and [costIcon] follow it, for prices such as "Raise, 30 embers". A button that is not
+ * [enabled] wears the Off enamel, and a press on it plays the refusal and does nothing.
  */
 @Composable
 fun KwButton(
@@ -51,14 +52,16 @@ fun KwButton(
     icon: KwIcon? = null,
     costIcon: KwIcon? = null,
     cost: String? = null,
+    enabled: Boolean = true,
 ) {
+    @Suppress("NAME_SHADOWING") val tone = if (enabled) tone else ButtonTone.Off
     val type = Kw.type
     val style = (if (size == ButtonSize.Small) type.buttonSmall else if (size == ButtonSize.Large) type.button.copy(fontSize = type.button.fontSize * 1.15f) else type.button)
         .copy(color = tone.text, shadow = tone.shadow)
     Row(
         // The press scales the frame too, so it comes before it.
         modifier
-            .kwClickable(onClick = { Audio.play(Sfx.Tap); onClick() })
+            .kwClickable(sound = if (enabled) Sfx.Tap else Sfx.Error, onClick = { if (enabled) onClick() })
             .height(size.height)
             .kwFrame(Corners(size.radius), KwBrush.enamel(tone.hi, tone.lo), rings = KwShadow.ButtonRings, shadows = KwShadow.Button)
             .padding(horizontal = size.padding),
