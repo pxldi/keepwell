@@ -13,6 +13,9 @@ import app.keepwell.core.Week
 import java.time.LocalDate
 import java.time.LocalTime
 
+/** What one tap on a pile brought in. [n] counts the taps, so the same amount twice still animates twice. */
+data class Collect(val got: app.keepwell.core.Stock, val n: Int)
+
 /**
  * What the screens read and call. [GameViewModel] is the only real one; screenshot tests pass a
  * fake with fixed state and a fixed date, so a golden does not change from one day to the next.
@@ -63,6 +66,10 @@ interface GameUi {
     fun aim(tileX: Int, tileZ: Int)
     fun confirmPlace()
     fun upgrade(id: Int)
+    /** The last collect from the piles at the farms and lumber camps, so the village flies its numbers up once. */
+    val collected: Collect? get() = null
+    /** Collects every pile ([app.keepwell.core.Piles]); the owner tapped a farm, a lumber camp or a pile. */
+    fun collect() {}
 
     // Army and war.
     val fight: Fight?

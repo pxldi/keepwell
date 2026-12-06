@@ -38,6 +38,7 @@ import app.keepwell.core.Prop
 import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Routines
+import app.keepwell.core.Piles
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
 import app.keepwell.core.Stock
@@ -128,10 +129,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
         val newDay = next.activeDays.size > state.activeDays.size
         val yielded = Village.dailyYield(state)
+        val piled = !(next.pile - state.pile).isEmpty
         state = next
         saves.trySend(next)
         if (newDay && !yielded.isEmpty) {
-            dayMessage = "A new day in the village: ${yielded.describe()} came in."
+            dayMessage = "A new day in the village: ${yielded.describe()} came in." + if (piled) " Tap the piles at the farms and lumber camps to collect." else ""
             Audio.playLater(Sfx.Coins, 700)
         }
     }
@@ -248,7 +250,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             message = "${habit.name}: kept. This week's count is already met, so it brings nothing more."
             return
         }
-        message = "${habit.name}: +$reward ${habit.yields.label}" + when {
+        val yard = Piles.yard(habit.yields)?.takeIf { y -> state.pile[habit.yields] > before.pile[habit.yields] }
+        message = "${habit.name}: +$reward ${habit.yields.label}" + (yard?.let { " in the ${it.label.lowercase()}'s pile" } ?: "") + when {
             grown != null -> ". The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
             habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> ". The bell rings: builders work faster for an hour."
             w != null -> ", +${Rules.TIMED_EMBERS} embers for keeping it in its window."
@@ -435,6 +438,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             message = "Builders started on the ${p.kind.label.lowercase()}"
             keepBuilding()
         } else message = "${p.kind.label} built"
+    }
+
+    override var collected by mutableStateOf<Collect?>(null)
+        private set
+
+    override fun collect() {
+        val got = state.pile
+        if (got.isEmpty) return
+        update(Piles.collect(state))
+        collected = Collect(got, (collected?.n ?: 0) + 1)
+        Audio.play(Sfx.Tap, 0.5f, 0.9f)
+        got.parts.forEachIndexed { i, (r, _) -> Audio.playLater(Cues.income(r), 90L + i * 160L) }
     }
 
     override fun upgrade(id: Int) {

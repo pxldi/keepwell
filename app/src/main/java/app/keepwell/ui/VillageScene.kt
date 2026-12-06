@@ -1,5 +1,25 @@
 package app.keepwell.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.keepwell.core.Piles
+import app.keepwell.core.Res
+import app.keepwell.ui.kit.painter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicText
@@ -60,6 +80,10 @@ fun VillageScene(
     /** Things that stand in the village for a while, such as the trader's cart. */
     props: List<Prop> = emptyList(),
     onTap: ((Int, Int, Ground) -> Unit)? = null,
+    /** The last collect, which flies its numbers up from the yards once. */
+    collected: Collect? = null,
+    /** Tapping a pile's bubble collects; null shows no bubbles (the tour, screenshots of other things). */
+    onCollect: (() -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
     val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props) {
@@ -75,6 +99,15 @@ fun VillageScene(
         onTap = onTap,
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
+            if (onCollect != null && placing == null) {
+                for (b in s.buildings) {
+                    val r = Res.entries.firstOrNull { Piles.yard(it) == b.kind } ?: continue
+                    key("pile", b.id) {
+                        PileChip(cam, size, b, r, Piles.at(s, b.kind), onCollect)
+                        CollectFly(cam, size, b, r, collected)
+                    }
+                }
+            }
             overlay(size)
         },
     )
@@ -216,6 +249,68 @@ private fun site(g: SceneBuilder, c: Construction) {
         g.box("$key.rail$j.s", span, r, r, c.x + size / 2, y, c.z + size - inset, Timber)
         g.box("$key.rail$j.w", r, r, span, c.x + inset, y, c.z + size / 2, Timber)
         g.box("$key.rail$j.e", r, r, span, c.x + size - inset, y, c.z + size / 2, Timber)
+    }
+}
+
+/** The screen point over the top of [b], where its bubbles float. */
+private fun IsoCam.over(b: Building, size: IntSize) = screen(b.cx, minOf(heightOf(b.kind, b.level), 2.6f) + 0.3f, b.cz, size)
+
+/**
+ * A bubble over a farm or a lumber camp with what waits in its pile. It bobs so the eye finds it, and
+ * a tap collects every pile at once.
+ */
+@Composable
+private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: Int, onCollect: () -> Unit) {
+    if (amount <= 0 || size.width == 0) return
+    val bob by rememberInfiniteTransition(label = "pile").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
+    )
+    Row(
+        Modifier
+            .layout { m, k ->
+                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
+                layout(p.width, p.height) {
+                    val at = cam.over(b, size)
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height - bob * 6.dp.toPx()).toInt())
+                }
+            }
+            .clip(RoundedCornerShape(50))
+            .background(KwColors.GlassDeep)
+            .border(1.dp, KwColors.GoldHi.copy(alpha = 0.7f), RoundedCornerShape(50))
+            .clickable(onClickLabel = "Collect") { onCollect() }
+            .semantics { contentDescription = "$amount ${r.label} waiting. Tap to collect." }
+            .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(r.icon.painter(), null, Modifier.size(22.dp))
+        Spacer(Modifier.width(3.dp))
+        BasicText("$amount", style = Kw.type.label.copy(color = KwColors.LightCream))
+    }
+}
+
+/** "+12" rising from a yard and fading after each collect. */
+@Composable
+private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Collect?) {
+    if (c == null || size.width == 0) return
+    val amount = c.got[r]
+    if (amount <= 0) return
+    val t = remember(c.n) { Animatable(0f) }
+    LaunchedEffect(c.n) { t.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing)) }
+    if (t.value >= 1f) return
+    Row(
+        Modifier
+            .layout { m, k ->
+                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
+                layout(p.width, p.height) {
+                    val at = cam.over(b, size)
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height - t.value * 70.dp.toPx()).toInt())
+                }
+            }
+            .graphicsLayer { alpha = 1f - t.value * t.value; scaleX = 1f + 0.25f * (1f - t.value); scaleY = scaleX },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(r.icon.painter(), null, Modifier.size(20.dp))
+        BasicText("+$amount", style = Kw.type.label.copy(color = KwColors.GoldHi))
     }
 }
 

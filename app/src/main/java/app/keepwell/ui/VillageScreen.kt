@@ -52,6 +52,7 @@ import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Growth
 import app.keepwell.core.Nudges
+import app.keepwell.core.Piles
 import app.keepwell.core.Kind
 import app.keepwell.core.Offer
 import app.keepwell.core.Res
@@ -135,11 +136,18 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                         vm.wallDraft != null -> vm.aimWall(x, z)
                         vm.placing != null -> vm.aim(x, z)
                         else -> {
-                            vm.selected = pickAt(s, g)
-                            vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null
+                            val hit = pickAt(s, g)?.let { id -> s.buildings.firstOrNull { it.id == id } }
+                            // A farm or a lumber camp with a pile collects on the first tap and opens its card on the next.
+                            if (hit != null && Piles.ready(s, hit.kind) && vm.selected != hit.id) vm.collect()
+                            else {
+                                vm.selected = pickAt(s, g)
+                                vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null
+                            }
                         }
                     }
                 },
+                collected = vm.collected,
+                onCollect = vm::collect,
             )
         }
         Mist()

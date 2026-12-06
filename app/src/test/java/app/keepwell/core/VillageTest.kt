@@ -83,9 +83,10 @@ class VillageTest {
         var s = built(start, Kind.Farm, o, o)
         val food = s.store.food
         s = Actions.markActive(s, day)
-        assertEquals(food + 12, s.store.food)
+        assertEquals("the farm's food waits in its pile", 12, s.pile.food)
         s = Actions.markActive(s, day)
-        assertEquals(food + 12, s.store.food)
+        assertEquals(12, s.pile.food)
+        assertEquals(food + 12, Piles.collect(s).store.food)
     }
 
     @Test fun buildingTakesTimeAndFocusSpeedsItUp() {

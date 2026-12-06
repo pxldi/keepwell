@@ -90,6 +90,8 @@ data class GameState(
     val activeDays: Set<LocalDate> = emptySet(),
     val focus: FocusSession? = null,
     val store: Stock = Stock(),
+    /** Food and timber gathered at the farms and lumber camps and not collected yet ([Piles]). */
+    val pile: Stock = Stock(),
     val buildings: List<Building> = emptyList(),
     /** Trained troops in the camps. Troops sent into an attack are spent and leave this count. */
     val army: Map<Troop, Int> = emptyMap(),
@@ -252,7 +254,7 @@ object Actions {
      */
     fun markActive(s: GameState, day: LocalDate): GameState {
         if (day in s.activeDays) return s
-        return s.copy(activeDays = s.activeDays + day, store = s.store + Village.dailyYield(s))
+        return Piles.receive(s.copy(activeDays = s.activeDays + day), Village.dailyYield(s))
     }
 
     /**
@@ -268,7 +270,7 @@ object Actions {
         val reward = if (!due) Stock()
         else Stock.of(habit.yields, Rules.habitReward(habit, day)) + if (habit.window != null) Stock(embers = Rules.TIMED_EMBERS) else Stock()
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
-        val kept = markActive(s, day).let { it.copy(store = it.store + reward, habits = habits) }
+        val kept = Piles.receive(markActive(s, day), reward).copy(habits = habits)
         return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day), habitId, day)
     }
 

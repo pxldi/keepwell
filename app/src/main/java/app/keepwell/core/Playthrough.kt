@@ -41,6 +41,8 @@ object Playthrough {
         val sleep = wake + 14 * HOUR
         var s = Actions.advance(start, wake)
         for (h in s.habits) s = Actions.checkHabit(s, h.id, day, h.window?.at, wake)
+        // The player collects the piles at the farms and the lumber camps first thing.
+        s = Piles.collect(s)
         s = tend(s, day, wake)
         s = Actions.finishFocus(s, FocusResult(25, 25), day)
         var t = wake
