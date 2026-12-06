@@ -280,10 +280,15 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
             }
         }
     },
-    "tour_fight_battle" to {
+    "tour_fight_map" to {
         val vm = FakeGame(TourReady)
-        val o = Overlays().apply { battle = true }
-        Toured(vm, o) { BattleSheet(vm, true, {}, {}, {}) }
+        val targets = remember { CoachTargets() }
+        ProvideCoachTargets(targets) {
+            Box(Modifier.fillMaxSize().background(Backdrop)) {
+                CampaignScreen(vm, {}, {})
+                TourLayer(vm, Overlays(), TourScreen.Campaign) {}
+            }
+        }
     },
     "tour_farewell" to { Toured(FakeGame(TourWon)) },
     "village" to { Village() },
@@ -349,15 +354,9 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         val vm = FakeGame()
         Village(vm) { WallSheet(vm, 3 to 2, true) {} }
     },
-    "battle" to {
-        val vm = FakeGame()
-        Village(vm, Overlays().apply { battle = true }) { BattleSheet(vm, true, {}, {}, {}) }
-    },
-    "battle_raiders" to {
-        val vm = FakeGame(raiders = true)
-        Village(vm, Overlays().apply { battle = true }) { BattleSheet(vm, true, {}, {}, {}) }
-    },
     "campaign" to { CampaignScreen(FakeGame(), {}, {}) },
+    "campaign_open" to { CampaignScreen(FakeGame(), {}, {}, expanded = true) },
+    "campaign_defend" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home, expanded = true) },
     "army" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame()) {} } },
     "focus" to { OverScene { Mist(); FocusHud(FakeGame()) {} } },
     "focus_running" to {

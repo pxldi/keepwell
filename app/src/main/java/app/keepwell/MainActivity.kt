@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +26,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -46,9 +49,10 @@ import app.keepwell.core.Kind
 import app.keepwell.stage.Stage
 import app.keepwell.ui.ArmyScreen
 import app.keepwell.ui.BattleScreen
-import app.keepwell.ui.BattleSheet
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.CampaignScreen
+import app.keepwell.ui.Veil
+import app.keepwell.ui.VeilLayer
 import app.keepwell.ui.Draft
 import app.keepwell.ui.EditorSheet
 import app.keepwell.ui.FocusScreen
@@ -58,6 +62,7 @@ import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.kit.FlightLayer
 import app.keepwell.ui.kit.KwMotion
+import app.keepwell.ui.kit.kwReducedMotion
 import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.SelectionSheet
@@ -178,22 +183,39 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val beds = Cues.beds(mood, vm.timeOfDay.hour, forge, building = vm.state.sites.isNotEmpty())
     SideEffect { Audio.mood(mood); Audio.ambience(beds) }
     LaunchedEffect(overlays.trading) { if (overlays.trading) Audio.play(Sfx.TraderBell) }
-    BackHandler(enabled = screen != Screen.Village && vm.fight == null) { screen = Screen.Village }
+    val veil = remember { Veil() }
+    val reduced = kwReducedMotion()
+    val scope = rememberCoroutineScope()
+    // The village and the map are both Godot scenes, so a move between them passes under cloud.
+    fun go(to: Screen) {
+        if (screen == Screen.Campaign || to == Screen.Campaign) scope.launch { veil.across(reduced) { screen = to } }
+        else screen = to
+    }
+    BackHandler(enabled = screen != Screen.Village && vm.fight == null) { go(Screen.Village) }
     BackHandler(enabled = vm.placing != null) { vm.placing = null }
     BackHandler(enabled = vm.wallDraft != null) { vm.wallDraft = null }
 
     val targets = remember { CoachTargets() }
-    val home = { screen = Screen.Village }
+    val home = { go(Screen.Village) }
+    val map = { go(Screen.Campaign) }
     val focus = { overlays.today = false; screen = Screen.Focus }
-    val army = { screen = Screen.Army }
+    val army = { go(Screen.Army) }
     ProvideCoachTargets(targets) { FlightLayer {
         // A battle draws its own scene over everything; the app under it is hidden but stays composed.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f else 0f }) {
             // Godot draws every screen's scene under this window, so the window lets it through.
             Box(Modifier.fillMaxSize()) {
-                AnimatedContent(screen, transitionSpec = { fadeIn(KwMotion.enter(KwMotion.Slow)) togetherWith fadeOut(KwMotion.exit(KwMotion.Base)) }, label = "screen") { t ->
+                AnimatedContent(
+                    screen,
+                    transitionSpec = {
+                        // A move to or from the map already passes under the veil, so it swaps at once.
+                        if (initialState == Screen.Campaign || targetState == Screen.Campaign) EnterTransition.None togetherWith ExitTransition.None
+                        else fadeIn(KwMotion.enter(KwMotion.Slow)) togetherWith fadeOut(KwMotion.exit(KwMotion.Base))
+                    },
+                    label = "screen",
+                ) { t ->
                     when (t) {
-                        Screen.Village -> VillageScreen(vm, overlays, onArmy = army, onFocus = focus)
+                        Screen.Village -> VillageScreen(vm, overlays, onArmy = army, onFocus = focus, onBattle = map)
                         Screen.Focus -> FocusScreen(vm, onBack = home)
                         Screen.Army -> ArmyScreen(vm, onClose = home)
                         Screen.Campaign -> CampaignScreen(vm, onBack = home, onArmy = army)
@@ -206,11 +228,6 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onEdit = { overlays.editing = it },
                 onFocus = focus,
                 onTrader = { overlays.today = false; overlays.trading = true },
-            )
-            BattleSheet(
-                vm, overlays.battle, onClose = { overlays.battle = false },
-                onMap = { screen = Screen.Campaign },
-                onArmy = { overlays.battle = false; screen = Screen.Army },
             )
             BuildSheet(vm, overlays.building, overlays.buildTab, { overlays.buildTab = it }, onClose = { overlays.building = false })
             SelectionSheet(
@@ -253,6 +270,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 )
             }
         }
+        VeilLayer(veil)
         vm.fight?.let { BattleScreen(vm, it, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village") }
         // Messages sit under the storage bars, clear of the HUD.
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 200.dp)) { Message(it.visuals.message) }

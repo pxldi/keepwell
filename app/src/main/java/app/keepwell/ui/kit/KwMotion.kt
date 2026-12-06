@@ -45,6 +45,8 @@ object KwMotion {
     const val Count = 420
     /** A resource flying from where it was earned to its bar. */
     const val Flight = 480
+    /** The campaign camera pulling back from the village to the place it shows. */
+    const val Travel = 900
     /** The gap between rows, or stars, arriving one after another. */
     const val Stagger = 35
     /** Rows after this many arrive together, so a long list never waits. */
