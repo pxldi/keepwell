@@ -16,6 +16,7 @@ import app.keepwell.core.Actions
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleResult
 import app.keepwell.core.Campaign
+import app.keepwell.core.Festivals
 import app.keepwell.core.FocusResult
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
@@ -243,7 +244,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val cue = habit.routine
         if (cue != null && !Routines.complete(before, cue, today) && Routines.complete(state, cue, today)) {
             Audio.playLater(Cues.star(3), 700)
-            message = "${habit.name}: kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers."
+            val feast = Festivals.today(state, today)?.takeIf { Festivals.today(before, today) == null }
+            feast?.let { Audio.playLater(Cues.feast(it), 1300) }
+            message = "${habit.name}: kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers." +
+                (feast?.let { " ${it.label}: ${it.blurb}" } ?: "")
             return
         }
         if (reward == 0) {

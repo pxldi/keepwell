@@ -1,6 +1,7 @@
 package app.keepwell.core
 
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * Routines (roadmap H6): habits stacked behind one cue, such as "After I wake up". A habit joins a
@@ -29,13 +30,14 @@ object Routines {
     }
 
     /**
-     * After [habitId] was kept on [day]: if that keep completed its routine, the bonus is paid.
-     * [before] is the state before the keep, so a routine already complete pays nothing again.
+     * After [habitId] was kept on [day] at [at]: if that keep completed its routine, the bonus is
+     * paid and the village holds its event ([Festivals]). [before] is the state before the keep, so
+     * a routine already complete pays nothing again. [now] is epoch milliseconds.
      */
-    fun kept(before: GameState, after: GameState, habitId: String, day: LocalDate): GameState {
+    fun kept(before: GameState, after: GameState, habitId: String, day: LocalDate, at: LocalTime? = null, now: Long? = null): GameState {
         val cue = after.habits.firstOrNull { it.id == habitId }?.routine ?: return after
         if (complete(before, cue, day) || !complete(after, cue, day)) return after
-        return after.copy(store = after.store + Stock(embers = bonus(after, cue)))
+        return Festivals.hold(after.copy(store = after.store + Stock(embers = bonus(after, cue))), day, at, now)
     }
 
     /** A cue as the editor saves it: trimmed, and null when empty. */
