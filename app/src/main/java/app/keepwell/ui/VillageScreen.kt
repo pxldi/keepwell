@@ -60,6 +60,7 @@ import app.keepwell.core.Goals
 import app.keepwell.core.Growth
 import app.keepwell.core.Feast
 import app.keepwell.core.Festivals
+import app.keepwell.core.Incursions
 import app.keepwell.core.Nudges
 import app.keepwell.core.Traps
 import app.keepwell.core.Piles
@@ -258,9 +259,14 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             }
             Festivals.today(s, vm.today)?.let { f ->
                 Spacer(Modifier.height(10.dp))
-                var open by remember(f) { mutableStateOf(false) }
+                var open by remember(f) { mutableStateOf(true) }
+                val icon = when (f) {
+                    Feast.Bell -> KwIcon.Belltower
+                    Feast.Market -> KwIcon.Trader
+                    Feast.Fire -> KwIcon.Flame
+                }
                 EventTray(
-                    KwIcon.Reward, f.label,
+                    icon, f.label,
                     when (f) {
                         Feast.Bell -> "Builders work faster"
                         Feast.Market -> "Dew and gold came in"
@@ -339,12 +345,23 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         // The tag says today's defence still pays, in the word the map's Defend button uses.
-                        // A full army shows on the Army chip above.
+                        // When today's defence is done, show a subtle badge if a weekly blight camp waits.
                         val defend = s.defendedOn != vm.today
+                        val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
                         CornerTile(
                             "Battle", KwIcon.Battle, TileTone.Battle, onBattle,
-                            Modifier.coachTarget("battle").semantics { role = Role.Button; if (defend) stateDescription = "Today's defence still pays" },
-                            pipText = if (defend) "Defend" else null,
+                            Modifier.coachTarget("battle").semantics {
+                                role = Role.Button
+                                when {
+                                    defend -> stateDescription = "Today's defence still pays"
+                                    blight -> stateDescription = "Weekly blight camp waiting"
+                                }
+                            },
+                            pipText = when {
+                                defend -> "Defend"
+                                blight -> "Blight"
+                                else -> null
+                            },
                         )
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.coachTarget("today")) { TodayChip(vm) { overlays.todayTab = 0; overlays.today = true } }

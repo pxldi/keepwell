@@ -3,6 +3,9 @@ package app.keepwell.ui
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleEvent
 import app.keepwell.core.Models
+import app.keepwell.core.Spell
+import app.keepwell.core.Spells
+import app.keepwell.core.TrapKind
 import app.keepwell.stage.Fx
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -85,6 +88,17 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean) {
             val hard = ((old - s.hp).toFloat() / s.site.hp * 6f).coerceIn(0.3f, 1f)
             if (s.site.wall) due += Due(at, Fx.HIT_WALL, s.id, floor(s.x), m, floor(s.z), hard)
             else due += Due(at, Fx.HIT_SITE, s.id, s.x, m, s.z, hard)
+        }
+        // Fiery blasts from Ember Burst and Fire Jar traps kick up a dust burst and shake the camera.
+        for (e in events) when {
+            e is BattleEvent.Cast && e.spell == Spell.Burst -> {
+                due += Due(now, Fx.POOF, 0, e.x, 0f, e.z, Spells.BURST_RADIUS)
+                if (motion) due += Due(now, Fx.SHAKE, 0, 0f, 0.32f, 0f, 0.12f)
+            }
+            e is BattleEvent.Sprung && e.kind == TrapKind.Fire -> {
+                due += Due(now, Fx.POOF, 0, e.x, 0f, e.z, e.kind.radius * 1.25f)
+                if (motion) due += Due(now, Fx.SHAKE, 0, 0f, 0.26f, 0f, 0.09f)
+            }
         }
     }
 

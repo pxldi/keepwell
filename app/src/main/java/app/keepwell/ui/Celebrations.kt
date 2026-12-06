@@ -63,7 +63,7 @@ fun Celebrations(vm: GameUi) {
         seenFeast = feast
         // The routine's own moment in the Today list plays first; the festival follows as its
         // bell, market or fire is heard (GameViewModel.checkHabit plays it 1.3 s after the keep).
-        if (fresh) { delay(900); queue += Moment.Festival(ids++, feast!!) }
+        if (fresh) { delay(900); queue += Moment.Festival(ids++, feast) }
     }
 
     val next = queue.firstOrNull() ?: return

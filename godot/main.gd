@@ -279,10 +279,10 @@ func _shown_after_draw(v: int, waited: int, built: int) -> void:
 		print("Keepwell scene %d: models %d ms, build %d ms, first frame %d ms" % [v, waited, built, Time.get_ticks_msec() - t0])
 
 
-## Sets the frame cap (CALM_FPS). A drop bounce counts as movement, like the camera and the effects.
+## Sets the frame cap (CALM_FPS). A drop bounce or live actors count as movement, like the camera and the effects.
 func _pace(delta: float) -> void:
 	still += delta
-	if items.values().any(func(e): return e.drop > 0.0):
+	if not actors.is_empty() or items.values().any(func(e): return e.drop > 0.0):
 		still = 0.0
 	var fps := scene_fps if scene_fps > 0 else REST_FPS if still >= REST_AFTER else CALM_FPS
 	if Engine.max_fps != fps:
@@ -350,6 +350,12 @@ func apply_scene(s: Dictionary) -> void:
 			if it.get("d", false):
 				e.drop = 0.6
 			items[key] = e
+		elif it.get("d", false):
+			var p: Array = it.get("p", [0, 0, 0])
+			var old_pos: Vector3 = e.node.position
+			if absf(old_pos.x - float(p[0])) > 0.01 or absf(old_pos.z - float(p[2])) > 0.01:
+				e.drop = 0.82
+				e.vel = 0.0
 		_place(e, it)
 		if str(it.get("m", "")).ends_with("_clouds"):
 			_clear(e.node, str(it["m"]), s.get("clear", []))

@@ -36,7 +36,7 @@ import app.keepwell.stage.Scene
 import kotlin.math.floor
 
 /** Where the camera looks and how far it is zoomed; the stage owns it while the finger pans. */
-class IsoCam(view: IsoView, val minHalf: Float, val maxHalf: Float, val bounds: ClosedFloatingPointRange<Float>) {
+class IsoCam(view: IsoView, val minHalf: Float, val maxHalf: Float, var bounds: ClosedFloatingPointRange<Float>) {
     var view by mutableStateOf(view)
 
     /** The view with the screen's aspect, as the touch layer and the overlays need it. */
@@ -65,11 +65,31 @@ class IsoCam(view: IsoView, val minHalf: Float, val maxHalf: Float, val bounds: 
     fun zoom(by: Float) {
         view = view.copy(halfHeight = (view.halfHeight / by).coerceIn(minHalf, maxHalf))
     }
+
+    fun zoom(by: Float, centroid: Offset, size: IntSize) {
+        val nextHalf = (view.halfHeight / by).coerceIn(minHalf, maxHalf)
+        if (size.width == 0 || size.height == 0) {
+            view = view.copy(halfHeight = nextHalf)
+            return
+        }
+        val before = ground(centroid, size)
+        val zoomed = view.copy(halfHeight = nextHalf)
+        val u = centroid.x / size.width * 2f - 1f
+        val v = 1f - centroid.y / size.height * 2f
+        val after = zoomed.copy(aspect = size.width.toFloat() / size.height).groundAt(u, v)
+        val tx = (zoomed.targetX + before.x - after.x).coerceIn(bounds)
+        val tz = (zoomed.targetZ + before.z - after.z).coerceIn(bounds)
+        view = zoomed.copy(targetX = tx, targetZ = tz)
+    }
 }
 
 @Composable
-fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, maxHalf: Float = 22f, reach: Float = 9f): IsoCam =
-    remember { IsoCam(IsoView(targetX = centre, targetZ = centre, halfHeight = half), minHalf, maxHalf, (centre - reach)..(centre + reach)) }
+fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, maxHalf: Float = 22f, reach: Float = 9f): IsoCam {
+    val nextBounds = (centre - reach)..(centre + reach)
+    val cam = remember { IsoCam(IsoView(targetX = centre, targetZ = centre, halfHeight = half), minHalf, maxHalf, nextBounds) }
+    SideEffect { cam.bounds = nextBounds }
+    return cam
+}
 
 /**
  * An isometric view of [scene] through a fixed-angle orthographic camera. Godot draws it behind
@@ -138,8 +158,9 @@ fun IsoStage(
             }
             .pointerInput(cam) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
-                    if (zoom != 1f) cam.zoom(zoom)
-                    if (pan != Offset.Zero) cam.pan(centroid - pan, centroid, IntSize(this.size.width, this.size.height))
+                    val sz = IntSize(this.size.width, this.size.height)
+                    if (pan != Offset.Zero) cam.pan(centroid - pan, centroid, sz)
+                    if (zoom != 1f) cam.zoom(zoom, centroid, sz)
                 }
             }
             .pointerInput(cam, onTap != null, onHold != null) {
