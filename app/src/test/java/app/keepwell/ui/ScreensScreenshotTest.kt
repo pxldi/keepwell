@@ -205,7 +205,6 @@ internal class FakeGame(
     override fun tourNext() {}
     override fun tourEnd() {}
     override fun debugSamples() {}
-    override fun debugReplayTour() {}
     override fun debugGrant() {}
     override fun debugAddDay() {}
     override fun debugJump(age: Int) {}
@@ -311,7 +310,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "tour_habit" to {
         val draft = Draft.HabitDraft(TourWalk, isNew = true)
         Village(FakeGame(TourHabit), Overlays().apply { editing = draft }) {
-            EditorSheet(true, draft, {}, {}, {}, tip = { HabitTip() })
+            EditorSheet(true, draft, {}, {}, {}, tip = { HabitTip() }, short = true)
         }
     },
     "tour_keep" to { Toured(FakeGame(TourKeep)) },
@@ -378,7 +377,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "sound" to {
         val vm = FakeGame(Kept)
-        Village(vm, Overlays().apply { sound = true }) { SoundSheet(true, {}) }
+        Village(vm, Overlays().apply { sound = true }) { SoundSheet(vm, true, {}) }
     },
     "screen_time" to {
         val vm = FakeGame(Kept, screen = FakeScreen())

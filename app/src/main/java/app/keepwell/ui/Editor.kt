@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.aOrAn
 import app.keepwell.core.Goal
 import app.keepwell.core.Habit
-import app.keepwell.core.Res
 import app.keepwell.core.Routines
 import app.keepwell.core.Schedule
 import app.keepwell.core.NightWatch
@@ -100,6 +99,8 @@ fun EditorSheet(
     today: LocalDate? = null,
     /** Routine cues already in use, offered as one-tap choices. */
     cues: List<String> = emptyList(),
+    /** Only the name and the goal, for the tour's first habit; the rest waits for a later edit. */
+    short: Boolean = false,
 ) {
     var draft by remember(start) { mutableStateOf(start) }
     val d = draft
@@ -127,7 +128,7 @@ fun EditorSheet(
                 Spacer(Modifier.height(10.dp))
                 tip()
             }
-            HabitFields(d.habit, cues) { draft = d.copy(habit = it) }
+            HabitFields(d.habit, cues, short) { draft = d.copy(habit = it) }
             if (!d.isNew && today != null) HabitHistory(d.habit, today)
             if (armed) Warning("Tap Sure? to delete. What it earned stays.", Modifier.padding(top = 10.dp, start = 4.dp))
         }
@@ -135,26 +136,32 @@ fun EditorSheet(
 }
 
 @Composable
-private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, onChange: (Habit) -> Unit) {
+private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, short: Boolean, onChange: (Habit) -> Unit) {
     FieldLabel("Name")
     EditWell(h.name, "Read, stretch, water the plants") { onChange(h.copy(name = it)) }
-    FieldLabel("Brings the village")
-    val yields = Res.FromHabits
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (r in yields) {
-            ChoiceCard(
-                r.icon, r.label.capitalised(), h.yields == r, { onChange(h.copy(yields = r)) },
-                Modifier.weight(1f).semantics { role = Role.RadioButton },
-            )
-        }
+    if (!short) Often(h, onChange)
+    GoalField(h, onChange)
+    if (short) {
+        Note(
+            "How often, a routine, a time and a reminder can wait. Long press the habit in Today to add them.",
+            Modifier.padding(top = 12.dp, start = 4.dp), small = true,
+        )
+        return
     }
-    Note(
-        when (h.yields) {
-            Res.Timber -> "Builds every building, tower and wall."
-            else -> "Trains your troops and pays for the hearth and forge research."
-        },
-        Modifier.padding(top = 4.dp, start = 4.dp), small = true,
-    )
+    RoutineField(h, cues, onChange)
+    val ask = rememberNotifyAsk()
+    Spacer(Modifier.height(12.dp))
+    // A new window brings a reminder at its opening, unless the owner already chose a time.
+    WindowRow(h.window) { w ->
+        if (h.remindAt == null && w != null) ask()
+        onChange(h.copy(window = w, remindAt = h.remindAt ?: w?.opens))
+    }
+    Spacer(Modifier.height(12.dp))
+    ReminderRow(h.remindAt) { onChange(h.copy(remindAt = it)) }
+}
+
+@Composable
+private fun ColumnScope.Often(h: Habit, onChange: (Habit) -> Unit) {
     FieldLabel("How often")
     val times = (h.schedule as? Schedule.TimesPerWeek)?.times
     SegmentedChoice(listOf("Every day", "Times a week"), if (times == null) 0 else 1, { i ->
@@ -171,9 +178,13 @@ private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, onChange: (Hab
             )
         }
     }
+}
+
+@Composable
+private fun ColumnScope.GoalField(h: Habit, onChange: (Habit) -> Unit) {
     FieldLabel("Goal")
-    // Picking a goal also picks its resource above (roadmap H10); the owner can still change it there.
-    // Four cards fit a row only with short names; a second tap on the chosen one clears it.
+    // A goal also sets the habit's medal. Four cards fit a row only with short names; a second tap on
+    // the chosen one clears it.
     val short = mapOf(Goal.Sleep to "Sleep", Goal.Exercise to "Exercise", Goal.Study to "Study", Goal.Other to "Other")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (g in Goal.entries) {
@@ -188,6 +199,10 @@ private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, onChange: (Hab
             ?: "A goal gives the village a building that grows with it.",
         Modifier.padding(top = 4.dp, start = 4.dp), small = true,
     )
+}
+
+@Composable
+private fun ColumnScope.RoutineField(h: Habit, cues: List<String>, onChange: (Habit) -> Unit) {
     FieldLabel("Routine")
     EditWell(h.routine.orEmpty(), "After I wake up (or leave empty)") { onChange(h.copy(routine = it.ifEmpty { null })) }
     // Cues in use, so a habit joins a routine with one tap and the spelling always matches.
@@ -201,11 +216,18 @@ private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, onChange: (Hab
         "Habits with the same cue form a routine. Keep all of them on one day for ${Routines.EMBERS_PER_HABIT} embers per habit.",
         Modifier.padding(top = 4.dp, start = 4.dp), small = true,
     )
-    Spacer(Modifier.height(12.dp))
-    // A new window brings a reminder at its opening, unless the owner already chose a time.
-    WindowRow(h.window) { w -> onChange(h.copy(window = w, remindAt = h.remindAt ?: w?.opens)) }
-    Spacer(Modifier.height(12.dp))
-    ReminderRow(h.remindAt) { onChange(h.copy(remindAt = it)) }
+}
+
+/** Asks for the notification permission when it is not granted. A no leaves the reminder saved and silent. */
+@Composable
+private fun rememberNotifyAsk(): () -> Unit {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return {
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }
 
 /** Off, or a time of day. The reminder only comes on days the habit is still open. */
@@ -214,8 +236,7 @@ private fun ReminderRow(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
     val context = LocalContext.current
     val h24 = DateFormat.is24HourFormat(context)
     var picking by remember { mutableStateOf(false) }
-    // Reminders are notifications; a no leaves the time saved and the alarm silent.
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val ask = rememberNotifyAsk()
     TapRow({ picking = true }, clickLabel = "Pick a reminder time") {
         KwIconImage(KwIcon.Notify, 30.dp)
         RowText("Remind me", at?.let { "At ${format(it, h24)}, on days it is still open" } ?: "No reminder", Modifier.weight(1f))
@@ -225,9 +246,7 @@ private fun ReminderRow(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
         TimeDialog(at ?: LocalTime.of(8, 0), h24, onDismiss = { picking = false }) {
             picking = false
             onChange(it)
-            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            ask()
         }
     }
 }

@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
 import app.keepwell.core.Goals
 import app.keepwell.core.Kind
+import app.keepwell.core.Onboarding
 import app.keepwell.core.Stock
+import app.keepwell.core.Tour
 import app.keepwell.core.TrapKind
 import app.keepwell.core.Traps
 import app.keepwell.core.Village
@@ -73,12 +75,12 @@ val Kind.tagline: String
             Kind.Hall -> "Opens more buildings and levels"
             Kind.House -> "Gives the village one more builder"
             Kind.Camp -> "Room for ${l.space} more troops"
-            Kind.Farm, Kind.Lumber -> "${l.yields.describe()} a day, by habits"
+            Kind.Farm, Kind.Lumber -> "Adds ${l.yields.describe()} to the harvest"
             Kind.Barracks -> "Trains brutes and archers"
             Kind.Stoneworks -> "Raises moss colossi"
             Kind.Loft -> "Lights lantern wisps"
             Kind.Granary, Kind.TimberYard, Kind.EmberChest -> "Holds ${l.holds.describe()} more"
-            Kind.Tower -> "Shoots raiders for ${l.damage}"
+            Kind.Tower -> "Shoots raiders, ${l.damage} damage a shot"
             Kind.Mortar -> "Lobs embers far over the walls"
             Kind.AirPost -> "Shoots fliers, far and fast"
             Kind.Forge -> "Turns iron into better troops"
@@ -105,7 +107,7 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
         visible, onClose, "Build",
         bottomBar = {
             SheetTabs(
-                listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Buildings"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls")),
+                listOf(SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Builders free"), SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls")),
                 tab, onTab,
             )
         },
@@ -191,7 +193,12 @@ private fun KindCard(vm: GameUi, k: Kind, onClose: () -> Unit, modifier: Modifie
         icon = k.icon, name = k.label,
         line = warn ?: k.tagline, warn = warn != null,
         cost = k.levels[0].cost.takeIf { !goal && !locked && !full }, store = s.store,
-        time = if (goal || locked || full) null else buildTime(k.levels[0].minutes),
+        time = when {
+            goal || locked || full -> null
+            // The tour's first workshop goes up in seconds ([Onboarding.quick]).
+            s.tour == Tour.Build && k == Onboarding.BUILD -> shortTime(Onboarding.QUICK_MS)
+            else -> buildTime(k.levels[0].minutes)
+        },
         count = when {
             goal -> if (count > 0) "Built" else null
             locked -> null

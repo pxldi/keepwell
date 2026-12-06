@@ -79,11 +79,11 @@ fun KwButton(
 
 /** A quiet text button for the foot bar, such as Delete. */
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = KwColors.BronzeHi) {
     BasicText(
         text,
         modifier.kwClickable(depth = 0.92f, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
-        style = Kw.type.section.copy(fontSize = Kw.type.section.fontSize * 1.07f, color = KwColors.BronzeHi),
+        style = Kw.type.section.copy(fontSize = Kw.type.section.fontSize * 1.07f, color = color),
     )
 }
 

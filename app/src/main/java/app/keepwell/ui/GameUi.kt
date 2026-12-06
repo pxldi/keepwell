@@ -131,9 +131,20 @@ interface GameUi {
     /** Leaves the tour for good. */
     fun tourEnd()
 
+    // Settings.
+    /** Throws the village away for a new one at the tour's first step, as a fresh install has. */
+    fun replayTour() {}
+    /** Writes the save to [uri], a document the owner made with the system's file picker. */
+    fun exportSave(uri: android.net.Uri) {}
+    /** Reads a save from [uri] into [pendingImport], where it waits for the owner's yes. */
+    fun readImport(uri: android.net.Uri) {}
+    /** A save read for import that would replace the village, or null. */
+    val pendingImport: GameState? get() = null
+    fun confirmImport() {}
+    fun cancelImport() {}
+
     // Debug builds only.
     fun debugSamples()
-    fun debugReplayTour()
     fun debugGrant()
     fun debugAddDay()
     fun debugJump(age: Int)

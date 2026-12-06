@@ -199,13 +199,14 @@ private fun Modifier.glassRing(r: Dp, color: Color = KwColors.GlassRing, width: 
 
 /**
  * The profile badge in the HUD's top left: the hearth flame in a bronze medallion, the
- * level on a gold coin, and the name on a crimson banner.
+ * level on a gold coin, and the name on a crimson banner. [settings] puts a cog at the banner's end,
+ * so the badge reads as the way into the settings and not only as a level.
  */
 @Composable
-fun ProfileBadge(name: String, title: String, level: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun ProfileBadge(name: String, title: String, level: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, settings: Boolean = false) {
     Row(modifier.then(if (onClick != null) Modifier.kwClickable(depth = 0.97f, onClick = onClick) else Modifier), verticalAlignment = Alignment.CenterVertically) {
         FlameMedallion(level, Modifier.zIndex(1f))
-        Column(
+        Row(
             Modifier
                 .offset(x = (-14).dp)
                 .kwFrame(
@@ -213,10 +214,14 @@ fun ProfileBadge(name: String, title: String, level: Int, modifier: Modifier = M
                     shadows = listOf(BoxShadow(y = 3.dp, blur = 8.dp, color = Color.Black.copy(alpha = 0.45f))),
                 )
                 .glassRing(0.dp, Color(0x99F2D08A))
-                .padding(start = 22.dp, end = 14.dp, top = 5.dp, bottom = 6.dp)
+                .padding(start = 22.dp, end = if (settings) 10.dp else 14.dp, top = 5.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(name, style = Kw.type.banner.copy(color = KwColors.LightWarm))
-            BasicText(title, style = Kw.type.caption.copy(color = Color(0xFFF2C9A0)))
+            Column {
+                BasicText(name, style = Kw.type.banner.copy(color = KwColors.LightWarm))
+                BasicText(title, style = Kw.type.caption.copy(color = Color(0xFFF2C9A0)))
+            }
+            if (settings) KwIconImage(KwIcon.Settings, 20.dp, Modifier.padding(start = 10.dp))
         }
     }
 }
