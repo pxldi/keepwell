@@ -55,10 +55,12 @@ class ScreenTimeModel(private val app: Application, private val scope: Coroutine
     }
 
     override fun change(wanted: LockSettings) {
-        plan = ScreenLock.change(ScreenTime.plan(app), wanted, LocalDate.now())
+        plan = ScreenLock.change(ScreenTime.plan(app), wanted, LocalDate.now(), System.currentTimeMillis())
         ScreenTime.save(app, plan)
         ScreenTime.ensure(app)
     }
+
+    override fun graceLeft(today: LocalDate): Long = ScreenLock.graceLeft(plan, today, System.currentTimeMillis())
 
     override fun loadApps() {
         if (apps != null) return

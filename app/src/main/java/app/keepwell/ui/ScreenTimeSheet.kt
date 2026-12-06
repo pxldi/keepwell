@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +55,7 @@ import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /**
@@ -79,6 +81,8 @@ interface ScreenTimeUi {
     fun loadApps()
     fun grantUsage()
     fun grantOverlay()
+    /** Milliseconds left in which every change still applies at once ([ScreenLock.graceLeft]). */
+    fun graceLeft(today: LocalDate): Long = 0L
 }
 
 /** True when the lock is on today but a permission it needs is missing, so it cannot lock anything. */
@@ -108,25 +112,34 @@ private fun ScreenTimeBody(ui: ScreenTimeUi, habits: Int, today: LocalDate, onPi
             "for today, and a focus session held to the end banks half its minutes. Every day starts locked.",
         Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp),
     )
+    // The minutes left to take a change back; read again every 15 s while they run out.
+    var tick by remember { mutableIntStateOf(0) }
+    val grace = remember(tick, plan) { ui.graceLeft(today) }
+    if (grace > 0) LaunchedEffect(tick) { delay(15_000); tick++ }
+    // The switch turns on only once the lock can hold something, so a curious tap commits nothing.
+    val ready = habits > 0 && wanted.apps.isNotEmpty() && ui.usage && ui.overlay
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth().rowCard().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             BasicText("Lock distracting apps", style = Kw.type.title.copy(color = KwColors.Ink))
             val detail = when {
                 !wanted.on && habits == 0 -> "Add a habit first. Without one, nothing can be banked."
-                now.on && !wanted.on -> "Turns off tomorrow."
-                now.on -> "On. There is no way round it until you keep a habit."
-                else -> "Off."
+                !wanted.on && !ready -> "Choose at least one app and grant both permissions below first."
+                now.on && !wanted.on -> "Turns off tomorrow. Tap to keep it on."
+                wanted.on && grace > 0 -> "On. For ${minutesLeft(grace)} more, every change applies at once. After that, turning it off or unlocking an app waits until tomorrow."
+                now.holds -> "On. Turning it off or unlocking an app waits until tomorrow."
+                wanted.on -> "On."
+                else -> "Off. Once it is on, you have ${ScreenLock.GRACE_MS / 60_000} minutes to change your mind. After that, turning it off waits until the next day."
             }
             BasicText(detail, style = Kw.type.body.copy(color = KwColors.InkSoft))
         }
         KwToggle(wanted.on, { on ->
-            if (on && habits == 0) return@KwToggle
+            if (on && !ready) return@KwToggle
             if (on && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             ui.change(wanted.copy(on = on))
-        })
+        }, enabled = wanted.on || ready)
     }
     if (ScreenLock.waiting(plan, today)) {
         Tomorrow(now, wanted, ui::label, Modifier.padding(top = 8.dp))
@@ -135,26 +148,7 @@ private fun ScreenTimeBody(ui: ScreenTimeUi, habits: Int, today: LocalDate, onPi
         Warning("The lock cannot work until both permissions below are granted.", Modifier.padding(top = 8.dp, start = 4.dp))
     }
 
-    SectionLabel("Each kept habit banks")
-    Row(
-        Modifier.fillMaxWidth().rowCard().padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(Modifier.weight(1f)) {
-            BasicText("Minutes per habit", style = Kw.type.title.copy(color = KwColors.Ink))
-            if (now.on) BasicText("More waits until tomorrow.", style = Kw.type.bodySmall.copy(color = KwColors.InkFaint))
-        }
-        val m = wanted.perHabit
-        KwStepper(
-            "$m min",
-            onDecrement = { ui.change(wanted.copy(perHabit = m - ScreenLock.STEP)) },
-            onIncrement = { ui.change(wanted.copy(perHabit = m + ScreenLock.STEP)) },
-            canDecrement = m > ScreenLock.MIN_PER_HABIT,
-            canIncrement = m < ScreenLock.MAX_PER_HABIT,
-        )
-    }
-
+    // In the order of setting it up: the apps, the permissions, then the minutes.
     // Apps on their way out stay listed until tomorrow, so a tap can take the removal back.
     val listed = (now.apps + wanted.apps).sortedBy { ui.label(it).lowercase() }
     SectionLabel("Locked apps · ${wanted.apps.size}")
@@ -184,11 +178,34 @@ private fun ScreenTimeBody(ui: ScreenTimeUi, habits: Int, today: LocalDate, onPi
     )
     Spacer(Modifier.height(6.dp))
     Permission("Display over other apps", "Lets the lock screen open over a locked app.", ui.overlay, ui::grantOverlay)
+
+    SectionLabel("Each kept habit banks")
+    Row(
+        Modifier.fillMaxWidth().rowCard().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText("Minutes per habit", style = Kw.type.title.copy(color = KwColors.Ink))
+            if (now.holds && grace == 0L) BasicText("A higher number applies tomorrow.", style = Kw.type.bodySmall.copy(color = KwColors.InkFaint))
+        }
+        val m = wanted.perHabit
+        KwStepper(
+            "$m min",
+            onDecrement = { ui.change(wanted.copy(perHabit = m - ScreenLock.STEP)) },
+            onIncrement = { ui.change(wanted.copy(perHabit = m + ScreenLock.STEP)) },
+            canDecrement = m > ScreenLock.MIN_PER_HABIT,
+            canIncrement = m < ScreenLock.MAX_PER_HABIT,
+        )
+    }
     Note(
         "Keepwell never locks itself, the phone app or the system settings. Taking a permission back turns the lock off, and Keepwell says so.",
         Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp, bottom = 24.dp), small = true,
     )
 }
+
+/** "1 min" or "7 min", rounded up, for the time left to take a change back. */
+private fun minutesLeft(ms: Long): String = "${((ms + 59_999L) / 60_000L).coerceAtLeast(1L)} min"
 
 /** What waits for tomorrow: the lock turning off, apps unlocking, more minutes per habit. */
 @Composable

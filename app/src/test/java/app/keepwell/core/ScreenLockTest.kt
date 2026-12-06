@@ -178,4 +178,54 @@ class ScreenLockTest {
         assertEquals(LockPlan(LockSettings(false)), plan.settled(day.plusDays(1)))
         assertEquals(plan, plan.settled(day))
     }
+    @Test fun aLockThatHoldsNoAppTurnsOffAtOnce() {
+        val on = ScreenLock.change(LockPlan(), LockSettings(true), day, midnight)
+        val off = ScreenLock.change(on, LockSettings(false), day, midnight + 60 * min)
+        assertEquals(LockPlan(LockSettings(false)), off)
+    }
+
+    @Test fun everyChangeAppliesAtOnceForTenMinutesAfterTheLockFirstHolds() {
+        val on = ScreenLock.change(LockPlan(LockSettings(false, setOf(insta, tok))), LockSettings(true, setOf(insta, tok)), day, midnight)
+        assertEquals(midnight, on.since)
+        assertEquals(10 * min, ScreenLock.graceLeft(on, day, midnight))
+        val fewer = ScreenLock.change(on, LockSettings(true, setOf(insta)), day, midnight + 5 * min)
+        assertEquals(setOf(insta), fewer.on(day).apps)
+        assertEquals(midnight, fewer.since)
+        val off = ScreenLock.change(fewer, LockSettings(false, setOf(insta)), day, midnight + 9 * min)
+        assertFalse(off.on(day).on)
+        assertNull(off.next)
+    }
+
+    @Test fun afterTheGraceTurningOffWaitsForTomorrow() {
+        val on = ScreenLock.change(LockPlan(), LockSettings(true, setOf(insta)), day, midnight)
+        assertEquals(0L, ScreenLock.graceLeft(on, day, midnight + 10 * min))
+        val off = ScreenLock.change(on, LockSettings(false, setOf(insta)), day, midnight + 11 * min)
+        assertTrue(off.on(day).on)
+        assertFalse(off.on(day.plusDays(1)).on)
+    }
+
+    @Test fun theFirstAppStartsTheGrace() {
+        val empty = LockPlan(LockSettings(true))
+        val first = ScreenLock.change(empty, LockSettings(true, setOf(insta)), day, midnight + 90 * min)
+        assertEquals(midnight + 90 * min, first.since)
+        val back = ScreenLock.change(first, LockSettings(true), day, midnight + 95 * min)
+        assertEquals(LockPlan(LockSettings(true)), back)
+    }
+
+    @Test fun keepingTheLockOnAfterTheGraceDoesNotOpenItAgain() {
+        val on = ScreenLock.change(LockPlan(), LockSettings(true, setOf(insta)), day, midnight)
+        val off = ScreenLock.change(on, LockSettings(false, setOf(insta)), day, midnight + 30 * min)
+        val kept = ScreenLock.change(off, LockSettings(true, setOf(insta)), day, midnight + 31 * min)
+        assertEquals(midnight, kept.since)
+        assertEquals(0L, ScreenLock.graceLeft(kept, day, midnight + 31 * min))
+        assertNull(kept.next)
+    }
+
+    @Test fun aWaitingChangeKeepsWhenTheLockBeganToHold() {
+        val on = ScreenLock.change(LockPlan(), LockSettings(true, setOf(insta, tok)), day, midnight)
+        val fewer = ScreenLock.change(on, LockSettings(true, setOf(insta)), day, midnight + 20 * min)
+        assertEquals(midnight, fewer.settled(day.plusDays(1)).since)
+        val off = ScreenLock.change(on, LockSettings(false), day, midnight + 20 * min)
+        assertNull(off.settled(day.plusDays(1)).since)
+    }
 }
