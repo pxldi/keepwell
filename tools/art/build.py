@@ -103,7 +103,7 @@ VARIANTS = {
 }
 ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp", "bog_slinger", "mire_troll",
             "blight_champion", "blight_king", "bog_spider", "bat_swarm",
-            "bog_spiderling", "mire_mother", "lantern_wisp", "stone_ram"}
+            "bog_spiderling", "mire_mother", "lantern_wisp", "stone_ram", "keeper"}
 
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.

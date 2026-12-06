@@ -4,6 +4,7 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Prop
+import app.keepwell.core.Spell
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Target
 import app.keepwell.core.Troop
