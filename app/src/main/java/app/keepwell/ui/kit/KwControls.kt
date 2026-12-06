@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -40,13 +41,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** The toggle: a crimson track with a gold knob when on, a parchment track when off. */
+/** The toggle: a crimson track with a gold knob when on, a parchment track when off. Faded when it cannot be used. */
 @Composable
-fun KwToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun KwToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val knob by animateDpAsState(if (checked) 23.dp else 3.dp, KwMotion.move(KwMotion.Fast), label = "knob")
     Box(
         modifier
-            .kwClickable(role = Role.Switch, depth = 0.94f) { onCheckedChange(!checked) }
+            .alpha(if (enabled) 1f else 0.45f)
+            .kwClickable(enabled = enabled, role = Role.Switch, depth = 0.94f) { onCheckedChange(!checked) }
             .size(46.dp, 26.dp)
             .kwFrame(
                 Corners(13.dp),

@@ -15,23 +15,29 @@ data class LockSettings(
     val on: Boolean = false,
     val apps: Set<String> = emptySet(),
     val perHabit: Int = ScreenLock.PER_HABIT,
-)
+) {
+    /** True when the lock is on and locks at least one app. */
+    val holds: Boolean get() = on && apps.isNotEmpty()
+}
 
 /**
  * The settings in force and a change that waits for the next day. A change that loosens the lock
- * (turning it off, removing an app, more minutes per habit) waits in [next] until [from].
+ * (turning it off, removing an app, more minutes per habit) waits in [next] until [from]. [since]
+ * is when the lock began to hold an app (epoch milliseconds), which opens [ScreenLock.GRACE_MS].
  */
 @Serializable
 data class LockPlan(
     val active: LockSettings = LockSettings(),
     val next: LockSettings? = null,
     val from: LocalDate? = null,
+    val since: Long? = null,
 ) {
     /** The settings in force on [day]. */
     fun on(day: LocalDate): LockSettings = if (next != null && from != null && !day.isBefore(from)) next else active
 
     /** The plan with a waiting change taken in once its day has come. */
-    fun settled(day: LocalDate): LockPlan = if (next != null && from != null && !day.isBefore(from)) LockPlan(next) else this
+    fun settled(day: LocalDate): LockPlan =
+        if (next != null && from != null && !day.isBefore(from)) LockPlan(next, since = since.takeIf { next.holds }) else this
 
     /** What the settings screen shows: the settings the owner last asked for. */
     val wanted: LockSettings get() = next ?: active
@@ -155,6 +161,12 @@ object ScreenLock {
     const val MAX_PER_HABIT = 30
     const val STEP = 5
 
+    /**
+     * For this long after the lock begins to hold an app, every change applies at once, so a
+     * curious tap or a wrong app can be taken back. After it, loosening waits for the next day.
+     */
+    const val GRACE_MS = 10 * 60_000L
+
     /** The warning comes when this little is left. */
     const val WARN_MS = 60_000L
 
@@ -171,17 +183,32 @@ object ScreenLock {
     fun open(habits: List<Habit>, day: LocalDate): List<Habit> = habits.filter { day !in it.doneOn && Rules.isDue(it, day) }
 
     /**
-     * The plan after the owner asks for [wanted] on [day]. Whatever makes the lock stricter applies
-     * at once; whatever loosens it waits for the next day, so a weak moment cannot undo it. With the
-     * lock off nothing is held, so every change applies at once.
+     * The plan after the owner asks for [wanted] on [day] at [at] (epoch milliseconds). Whatever
+     * makes the lock stricter applies at once; whatever loosens it waits for the next day, so a weak
+     * moment cannot undo it. While the lock holds no app, or within [GRACE_MS] of it beginning to
+     * hold one, nothing is held yet, so every change applies at once.
      */
-    fun change(plan: LockPlan, wanted: LockSettings, day: LocalDate): LockPlan {
+    fun change(plan: LockPlan, wanted: LockSettings, day: LocalDate, at: Long = 0L): LockPlan {
         val now = plan.on(day)
         val perHabit = wanted.perHabit.coerceIn(MIN_PER_HABIT, MAX_PER_HABIT)
         val w = wanted.copy(perHabit = perHabit)
-        if (!now.on) return LockPlan(w)
+        if (!now.holds || graceLeft(plan, day, at) > 0) {
+            val since = when {
+                !w.holds -> null
+                now.holds -> plan.since
+                else -> at
+            }
+            return LockPlan(w, since = since)
+        }
         val strict = LockSettings(on = true, apps = now.apps + w.apps, perHabit = minOf(now.perHabit, perHabit))
-        return if (strict == w) LockPlan(w) else LockPlan(strict, w, day.plusDays(1))
+        return if (strict == w) LockPlan(w, since = plan.since) else LockPlan(strict, w, day.plusDays(1), plan.since)
+    }
+
+    /** Milliseconds left at [at] in which every change still applies at once; 0 once the lock is binding. */
+    fun graceLeft(plan: LockPlan, day: LocalDate, at: Long): Long {
+        val since = plan.since ?: return 0L
+        if (!plan.on(day).holds || at < since) return 0L
+        return (since + GRACE_MS - at).coerceAtLeast(0L)
     }
 
     /** True when part of what the owner asked for waits for the next day. */
