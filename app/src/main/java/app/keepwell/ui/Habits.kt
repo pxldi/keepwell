@@ -62,7 +62,7 @@ import java.time.temporal.TemporalAdjusters
 /** The Today pill: a seal per habit, kept or still open. A tap opens the Today sheet, where habits are ticked. */
 @Composable
 fun TodayChip(vm: GameUi, onOpen: () -> Unit) {
-    val habits = vm.state.habits
+    val habits = Rules.forToday(vm.state.habits, vm.today)
     val kept = habits.count { vm.today in it.doneOn }
     Row(
         Modifier
@@ -102,7 +102,7 @@ fun TodaySheet(
         bottomBar = {
             SheetTabs(
                 listOf(
-                    SheetTab("${s.habits.count { today in it.doneOn }}/${s.habits.size}", "Habits"),
+                    SheetTab(Rules.forToday(s.habits, today).let { h -> "${h.count { today in it.doneOn }}/${h.size}" }, "Habits"),
                     SheetTab(vm.focusSecondsLeft?.let { "%d:%02d".format(it / 60, it % 60) } ?: "${vm.focusPlanned} min", "Focus"),
                 ),
                 tab, onTab,
@@ -129,7 +129,8 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
         Box(Modifier.coachTarget("habit:${h.id}")) { LiveHabit(vm, h, onEdit, onTrader) }
         Spacer(Modifier.height(10.dp))
     }
-    SectionLabel("Habits · ${habits.count { today in it.doneOn }} of ${habits.size} kept")
+    val counted = Rules.forToday(habits, today)
+    SectionLabel("Habits · ${counted.count { today in it.doneOn }} of ${counted.size} kept")
     // A routine's habits stand together under its cue, where its first habit stands in the list.
     val cues = Routines.cues(vm.state)
     val shown = mutableSetOf<String>()
@@ -154,17 +155,19 @@ private fun HabitLine(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, indent: Boo
     val at = vm.timeOfDay
     val haptics = LocalHapticFeedback.current
     val done = today in h.doneOn
+    // A weekly habit whose count is met can still be ticked, but it asks nothing more this week.
+    val met = !done && !Rules.isDue(h, today)
     val closed = !done && h.window != null && !h.window.contains(at)
     TapRow(
         onClick = { if (!done) { if (!closed) haptics.performHapticFeedback(HapticFeedbackType.Confirm); vm.checkHabit(h.id) } },
         clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
         longClickLabel = "Edit ${h.name}",
-        faded = done || closed, vertical = 6.dp,
+        faded = done || met || closed, vertical = 6.dp,
         modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
     ) {
         WaxSeal(if (done) SealState.Kept else SealState.Open)
-        RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || closed) KwColors.InkFaint else KwColors.Ink)
+        RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || met || closed) KwColors.InkFaint else KwColors.Ink)
         // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
         val n = Rules.pays(h, today)
         if (n > 0) Amount(h.yields.icon, "+$n", Modifier.clearAndSetSemantics { contentDescription = "brings $n ${h.yields.label}" })
@@ -262,7 +265,8 @@ private fun habitMeta(h: Habit, today: LocalDate, done: Boolean, at: LocalTime):
     Schedule.Daily -> if (done) "Kept today" else h.window?.let { windowLine(it, at) } ?: "Every day"
     is Schedule.TimesPerWeek -> {
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val week = "${h.doneOn.count { !it.isBefore(monday) }} of ${s.times} this week"
+        val count = h.doneOn.count { !it.isBefore(monday) }
+        val week = if (count >= s.times && !done) "Met this week · $count of ${s.times}" else "$count of ${s.times} this week"
         h.window?.takeIf { !done }?.let { "$week · ${windowLine(it, at)}" } ?: week
     }
 }

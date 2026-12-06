@@ -249,7 +249,8 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 Foot.Place -> PlacementBar(vm)
                 Foot.Tiles -> {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val ready = Troop.entries.sumOf { Village.ready(s, it) }
+                        // Counted in camp places, as the army sheet counts them, so a shield counts twice.
+                        val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
                         ResourceChip(KwIcon.Army, "Army $ready", Modifier.coachTarget("army").kwClickable(onClickLabel = "Open the army", onClick = onArmy))
                         Spacer(Modifier.weight(1f))
                         vm.focusSecondsLeft?.let { left ->

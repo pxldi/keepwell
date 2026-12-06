@@ -47,6 +47,7 @@ import app.keepwell.audio.Mood
 import app.keepwell.audio.Sfx
 import app.keepwell.core.Kind
 import app.keepwell.stage.Stage
+import org.godotengine.godot.utils.ProcessPhoenix
 import app.keepwell.ui.ArmyScreen
 import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
@@ -91,6 +92,14 @@ class MainActivity : FragmentActivity() {
     @Volatile private var shown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Godot runs once per process, so an activity the system rebuilt in a living process would
+        // show a black village. The manifest takes most changes itself; for the rest (a new theme
+        // overlay, say) the app starts again in a fresh process, from the save.
+        if (savedInstanceState != null && Stage.started) {
+            super.onCreate(null)
+            ProcessPhoenix.triggerRebirth(this)
+            return
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Godot draws under the Compose UI, which is transparent wherever a scene should show.

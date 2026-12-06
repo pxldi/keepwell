@@ -222,6 +222,9 @@ object Rules {
      * What keeping [habit] on [day] pays: its reward while it is due, nothing once its weekly count
      * is met. Ticking it then still counts for the record and for its goal building.
      */
+    /** The habits [day]'s count is out of: those still due, and those already kept on it. */
+    fun forToday(habits: List<Habit>, day: LocalDate): List<Habit> = habits.filter { day in it.doneOn || isDue(it, day) }
+
     fun pays(habit: Habit, day: LocalDate): Int = if (isDue(habit, day)) habitReward(habit, day) else 0
 
     /** Embers from a session. Leaving early keeps half the minutes done; nothing is confiscated. */
