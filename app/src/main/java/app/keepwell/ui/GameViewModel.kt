@@ -38,6 +38,7 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Spell
 import app.keepwell.core.Spells
 import app.keepwell.core.Playthrough
+import app.keepwell.core.Showcase
 import app.keepwell.core.Prop
 import app.keepwell.core.Props
 import app.keepwell.core.Res
@@ -738,6 +739,23 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val s = Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)))
         update(s.copy(habits = state.habits, focus = state.focus, activeDays = s.activeDays + state.activeDays, army = s.army))
         message = "Jumped to ${Village.hearthTitle(age)}"
+    }
+
+    /** Throws the village away for a hand-laid one, as it should look in a screenshot. */
+    override fun debugShowcase(stage: Showcase.Stage) {
+        focusJob?.cancel()
+        Focus.stop(app)
+        fight = null
+        placing = null
+        selected = null
+        wallDraft = null
+        selectedWall = null
+        val next = Showcase.village(stage, today, System.currentTimeMillis())
+        Reminders.sync(app, state.habits, next.habits)
+        // Set straight, not through update(): its new-day line and raiders would cover the shot.
+        state = next
+        saves.trySend(next)
+        message = "Loaded the ${stage.label} showcase"
     }
 
     /** Adds three sample habits with some history, so the screens have something to show. */

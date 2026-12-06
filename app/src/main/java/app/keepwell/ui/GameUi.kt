@@ -4,6 +4,7 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Habit
 import app.keepwell.core.Kind
 import app.keepwell.core.Prop
+import app.keepwell.core.Showcase
 import app.keepwell.core.Spell
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Target
@@ -119,4 +120,6 @@ interface GameUi {
     fun debugGrant()
     fun debugAddDay()
     fun debugJump(age: Int)
+    /** Replaces the village with a hand-laid one for screenshots ([Showcase]). */
+    fun debugShowcase(stage: Showcase.Stage)
 }

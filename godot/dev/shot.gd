@@ -18,7 +18,22 @@ func _ready() -> void:
 			ProjectSettings.set_setting("keepwell/fixture", args[i + 1])
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
-	await get_tree().create_timer(wait).timeout
+	# A fixture may pose its actors ("poses", as stage/Scene.kt Poses packs them). The models load
+	# on other threads, so the poses go on every frame until the shot.
+	var poses := PackedFloat32Array(_fixture().get("poses", []))
+	var end := Time.get_ticks_msec() + int(wait * 1000)
+	while Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+		if not poses.is_empty():
+			main.apply_poses(poses)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out)
 	get_tree().quit()
+
+
+func _fixture() -> Dictionary:
+	var f := FileAccess.open(ProjectSettings.get_setting("keepwell/fixture", "res://dev/fixture.json"), FileAccess.READ)
+	if f == null:
+		return {}
+	var s = JSON.parse_string(f.get_as_text())
+	return s if s is Dictionary else {}

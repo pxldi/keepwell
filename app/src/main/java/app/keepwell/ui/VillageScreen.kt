@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
 import app.keepwell.core.Construction
+import app.keepwell.core.Showcase
 import app.keepwell.core.GameState
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
@@ -353,6 +354,14 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
                 // Replay starts a new village at the tour's first step, as a fresh install does.
                 KwButton("Replay tour", { tools = false; vm.debugReplayTour() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
                 KwButton("Samples", vm::debugSamples, tone = ButtonTone.Gold, size = ButtonSize.Small)
+            }
+            Spacer(Modifier.height(8.dp))
+            // Hand-laid villages for screenshots; three full labels would not fit on one row.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BasicText("Showcase:", style = Kw.type.label.copy(color = KwColors.LightCream))
+                for (stage in Showcase.Stage.entries) {
+                    KwButton(stage.label.replaceFirstChar { it.uppercase() }, { tools = false; vm.debugShowcase(stage) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                }
             }
         }
     }

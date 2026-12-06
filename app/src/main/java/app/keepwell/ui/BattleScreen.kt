@@ -281,7 +281,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
  * The field in the colours of [ground], its structures (rubble where they fell) and the first
  * [count] fighters as actors.
  */
-private fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, Boolean>, count: Int, defence: Boolean, ground: Terrain?): Scene {
+internal fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, Boolean>, count: Int, defence: Boolean, ground: Terrain?): Scene {
     val g = SceneBuilder()
     g.model("ground", if (defence && b.field == Village.SIZE) "ground" else "field", 0f, 0f, 0f)
     for (s in b.structures) if (!s.site.wall) {
