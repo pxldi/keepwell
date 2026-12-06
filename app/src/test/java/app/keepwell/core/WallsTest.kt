@@ -48,15 +48,6 @@ class WallsTest {
         assertEquals(town.store - Stock(timber = 48), up.store)
     }
 
-    @Test fun pathsGoRoundWalls() {
-        val house = Building(9, Kind.House, 1, hall.x + 6, hall.z)
-        val wall = Walls.line(hall.x + 4 to hall.z - 2, hall.x + 4 to hall.z + 5)
-        val s = Actions.buildWalls(start.copy(buildings = start.buildings + house), wall)!!
-        val paths = Paths.tiles(s)
-        assertTrue((paths intersect Paths.blocked(s)).isEmpty())
-        assertTrue("the house is reached round the wall", Paths.door(house) in paths)
-    }
-
     private fun defend(s: GameState, seed: Long = 5): Battle {
         val b = Battle(Campaign.villageSites(s), emptyList(), waves = listOf(Wave(0f, List(6) { UnitKind.Guard })), seed = seed, limit = 120f, ring = Village.openStart(Village.hearth(s)))
         b.run()

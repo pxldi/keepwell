@@ -27,7 +27,7 @@ PALETTE = {
     "leather": "#8a5a32", "leather_dark": "#5e3b20", "cloth": "#ece3c8", "hood": "#4d6e2c", "bandit": "#6b5a48",
     # Ground and plants.
     "grass": "#6db33f", "grass_dark": "#5a9c34", "grass_light": "#82c44e", "dirt": "#b48a55", "dirt_dark": "#93693c",
-    "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5c993b", "plot_dark": "#4f8a34", "path": "#9a7a4c",
+    "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5c993b", "plot_dark": "#4f8a34",
     "patch": "#4a7d2f", "patch_dirt": "#7d7238", "patch_rot": "#4f5034",
     "soil": "#7a5232", "ink": "#2b2230", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
     "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",

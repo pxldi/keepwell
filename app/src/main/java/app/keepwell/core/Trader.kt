@@ -76,17 +76,16 @@ object Trader {
     private const val HOUR = 3_600_000L
 
     /**
-     * Where the cart stands while it is here: on the first free tile at a corner of the Hearth, front
-     * corners first, off the paths so it does not block the way in.
+     * Where the cart stands while it is here: on the first free grass tile at a corner of the Hearth,
+     * front corners first.
      */
     fun prop(s: GameState, at: LocalTime): Prop? {
         if (!here(s, at)) return null
         val hall = s.buildings.firstOrNull { it.kind == Kind.Hall } ?: return null
-        val paths = Paths.tiles(s)
         val n = hall.kind.size
         val spots = listOf(hall.x + n to hall.z + n, hall.x - 1 to hall.z + n, hall.x + n to hall.z - 1, hall.x - 1 to hall.z - 1) +
             (hall.x - 1..hall.x + n).flatMap { x -> listOf(x to hall.z + n + 1, x to hall.z - 2) }
-        val (x, z) = spots.firstOrNull { (x, z) -> Village.fits(s, 1, x, z) && (x to z) !in paths } ?: return null
+        val (x, z) = spots.firstOrNull { (x, z) -> Village.fits(s, 1, x, z) } ?: return null
         return Prop(MODEL, x + 0.5f, z + 0.5f, turn = 30f)
     }
 }

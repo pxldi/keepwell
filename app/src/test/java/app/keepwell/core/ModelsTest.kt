@@ -18,7 +18,7 @@ class ModelsTest {
 
     @Test fun everyCampaignSiteAndUnitHasAModel() {
         val sites = Campaign.TARGETS.flatMap { t -> t.sites.flatMap { s -> (0..2).map { Models.look(s.model, it) } } }
-        val units = UnitKind.entries.map { Models.unit(it) } + listOf("ground", "field", "path", "path_link", Outposts.MODEL) + Models.wallModels()
+        val units = UnitKind.entries.map { Models.unit(it) } + listOf("ground", "field", Outposts.MODEL) + Models.wallModels()
         assertTrue("missing: ${missing(sites + units)}", missing(sites + units).isEmpty())
     }
 

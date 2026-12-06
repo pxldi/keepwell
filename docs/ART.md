@@ -33,8 +33,6 @@ leaves a tile of grass round the new building.
   mass covers 55 to 70 % of the footprint.
 - Raider sites and rubble drawn wider are narrowed to fit in the build; village buildings are drawn
   to fit and fail the check instead.
-- **Paths** of trodden dirt, 0.55 wide, run from every door to the hall's over free tiles. The game
-  lays them from the layout (`core/Paths.kt`) and never saves them; later paths join earlier ones.
 - Walls, posts and doors line up with the tile grid: edges at whole or half tiles where the size
   allows.
 

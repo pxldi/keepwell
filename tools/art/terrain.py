@@ -12,9 +12,9 @@ VILLAGE, FIELD = 32, 16  # tiles across: core/Village.kt SIZE and core/Campaign.
 
 
 def _tiles(m, village, rnd, n, hi):
-    """One mesh of square tiles, a material each: the village plot checkered, a dirt path round
-    it, and grass in two shades everywhere else."""
-    mats = ["turf", "turf_dark", "plot", "plot_dark", "path"]
+    """One mesh of square tiles, a material each: the village plot checkered and grass in two shades
+    everywhere else."""
+    mats = ["turf", "turf_dark", "plot", "plot_dark"]
     bm = bmesh.new()
     for x in range(LO, hi):
         for z in range(LO, hi):
@@ -23,7 +23,9 @@ def _tiles(m, village, rnd, n, hi):
             if village and inside:
                 k = 2 if (x + z) % 2 == 0 else 3
             elif edge:
-                k = 4
+                # The ring round the plot draws no random number, so the trees and flowers stand
+                # where they stood when it was a dirt path.
+                k = 0
             else:
                 k = 0 if rnd.random() < 0.55 else 1
             vs = [bm.verts.new(g2b(*p)) for p in ((x, 0, z + 1), (x + 1, 0, z + 1), (x + 1, 0, z), (x, 0, z))]
@@ -95,23 +97,6 @@ def ground(village, seed):
     board = m.parts[:2]
     m.join(f"{m.name}.board", board)
     m.join(f"{m.name}.props", [p for p in m.parts if p.name != f"{m.name}.board"])
-
-
-PATH_W = 0.55  # a path is narrower than a tile, so grass shows on both sides
-
-
-def path_tile():
-    """The patch of trodden dirt at the middle of a path tile. Lit like the ground, so it takes shadows."""
-    m = Model("path")
-    m.box("path", (0, 0.005, 0), (PATH_W, 0.01, PATH_W), bevel=0.0)
-    m.join("path.board")
-
-
-def path_link():
-    """Dirt from the middle of one path tile to the middle of the next along x; the game turns it for z."""
-    m = Model("path_link")
-    m.box("path", (0, 0.005, 0), (1.0, 0.01, PATH_W), bevel=0.0)
-    m.join("path_link.board")
 
 
 def village_ground():
