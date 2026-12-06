@@ -28,7 +28,11 @@ class Bridge(godot: Godot) : GodotPlugin(godot) {
     @UsedByGodot fun fx(): FloatArray = Feed.takeFx()
 
     /** Godot has put up the scene of version [v], every model of it loaded. */
-    @UsedByGodot fun shown(v: Int) = Feed.shown(v)
+    @UsedByGodot fun shown(v: Int) {
+        val ms = Feed.shown(v)
+        // How long a swap took, as the map after a battle: `adb logcat -s Keepwell godot` adds Godot's own split.
+        if (ms >= 0) Log.i("Keepwell", "scene $v shown $ms ms after it was sent")
+    }
 
     /** Logs a step of the engine's start, for the time to first frame. */
     @UsedByGodot fun mark(step: String) {

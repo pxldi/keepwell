@@ -122,6 +122,18 @@ var patches := {}
 var patch_of := {}
 ## The palette on the field's materials now.
 var palette := ""
+## Frames a second. The engine drew at the display's rate and kept a phone busy on the idle village.
+## A scene may name its own rate ("fps", as a battle does); any other draws at CALM_FPS, and at
+## REST_FPS once the camera, the scene and the effects have kept still for REST_AFTER seconds. The
+## flame, the grass and the clouds move by TIME, so they keep their speed at either rate.
+const CALM_FPS := 30
+const REST_FPS := 20
+const REST_AFTER := 3.0
+var scene_fps := 0
+var still := 0.0
+var last_camera := PackedFloat32Array()
+## When the scene now waiting for its models was first seen, in msec, for the log of each swap.
+var wait_from := 0
 
 
 func _ready() -> void:
@@ -211,19 +223,32 @@ func _process(delta: float) -> void:
 				# The clouds and the sky go up at once, so their shaders compile while the models
 				# load on other threads. The scene itself waits until every model it needs is in.
 				_backdrop(s)
+				if wait_from == 0:
+					wait_from = Time.get_ticks_msec()
 				if _loaded(s):
+					var t0 := Time.get_ticks_msec()
 					apply_scene(s)
 					# Set after the scene is in: a script error inside apply_scene leaves this
 					# version unapplied, so the next frame tries again instead of keeping half a scene.
 					have = v
-					_shown_after_draw(v)
+					still = 0.0
+					_shown_after_draw(v, t0 - wait_from, Time.get_ticks_msec() - t0)
+					wait_from = 0
 					if not reported and not items.is_empty():
 						bridge.mark("loaded")
-		apply_camera(bridge.camera())
+		var c: PackedFloat32Array = bridge.camera()
+		if c != last_camera:
+			last_camera = c
+			still = 0.0
+		apply_camera(c)
 		fx.shake(cam)
 		apply_poses(bridge.poses())
-		fx.play(bridge.fx())
+		var f: PackedFloat32Array = bridge.fx()
+		if not f.is_empty():
+			still = 0.0
+		fx.play(f)
 	_springs(delta)
+	_pace(delta)
 	if bridge != null and not reported and not items.is_empty():
 		reported = true
 		# Tells the app once the first real scene is on screen, for the time to first frame.
@@ -233,9 +258,23 @@ func _process(delta: float) -> void:
 
 ## Tells the app that scene version [param v] is on screen, once the frame with it is drawn. The
 ## first frame of a new map can stall while its shaders compile, and the app holds its veil until then.
-func _shown_after_draw(v: int) -> void:
+## A debug build logs where the time went: waiting for models, building the scene, drawing it.
+func _shown_after_draw(v: int, waited: int, built: int) -> void:
+	var t0 := Time.get_ticks_msec()
 	await RenderingServer.frame_post_draw
 	bridge.shown(v)
+	if OS.is_debug_build():
+		print("Keepwell scene %d: models %d ms, build %d ms, first frame %d ms" % [v, waited, built, Time.get_ticks_msec() - t0])
+
+
+## Sets the frame cap (CALM_FPS). A drop bounce counts as movement, like the camera and the effects.
+func _pace(delta: float) -> void:
+	still += delta
+	if items.values().any(func(e): return e.drop > 0.0):
+		still = 0.0
+	var fps := scene_fps if scene_fps > 0 else REST_FPS if still >= REST_AFTER else CALM_FPS
+	if Engine.max_fps != fps:
+		Engine.max_fps = fps
 
 
 ## Camera floats: target x, target z, yaw, pitch, half height, distance, and the rectangle of the
@@ -328,6 +367,7 @@ func apply_scene(s: Dictionary) -> void:
 	_backdrop(s)
 	_block(s.get("fog"))
 	_ground(str(s.get("ground", "meadow")))
+	scene_fps = int(s.get("fps", 0))
 	if OS.is_debug_build():
 		var wrong := _verify(s)
 		if not wrong.is_empty() and bridge != null:

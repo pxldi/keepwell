@@ -21,23 +21,30 @@ object Feed {
     private val layers = ArrayList<Layer>()
     private var version = 0
     private var shown = 0
+    /** When [version] last changed, in nanoseconds, for the log of how long Godot took to show it. */
+    private var sent = 0L
+
+    private fun bump() {
+        version++
+        sent = System.nanoTime()
+    }
 
     @Synchronized fun open(owner: Any) {
         layers += Layer(owner)
-        version++
+        bump()
     }
 
     @Synchronized fun close(owner: Any) {
         val top = layers.lastOrNull()
         layers.removeAll { it.owner === owner }
-        if (top !== layers.lastOrNull()) version++
+        if (top !== layers.lastOrNull()) bump()
     }
 
     @Synchronized fun scene(owner: Any, json: String) {
         val l = layers.lastOrNull { it.owner === owner } ?: return
         if (l.scene == json) return
         l.scene = json
-        if (l === layers.last()) version++
+        if (l === layers.last()) bump()
     }
 
     @Synchronized fun camera(owner: Any, c: FloatArray) {
@@ -69,7 +76,11 @@ object Feed {
 
     @Synchronized fun version(): Int = version
 
-    @Synchronized fun shown(v: Int) { shown = v }
+    /** Godot shows scene version [v]. Returns how many ms after it was sent, or -1 when a newer one is already out. */
+    @Synchronized fun shown(v: Int): Long {
+        shown = v
+        return if (v == version) (System.nanoTime() - sent) / 1_000_000 else -1
+    }
 
     /** The owner of the layer Godot draws, or null when none is open. */
     @Synchronized fun top(): Any? = layers.lastOrNull()?.owner

@@ -47,11 +47,15 @@ data class Scene(
     val clear: List<String>? = null,
     /** On a battle field, the palette of its ground ([app.keepwell.core.Terrain.key]). Without one the field is a meadow. */
     val ground: String? = null,
+    /** Frames a second to draw at. Without one Godot draws 30 and drops to 20 while nothing moves (godot/main.gd _pace). */
+    val fps: Int? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 
-    private companion object {
-        val format = Json { explicitNulls = false; encodeDefaults = false }
+    companion object {
+        /** A battle's rate: the troops and the hits move fast, and a fight lasts minutes. */
+        const val BATTLE_FPS = 60
+        private val format = Json { explicitNulls = false; encodeDefaults = false }
     }
 }
 
