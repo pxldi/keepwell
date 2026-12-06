@@ -49,6 +49,8 @@ data class Scene(
     val ground: String? = null,
     /** Frames a second to draw at. Without one Godot draws 30 and drops to 20 while nothing moves (godot/main.gd _pace). */
     val fps: Int? = null,
+    /** Models Godot loads in the background without showing them, so a scene that adds one later does not wait for it. */
+    val preload: List<String>? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 

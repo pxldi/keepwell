@@ -175,8 +175,17 @@ fun campaignScene(
     (if (picked == CampaignMap.SIEGE) camp else board.spots[picked]?.takeIf { open.any { it.id == picked } })?.let { at ->
         items += Item("ring", listOf(at.x, at.y + 0.02f, at.z), m = "lm_ring")
     }
-    return Scene(items, clear = open.filterNot { Incursions.isOne(it.id) }.map { it.id }, bg = board.sky)
+    return Scene(items, clear = open.filterNot { Incursions.isOne(it.id) }.map { it.id }, bg = board.sky, preload = preload(map))
 }
+
+/**
+ * Every model campaign [map] can come to show: each place's landmark, the banner, the ring and the
+ * raider camp in every state. A won battle opens a place, and the map waited for its landmark to
+ * load before it showed again.
+ */
+fun preload(map: Int): List<String> =
+    Campaign.of(map).map { "lm_${it.id}" } + listOf("lm_flag", "lm_ring", if (map == 2) "lm_bogcamp" else "lm_camp") +
+        SIEGE_CAMP.values.flatten().map { it.model }.distinct()
 
 /** The Hearth's size on the map by level: its ring is drawn for the village and widens with the level. */
 private val HEARTH_SCALE = floatArrayOf(3f, 2.6f, 2.3f, 2.1f, 2.1f)

@@ -85,6 +85,12 @@ const GROUND_PALETTES := {
 ## The corner and size in tiles of the map of tiles the tufts hide on (_block): the village and
 ## the battle fields with room round them.
 const BLOCKED_AT := Vector4(-16.0, -16.0, 64.0, 64.0)
+## The models whose nodes are kept while another scene shows (_drop), by the end of their name,
+## besides the grounds: a campaign map's land, woods and cloud. Building them again after every
+## battle planted thousands of trees, tufts and puffs while the map waited to show.
+const KEEP := ["_ground", "_trees", "_clouds"]
+## Those kept nodes, out of the tree, by signature (_sig).
+var kept := {}
 ## Per campaign map, the places whose cloud has been cleared while this process ran.
 var lifted := {}
 ## The campaign maps' land and cloud, which draw with their own shaders (tools/art/campaign.py).
@@ -143,6 +149,12 @@ func _ready() -> void:
 	_stage()
 	if bridge == null:
 		_fixture()
+
+
+func _exit_tree() -> void:
+	for n in kept.values():
+		n.free()
+	kept.clear()
 
 
 func _stage() -> void:
@@ -315,6 +327,7 @@ func apply_camera(c: PackedFloat32Array) -> void:
 
 func apply_scene(s: Dictionary) -> void:
 	var seen := {}
+	var bank: Node3D = null
 	for it in s.get("items", []):
 		var key := str(it["k"])
 		seen[key] = true
@@ -322,8 +335,12 @@ func apply_scene(s: Dictionary) -> void:
 		var e = items.get(key)
 		if e == null or e.sig != sig:
 			if e != null:
-				e.node.queue_free()
-			var n := _make(it)
+				_drop(e)
+			var n: Node3D = kept.get(sig)
+			if n != null:
+				kept.erase(sig)
+			else:
+				n = _make(it)
 			if n == null:
 				items.erase(key)
 				continue
@@ -336,10 +353,13 @@ func apply_scene(s: Dictionary) -> void:
 		_place(e, it)
 		if str(it.get("m", "")).ends_with("_clouds"):
 			_clear(e.node, str(it["m"]), s.get("clear", []))
+			bank = e.node
 	for key in items.keys():
 		if not seen.has(key):
-			items[key].node.queue_free()
+			_drop(items[key])
 			items.erase(key)
+	if bank != null:
+		_part(bank)
 
 	var want := {}
 	for a in s.get("actors", []):
@@ -368,10 +388,32 @@ func apply_scene(s: Dictionary) -> void:
 	_block(s.get("fog"))
 	_ground(str(s.get("ground", "meadow")))
 	scene_fps = int(s.get("fps", 0))
+	_preload(s.get("preload", []))
 	if OS.is_debug_build():
 		var wrong := _verify(s)
 		if not wrong.is_empty() and bridge != null:
 			bridge.problem("%s; godot holds %s" % ["; ".join(wrong), ",".join(items.keys())])
+
+
+## Takes item [e]'s node off the scene. A big model (KEEP) is kept out of the tree, so the next
+## scene with it puts it back instead of building it again; any other node is freed.
+func _drop(e: Dictionary) -> void:
+	var model: String = e.sig.get_slice("|", 0)
+	if not kept.has(e.sig) and (GROUNDS.has(model) or KEEP.any(func(k): return model.ends_with(k))):
+		world.remove_child(e.node)
+		kept[e.sig] = e.node
+	else:
+		e.node.queue_free()
+
+
+## Starts a threaded load of every model in [names] not loaded yet, without waiting for it.
+func _preload(names: Array) -> void:
+	for model in names:
+		var path := "res://models/%s.glb" % model
+		if scenes.has(model) or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			continue
+		if ResourceLoader.exists(path):
+			ResourceLoader.load_threaded_request(path, "", true)
 
 
 ## Hides the cloud of every campaign place in [open]. A place that opened since its map last
@@ -394,6 +436,78 @@ func _clear(clouds_node: Node, model: String, open: Array) -> void:
 			t.tween_property(c, "scale", Vector3(0.2, 0.2, 0.2), 1.6)
 			t.chain().tween_callback(c.hide)
 		shown[place] = true
+
+
+## The way the campaign camera looks: down 41.5 degrees towards -z (ui/CampaignScene.kt CampaignMap).
+const MAP_VIEW := Vector3(0.0, -0.6626, -0.7490)
+## How far a puff is kept off a landmark on screen, in world units, for its sway and soft rim.
+const PART_MARGIN := 0.5
+
+
+## Hides every puff of a closed place's cloud that floats in front of an open place's landmark, as
+## the camera sees it, so a bank never covers a place the owner can fight. A closed place's bank
+## lay over its neighbour: the Imp camp's covered the Old Mill after the first win. A puff counts
+## when its outline and the landmark's overlap on the view plane and its near side is nearer than
+## the landmark's far side.
+func _part(bank: Node3D) -> void:
+	var up := Vector3(0.0, -MAP_VIEW.z, MAP_VIEW.y)
+	var side := Vector3.RIGHT
+	var marks := []
+	for key in items:
+		if not str(key).begins_with("lm.") or str(key).ends_with(".flag"):
+			continue
+		var box := _bounds(items[key].node)
+		if box.size == Vector3.ZERO:
+			continue
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		var far := -INF
+		for i in 8:
+			var p := box.get_endpoint(i)
+			var q := Vector2(p.dot(side), p.dot(up))
+			lo = lo.min(q)
+			hi = hi.max(q)
+			far = maxf(far, p.dot(MAP_VIEW))
+		marks.append({"lo": lo, "hi": hi, "far": far})
+	for c in bank.find_children("cloud_*", "Node3D", true, false):
+		var cloud := c as Node3D
+		if not cloud.visible or cloud.has_meta("lifting"):
+			continue
+		for mmi in cloud.find_children("*", "MultiMeshInstance3D", false, false):
+			var mm: MultiMesh = (mmi as MultiMeshInstance3D).multimesh
+			if not mmi.has_meta("laid"):
+				var laid := []
+				for i in mm.instance_count:
+					laid.append(mm.get_instance_transform(i))
+				mmi.set_meta("laid", laid)
+			var laid: Array = mmi.get_meta("laid")
+			var to_world: Transform3D = (mmi as Node3D).global_transform
+			for i in laid.size():
+				var t: Transform3D = to_world * (laid[i] as Transform3D)
+				var at := Vector2(t.origin.dot(side), t.origin.dot(up))
+				# The puff is a unit sphere, so its half extent along a direction w is |basis^T w|.
+				var reach := Vector2((t.basis.transposed() * side).length(), (t.basis.transposed() * up).length()) + Vector2(PART_MARGIN, PART_MARGIN)
+				var near := t.origin.dot(MAP_VIEW) - (t.basis.transposed() * MAP_VIEW).length()
+				var hide := false
+				for m in marks:
+					if near < m.far and at.x + reach.x > m.lo.x and at.x - reach.x < m.hi.x and at.y + reach.y > m.lo.y and at.y - reach.y < m.hi.y:
+						hide = true
+						break
+				var own: Transform3D = laid[i]
+				mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), own.origin) if hide else own)
+
+
+## The world bounds of what [n] draws, leaving out its ground patch.
+func _bounds(n: Node) -> AABB:
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		if str(mi.name).ends_with("patch"):
+			continue
+		var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
 
 
 ## The cloud fog and the ground gradient behind the scene.

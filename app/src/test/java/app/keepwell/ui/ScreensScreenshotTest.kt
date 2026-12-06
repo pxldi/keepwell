@@ -96,6 +96,12 @@ private val Village3: GameState = Actions.checkHabit(Base, "food", Today).copy(
     army = mapOf(Troop.Warden to 8, Troop.Archer to 5),
 )
 
+/** Hearth 4 with every place of the Blight Lands won, so the Drowned Marsh is open. */
+private val Finished: GameState = Playthrough.villageAt(4).let { s ->
+    val vale = Campaign.of(1).map { it.id }
+    s.copy(taken = s.taken + vale.filterNot { id -> Campaign.target(id)!!.repeatable }, stars = s.stars + vale.associateWith { 3 })
+}
+
 /** A timed habit with the Sleep goal, kept on five of the last six days. */
 private val Wake = Habit(
     "wake", "Wake by 7:00", yields = Res.Timber, window = Window(LocalTime.of(7, 0)), goal = Goal.Sleep,
@@ -439,6 +445,11 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "campaign_defend" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home, expanded = true) },
     // The raider camp's crimson plaque above the closed card, as a tap on the camp leaves it.
     "campaign_siege" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home) },
+    // Every place of the Blight Lands taken: no place is Next there, and the title points at the Marsh.
+    "campaign_done" to { CampaignScreen(FakeGame(Finished), {}, {}, start = "camp") },
+    // The cloud between the village, a battle and the map: closed, and parting over the scene.
+    "veil" to { OverScene { VeilCloud(1f) } },
+    "veil_parting" to { OverScene { VeilCloud(0.45f) } },
     "army" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame()) {} } },
     "army_full" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame(Full)) {} } },
     "army_forge" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame(), startTab = 1) {} } },

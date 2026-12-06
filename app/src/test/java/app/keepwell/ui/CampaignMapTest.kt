@@ -54,6 +54,48 @@ class CampaignMapTest {
         assertEquals(Siege.Ash, Siege.of(GameState(defendedOn = today), today, raiders = false))
     }
 
+    @Test fun aMapPreloadsEveryModelItCanComeToShow() {
+        val day = LocalDate.of(2026, 12, 7)
+        val all = Campaign.TARGETS.map { it.id }
+        val states = listOf(GameState(), GameState(taken = all.toSet(), stars = all.associateWith { 3 }))
+        for (map in listOf(1, 2)) {
+            val preload = preload(map)
+            for (s in states) for (siege in Siege.entries) {
+                // The land, woods, cloud and the Hearth are in the scene from the first time it shows.
+                val shown = campaignScene(s, map, all.first(), day, siege).items.filterNot { it.k in setOf("board", "trees", "clouds", "home.hearth") }
+                val missing = shown.mapNotNull { it.m }.filterNot { it in preload }
+                assertTrue("map $map does not preload $missing", missing.isEmpty())
+            }
+            val absent = preload.filterNot { File(dir, "$it.glb").exists() }
+            assertTrue("no model for $absent", absent.isEmpty())
+        }
+    }
+
+    @Test fun aCampRaidedAgainIsNeverNext() {
+        val vale = Campaign.of(1)
+        val camp = vale.first { it.repeatable }
+        val done = GameState(taken = vale.filterNot { it.repeatable }.map { it.id }.toSet(), stars = vale.associate { it.id to 3 })
+        assertEquals("den", nextGoal(GameState())?.id)
+        // The audit's finished Vale: the camp showed Next on its plaque and Again on its card.
+        assertEquals(null, nextGoal(done, 1))
+        assertEquals(camp, firstPick(done, 1))
+        assertEquals(camp, firstPick(done))
+    }
+
+    @Test fun aFinishedMapPointsAtTheOpenOne() {
+        val vale = Campaign.of(1)
+        val done = GameState(taken = vale.filterNot { it.repeatable }.map { it.id }.toSet(), stars = vale.associate { it.id to 3 })
+        // The Marsh waits for Hearth 4, so the finished Vale points nowhere yet.
+        assertEquals(null, elsewhere(done, 1))
+        val later = app.keepwell.core.Playthrough.villageAt(4).let { it.copy(taken = done.taken, stars = done.stars) }
+        val first = Campaign.of(2).first()
+        assertEquals(first, elsewhere(later, 1))
+        assertEquals(first, firstPick(later))
+        // A map with a place left to take points nowhere.
+        assertEquals(null, elsewhere(later, 2))
+        assertEquals(null, elsewhere(GameState(), 1))
+    }
+
     @Test fun everyPlaceHasAFlagSpot() {
         for (t in Campaign.TARGETS) assertTrue("${t.id} has no flag spot", t.id in CampaignMap.FLAGS)
     }

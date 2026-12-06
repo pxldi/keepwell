@@ -96,16 +96,19 @@ enum class MapCard { Place, Home }
 /**
  * The map of the lands around the village, drawn by Godot (CampaignScene). Places not yet open sit
  * under cloud. Tapping a place or its plaque shows what holds it. The village Battle button opens
- * it, so every fight starts here. [card] and [expanded] are where the screen starts, for tests.
+ * it, so every fight starts here. [card], [expanded] and the place picked first, [start], are where
+ * the screen starts, for tests.
  */
 @Composable
-fun CampaignScreen(vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit, card: MapCard = MapCard.Place, expanded: Boolean = false) {
+fun CampaignScreen(
+    vm: GameUi, onBack: () -> Unit, onArmy: () -> Unit, card: MapCard = MapCard.Place, expanded: Boolean = false, start: String? = null,
+) {
     val s = vm.state
     // Taking a place moves the selection on to the next goal.
-    var picked by remember(s.taken) { mutableStateOf(nextGoal(s)?.id ?: Campaign.TARGETS.first().id) }
+    var picked by remember(s.taken) { mutableStateOf(start ?: firstPick(s)?.id ?: Campaign.TARGETS.first().id) }
     var shown by remember { mutableStateOf(card) }
     var open by remember { mutableStateOf(expanded) }
-    val target = Campaign.target(picked)?.takeIf { Campaign.open(s, it) } ?: nextGoal(s) ?: Campaign.TARGETS.first()
+    val target = Campaign.target(picked)?.takeIf { Campaign.open(s, it) } ?: firstPick(s) ?: Campaign.TARGETS.first()
     // The map shown is the picked place's campaign; the header switches between opened campaigns.
     val map = target.campaign
     val places = Campaign.places(s, vm.today, map)
@@ -181,7 +184,7 @@ fun CampaignChrome(
                 Row(
                     Modifier.kwClickable(onClickLabel = "Go to ${mapName(m)}", depth = 0.98f) {
                         choosing = false
-                        if (m != map) onPick((nextGoal(s, m) ?: ps.first()).id)
+                        if (m != map) onPick((firstPick(s, m) ?: ps.first()).id)
                     }.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -194,6 +197,19 @@ fun CampaignChrome(
                     KwIconImage(KwIcon.Star, 16.dp)
                     BasicText("${ps.sumOf { s.stars[it.id] ?: 0 }}/${ps.size * 3}", style = Kw.type.number.copy(color = KwColors.LightCream))
                 }
+            }
+        }
+        // A map with nothing left to take points at the land where the next place waits.
+        elsewhere(s, map)?.let { t ->
+            if (!choosing) Row(
+                Modifier.padding(start = 52.dp, top = 6.dp)
+                    .kwClickable(onClickLabel = "Go to ${mapName(t.campaign)}", depth = 0.98f) { onPick(t.id) }
+                    .glass().padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Chip("Next")
+                BasicText(mapName(t.campaign), style = Kw.type.titleSmall.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark), maxLines = 1)
             }
         }
         }
@@ -247,12 +263,19 @@ private fun MapChip(icon: KwIcon, label: String, onClick: () -> Unit) {
     }
 }
 
-/** The target to suggest first: the first open one not yet taken, on campaign [map] or on any. */
-fun nextGoal(s: GameState, map: Int? = null): Target? {
-    val ts = if (map == null) Campaign.TARGETS else Campaign.of(map)
-    return ts.firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
-        ?: ts.firstOrNull { it.repeatable && Campaign.open(s, it) }
-}
+/**
+ * The place to take next, marked Next: the first open one not yet taken, on campaign [map] or on
+ * any. A camp that can be raided again is never next, so a map with every place taken has none.
+ */
+fun nextGoal(s: GameState, map: Int? = null): Target? =
+    (if (map == null) Campaign.TARGETS else Campaign.of(map)).firstOrNull { Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable }
+
+/** The place the map shows first: the next goal, or with none left, the first open camp to raid again. */
+fun firstPick(s: GameState, map: Int? = null): Target? =
+    nextGoal(s, map) ?: (if (map == null) Campaign.TARGETS else Campaign.of(map)).firstOrNull { it.repeatable && Campaign.open(s, it) }
+
+/** On campaign [map] with nothing left to take, the next goal on another map, if one is open. */
+fun elsewhere(s: GameState, map: Int): Target? = if (nextGoal(s, map) != null) null else nextGoal(s)?.takeIf { it.campaign != map }
 
 /**
  * The parchment card at the map's foot. Closed it is one row with the main button; a tap on the
@@ -303,7 +326,8 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
                 Column(Modifier.weight(1f)) {
                     BasicText(t.name, style = Kw.type.titleLarge.copy(color = KwColors.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (next) Chip(if (t.repeatable && stars > 0) "Again" else "Next")
+                        // As the place's plaque says: Next, or Again on a camp won before.
+                        if (next) Chip("Next") else if (t.repeatable && stars > 0) Chip("Again")
                         if (taken) Chip(if (Incursions.isOne(t.id)) "Broken" else "Yours", crimson = false)
                         StarRating(stars, size = 16.dp)
                     }

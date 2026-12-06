@@ -88,6 +88,7 @@ import kotlinx.coroutines.launch
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
+import app.keepwell.ui.GameUi
 
 class MainActivity : FragmentActivity() {
     private val vm: GameViewModel by viewModels()
@@ -210,6 +211,15 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         else screen = to
     }
     BackHandler(enabled = screen != Screen.Village && vm.fight == null) { go(Screen.Village) }
+    // A battle closed over the map passes under the cloud too: Godot puts the map back while it is
+    // up, which showed a blank sky for a moment (longer when a won place's landmark had to load).
+    val battleUi = remember(vm, reduced) {
+        object : GameUi by vm {
+            override fun closeFight() {
+                if (screen == Screen.Campaign) scope.launch { veil.across(reduced) { vm.closeFight() } } else vm.closeFight()
+            }
+        }
+    }
     BackHandler(enabled = vm.placing != null) { vm.placing = null }
     BackHandler(enabled = vm.wallDraft != null) { vm.wallDraft = null }
 
@@ -300,8 +310,11 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             }
             Celebrations(vm)
         }
+        vm.fight?.let { f ->
+            BattleScreen(battleUi, f, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village")
+        }
+        // Over the battle, so the cloud rolls in over its result before the map comes back.
         VeilLayer(veil)
-        vm.fight?.let { BattleScreen(vm, it, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village") }
         // Messages sit under the storage bars, clear of the HUD.
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 200.dp)) { Message(it.visuals.message) }
     } }
