@@ -31,6 +31,7 @@ import app.keepwell.core.Troop
 import app.keepwell.core.Village
 import app.keepwell.core.Wall
 import app.keepwell.core.Battle
+import app.keepwell.core.Spell
 import app.keepwell.ui.kit.KwTheme
 import app.keepwell.ui.kit.stillMotion
 import app.keepwell.ui.kit.CoachTargets
@@ -380,6 +381,18 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         OverScene {
             Box(Modifier.align(Alignment.TopCenter)) { TopBar(f, f.battle, 0, defence = false) }
             Box(Modifier.align(Alignment.BottomCenter)) { DeployBar(f.battle, 0, Troop.Warden, false, false, {}, {}, {}) }
+        }
+    },
+    "fight_attack_full" to {
+        // Every troop and spell, with the slingers all sent in and the fog lift spent, so the bar shows empty tiles too.
+        val army = Troop.entries.associateWith { 2 + it.ordinal % 4 } + (Troop.Slinger to 1)
+        val b = Battle(Mill.sites, Mill.posts, army, emptyMap(), seed = 7, field = Campaign.FIELD, spells = Spell.entries.associateWith { 1 })
+        b.deploy(Troop.Slinger, -1f, 8f)
+        b.cast(Spell.Lift, 8f, 8f)
+        val f = Fight(b, Mill)
+        OverScene {
+            Box(Modifier.align(Alignment.TopCenter)) { TopBar(f, b, 0, defence = false) }
+            Box(Modifier.align(Alignment.BottomCenter)) { DeployBar(b, 0, Troop.Archer, true, false, {}, {}, {}) }
         }
     },
     "fight_defence" to {
