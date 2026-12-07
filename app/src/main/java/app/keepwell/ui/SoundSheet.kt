@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.BuildConfig
 import app.keepwell.audio.Audio
 import app.keepwell.audio.AudioSettings
+import app.keepwell.core.Rhythms
 import app.keepwell.core.Village
 import app.keepwell.ui.kit.Chevron
 import app.keepwell.ui.kit.Kw
@@ -54,6 +55,8 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
             RowText("Screen time", "Lock distracting apps until habits are kept", Modifier.weight(1f))
             Chevron()
         }
+        SectionLabel("Your day")
+        DayStartsRow(Rhythms.starts(vm.state), vm::setDayStarts)
         vm.sky?.let {
             SectionLabel("Sky")
             SkySetting(it)

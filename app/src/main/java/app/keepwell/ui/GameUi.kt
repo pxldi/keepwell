@@ -52,6 +52,18 @@ interface GameUi {
     val chronicle: Week?
     fun closeChronicle()
 
+    // The day's rhythm ([app.keepwell.core.Rhythms]).
+    /** The morning line while it waits to be read, or null. */
+    val morning: app.keepwell.core.Morning? get() = null
+    /** Puts the morning line away for the day. */
+    fun greet() {}
+    /** The evening close while the owner can open it, or null. */
+    val evening: app.keepwell.core.Evening? get() = null
+    /** The owner read the evening close, so it does not show again this evening. */
+    fun closeEvening() {}
+    /** Sets the hour the owner's day starts ("My day starts at"). */
+    fun setDayStarts(t: LocalTime) {}
+
     // The trader.
     fun buyOffer()
 
