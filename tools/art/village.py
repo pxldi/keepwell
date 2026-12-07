@@ -173,3 +173,140 @@ def farm(level):
             m.lathe("dew", (0, 0.13, 0), [(0.08, 0), (0, 0)], n=8)
     m.join()
     return m
+
+
+def _bed(m, mat, outline, y0, y1, shrink=0.86, lean=(0.0, 0.0), tilt=0.0, turf=None):
+    """One bed of a crag: the flat-sided rock between the outline (x, z) at y0 and the same outline
+    drawn in by shrink about its middle at y1, moved by lean and tilted up to the back. The outline
+    must bulge everywhere. turf lays a sod of that colour on the top. Returns where a point lies on
+    side i: s along it, t up it."""
+    n = len(outline)
+    cx, cz = sum(x for x, _ in outline) / n, sum(z for _, z in outline) / n
+    foot = [(x, y0, z) for x, z in outline]
+    top = [(cx + (x - cx) * shrink + lean[0], y1 - tilt * (z - cz) * shrink, cz + (z - cz) * shrink + lean[1]) for x, z in outline]
+    m.hull(mat, foot + top)
+    if turf:
+        tx, tz = cx + lean[0], cz + lean[1]
+        m.hull(turf, [(tx + (x - tx) * f, y + dy, tz + (z - tz) * f) for x, y, z in top for f, dy in ((0.9, -0.02), (0.72, 0.05))], ink=INK_TRIM)
+
+    def on(i, s, t):
+        low = [a + (b - a) * s for a, b in zip(foot[i], foot[(i + 1) % n])]
+        high = [a + (b - a) * s for a, b in zip(top[i], top[(i + 1) % n])]
+        return tuple(a + (b - a) * t for a, b in zip(low, high))
+
+    return on
+
+
+def _ore(m, at, r, seed):
+    """Gold showing in a stone: a lump half sunk in the face, with a bright core towards the camera.
+    The core glows, so it gets no outline."""
+    m.rock("gold_ore", at, r, squash=(1.0, 0.9, 1.0), seed=seed, rough=0.2, ink=INK_TRIM)
+    m.rock("gold_bright", (at[0] + r * 0.4, at[1] + r * 0.3, at[2] + r * 0.4), r * 0.45, squash=(1, 1, 1), seed=seed + 1, rough=0.1, ink=INK_NONE)
+
+
+def _seam(m, on, side, path, w, seed):
+    """A seam of gold across one side of a bed: lumps half sunk in the rock along path, points (s, t)
+    on that side, fattest in the middle. One lump glows, so it gets no outline."""
+    rnd = random.Random(seed)
+    pts = [on(side, s, t) for s, t in path]
+    lumps = []
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, round(math.dist(a, b) / (w * 1.3)))
+        lumps += [tuple(p + (q - p) * k / n for p, q in zip(a, b)) for k in range(n)]
+    lumps.append(pts[-1])
+    for i, at in enumerate(lumps):
+        f = 1.0 - abs(i / (len(lumps) - 1) - 0.5) * 0.9
+        m.rock("gold_ore", at, w * rnd.uniform(0.8, 1.05) * f, squash=(1, 0.9, 1), seed=seed + i, rough=0.22, ink=INK_TRIM)
+    x, y, z = lumps[len(lumps) // 2]
+    m.rock("gold_bright", (x + w * 0.5, y + w * 0.4, z + w * 0.5), w * 0.6, squash=(1, 1, 1), seed=seed + 9, rough=0.1, ink=INK_NONE)
+
+
+# The crag's foot, the same at every level: the rock grows up, not out. Side 1 faces +z and holds
+# the mouth, side 2 faces the camera and side 3 faces +x.
+CRAG = [(-0.8, -0.2), (-0.62, 0.2), (0.3, 0.2), (0.7, 0.0), (0.78, -0.42), (0.36, -0.78), (-0.56, -0.76)]
+SHELF = [(-0.6, -0.26), (-0.44, 0.08), (0.22, 0.1), (0.6, -0.1), (0.66, -0.46), (0.26, -0.74), (-0.44, -0.7)]
+CROWN = [(-0.42, -0.3), (-0.3, -0.02), (0.2, 0.0), (0.52, -0.2), (0.56, -0.5), (0.2, -0.7), (-0.3, -0.64)]
+
+
+def mine(level):
+    """The gold mine (lumber in code): a timbered mouth in a grey crag with seams of gold in the
+    rock, rails out of the dark, a cart heaped with gold and a pile of nuggets beside it. Level 1 is
+    two beds of rock and a bare frame of posts under a log lintel. Level 3 stands a bed higher, and
+    its mouth is a timbered porch on stone feet under a straw roof, with more seams, a bigger cart
+    and cast ingots."""
+    m = Model(f"lumber_{level}")
+    pad(m, 2, mat="dirt", edge="dirt_dark")
+    big = level >= 3
+    mx, face = -0.16, 0.2  # the mouth's middle and the rock face it opens in
+    base = 0.7 if not big else 0.84
+    beds = [_bed(m, "crag_dark", CRAG, PAD, base, shrink=0.86)]
+    if big:
+        beds.append(_bed(m, "crag", SHELF, base - 0.06, 1.22, shrink=0.84, lean=(0.0, -0.03)))
+        beds.append(_bed(m, "crag", [(x * 0.85 + 0.02, z * 0.85 - 0.06) for x, z in CROWN], 1.16, 1.54, shrink=0.6, lean=(0.02, -0.04), tilt=0.5,
+                         turf="grass_dark"))
+    else:
+        beds.append(_bed(m, "crag", CROWN, base - 0.06, 1.16, shrink=0.62, lean=(0.02, -0.04), tilt=0.5, turf="grass_dark"))
+    _seam(m, beds[0], 2, [(0.12, 0.22), (0.4, 0.42), (0.62, 0.5), (0.88, 0.8)], 0.075, 70)
+    _seam(m, beds[0], 3, [(0.15, 0.6), (0.5, 0.42), (0.85, 0.3)], 0.065, 74)
+    _seam(m, beds[1], 2, [(0.15, 0.3), (0.5, 0.5), (0.85, 0.56)], 0.07, 78)
+    if big:
+        _seam(m, beds[1], 3, [(0.2, 0.3), (0.55, 0.55), (0.85, 0.7)], 0.065, 82)
+        _seam(m, beds[2], 2, [(0.15, 0.25), (0.5, 0.45), (0.85, 0.5)], 0.065, 86)
+    # The mouth is black with no outline, so it reads as a hole and not as a dark thing.
+    mh = 0.56 if not big else 0.62
+    post = mh + 0.1
+    front = face + (0.07 if not big else 0.22)
+    m.block("black", (mx, PAD + mh / 2 + 0.03, (face - 0.09 + front - 0.04) / 2), (0.62, mh + 0.06, front - 0.04 - face + 0.09), top=(0.84, 1.0), bevel=0.0,
+            ink=INK_NONE)
+    for side in (-1, 1):
+        if big:
+            # Stone climbs with the level here too: the posts stand on dressed feet.
+            m.block("fieldstone", (mx + side * 0.36, PAD + 0.08, front), (0.24, 0.16, 0.22), top=(0.85, 0.85), bevel=0.03)
+        m.strut("oak_dark", (mx + side * 0.36, PAD, front), (mx + side * 0.31, PAD + post, front), 0.14, bevel=0.0)
+    m.log((mx - 0.5, PAD + post + 0.06, front), (mx + 0.5, PAD + post + 0.06, front), 0.095)
+    if big:
+        # The porch: a plank wall on the side the camera sees and a straw roof falling to the front.
+        m.block("oak", (mx + 0.33, PAD + 0.42, (face + front) / 2), (0.07, 0.84, front - face + 0.02), bevel=0.0, ink=INK_TRIM)
+        z0, z1, w, t = 0.08, front + 0.13, 1.0, 0.09
+        y1 = PAD + post + 0.1
+        y0 = y1 + (z1 - z0) * 0.5
+        m.hull("straw", [(mx + sx * w / 2, y + dy, z) for sx in (-1, 1) for z, y in ((z0, y0), (z1, y1)) for dy in (0, t)])
+        m.hull("straw", [(mx + sx * (w / 2 + 0.02), y + dy, z) for sx in (-1, 1) for z, y in ((z0, y0 + 0.02), ((z0 + z1) / 2, (y0 + y1) / 2 + 0.02))
+                         for dy in (0, t + 0.03)])
+        m.log((mx - w / 2 - 0.04, y0 + t + 0.03, z0 + 0.03), (mx + w / 2 + 0.04, y0 + t + 0.03, z0 + 0.03), 0.055, bark="straw_dark", cut="straw_dark")
+    # A lantern under the lintel: the mine is lit from inside the dark.
+    m.block("oak_dark", (mx, PAD + post - 0.05, front), (0.12, 0.05, 0.12), top=(0.5, 0.5), bevel=0.0, ink=INK_TRIM)
+    m.block("lamplight", (mx, PAD + post - 0.14, front), (0.1, 0.12, 0.1), bevel=0.0, ink=INK_NONE)
+    # Rails and sleepers are colour only: an outline would turn them into a ladder.
+    for z in (0.34, 0.5, 0.66, 0.8):
+        m.block("oak_dark", (mx, PAD + 0.02, z), (0.46, 0.04, 0.08), bevel=0.0, ink=INK_NONE)
+    for side in (-1, 1):
+        m.strut("iron", (mx + side * 0.15, PAD + 0.06, face), (mx + side * 0.15, PAD + 0.06, 0.84), 0.055, bevel=0.0, ink=INK_NONE)
+    # The cart: a hopper wider at the lip than at the wheels, heaped over the lip with gold.
+    cw, ch, cd = (0.4, 0.2, 0.32) if not big else (0.44, 0.23, 0.32)
+    # It stands half in the mouth, so the rails show in front of it.
+    with m.at(mx, PAD + 0.07, 0.43 if not big else 0.5):
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                m.cyl("iron", (sx * 0.15 + 0.025, 0.075, sz * cd * 0.3), 0.075, 0.05, n=8, rot=(0, 0, 90), bevel=0.0)
+        m.block("oak", (0, 0.09 + ch / 2, 0), (cw * 0.86, ch, cd * 0.9), top=(1.16, 1.11), bevel=0.02)
+        m.block("oak_dark", (0, 0.09 + ch, 0), (cw + 0.03, 0.05, cd + 0.03), bevel=0.0, ink=INK_TRIM)
+        m.rock("gold_ore", (0, 0.09 + ch + 0.04, 0), cw * 0.42, squash=(1.05, 0.62, 0.85), seed=91, rough=0.14, ink=INK_TRIM)
+        for i, (x, y, z) in enumerate([(-0.07, 0.1, 0.06), (0.08, 0.11, 0.02), (0.0, 0.14, -0.05)]):
+            m.rock("gold_bright", (x, 0.09 + ch + y, z), 0.06, squash=(1, 0.9, 1), seed=93 + i, rough=0.15, ink=INK_NONE)
+    # The pile beside the rails: nuggets at level 1, a bigger heap and cast ingots at level 3.
+    px, pz = 0.44, 0.56
+    heap = [(0.0, 0.06, 0.0, 0.11), (0.14, 0.04, 0.08, 0.075), (-0.06, 0.04, 0.13, 0.065)]
+    if big:
+        heap = [(0.0, 0.08, 0.0, 0.14), (0.16, 0.05, 0.06, 0.09), (-0.08, 0.05, 0.14, 0.08), (0.08, 0.04, 0.17, 0.065)]
+    for i, (x, y, z, r) in enumerate(heap):
+        m.rock("gold_ore", (px + x, PAD + y, pz + z), r, squash=(1.05, 0.8, 1.0), seed=80 + i, rough=0.16, ink=INK_TRIM)
+    m.rock("gold_bright", (px + 0.03, PAD + heap[0][1] + heap[0][3] * 0.6, pz + 0.03), heap[0][3] * 0.45, squash=(1, 0.9, 1), seed=88, rough=0.12, ink=INK_NONE)
+    if big:
+        for x, y in ((-0.11, 0), (0.11, 0), (0, 1)):
+            m.block("gold_ore", (0.6 + x, PAD + 0.04 + 0.075 * y, 0.3), (0.2, 0.075, 0.11), top=(0.82, 0.72), bevel=0.0, ink=INK_TRIM)
+    # A loose stone with ore in it on the other side, so the gold is not all on one side of the rails.
+    stone = _bed(m, "crag", [(-0.76, 0.5), (-0.62, 0.68), (-0.5, 0.62), (-0.48, 0.46), (-0.64, 0.38)], PAD, 0.24, shrink=0.6, tilt=0.3)
+    _ore(m, stone(2, 0.4, 0.6), 0.06, 99)
+    m.join()
+    return m

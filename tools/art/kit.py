@@ -59,7 +59,7 @@ PALETTE = {
     "daub": "#f0dfba", "daub_rose": "#eccbb0", "oak": "#9c6b40", "oak_dark": "#5e3d27", "oak_pale": "#cfa672",
     "straw": "#dfb252", "straw_dark": "#b88937", "madder": "#c9573c", "madder_dark": "#a4432f",
     "fieldstone": "#bdb19c", "fieldstone_dark": "#9a8f7c", "ash": "#4b403b", "hearthgold": "#ecb748",
-    "hearthgold_dark": "#c18c2f", "lamplight": "#ffcb66",
+    "hearthgold_dark": "#c18c2f", "lamplight": "#ffcb66", "crag": "#a39a8c", "crag_dark": "#84796c",
 }
 # Glowing materials: windows at dusk, fire, magic, luminous dew and gleaming gold highlights.
 EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0, "dew": 0.65, "dew_light": 1.15, "gold_bright": 0.6,

@@ -94,7 +94,8 @@ for _map, _first in (("vale", "den"), ("marsh", "reeds")):
 # The pilots of the new direction (docs/ART.md): these come from village.py and take its light
 # planes. Every other model keeps its old look until the direction is approved and it is remade.
 PILOTS = {"hall_1": lambda: village.hall(1), "hall_3": lambda: village.hall(3), "house_1": lambda: village.house(1),
-          "house_2": lambda: village.house(2), "farm_1": lambda: village.farm(1), "farm_2": lambda: village.farm(2)}
+          "house_2": lambda: village.house(2), "farm_1": lambda: village.farm(1), "farm_2": lambda: village.farm(2),
+          "lumber_1": lambda: village.mine(1), "lumber_3": lambda: village.mine(3)}
 MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
 UNLIT = {f"forest_{k}" for k in terrain.FOREST}
