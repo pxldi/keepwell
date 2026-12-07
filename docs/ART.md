@@ -6,13 +6,24 @@ model breaks them.
 
 ## Where the remake stands
 
-The models are being remade in one direction, described below. So far these follow it: the Hearth
-at levels 1 and 3 (`hall_1`, `hall_3`), the house at levels 1 and 2, the dew catcher at levels 1
-and 2 (`farm_1`, `farm_2`), the gold mine at levels 1 and 3 (`lumber_1`, `lumber_3`), and the
-woods' trees (`forest_oak`, `forest_fir`, `forest_birch`, `forest_bush`). They are built in `tools/art/village.py` and `tools/art/terrain.py` from the parts
-under "The new direction" in `tools/art/parts.py`. Every other model still has the older look:
-thinner roofs, upright walls, the older light bands and one ink width. `build.py` lists the
-remade buildings in `PILOTS`. Before and after pictures are in `docs/screenshots/art-direction/`.
+Every model follows the direction described below.
+
+- **Buildings**, at every level and in every variant, are drawn new from the parts under "The new
+  direction" in `tools/art/parts.py`: `village.py` (Hearth, house, dew catcher, gold mine,
+  watermill and the stores), `army.py`, `defence.py`, `habits.py` (goal buildings and the
+  trader's cart), `keepsakes.py`, `walls.py`, `traps.py` and `sites.py` (raider sites and rubble).
+- **Map landmarks** (`landmarks.py`) keep their builders, so every banner stays where
+  `CampaignMap.FLAGS` expects it. Their parts go through `landmarks.Mark`, which draws them in the
+  direction's shapes.
+- **Troops, raiders, the Keeper and the villagers** (`units.py`, `villagers.py`) keep their
+  builders, bones and clips. Their parts go through `body.Carved`, which cuts them in flat faces.
+- **Trees**: the woods (`terrain.forest`), the map's trees (`campaign.map_tree`) and the trees
+  baked into the two grounds (`terrain.tree`).
+- **Left as it was**: the `lantern` model, because it is the app icon's lantern, and the land of
+  the campaign maps, the clouds and the grass tufts, which have no shapes to redraw.
+
+`buildings.py` holds the older builders. Only the lantern, the flame mark and `PAD` are still used
+from it. Before and after pictures of each family are in `docs/screenshots/art-direction/`.
 
 ## The look
 
@@ -78,8 +89,7 @@ brightest things in it (`kit.PALETTE`, "The village palette of the new direction
 | Ink | `ink` | #2b2230 |
 
 Each family of buildings owns one signature colour, worn on the roof, or on the cap or cloth of a
-building without a roof. A signature keeps its colour at every level. The first three rows are
-built; the last three are the plan for the rest of the remake.
+building without a roof. A signature keeps its colour at every level.
 
 | Family | Buildings | Signature |
 |---|---|---|
@@ -87,11 +97,13 @@ built; the last three are the plan for the rest of the remake.
 | Homes | house | madder red roof (#c9573c) |
 | Harvest and stores | dew catcher, gold mine, watermill, dew basin, gold vault, ember chest | straw thatch (#dfb252), and the glow of what it makes or holds: teal dew, gold ore, embers |
 | Army and magic | army camp, workshop, stoneworks, lantern loft, ember shrine, forge | moss green (#9cc43a) |
-| Defence | tower, ember mortar, air post | slate blue (#4f6c9a) |
+| Defence | tower, ember mortar, air post, outpost, walls | slate blue (#4f6c9a) |
 | Goals | bell tower, training yard, scriptorium, standing stone | verdigris (#5fa89a) |
 
-Violet and magenta belong to the raiders and the blight. A remade village building does not wear
-them; the Hearth's violet at Blaze is the one exception.
+Violet and magenta belong to the raiders and the blight. A village building does not wear them;
+the Hearth's violet at Blaze is the one exception. The quarry and the library are no longer
+kinds in the game (`Save.kt` turns them into a gold mine and a dew catcher). Their models stay in
+the assets: the quarry under straw, the library under verdigris.
 
 ## Materials
 
@@ -120,8 +132,8 @@ building, bigger and better built.
 |---|---|---|---|---|
 | 1 | low, 0.5 to the eave | none; a daub chimney | one course | a woodpile, a clay pot |
 | 2 | 0.66 | a fieldstone footing 0.2 high and a stone chimney | two courses | shutters, a second window, a barrel |
-| 3 (plan) | 0.8 | the ground floor in dressed stone | three courses and a gold finial | one piece that is the building's own |
-| 4 to 6 (plan) | as level 3 | every wall in stone, stone turns to granite | as level 3, in its signature colour | banners count the level |
+| 3 | 0.8 | the ground floor in dressed stone | three courses and a gold finial | one piece that is the building's own |
+| 4 to 6 | as level 3 | every wall in stone, stone turns to granite | as level 3, in its signature colour | banners count the level |
 
 - Levels add height, stone and trim, never footprint. Each level stands 0.2 higher (see Height).
 - Stone climbs the wall: none, a footing, the ground floor, the whole wall.
@@ -133,12 +145,14 @@ building, bigger and better built.
   of two posts under a log lintel at level 1; three beds, a timbered porch on stone feet under a
   straw roof, more seams of gold, a bigger cart and cast ingots at 3. Its foot stays the same.
 - Level 4 and up keep the level 3 shape and height and change material in bands of three
-  (docs/CONTENT.md). `build.py` makes them from the level 3 model with a swap table: in the stone
-  band (4 to 6) timber and plaster become stone and stone becomes blue-grey granite. Signature
-  roofs and caps keep their colour. Inside a band, banners count the level: one at 4, two at 5,
-  three at 6. Farms, lumber camps, quarries and the library draw their own level 4 before the
-  swap: the farm's granary and the lumber shed get slate roofs, and a log's cut end (`cutwood`)
-  stays pale.
+  (docs/CONTENT.md). A kind's builder draws every one of its levels (`REMADE` in `build.py`): past
+  level 3 it draws the level 3 shape and hangs one banner or pennant for each level past 3.
+  `build.py` then swaps the materials (`STONE_BAND`): in the stone band (4 to 6) daub becomes
+  field stone, and timber posts and field stone become blue-grey granite. Signature roofs and
+  caps keep their colour, and a door's leaf (`plank`) and a log's cut end stay wood.
+- A building with no wall to hang a banner on counts its levels another way: the Hearth with
+  pennants on its ring, the gold mine with a banner on a pole, the standing stone by lighting
+  the small stones at its foot.
 
 ## Ink
 
@@ -153,11 +167,14 @@ exception: they have no hull, and their shader draws their edge (see Trees).
 | None (`parts.INK_NONE`) | no rim | strands, shutters, door leaves, bark bands, hoops, glow |
 
 - Troops and raiders use 0.018 for the full weight.
+- Map trees and the trees baked into the grounds use 0.6 and 0.8 of the full weight, because
+  they stand in crowds.
 - A small part gets a thinner rim, at most a third of its smallest size, so eyes and buttons keep
   their colour.
 - Ink makes every edge visible, so a model must hold up as a drawing. Three small inked parts
   side by side read as a black smear at phone size: join them into one part or drop the ink.
-- Older models have one weight for every part.
+- A building's icon is rendered from its model and inked again at the icon's own width
+  (`tools/ui/building_icons.py`).
 
 ## Light
 
@@ -165,7 +182,7 @@ The light is baked into the model's colours, so models do not receive shadows; t
 them on the ground. The sun stands to the left of the screen and a little toward the viewer, at
 (-0.45, 1, 0.75).
 
-A building in the new direction has three planes (`kit.PLANES`):
+Every model has three planes (`kit.PLANES`):
 
 | Plane | Faces | Brightness | Lean |
 |---|---|---|---|
@@ -174,10 +191,10 @@ A building in the new direction has three planes (`kit.PLANES`):
 | Shade | the wall facing +x, undersides | 0.57 | toward the ink's violet |
 
 The roof is always lighter than the walls and the two walls always differ, so a building reads as
-a solid at any size. Older models use three bands of 1.0, 0.78 and 0.6 with a cooler shade, which
-puts the roof and the +z wall in the same band.
+a solid at any size.
 
-Troops and raiders turn, so their bands follow height on the body (tops lit, undersides in shade).
+Troops, raiders and villagers turn, so their planes follow height on the body: tops and what
+faces up and forward are lit, sides are half, backs and undersides are in shade.
 
 ## Trees
 
@@ -255,7 +272,7 @@ than a house does.
 | Cap for the main mass at the highest level | 1.6 |
 | Each level below the highest | 0.2 lower: 1.4, then 1.2 |
 | Thin accents (flag, finial, chimney top) | up to 0.3 over the level's cap |
-| Wall top (eave) | about 0.5, 0.66, 0.8 for levels 1, 2, 3 (0.6, 0.72, 0.82 on older models) |
+| Wall top (eave) | about 0.5, 0.66, 0.8 for levels 1, 2, 3 |
 
 A building with two levels caps at 1.4 and 1.6; one with a single level caps at 1.6. Raider sites
 have no levels and use the full cap. A tower is as tall as a house of its level; it reads as a tower
@@ -263,28 +280,34 @@ by its narrow shape and its lookout, not by height.
 
 ## Recognition
 
-Each building kind owns one colour or shape that no other kind uses, so it reads at phone size.
-A row for a building not yet remade describes its older model.
+A family shares its roof colour, so each kind in it owns one shape that no other kind has. That
+shape is what the player reads at phone size.
 
 | Building | Signature |
 |---|---|
 | Hearth | a fire on a ring of hearth stones, as on the app icon: rough stones and two log benches at level 1, a wider double ring at 2, a dressed ring on a step with a thin gold coping and four gold-capped posts at 3, and at Flame (4) a still wider ring of granite three courses high with eight gold-capped posts and a moss banner, and at Blaze (5) four thinner courses in the same height, the fire on a two-step marble dais, taller posts with violet braziers, a marble gateway on the front corner and two banners; the flame grows and turns amber, gold, white, pale blue, then violet |
 | House | the madder red hat roof over a lit gable window; the door is on the gable end |
-| Army camp | the cream pavilion with moss stripes, and the fire pit in a yard of trodden dirt |
+| Army camp | a cream pavilion under a moss roof in the far corner of a yard of trodden dirt, with a camp fire, log seats and a spear rack |
 | Dew catcher (`farm`) | a silk web strung from a thatched hood down to a stone basin of glowing teal dew |
 | Gold mine (`lumber`) | a timbered mouth in a grey crag with seams of gold in the rock, rails out of the dark and a cart heaped with gold |
-| Quarry | grey cut blocks and the rock face |
-| Library | the violet roof |
-| Workshop | clay orange walls and the amber kiln |
-| Tower | the slate-blue cap on a narrow shaft |
-| Forge | the smoke-grey roof and the ember chimney |
+| Workshop (`barracks`) | the moss roof beside a clay kiln with an amber mouth, and clay pots |
+| Stoneworks | the moss roof behind a timber hoist with a block of stone hanging from it |
+| Lantern loft | a round tower under a moss cone with an open gallery |
+| Ember shrine | an open moss canopy on four posts over a glowing ember bowl, on a stone floor |
+| Forge | the moss roof with a stone chimney, an open glowing forge mouth and an anvil |
+| Dew basin (`granary`) | a round straw roof on posts over a tub of glowing teal dew |
+| Gold vault (`timberyard`) | a low straw-roofed strongroom with a round gold-bound door and ingots outside |
+| Ember chest | a small straw canopy on four posts over a chest |
+| Tower | the slate-blue cone on a narrow shaft with lit slits |
+| Air post | an open deck on timber legs with a great crossbow tilted at the sky, its bow painted slate blue |
 | Watermill | the wheel and its blue water |
-| Ember mortar | a round granite drum with a fat iron barrel aimed at the sky and embers glowing in its mouth |
-| Outpost | a granite watch house with a round lookout under the tower's slate-blue cap, and moss banners; it stands only on the campaign field |
-| Bell tower | the bronze bell in an open belfry under a shingle pyramid, beside a ringer's lodge |
-| Training yard | the sand ring with straw dummies, in front of an open weapon shed |
-| Scriptorium | the verdigris copper roof over tall lit windows, and a writing desk outside |
+| Ember mortar | a round stone drum with a slate rim and a fat iron barrel aimed at the sky, embers glowing in its mouth |
+| Outpost | a stone watch house with a round lookout under the tower's slate-blue cap, and moss banners; it stands only on the campaign field |
+| Bell tower | the bronze bell in an open belfry under a verdigris cap, on a slim tower beside a ringer's lodge |
+| Training yard | the sand ring with straw dummies, in front of an open weapon shed under verdigris |
+| Scriptorium | the verdigris roof over lit windows, and a writing desk outside |
 | Standing stone | a grey stone with pale teal glowing runes |
+| Keepsakes | a pale statue on a plinth, a stone fountain with blue water, an ember-orange banner on a pole, a timber arch on two stone piers |
 | Trader's cart | the ember-orange cloth cover and a glowing lantern; it has no patch, because it only visits |
 
 How a building changes with its level is under Levels above.
@@ -296,7 +319,8 @@ gold cloth, warm lamplight.
 
 Raider sites follow the same grid, height and thickness rules, in the rot palette: rot-purple
 cloth and roofs, bog-green wood, fog grey. Their glow is blight magenta. Their shapes lean
-5 to 10° and their roofs sag, so a raider camp reads as wrong next to the village.
+5 to 10°, their walls spread toward the top where the village's narrow, and their roofs sag
+along the ridge (`sites.sag_roof`), so a raider camp reads as wrong next to the village.
 
 ## The campaign maps
 
@@ -304,7 +328,9 @@ Each campaign is one map seen from the south through a perspective camera (`tool
 `ui/CampaignScene.kt`): lit land with hills, water and roads, cel woods, and one landmark per
 place (`tools/art/landmarks.py`). A landmark is a single building whose shape says what the place
 is: the Imp camp is one crooked imp house, the Ford tower one tower. Landmarks stand off the grid
-and keep no footprint rule. A taken place flies a moss and gold banner on its building. A place
+and keep no footprint rule. Their walls narrow to the top and their roofs are the village's hat
+roof, or the raiders' sagging one under rot colours. The map's trees are a trunk under three
+rough heaps, or three tiers for a pine, about 160 triangles each. A taken place flies a moss and gold banner on its building. A place
 not yet open stays fully under cloud: no landmark, no name, no badge. The cloud takes its soft
 bands from `godot/fog.gdshaderinc`, with no dither, and lifts away when the place opens.
 
@@ -317,11 +343,17 @@ and their dark edges out of that distance, so they stay sharp at any zoom.
 A wall tile is a post at the tile's centre; link pieces join it to the posts on the next tiles in
 +x and +z (`tools/art/walls.py`). Walls stay low, under 0.6, so they read as lines on the grass and
 never hide a building. Level 1 is a timber palisade, level 2 stone with a dark coping, level 3
-dressed stone with gold caps. Raider walls are leaning bog-wood stakes. The light is baked in, so
+dressed stone with gold caps, and level 4 the same in granite. Raider walls are leaning bog-wood stakes. The light is baked in, so
 the x and z links are separate models.
 
 ## Troops and raiders
 
 Troops are hearth constructs (clay, wicker, moss on stone) and glow amber. Raiders are rot and
-fog and glow magenta. Their light bands follow height on the body (tops lit, undersides in shade),
-because they turn while a building does not.
+fog and glow magenta. Their light planes follow height on the body (tops lit, undersides in
+shade), because they turn while a building does not.
+
+Every figure is cut in flat faces (`body.Carved`): a body mass is a box with one chamfer, a limb
+or a pot is turned in six or eight sides, and a head or a boulder is a stone of twenty faces. A
+figure is 1,000 to 1,900 triangles with its ink. Each part hangs rigidly on one bone, so the
+shapes can change without touching the rig or the clips (Idle, Walk, Attack, and Sit for a
+villager).
