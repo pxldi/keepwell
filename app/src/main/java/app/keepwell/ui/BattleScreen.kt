@@ -184,7 +184,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     // Frame time elapsed since the battle ended, so final collapse effects and chimes land before ResultCard.
     val endWait = remember { floatArrayOf(0f) }
     val reduced = kwReducedMotion()
-    val fx = remember { BattleFx(b, motion = !reduced) }
+    val fx = remember { BattleFx(b, motion = !reduced, sounds = BattleSounds) }
     // A finger held on the field streams troops to where it is ([DeployStream]).
     val stream = remember { DeployStream() }
     val holdAt = remember { arrayOfNulls<Ground>(1) }
@@ -302,6 +302,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                         if (g == null || !send(g, streaming = true)) stream.stop()
                     }
                 }
+                fx.rate = if (fast) 2f else 1f
                 if (started && !b.ended && !ending) {
                     // A hit stop: the fight holds for a moment when the main building falls.
                     if (fx.hold > 0f) fx.hold -= dt else clock[1] += dt * (if (fast) 2f else 1f)
@@ -315,10 +316,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                             // A broken wall tile drops stones; a building comes down with a crash.
                             if (e is BattleEvent.Razed && b.structures[e.id].site.wall) Audio.play(Sfx.Stone, 0.6f)
                             else if (e is BattleEvent.Fell) b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) }
-                            else Cues.battle(e)?.let {
-                                Audio.play(it)
-                                if (it == Sfx.ArrowShot) Audio.playLater(Sfx.ArrowHit, 320)
-                            }
+                            // A shot sounds as it leaves and lands on screen (BattleFx, BattleSounds).
+                            else if (e !is BattleEvent.Shot) Cues.battle(e)?.let { Audio.play(it) }
                             if (e is BattleEvent.Razed && b.structures[e.id].site.main) kw.firm()
                             if (e is BattleEvent.Razed && !defence) {
                                 val stars = b.result().stars
@@ -345,7 +344,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 val a = if (b.ended) 1f else alpha()
                 val simTime = b.time + endWait[0]
                 fx.frame(simTime + a * Battle.DT)
-                for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, simTime, t) }
+                for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, simTime, t, a * Battle.DT) }
                 flashes.removeAll { simTime - it.at > 0.6f }
                 ripples.removeAll { wallTime[0] - it.at > 0.45f }
                 tick++
@@ -366,7 +365,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 }
             },
             fx = fx.out,
-            overlay = { size -> Overlay(b, cam, size, tracks, flashes, ripples, holdAt[0] ?: carryAt?.let(::fieldAt), wallTime[0], blockedFlashAt[0], tick, started, ::alpha) },
+            overlay = { size -> Overlay(b, cam, size, tracks, flashes, ripples, holdAt[0] ?: carryAt?.let(::fieldAt), wallTime[0], blockedFlashAt[0], tick, started, ::alpha, fx::shownHp) },
         )
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -429,27 +428,55 @@ internal fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, B
     return Scene(g.items, actors, woods, ground = ground?.key, fps = Scene.BATTLE_FPS)
 }
 
-/** Moves a fighter between ticks: walking, fighting or standing; a fall tips it over and sinks it. */
-private fun place(poses: Poses, f: Fighter, tr: Track?, a: Float, time: Float, wall: Float) {
+/**
+ * Moves a fighter between ticks: walking, fighting or standing. A fall tips it over like a weight,
+ * slow at first and fast at the end, bounces once on the ground and breaks into dust ([BattleFx.BREAK]).
+ * [ahead] is how far the frame is past the last tick, in battle seconds.
+ */
+private fun place(poses: Poses, f: Fighter, tr: Track?, a: Float, time: Float, wall: Float, ahead: Float) {
     val x = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
     val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
     val yaw = Math.toDegrees(f.facing.toDouble()).toFloat()
     if (!f.alive) {
-        // A fighter killed by an arrow falls when the arrow lands, a moment after the tick.
+        // A fighter killed by a shot falls when the shot lands, a moment after the tick.
         val since = maxOf(time - (tr?.diedAt ?: time), 0f)
-        poses.add(f.id, x, -minOf(maxOf(since - 1.2f, 0f) * 0.4f, 0.5f), z, yaw, tilt = -minOf(since * 300f, 85f), visible = since < 3f)
+        val k = (since / BattleFx.FALL).coerceIn(0f, 1f)
+        val bounce = ((since - BattleFx.FALL) / 0.16f).let { if (it in 0f..1f) sin(it * Math.PI.toFloat()) * 9f else 0f }
+        val sink = maxOf(since - BattleFx.BREAK + 0.1f, 0f) * 3f
+        poses.add(f.id, x, -minOf(sink, 0.6f), z, yaw, tilt = -(86f * k * k - bounce), visible = since < BattleFx.BREAK + 0.12f)
         return
     }
     // Fighting while the cooldown runs; walking while moving; otherwise standing.
     when {
         f.moving -> poses.add(f.id, x, 0f, z, yaw, clip = Poses.WALK, time = wall * f.kind.speed / 1.3f + f.id * 0.37f)
-        f.target != null -> poses.add(f.id, x, 0f, z, yaw, clip = Poses.ATTACK, time = ((f.kind.cooldown - f.timer) / f.kind.cooldown + STRIKE) % 1f)
+        f.target != null -> poses.add(f.id, x, 0f, z, yaw, clip = Poses.ATTACK, time = strikePhase(f.kind.cooldown - f.timer + ahead, f.timer - ahead, f.kind.cooldown))
         else -> poses.add(f.id, x, 0f, z, yaw, clip = Poses.IDLE, time = wall + f.id * 0.61f)
+    }
+}
+
+/**
+ * Where in the Attack clip a fighter is, [since] seconds after its last blow and [until] seconds
+ * before its next one, which comes every [cooldown] seconds. The clip's wind-up plays in the last
+ * moments before the blow and its follow-through just after, each at about the speed it was made
+ * for, and the fighter holds its guard in between; the blow itself lands at [STRIKE], on the tick.
+ */
+internal fun strikePhase(since: Float, until: Float, cooldown: Float): Float {
+    val wind = minOf(WIND_UP, cooldown * 0.45f)
+    val follow = minOf(FOLLOW_THROUGH, cooldown * 0.45f)
+    return when {
+        until <= 0f -> STRIKE
+        until < wind -> STRIKE * (1f - until / wind)
+        since < follow -> STRIKE + (1f - STRIKE) * (since / follow)
+        else -> 0f
     }
 }
 
 /** Where in the Attack clip the weapon lands, as a fraction of its length. */
 private const val STRIKE = 0.55f
+
+/** Seconds the Attack clip's wind-up and follow-through take; a quick fighter's are shorter. */
+private const val WIND_UP = 0.42f
+private const val FOLLOW_THROUGH = 0.45f
 
 @Composable
 private fun Overlay(
@@ -465,6 +492,7 @@ private fun Overlay(
     tick: Int,
     started: Boolean,
     alpha: () -> Float,
+    hp: (Fighter) -> Int,
 ) {
     Canvas(Modifier.fillMaxSize()) {
         @Suppress("UNUSED_EXPRESSION") tick
@@ -524,47 +552,17 @@ private fun Overlay(
         for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
             bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, KwColors.CloseHi)
         }
-        for (f in b.fighters) if (f.alive && f.hp < f.maxHp) {
+        // A bar drops when the hit lands on screen, so a shot in the air has not hurt yet (BattleFx.shownHp).
+        for (f in b.fighters) if (f.alive && hp(f) < f.maxHp) {
             val tr = tracks[f.id]
             val x = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
             val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
-            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, f.hp.toFloat() / f.maxHp, if (f.side == Side.Attack) Color(0xFFA7D65A) else KwColors.CloseHi)
+            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, hp(f).toFloat() / f.maxHp, if (f.side == Side.Attack) Color(0xFFA7D65A) else KwColors.CloseHi)
         }
         for (fl in flashes) {
             val age = b.time + a * Battle.DT - fl.at
             when (val e = fl.e) {
-                is BattleEvent.Shot -> {
-                    val u = (age / 0.35f).coerceIn(0f, 1f)
-                    if (e.mortar) {
-                        if (u < 1f) {
-                            val x = e.fromX + (e.toX - e.fromX) * u
-                            val z = e.fromZ + (e.toZ - e.fromZ) * u
-                            val y = e.fromY + (0.2f - e.fromY) * u + sin(u * Math.PI.toFloat()) * 1.5f
-                            val head = at(x, y, z)
-                            val u2 = (u - 0.12f).coerceAtLeast(0f)
-                            val tail = at(e.fromX + (e.toX - e.fromX) * u2, e.fromY + (0.2f - e.fromY) * u2 + sin(u2 * Math.PI.toFloat()) * 1.5f, e.fromZ + (e.toZ - e.fromZ) * u2)
-                            drawLine(Color(0xFFFF8A3D).copy(alpha = 0.7f), tail, head, strokeWidth = unit * 0.08f)
-                            drawCircle(Color(0xFFFF7A29).copy(alpha = 0.4f), unit * 0.24f, head)
-                            drawCircle(Color(0xFFFF8A3D), unit * 0.14f, head)
-                            drawCircle(Color(0xFFFFE58A), unit * 0.075f, head)
-                        }
-                        if (u > 0.75f) {
-                            val su = ((age - 0.35f * 0.75f) / (0.6f - 0.35f * 0.75f)).coerceIn(0f, 1f)
-                            val land = at(e.toX, 0.1f, e.toZ)
-                            drawCircle(Color(0xFFFF8A3D).copy(alpha = 0.35f * (1f - su)), unit * (0.25f + 1.15f * su), land)
-                            drawCircle(Color(0xFFFFD27A).copy(alpha = 0.85f * (1f - su)), unit * (0.3f + 1.25f * su), land, style = Stroke(unit * 0.07f))
-                        }
-                    } else if (u < 1f) {
-                        val x = e.fromX + (e.toX - e.fromX) * u
-                        val z = e.fromZ + (e.toZ - e.fromZ) * u
-                        val y = e.fromY + (0.5f - e.fromY) * u + sin(u * Math.PI.toFloat()) * 0.6f
-                        val head = at(x, y, z)
-                        val u2 = (u - 0.12f).coerceAtLeast(0f)
-                        val tail = at(e.fromX + (e.toX - e.fromX) * u2, e.fromY + (0.5f - e.fromY) * u2 + sin(u2 * Math.PI.toFloat()) * 0.6f, e.fromZ + (e.toZ - e.fromZ) * u2)
-                        val tint = if ((e.by?.web ?: 0f) > 0f) Color(0xFFC4A0F8) else KwColors.BronzeHi
-                        drawLine(tint, tail, head, strokeWidth = unit * 0.06f)
-                    }
-                }
+                // Shots, blows and traps are drawn in the scene (godot/battle.gd).
                 // A Lantern Wisp mends nearby allies in a rising teal-gold halo.
                 is BattleEvent.Heal -> {
                     val k = (age / 0.6f).coerceIn(0f, 1f)
@@ -573,10 +571,6 @@ private fun Overlay(
                     drawCircle(Color(0xFF5EEAD4).copy(alpha = 0.32f * (1f - k)), r * 0.85f, p)
                     drawCircle(Color(0xFF7CE8C8).copy(alpha = 0.85f * (1f - k)), r, p, style = Stroke(unit * 0.07f))
                     drawCircle(Color(0xFFFFDF85).copy(alpha = 0.75f * (1f - k)), r * 0.65f, p, style = Stroke(unit * 0.045f))
-                }
-                is BattleEvent.Blow -> if (age < 0.18f) {
-                    val p = at(e.x, 0.5f, e.z)
-                    drawCircle(Color.White.copy(alpha = 0.85f * (1 - age / 0.18f)), unit * (0.08f + age), p, style = Stroke(unit * 0.05f))
                 }
                 // A rally rings out gold round the Keeper.
                 is BattleEvent.Rallied -> {
@@ -594,15 +588,6 @@ private fun Overlay(
                         Spell.Rally -> drawCircle(KwColors.BronzeHi.copy(alpha = 0.7f * (1 - k)), unit * (1f + k * 6f), p, style = Stroke(unit * 0.1f))
                         Spell.Lift -> drawCircle(Color(0xFFDDEBFF).copy(alpha = 0.6f * (1 - k)), unit * (1f + k * 8f), p, style = Stroke(unit * 0.14f))
                     }
-                }
-                // A spike pit snaps shut in a ring of splinters; a fire jar bursts in flame.
-                is BattleEvent.Sprung -> {
-                    val k = (age / 0.5f).coerceIn(0f, 1f)
-                    val p = at(e.x, 0.1f, e.z)
-                    if (e.kind.radius > 0f) {
-                        drawCircle(Color(0xFFFF8A3D).copy(alpha = 0.6f * (1 - k)), unit * e.kind.radius * (0.3f + 0.7f * k), p)
-                        drawCircle(Color(0xFFFFD27A).copy(alpha = 0.9f * (1 - k)), unit * e.kind.radius, p, style = Stroke(unit * 0.07f))
-                    } else drawCircle(KwColors.BronzeHi.copy(alpha = 0.9f * (1 - k)), unit * (0.2f + 0.5f * k), p, style = Stroke(unit * 0.08f))
                 }
                 else -> {}
             }
