@@ -47,11 +47,11 @@ class GoalSheetTest {
         }
     }
 
-    @Test fun theLinesSayWhatEachOwnsInWords() {
-        assertTrue(goalNow(Goal.Sleep).startsWith("Owns the watch."))
-        assertTrue(goalNow(Goal.Exercise).startsWith("Owns troop strength."))
-        assertTrue(goalNow(Goal.Study).startsWith("Owns forge research."))
-        assertTrue(goalNow(Goal.Other).startsWith("Owns the harvest."))
+    @Test fun theLinesSayWhatEachDoesInWords() {
+        assertTrue(goalNow(Goal.Sleep).startsWith("Towers hit harder"))
+        assertTrue(goalNow(Goal.Exercise).startsWith("Your troops have more health"))
+        assertTrue(goalNow(Goal.Study).startsWith("Forge research costs less"))
+        assertTrue(goalNow(Goal.Other).startsWith("Every harvest and tribute"))
         // docs/VOICE.md: no percentages or formulas on a sheet.
         for (g in Goal.entries) for (line in listOf(goalNow(g), goalNext(g))) assertFalse(line, line.any { it == '%' || it.isDigit() })
     }

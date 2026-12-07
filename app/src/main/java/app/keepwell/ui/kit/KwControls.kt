@@ -237,7 +237,7 @@ enum class PlaceState { Taken, Again, Next }
  */
 @Composable
 fun PlaceMarker(
-    name: String, state: PlaceState, modifier: Modifier = Modifier, stars: Int = 0, againLabel: String = "Raid again", nextLabel: String = "Next",
+    name: String, state: PlaceState, modifier: Modifier = Modifier, stars: Int = 0, againLabel: String = "Attack again", nextLabel: String = "Next",
     compact: Boolean = false, glyph: KwIcon? = null, crimson: Boolean = false, dull: Boolean = false,
 ) {
     if (compact && state == PlaceState.Next) {

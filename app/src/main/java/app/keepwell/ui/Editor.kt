@@ -345,7 +345,7 @@ private fun ColumnScope.WindowRow(w: Window?, onChange: (Window?) -> Unit) {
         )
     }
     Note(
-        if (w != null && !w.at.isBefore(NightWatch.BEDTIME)) "Only counts inside the window. A bedtime habit keeps the night watch: wisps guard the village and one joins the next defence."
+        if (w != null && !w.at.isBefore(NightWatch.BEDTIME)) "Only counts inside the window. Kept at bedtime, it starts the night watch: a wisp joins the next defence."
         else if (w != null) "Only counts inside the window. The trader comes while it is open."
         else "Set a time to keep it at. The trader comes while its window is open.",
         Modifier.padding(top = 4.dp, start = 4.dp), small = true,

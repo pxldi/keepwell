@@ -173,8 +173,8 @@ fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit, onBuild: (() -> Unit
     SectionLabel("Focus session")
     Note("Each minute is 1 ember, +${Rules.FOCUS_FINISH_BONUS_PERCENT}% if you finish.", Modifier.padding(horizontal = 4.dp))
     Note(
-        "Meanwhile builders work ${Village.FOCUS_BUILD_SPEED} times faster and training runs ${Training.FOCUS_SPEED} times faster. " +
-            "A finished session banks half its minutes as screen time.",
+        "Builders work ${Village.FOCUS_BUILD_SPEED} times faster and troops train ${Training.FOCUS_SPEED} times faster while it runs. " +
+            "A session held to the end banks half its minutes as screen time.",
         Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
     )
     Note(workLine(vm.state, false), Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp), color = KwColors.InkSoft)

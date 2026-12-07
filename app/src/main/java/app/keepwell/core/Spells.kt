@@ -10,8 +10,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class Spell(val label: String, val blurb: String, val cost: Int, val shrine: Int, val seconds: Int) {
     Rally("Rally horn", "Every troop on the field heals a fifth and moves faster for 6 seconds.", 20, 1, 120),
-    Burst("Ember burst", "Fire falls where you tap: it hurts every raider and building within 2.5 tiles.", 30, 2, 180),
-    Lift("Fog lift", "Clears the blight: bosses lose their fog and webs fall away for 10 seconds.", 40, 3, 240);
+    Burst("Ember burst", "Hits every raider and building within 2.5 tiles of where you tap.", 30, 2, 180),
+    Lift("Fog lift", "For 10 seconds, bosses lose their fog and webs are cleared.", 40, 3, 240);
 
     /** The first Hearth level at which the shrine may reach [shrine]. */
     val hearth: Int get() = Kind.Shrine.maxLevel.indexOfFirst { it >= shrine } + 1

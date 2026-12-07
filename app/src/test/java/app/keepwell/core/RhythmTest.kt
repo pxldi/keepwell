@@ -89,7 +89,7 @@ class RhythmTest {
         val open = Habit("o", "Walk")
         assertEquals(listOf(open), Rhythms.morning(village(kept, resting, closed, open), tuesday, nine)!!.open)
         assertEquals("Every habit is kept today.", Rhythms.morning(village(kept, resting), tuesday, nine)!!.line)
-        assertEquals("No habit is due today. The village rests.", Rhythms.morning(village(resting), tuesday, nine)!!.line)
+        assertEquals("No habit is due today.", Rhythms.morning(village(resting), tuesday, nine)!!.line)
         assertNull("a closed window is never the only news", Rhythms.morning(village(kept, closed), tuesday, nine))
     }
 
@@ -100,7 +100,7 @@ class RhythmTest {
             buildings = start.buildings + Building(20, Kind.Scriptorium, 1, 2, 2),
             goals = mapOf(Goal.Study to GoalDays(kept = Goals.DAYS[1] - 1, last = monday)),
         )
-        assertEquals("Cook and Read are due. Read raises the scriptorium to level 2.", Rhythms.morning(s, tuesday, nine)!!.line)
+        assertEquals("Cook and Read are due. Read takes the scriptorium to level 2.", Rhythms.morning(s, tuesday, nine)!!.line)
         assertEquals(2, Goals.level(Actions.checkHabit(s, "r", tuesday, nine), Goal.Study))
     }
 

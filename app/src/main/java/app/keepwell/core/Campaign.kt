@@ -55,7 +55,7 @@ object Campaign {
     /** Defenders fight at the target's level, and its buildings stand longer. */
     val TARGETS = (listOf(
         Target(
-            "den", "Wolf den", "Fog wolves raid the fields at night. Drive them off.", 1, null,
+            "den", "Wolf den", "Fog wolves hunt the fields at night. Drive them off.", 1, null,
             listOf(Site("den", 8f, 8f, 2, 220, main = true, label = "Den"), Site("rocks", 10.5f, 6.5f, 1, 60, label = "Rocks")),
             many(UnitKind.Wolf, 7f to 9.5f, 9.5f to 9f, 8.5f to 6.2f, 6.4f to 7.4f),
             Stock(food = 60, timber = 40),
@@ -65,7 +65,7 @@ object Campaign {
             ground = Terrain.Forest,
         ),
         Target(
-            "mill", "Old Mill outpost", "Rot imps hold the old mill on the river. Take it and it grinds for you.", 1, "den",
+            "mill", "Old Mill outpost", "Rot imps hold the old mill on the river. Take it for its tribute.", 1, "den",
             listOf(
                 Site("mill", 8f, 8f, 2, 300, main = true, label = "Mill"),
                 hut(5.5f, 9.5f), hut(10.5f, 6f), palisade(10f, 10f),
@@ -77,7 +77,7 @@ object Campaign {
             advice = "Imps fight up close. Brutes hold them while archers shoot.",
         ),
         Target(
-            "camp", "Imp camp", "The imps regroup here. Raid it as often as you like for iron.", 1, "mill",
+            "camp", "Imp camp", "The imps gather here. Attack it as often as you like for iron.", 1, "mill",
             listOf(
                 Site("bigtent", 8f, 8f, 2, 220, main = true, label = "Chief's tent"),
                 tent(5.5f, 7f), tent(10.5f, 9.5f), tent(8f, 11f), palisade(6f, 10f),
@@ -89,7 +89,7 @@ object Campaign {
             advice = "Slingers stand behind the imps. Archers outrange them.",
         ),
         Target(
-            "ford", "Ford tower", "A stone tower guards the ford. Iron is hoarded in its chapel.", 2, "mill",
+            "ford", "Ford tower", "A stone tower guards the ford. Its chapel holds iron.", 2, "mill",
             listOf(
                 Site("fordtower", 8f, 8f, 2, 450, main = true, damage = 24, range = 5.5f, label = "Ford tower"),
                 hut(5f, 6f), hut(11f, 10f), tower(4.5f, 10.5f, 24), tower(4.5f, 4f, 24), store(10.5f, 5.5f),
@@ -103,7 +103,7 @@ object Campaign {
             ground = Terrain.Heath,
         ),
         Target(
-            "hill", "Hill fort", "The fort on the hill watches every road. It keeps an iron hoard in its vault.", 2, "ford",
+            "hill", "Hill fort", "A fort on the hill. Its vault holds iron.", 2, "ford",
             walled(
                 5, 10,
                 listOf(
@@ -116,12 +116,12 @@ object Campaign {
             Stock(food = 60, iron = 30),
             tribute = Stock(food = 25, timber = 10),
             mapX = 0.7f, mapY = 0.5f,
-            advice = "Walls ring the fort and bats roost in it. Archers shoot over the walls and bring the bats down while brutes break through.",
+            advice = "The fort has walls and bats. Archers shoot the bats and over the walls while brutes break through.",
             mix = mapOf(Troop.Warden to 40, Troop.Archer to 50, Troop.Rider to 10),
             ground = Terrain.Heath,
         ),
         Target(
-            "abbey", "Abbey ruins", "Blight champions camp in the ruined abbey and guard its library.", 3, "hill",
+            "abbey", "Abbey ruins", "Blight champions hold the ruined abbey and its library.", 3, "hill",
             listOf(
                 Site("chapel", 8f, 8f, 3, 550, main = true, label = "Chapel"),
                 store(5f, 6f), store(11f, 10.5f), tower(11f, 5f), tower(5f, 11f), tower(4f, 8.5f),
@@ -137,7 +137,7 @@ object Campaign {
             ground = Terrain.Blight,
         ),
         Target(
-            "varn", "City of Varn", "The old capital, where the Blight King holds court. Take it and every road pays you.", 3, "abbey",
+            "varn", "City of Varn", "The old capital, held by the Blight King. Take it for its tribute.", 3, "abbey",
             walled(
                 1, 14,
                 listOf(
@@ -188,7 +188,7 @@ object Campaign {
         val wisp = Troop.Wisp
         return listOf(
             Target(
-                "reeds", "Reed village", "Imps took the reed cutters' village at the edge of the marsh.", 4, "varn",
+                "reeds", "Reed village", "Imps hold a reed cutters' village at the edge of the marsh.", 4, "varn",
                 listOf(
                     Site("mill", 8f, 8f, 2, 320, main = true, label = "Reed mill"),
                     hut(5.5f, 6f), hut(10.5f, 10f), hut(5.5f, 10.5f), palisade(10.5f, 5.5f, 14), palisade(6f, 12.5f, 14),
@@ -202,7 +202,7 @@ object Campaign {
                 mix = mapOf(Troop.Warden to 50, Troop.Archer to 40, wisp to 10),
             ),
             Target(
-                "bogcamp", "Bog camp", "Slingers and bat swarms nest on the dry hummocks. Raid it as often as you like for iron.", 4, "reeds",
+                "bogcamp", "Bog camp", "Slingers and bat swarms camp on dry ground. Attack it as often as you like for iron.", 4, "reeds",
                 listOf(
                     Site("bigtent", 8f, 8f, 2, 260, main = true, label = "Chief's tent"),
                     tent(5.5f, 6.5f), tent(10.5f, 9.5f), tent(8f, 11.5f), palisade(6f, 10f, 14),
@@ -215,7 +215,7 @@ object Campaign {
                 mix = mapOf(Troop.Warden to 40, Troop.Archer to 60),
             ),
             Target(
-                "farmstead", "Sunken farmstead", "Mire trolls wallow in the flooded farm. Its granary is still dry.", 4, "reeds",
+                "farmstead", "Sunken farmstead", "Mire trolls hold a flooded farm. Its granary is still dry.", 4, "reeds",
                 listOf(
                     Site("storehouse", 8f, 8f, 2, 420, main = true, label = "Granary"),
                     store(5f, 6f), store(11f, 10.5f), hut(10.5f, 5.5f), tower(5f, 11f, 20), palisade(11.5f, 8f, 14),
@@ -229,7 +229,7 @@ object Campaign {
                 mix = mapOf(Troop.Warden to 50, Troop.Archer to 30, wisp to 20),
             ),
             Target(
-                "causeway", "Stone causeway", "A walled causeway crosses the deep water. Iron is hoarded in its gatehouse.", 4, "farmstead",
+                "causeway", "Stone causeway", "A walled causeway over deep water. Its gatehouse holds iron.", 4, "farmstead",
                 walled(
                     5, 10,
                     listOf(
@@ -246,7 +246,7 @@ object Campaign {
                 mix = mapOf(Troop.Warden to 30, Troop.Archer to 30, Troop.Rider to 30, wisp to 10),
             ),
             Target(
-                "chapel", "Drowned chapel", "The marsh rose over an old chapel. Spiders web its pews and guard its books.", 4, "causeway",
+                "chapel", "Drowned chapel", "A flooded chapel full of spiders. They guard its books.", 4, "causeway",
                 listOf(
                     Site("chapel", 8f, 8f, 3, 600, main = true, label = "Chapel"),
                     store(5f, 6f), store(11f, 10.5f), tower(11f, 5f, 20), tower(5f, 11f, 20),
@@ -260,7 +260,7 @@ object Campaign {
                 mix = mapOf(Troop.Warden to 30, Troop.Archer to 50, wisp to 20),
             ),
             Target(
-                "stilts", "Stilt town", "Blight champions rule the town on stilts. Take it and the marsh roads pay you.", 4, "chapel",
+                "stilts", "Stilt town", "Blight champions hold a town on stilts. Take it for its tribute.", 4, "chapel",
                 walled(
                     3, 12,
                     listOf(
@@ -274,11 +274,11 @@ object Campaign {
                 Stock(food = 150, timber = 300, iron = 40),
                 tribute = Stock(food = 15, timber = 30, iron = 2),
                 mapX = 0.82f, mapY = 0.68f,
-                advice = "Champions sweep three troops at a blow. Keep the wisps close to the brutes and colossi on the towers.",
+                advice = "Champions hit three troops at once. Keep wisps near the brutes and send colossi at the towers.",
                 mix = mapOf(Troop.Warden to 30, Troop.Archer to 30, Troop.Rider to 20, wisp to 20),
             ),
             Target(
-                "nest", "The Mire Mother's nest", "At the heart of the marsh the Mire Mother broods. End her and the marsh is yours.", 4, "stilts",
+                "nest", "The Mire Mother's nest", "The Mire Mother lives at the centre of the marsh. Beat her to take the marsh.", 4, "stilts",
                 walled(
                     2, 13,
                     listOf(
@@ -293,7 +293,7 @@ object Campaign {
                 Stock(food = 200, timber = 400, iron = 80),
                 tribute = Stock(food = 30, timber = 30, iron = 3),
                 mapX = 0.86f, mapY = 0.22f,
-                advice = "The Mire Mother spits web and calls up spiderlings while she lives, and champions guard her. Archers kill her from range; wisps keep the line up.",
+                advice = "The Mire Mother spits web and calls spiderlings, and champions guard her. Archers hit her from range; wisps heal the line.",
                 mix = mapOf(Troop.Warden to 30, Troop.Archer to 40, Troop.Rider to 10, wisp to 20),
             ),
         ).map { t ->

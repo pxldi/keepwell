@@ -96,7 +96,7 @@ internal fun tourName(h: Habit, max: Int = 14): String = h.name.trim().let { if 
 
 /**
  * The first screen of a new game, after the mockup welcome-coc: the Hearth's flame, the name, the
- * idea in one line, and a first habit to pick. "Light the hearth" opens the editor with the pick.
+ * idea in one line, and a first habit to pick. "Start" opens the editor with the pick.
  */
 @Composable
 fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSkip: () -> Unit = {}) {
@@ -122,7 +122,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
             FramedPanel(Modifier.padding(top = 18.dp).fillMaxWidth(), contentPadding = 12.dp) {
                 BasicText("Pick a first habit", Modifier.fillMaxWidth(), style = Kw.type.sheetTitle.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
                 BasicText(
-                    "Each habit you keep brings in a share of the harvest. Its goal raises a building of its own.",
+                    "Each habit you keep brings in a share of the harvest. Its goal adds a building of its own.",
                     Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 10.dp, start = 8.dp, end = 8.dp),
                     style = Kw.type.body.copy(color = KwColors.InkMuted, textAlign = TextAlign.Center),
                 )
@@ -141,7 +141,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
             }
             StepDots(Tour.STEPS.size, 0, Modifier.padding(top = 18.dp))
             KwButton(
-                "Light the hearth", { onPick(picks[chosen]) }, Modifier.padding(top = 16.dp).fillMaxWidth(),
+                "Start", { onPick(picks[chosen]) }, Modifier.padding(top = 16.dp).fillMaxWidth(),
                 tone = ButtonTone.Ember, size = ButtonSize.Large, icon = KwIcon.Begin,
             )
             Spacer(Modifier.height(16.dp))
@@ -154,7 +154,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
 fun HabitTip(modifier: Modifier = Modifier) {
     CoachMark(
         kicker(Tour.Habit), "Make it yours",
-        "Change the name if you like. Its goal raises a building. Then tap Add habit.",
+        "Change the name if you like. Its goal adds a building. Then tap Add habit.",
         modifier,
     )
 }
@@ -232,7 +232,7 @@ private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStag
     return when (s.tour) {
         Tour.Habit -> if (o.editing != null || screen != TourScreen.Village) null else Coach(
             "Make your first habit",
-            "Something small you mean to do each day.",
+            "Something you mean to do each day.",
             action = "Make a habit", onAction = onNewHabit,
         )
         Tour.Keep -> keepCoach(vm, o, screen, keep)
@@ -255,10 +255,10 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
     return when (keep) {
         null -> null
         is KeepStage.Open -> if (o.today) Coach(
-            "Tap ${tourName(keep.habit)}", "Tap it once you have done it today.",
+            "Tap ${tourName(keep.habit)}", "Tap it once you have kept it today.",
             Place.Top, target = "habit:${keep.habit.id}",
         ) else Coach(
-            "Keep it for today", "Done ${tourName(keep.habit)}? Open Today and tap it. The tour waits.",
+            "Keep it for today", "Kept ${tourName(keep.habit)}? Open Today and tap it. The tour waits.",
             target = "today",
         )
         is KeepStage.Shut -> Coach(
@@ -366,7 +366,7 @@ private fun momentCoach(vm: GameUi, o: Overlays, screen: TourScreen, h: Hint, fi
                 screen != TourScreen.Village -> null
                 // The placing bar already says where to tap, so the ring is enough.
                 placing != null -> if (placing.kind == kind) Coach(title, "", target = "place", pointed = false, card = false) else null
-                o.building && o.editing == null -> ring(if (h == Hint.Camp) "It holds the troops you train. Tap Army camp." else "It trains troops for your raids. Tap Workshop.", "row:${kind.name}", Place.Top)
+                o.building && o.editing == null -> ring(if (h == Hint.Camp) "It holds the troops you train. Tap Army camp." else "It trains troops for your attacks. Tap Workshop.", "row:${kind.name}", Place.Top)
                 covered -> null
                 else -> ring(h.text, "build", pointed = false)
             }

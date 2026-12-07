@@ -158,7 +158,7 @@ private fun ColumnScope.Troops(vm: GameUi) {
         }
     }
     Note(
-        "Each building trains one troop at a time, all of them at once. Every habit you keep takes ${Training.HABIT_MS / 60_000} minutes off each queue, " +
+        "Each building trains one troop at a time, and all of them train at once. Every habit you keep takes ${Training.HABIT_MS / 60_000} minutes off each queue, " +
             "and they train ${Training.FOCUS_SPEED} times faster while you focus. Troops you send into an attack are spent, win or lose.",
         Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true,
     )
@@ -257,13 +257,13 @@ private fun KeeperRow(vm: GameUi) {
         Column(Modifier.weight(1f)) {
             RowText(
                 if (awake) "The Keeper · level $level" + if (s.keeperGear > 0) " · Iron gear rank ${s.keeperGear}" else "" else "The Keeper",
-                "Joins every attack and defence and rallies the troops round him",
+                "Joins every attack and defence and rallies troops near him",
             )
             val next = Keeper.toNext(s)
-            if (!awake) Warning("Wakes at ${Village.hearthTitle(Keeper.HEARTH)}", Modifier.padding(top = 2.dp))
+            if (!awake) Warning("Joins at ${Village.hearthTitle(Keeper.HEARTH)}", Modifier.padding(top = 2.dp))
             else {
                 Note(
-                    "${if (next == 1) "1 more steady day" else "$next more steady days"} to level ${level + 1}. A steady day keeps every daily habit.",
+                    "${if (next == 1) "1 more full day" else "$next more full days"} to level ${level + 1}. On a full day, every habit due is kept.",
                     Modifier.padding(top = 2.dp), small = true,
                 )
                 if (nextCost == null) Note("Iron gear at highest rank", Modifier.padding(top = 2.dp), small = true)
@@ -272,7 +272,7 @@ private fun KeeperRow(vm: GameUi) {
         }
         if (awake && nextCost != null) {
             KwButton(
-                "Temper",
+                "Upgrade",
                 { kw.firm(); vm.temperKeeper() },
                 enabled = temperBlock == null,
                 reason = temperBlock,
@@ -330,7 +330,7 @@ private fun ColumnScope.Forge(vm: GameUi) {
     val kw = rememberKwHaptics()
     val forge = Village.level(s, Kind.Forge)
     SectionLabel(if (forge == 0) "No forge yet" else "Forge level $forge")
-    if (forge == 0) Note("Build a forge to raise your troops' level.", Modifier.padding(horizontal = 4.dp))
+    if (forge == 0) Note("Build a forge to research troop levels.", Modifier.padding(horizontal = 4.dp))
     Spacer(Modifier.height(4.dp))
     for (t in Troop.entries) {
         val level = Village.troopLevel(s, t)
@@ -356,7 +356,7 @@ private fun ColumnScope.Forge(vm: GameUi) {
         Spacer(Modifier.height(6.dp))
     }
     Note(
-        "Research raises a troop one level; the + line under it says what that level adds. It takes no builder and no time: the level is there as soon as it is paid.",
+        "Research gives a troop one more level; the + line under it says what that level adds. It needs no builder and no time.",
         Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
@@ -410,7 +410,7 @@ internal fun troopStats(t: Troop, level: Int): String = "${(t.unit.hp * mult(lev
 internal fun troopGain(t: Troop, level: Int): String {
     val u = t.unit
     fun gain(base: Int) = (base * mult(level + 1)).toInt() - (base * mult(level)).toInt()
-    return "+${gain(u.hp)} health, " + if (u.heals > 0) "mends +${gain(u.heals)}" else "+${gain(u.damage)} damage"
+    return "+${gain(u.hp)} health, " + if (u.heals > 0) "heals +${gain(u.heals)}" else "+${gain(u.damage)} damage"
 }
 
 private fun role(t: Troop) = when (t) {
@@ -419,6 +419,6 @@ private fun role(t: Troop) = when (t) {
     Troop.Shield -> "draws the towers' fire"
     Troop.Slinger -> "long range, hits fliers twice as hard"
     Troop.Rider -> "fast, goes for towers"
-    Troop.Wisp -> "flies, mends the troops near it"
+    Troop.Wisp -> "flies, heals troops near it"
     Troop.Ram -> "goes for walls first and breaks them fast"
 }

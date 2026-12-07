@@ -203,7 +203,7 @@ class FirstMomentsUiTest {
         vm.state = Actions.advance(vm.state, 3_600_000L)
         vm.today = vm.today.plusDays(1)
         ringOn("build")
-        card("A workshop", "It trains troops for your raids. Tap Build.")
+        card("A workshop", "It trains troops for your attacks. Tap Build.")
         assertEquals(Hint.Workshop, vm.moment)
     }
 
@@ -220,10 +220,10 @@ class FirstMomentsUiTest {
     @Test fun theWorkshopRingsBuildThenItsCard() {
         start(village().copy(hints = setOf(Hint.Camp)))
         ringOn("build")
-        card("A workshop", "It trains troops for your raids. Tap Build.")
+        card("A workshop", "It trains troops for your attacks. Tap Build.")
         rule.onNode(hasText("Build") and hasClickAction()).performClick()
         ringOn("row:${Kind.Barracks.name}")
-        card("A workshop", "It trains troops for your raids. Tap Workshop.")
+        card("A workshop", "It trains troops for your attacks. Tap Workshop.")
     }
 
     @Test fun trainingRingsTheArmyThenTheFirstTroop() {
@@ -246,10 +246,10 @@ class FirstMomentsUiTest {
     @Test fun theRaidRingsBattleThenTheDensAttack() {
         val vm = start(village().copy(hints = setOf(Hint.Camp, Hint.Workshop, Hint.Train), army = mapOf(Troop.Warden to 4)))
         ringOn("battle")
-        card("Raid the wolf den", "Your troops are ready. Tap Battle.")
+        card("Attack the wolf den", "Your troops are ready. Tap Battle.")
         rule.onNode(hasText("Battle") and hasClickAction()).performClick()
         ringOn(DEN_ATTACK)
-        card("Raid the wolf den", "Tap Attack and watch your troops.")
+        card("Attack the wolf den", "Tap Attack and watch your troops.")
         rule.onNodeWithText("Attack").performClick()
         assertNotNull(vm.attacked)
         assertEquals(Hints.DEN.id, vm.attacked?.id)

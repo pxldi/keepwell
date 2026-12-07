@@ -397,7 +397,7 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit) {
                     when {
                         // The tour's defence is a small fixed wave that pays nothing ([Onboarding.defence]).
                         s.tour == Tour.Defend -> "A first, small wave"
-                        paid -> "Today's reward is paid"
+                        paid -> "Today's spoils are paid"
                         else -> "Pays up to ${Defence.most(s).describe()}"
                     },
                     Modifier.weight(1f),
@@ -532,7 +532,7 @@ private fun Plaques(
             for ((t, state) in open.zip(states)) {
                 PlaceMarker(
                     t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0,
-                    againLabel = if (Incursions.isOne(t.id)) "Until Monday" else "Raid again",
+                    againLabel = if (Incursions.isOne(t.id)) "Until Monday" else "Attack again",
                     // Only the picked place shows its name; the card under the map holds the rest.
                     // The next place only says so, even when picked.
                     compact = state == PlaceState.Next || t.id != picked || home,
