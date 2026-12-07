@@ -6,8 +6,7 @@ The Keeper's lantern on its staff stays in the right hand as a part of its own, 
 the game shows it once the habit has been kept on enough days (godot/villagers.gd). Besides the
 Keeper's clips a villager gets a calmer Idle and Sit, for the doorstep of a missed day.
 
-The art direction is being redone; core's Models.villager names these models, so new art only
-has to keep the names.
+core's Models.villager names these models. The body's parts are cut in flat faces by body.Carved.
 """
 import math
 

@@ -1,6 +1,6 @@
 """The village's buildings in the new direction (docs/ART.md): roof first, tapered walls, few large
-details, stone that climbs the wall with the level. The pilots live here; build.py takes a model
-from this file when it is listed in its PILOTS, and from buildings.py otherwise.
+details, stone that climbs the wall with the level. The Hearth, the house, the harvest buildings
+and the stores live here; build.py lists them in REMADE.
 """
 import math
 import random

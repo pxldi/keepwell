@@ -38,7 +38,8 @@ STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose":
               "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame",
               # The new direction's names: daub turns to field stone, framing and field stone to granite.
               "daub": "fieldstone", "daub_rose": "marble", "oak_dark": "granite_dark", "fieldstone": "granite", "fieldstone_dark": "granite_dark"}
-# Kinds that draw their own level 4 (a slate roof, a banner) before the band's swaps; the rest reuse level 3.
+# Kinds whose older builder in buildings.py drew its own level 4. The builders in REMADE replace
+# all of these below and draw every level themselves.
 OWN_BAND = {"farm", "lumber", "quarry", "library"}
 MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n if kind in OWN_BAND else min(n, BAND)))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
@@ -101,9 +102,9 @@ FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "st
        "keep", "chapel", "castle", "nest", "rubble_1", "rubble_2", "rubble_3"}
 
 
-# Kinds remade in the new direction (docs/ART.md): each builder draws every level of its kind, so a
-# building keeps its style as it grows, and its models take the direction's light planes. Every
-# other model keeps its old look until it is remade.
+# The village's kinds (docs/ART.md): each builder draws every level of its kind, so a building
+# keeps its style as it grows. PILOTS holds these and the single models that replace the older
+# builders of buildings.py in MODELS.
 REMADE = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine, "granary": village.granary,
           "timberyard": village.timberyard, "emberchest": village.emberchest, "quarry": village.quarry, "library": village.library}
 REMADE.update({"tower": defence.tower, "airpost": defence.airpost})
@@ -119,7 +120,6 @@ MODELS.update(PILOTS)
 UNLIT = {f"forest_{k}" for k in terrain.FOREST}
 MODELS.update(walls.models())
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
-PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("wall_", "rotwall"))})
 
 
 def banded(name):
