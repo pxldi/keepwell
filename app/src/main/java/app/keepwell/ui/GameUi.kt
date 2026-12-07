@@ -34,8 +34,8 @@ interface GameUi {
     fun newId(): String
     fun saveHabit(habit: Habit)
     fun deleteHabit(id: String)
-    /** Moves habit [id] to just before habit [before] in the Today list, or to its end when [before] is null. */
-    fun moveHabit(id: String, before: String?) {}
+    /** Puts the habits [ids] names in that order in the Today list. */
+    fun sortHabits(ids: List<String>) {}
 
     // A harder version of a habit, after three good weeks.
     val suggestion: Suggestion?

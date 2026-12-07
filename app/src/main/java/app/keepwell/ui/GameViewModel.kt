@@ -414,8 +414,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         message = "${habit.name} deleted. What it brought in stays."
     }
 
-    override fun moveHabit(id: String, before: String?) {
-        val next = Actions.moveHabit(state, id, before)
+    override fun sortHabits(ids: List<String>) {
+        val next = Actions.sortHabits(state, ids)
         if (next == state) return
         update(next)
         Audio.play(Sfx.Tab)

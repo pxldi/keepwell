@@ -189,27 +189,29 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
     val cues = Routines.cues(vm.state)
     // The rows as they show, top to bottom: a routine's habits stand together under its cue, where
     // its first habit stands in the list.
+    val group = HashMap<String, String>()
     val order = buildList {
         val seen = mutableSetOf<String>()
         for (h in habits) {
             if (h in live) continue
             val cue = h.routine?.takeIf { it in cues }
             if (cue == null) add(h.id)
-            else if (seen.add(cue)) Routines.of(vm.state, cue).forEach { m -> if (m !in live) add(m.id) }
+            else if (seen.add(cue)) Routines.of(vm.state, cue).forEach { m -> if (m !in live) { add(m.id); group[m.id] = cue } }
         }
     }
     val reorder = remember { Reorder() }
     reorder.order = order
+    reorder.group = group
     val kw = rememberKwHaptics()
     val longPress = LocalHapticFeedback.current
     // A row held still and let go opens the editor, as a long press always did; held and dragged, it moves.
     fun row(h: Habit) = Modifier.reorderable(
         reorder, h.id,
         onLift = { longPress.performHapticFeedback(HapticFeedbackType.LongPress) },
-        onDrop = { still, before ->
+        onDrop = { still, sorted ->
             when {
                 still -> onEdit(Draft.HabitDraft(h, isNew = false))
-                before != null -> { kw.light(); vm.moveHabit(h.id, before.id) }
+                sorted != null -> { kw.light(); vm.sortHabits(sorted) }
             }
         },
     ).semantics { onLongClick("Edit ${h.name}") { onEdit(Draft.HabitDraft(h, isNew = false)); true } }
@@ -260,6 +262,8 @@ private class Reorder {
     var id by mutableStateOf<String?>(null)
     var dy by mutableFloatStateOf(0f)
     var order: List<String> = emptyList()
+    /** The routine cue of each row shown under one. */
+    var group: Map<String, String> = emptyMap()
     /** Each row's bounds while nothing is dragged. */
     val rows = HashMap<String, Rect>()
     /** [rows] as they were when the drag began, since a moving row reports moved bounds. */
@@ -270,7 +274,28 @@ private class Reorder {
         val d = id ?: return 0
         val f = frozen[d] ?: return order.indexOf(d)
         val middle = f.center.y + dy
-        return order.filter { it != d }.count { (frozen[it]?.center?.y ?: 0f) < middle }
+        val others = order.filter { it != d }
+        val to = others.count { (frozen[it]?.center?.y ?: 0f) < middle }
+        val cue = group[d]
+        // A routine's habits always show together under its cue, so one of them moves only among the others.
+        if (cue != null) {
+            val lo = others.indexOfFirst { group[it] == cue }
+            return if (lo < 0) to else to.coerceIn(lo, others.indexOfLast { group[it] == cue } + 1)
+        }
+        // A habit dropped inside a routine would show after it, so it goes to the nearer end instead.
+        val inside = others.getOrNull(to - 1)?.let(group::get) ?: return to
+        if (others.getOrNull(to)?.let(group::get) != inside) return to
+        val lo = others.indexOfFirst { group[it] == inside }
+        val hi = others.indexOfLast { group[it] == inside } + 1
+        return if (to - lo <= hi - to) lo else hi
+    }
+
+    /** The rows' order with the dragged one at [slot], or null when it stays where it was. */
+    fun sorted(): List<String>? {
+        val d = id ?: return null
+        val to = slot()
+        if (to == order.indexOf(d)) return null
+        return order.filter { it != d }.toMutableList().apply { add(to, d) }
     }
 
     /** How far row [row] moves out of the way of the dragged one. */
@@ -287,19 +312,16 @@ private class Reorder {
     }
 }
 
-/** Where a dragged habit goes: before the habit [id], or at the end of the list when it is null. */
-private class Before(val id: String?)
-
 /**
  * Lets a row of [r] be lifted by a long press and dragged up or down. It listens before the row's
  * own tap and the sheet's scroll, so once lifted neither of them sees the finger. [onDrop] gets
- * whether the finger stayed still, and where the row goes, or null when it stays where it was.
+ * whether the finger stayed still, and the rows' new order, or null when the row stays where it was.
  */
 private fun Modifier.reorderable(
     r: Reorder,
     id: String,
     onLift: () -> Unit,
-    onDrop: (still: Boolean, before: Before?) -> Unit,
+    onDrop: (still: Boolean, sorted: List<String>?) -> Unit,
 ): Modifier = composed {
     val shift by animateFloatAsState(if (r.id == null || r.id == id) 0f else r.shift(id), tween(KwMotion.Fast), label = "make room")
     val dropNow by rememberUpdatedState(onDrop)
@@ -328,13 +350,11 @@ private fun Modifier.reorderable(
                     e.changes.forEach { it.consume() }
                     val c = e.changes.firstOrNull { it.id == down.id }
                     if (c == null || !c.pressed) {
-                        val from = r.order.indexOf(id)
-                        val to = r.slot()
-                        val before = if (to == from) null else Before(r.order.filter { it != id }.getOrNull(to))
+                        val sorted = r.sorted()
                         r.id = null
                         r.dy = 0f
                         // A finger the system took away drops nothing.
-                        if (c != null) dropNow(far <= slop, before)
+                        if (c != null) dropNow(far <= slop, sorted)
                         return@awaitEachGesture
                     }
                     r.dy = c.position.y - down.position.y
