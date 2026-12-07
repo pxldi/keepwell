@@ -34,11 +34,14 @@ object Cues {
         }
     }
 
-    /** The effect for one battle event, or null for one that stays quiet. */
+    /**
+     * The first sound of one battle event, or null for one that stays quiet. For a shot it is the
+     * launch; BattleSounds adds the flight and the impact.
+     */
     fun battle(e: BattleEvent): Sfx? = when (e) {
         is BattleEvent.Shot -> when {
-            e.mortar -> Sfx.Mortar
-            e.tower -> Sfx.TowerShot
+            e.mortar -> Sfx.MortarLaunch
+            e.tower -> Sfx.BowLoose
             (e.by?.web ?: 0f) > 0f -> Sfx.SpellWeb
             e.by == UnitKind.Slinger || e.by == UnitKind.Bowman || e.by == UnitKind.Hurler -> Sfx.SlingThrow
             else -> Sfx.ArrowShot
@@ -46,16 +49,16 @@ object Cues {
         is BattleEvent.Blow -> when (val k = e.by) {
             // A mortar's landing: the shot already boomed.
             null -> null
-            else -> if (e.wall && k.rams) Sfx.RamWall else if (k in BLADES) Sfx.SwordHit else Sfx.BlowThud
+            else -> if (e.wall && k.rams) Sfx.RamWall else if (k in BLADES) Sfx.BladeHit else if (k in BattleSounds.CLAWS) Sfx.ClawHit else Sfx.ClubHit
         }
         is BattleEvent.Heal -> Sfx.SpellHeal
         is BattleEvent.Fell -> Sfx.UnitFall
-        is BattleEvent.Razed -> Sfx.Collapse
+        is BattleEvent.Razed -> Sfx.CollapseBig
         is BattleEvent.Rallied -> Sfx.SpellHeal
         is BattleEvent.Sprung -> if (e.kind == TrapKind.Spike) Sfx.TrapSpike else Sfx.FireJar
         is BattleEvent.Cast -> when (e.spell) {
             Spell.Rally -> Sfx.RaidersHorn
-            Spell.Burst -> Sfx.Mortar
+            Spell.Burst -> Sfx.MortarBoom
             Spell.Lift -> Sfx.Wisps
         }
     }
@@ -65,8 +68,8 @@ object Cues {
      * ones low and heavy, fliers flap off, and a boss comes down like a building.
      */
     fun fell(kind: UnitKind, side: Side): Voice = when {
-        kind == UnitKind.BlightKing || kind == UnitKind.MireMother -> Voice(Sfx.Collapse, 0.8f)
-        kind in HEAVY -> Voice(Sfx.UnitFall, 0.75f, 1.2f)
+        kind == UnitKind.BlightKing || kind == UnitKind.MireMother -> Voice(Sfx.CollapseBig, 0.8f)
+        kind in HEAVY -> Voice(Sfx.UnitFallHeavy)
         kind == UnitKind.Wisp -> Voice(Sfx.Wisps, 1.4f, 0.5f)
         kind.flies -> Voice(Sfx.Wings, 1.3f, 0.7f)
         kind == UnitKind.Spiderling -> Voice(Sfx.UnitFall, 1.5f, 0.6f)
@@ -118,7 +121,7 @@ object Cues {
     fun star(n: Int): Voice = Voice(Sfx.Streak, 0.9f + 0.15f * n.coerceIn(1, 3), 0.9f)
 
     /** Fighters that strike with an edge; the rest hit with clay, stone, claws or fists. */
-    private val BLADES = setOf(UnitKind.Bandit, UnitKind.Knight, UnitKind.BlightKing)
+    val BLADES = setOf(UnitKind.Bandit, UnitKind.Knight, UnitKind.BlightKing)
 
     /** The sound of a resource coming in. */
     /** The village event a whole routine sets off. */
