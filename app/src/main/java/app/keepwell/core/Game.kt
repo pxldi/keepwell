@@ -182,6 +182,8 @@ data class GameState(
     val focusHeld: Int = 0,
     /** What the village can still start ([Deeds]). Files from before this field start with [Deeds.START]. */
     val deeds: Int = Deeds.START,
+    /** When the owner's day starts, and the morning line and evening close already seen ([Rhythms]). */
+    val rhythm: Rhythm = Rhythm(),
 )
 
 /**

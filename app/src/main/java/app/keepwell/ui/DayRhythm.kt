@@ -1,0 +1,156 @@
+package app.keepwell.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.keepwell.core.Evening
+import app.keepwell.core.Habit
+import app.keepwell.core.Morning
+import app.keepwell.core.Open
+import app.keepwell.core.Rhythms
+import app.keepwell.ui.kit.EventTray
+import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.KwButton
+import app.keepwell.ui.kit.KwColors
+import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.KwStepper
+import app.keepwell.ui.kit.RowText
+import app.keepwell.ui.kit.SealState
+import app.keepwell.ui.kit.SectionLabel
+import app.keepwell.ui.kit.SheetFoot
+import app.keepwell.ui.kit.SmokeTablet
+import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.kwAppear
+import app.keepwell.ui.kit.kwClickable
+import app.keepwell.ui.kit.rowCard
+import java.time.LocalTime
+
+/**
+ * The morning line over the village: which habits are due and what keeping one brings today. It
+ * stays until the owner taps it or keeps a habit, once a day ([Rhythms.morning]).
+ */
+@Composable
+fun MorningLine(m: Morning, onTap: () -> Unit, modifier: Modifier = Modifier) {
+    SmokeTablet(
+        modifier
+            .widthIn(max = 340.dp)
+            .kwAppear()
+            .kwClickable(onClickLabel = "Put the morning line away", depth = 0.97f, onClick = onTap)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        LightNote(m.line)
+    }
+}
+
+/** The tray under the profile from 18:00 that opens the evening close. */
+@Composable
+fun EveningTray(e: Evening, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    EventTray(
+        KwIcon.Day, "Evening", if (e.due == 0) "A day of rest" else "${e.kept.size}/${e.due} kept",
+        expanded = true, onToggle = onOpen,
+        modifier = modifier.semantics { role = Role.Button; contentDescription = "Open the evening close" },
+    )
+}
+
+/**
+ * The evening close: what the day's deeds built, the habits kept and still open, and what else waits
+ * in the village. The owner opens it from its tray; once closed it does not come back that evening.
+ */
+@Composable
+fun EveningSheet(
+    evening: Evening?,
+    visible: Boolean,
+    onClose: () -> Unit,
+    onToday: () -> Unit = {},
+    onBattle: () -> Unit = {},
+    onCollect: () -> Unit = {},
+) {
+    // The last close shown stays drawn while the sheet slides away.
+    var shown by remember { mutableStateOf(evening) }
+    if (evening != null) shown = evening
+    val e = shown
+    Sheet(
+        visible && e != null, onClose, "This evening",
+        bottomBar = { SheetFoot { KwButton("Back to the village", onClose, Modifier.weight(1f)) } },
+    ) {
+        if (e == null) return@Sheet
+        Note(e.line, Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
+        if (e.built.isNotEmpty()) {
+            SectionLabel("Built today")
+            for (b in e.built) TapRow(null, Modifier.padding(vertical = 3.dp)) {
+                Medal(KwIcon.Build)
+                RowText(b.replaceFirstChar { it.uppercase() }, null, Modifier.weight(1f))
+            }
+        }
+        if (e.kept.isNotEmpty()) {
+            SectionLabel("Kept")
+            for (h in e.kept) TapRow(null, Modifier.padding(vertical = 3.dp)) {
+                WaxSeal(SealState.Kept, size = 30.dp)
+                RowText(h.name, null, Modifier.weight(1f))
+            }
+        }
+        if (e.left.isNotEmpty()) {
+            SectionLabel("Still open")
+            for (h in e.left) TapRow(onToday, Modifier.padding(vertical = 3.dp), clickLabel = "Open today") {
+                WaxSeal(SealState.Open, size = 30.dp)
+                RowText(h.name, window(h), Modifier.weight(1f))
+            }
+        }
+        if (e.open.isNotEmpty()) {
+            SectionLabel("In the village")
+            for (o in e.open) when (o) {
+                Open.Defence -> TapRow(onBattle, Modifier.padding(vertical = 3.dp), clickLabel = "Open the map") {
+                    Medal(KwIcon.Defend)
+                    RowText("Today's defence", "Still pays", Modifier.weight(1f))
+                }
+                Open.Piles -> TapRow(onCollect, Modifier.padding(vertical = 3.dp), clickLabel = "Collect the piles") {
+                    Medal(KwIcon.Food)
+                    RowText("Piles to collect", "Tap to bring them in", Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** "Opens 21:45" or "Until 22:15" for a timed habit, null for any other. */
+private fun window(h: Habit): String? {
+    val w = h.window ?: return null
+    return if (LocalTime.now().isBefore(w.opens)) "Opens ${clockText(w.opens)}" else "Until ${clockText(w.closes)}"
+}
+
+/** The "My day starts at" row of the settings: 00:00 to 06:00 by the hour. */
+@Composable
+fun DayStartsRow(starts: LocalTime, onChange: (LocalTime) -> Unit) {
+    val i = Rhythms.STARTS.indexOf(starts).coerceAtLeast(0)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).rowCard().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText("My day starts at", style = Kw.type.title.copy(color = KwColors.Ink))
+            BasicText("Until then the village shows the day before.", style = Kw.type.body.copy(color = KwColors.InkSoft))
+        }
+        KwStepper(
+            clockText(Rhythms.STARTS[i]),
+            onDecrement = { onChange(Rhythms.STARTS[(i - 1).coerceAtLeast(0)]) },
+            onIncrement = { onChange(Rhythms.STARTS[(i + 1).coerceAtMost(Rhythms.STARTS.lastIndex)]) },
+            canDecrement = i > 0,
+            canIncrement = i < Rhythms.STARTS.lastIndex,
+        )
+    }
+}

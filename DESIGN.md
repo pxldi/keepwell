@@ -266,6 +266,9 @@ A timed habit whose window is open leads the Today list on a live card: a timer 
 ### Event Trays
 Dark smoke tablets under the profile, each with a gold icon disc, a title and one short line ("Trader · A sack of iron", "Raiders · Up to 8 iron", "Ready for more · Stretch"). The copy stays short because the storage chips sit beside them. A tap opens what the tray offers.
 
+### The Day's Rhythm
+Once the owner's day has started ("My day starts at" in the settings, 04:00 by default), a dark smoke tablet over the foot row says which habits are due and what keeping one brings today, such as a goal building's next level ("Read raises the scriptorium to level 2."). A tap, a keep or a spent deed puts it away for the day. From 18:00 an Evening tray ("2/3 kept") opens a short sheet: what the day's deeds started, the habits kept and still open, and the defence or piles that wait. It shows once an evening and never opens by itself. `core/Rhythm.kt` decides both; the setting changes what the village shows, never which day a keep counts for.
+
 ### Goal Buildings
 Each goal building owns one part of the game, and keeping its goal makes that part stronger. It only adds: without the building, or on a missed day, the part works as it always did.
 
