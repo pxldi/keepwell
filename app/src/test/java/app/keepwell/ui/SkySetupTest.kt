@@ -14,7 +14,6 @@ import app.keepwell.core.Town
 import app.keepwell.ui.kit.KwTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,7 +135,7 @@ class SkySetupTest {
     @Test fun theSettingsSwitchTurnsTheSkyOffAndAsksBeforeTurningItOn() {
         val sky = FakeSky(fix = LocalSky(48.9, 2.3), on = LocalSky(52.5, 13.4))
         rule.setContent { KwTheme { SkySetting(sky) } }
-        rule.onNodeWithText("Weather near 52.5, 13.4", substring = true).assertExists()
+        rule.onNodeWithText("Weather near 52.5, 13.4, from open-meteo.com").assertExists()
         rule.onNodeWithContentDescription("Local sky").performClick()
         assertNull(sky.sky)
         rule.onNodeWithText("Daylight and weather", substring = true).assertExists()
@@ -149,8 +148,8 @@ class SkySetupTest {
     }
 
     @Test fun theSettingsLineNamesTheTownOrThePosition() {
-        assertTrue(skyDetail(null, null).startsWith("Daylight and weather"))
-        assertEquals("Weather near Paris from open-meteo.com, while the app is open.", skyDetail(LocalSky(48.9, 2.3), "Paris"))
-        assertEquals("Weather near 48.9, 2.3 from open-meteo.com, while the app is open.", skyDetail(LocalSky(48.9, 2.3), null))
+        assertEquals("Daylight and weather where you are", skyDetail(null, null))
+        assertEquals("Weather near Paris, from open-meteo.com", skyDetail(LocalSky(48.9, 2.3), "Paris"))
+        assertEquals("Weather near 48.9, 2.3, from open-meteo.com", skyDetail(LocalSky(48.9, 2.3), null))
     }
 }

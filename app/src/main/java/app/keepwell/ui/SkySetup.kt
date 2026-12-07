@@ -132,12 +132,12 @@ fun SkyPanel(
         BasicText(title, Modifier.padding(top = 2.dp), style = Kw.type.sheetTitle.copy(color = KwColors.Ink))
         when (stage) {
             SkyStage.Ask -> {
-                Body("The village then follows your day: light at your sunrise and sunset, and your rain, storm or snow.")
+                Body("The village then follows your sunrise and sunset, your rain and your snow.")
                 Body(
                     "For that, Keepwell reads your rough location (about 10 km) and sends it to open-meteo.com, " +
                         "a free weather service with no account, while the app is open. Nothing else leaves the phone.",
                 )
-                Body("You can turn it on or off in Settings.", faint = true)
+                Body("You can change this in Settings.", faint = true)
                 Buttons("Not now", onNo, "Yes", onYes)
             }
             SkyStage.Locating -> {
@@ -266,6 +266,7 @@ fun SkyStep(sky: SkyUi?, kicker: String, onDone: () -> Unit) {
         LaunchedEffect(Unit) { finish() }
         return
     }
+    LightStatusIcons()
     Box(
         Modifier.fillMaxSize()
             .background(Brush.radialGradient(0f to Color(0x33281C14), 0.7f to Color(0xB31A141C), 1f to Color(0xE0141016)))
@@ -297,8 +298,11 @@ fun SkySetting(sky: SkyUi) {
     }
     if (asking) {
         Dialog(onDismissRequest = { asking = false }) {
-            FramedPanel(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                SkySetup(sky, { asking = false })
+            // Scrolls, so a list of towns over the keyboard still reaches "Keep it off".
+            Column(Modifier.imePadding().verticalScroll(rememberScrollState())) {
+                FramedPanel(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                    SkySetup(sky, { asking = false })
+                }
             }
         }
     }
@@ -306,6 +310,6 @@ fun SkySetting(sky: SkyUi) {
 
 /** What the settings row says under "Local sky". */
 fun skyDetail(sky: LocalSky?, place: String?): String = when {
-    sky == null -> "Daylight and weather where you are. Off: nothing leaves the phone."
-    else -> "Weather near ${place ?: "${sky.lat}, ${sky.lon}"} from open-meteo.com, while the app is open."
+    sky == null -> "Daylight and weather where you are"
+    else -> "Weather near ${place ?: "${sky.lat}, ${sky.lon}"}, from open-meteo.com"
 }

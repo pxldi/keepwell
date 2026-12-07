@@ -26,6 +26,8 @@ fun httpGet(url: String): String? = runCatching {
     val c = URL(url).openConnection() as HttpURLConnection
     c.connectTimeout = 10_000
     c.readTimeout = 10_000
+    // Android's default agent names the phone's model and build; the request should carry nothing but the position.
+    c.setRequestProperty("User-Agent", "Keepwell")
     try {
         if (c.responseCode == HttpURLConnection.HTTP_OK) c.inputStream.bufferedReader().use { it.readText() } else null
     } finally {
