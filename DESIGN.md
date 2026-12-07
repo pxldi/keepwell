@@ -266,7 +266,7 @@ A timed habit whose window is open leads the Today list on a live card: a timer 
 ### Quit Habit
 The editor of a new habit starts with Do / Quit. A quit habit has a name ("Smoking"), the line "When the urge comes, I" with the owner's habits to pick from or a well for a new one, and a reminder. It has no days, window, goal or routine. Opened again after its replacement was deleted, the editor says so and asks for a new one.
 
-In Today its row shows the seal, the name and "23 days without · How did today go?", and a small gold Urge button. From 18:00 the row adds "Not today" (gold) and a muted "I slipped". Before 18:00 the day is open, never missed. The Evening sheet lists each open quit habit under "How did today go?" with the same two buttons, until the day turns at "My day starts at". A confirm says "24 days without", never the name. A slip says "Noted. Your 23 days stay."
+In Today its row shows the seal, the name and "23 days without · How did today go?", and a small gold Urge button. From 18:00 the row adds "Not today" (gold) and a muted "I slipped". Before 18:00 the day is open, never missed. The Evening sheet lists each open quit habit under "How did today go?" with the same two buttons, until the day turns at "My day starts at". A confirm says "24 days without", never the name. A slip shows no notice; the row keeps showing the days kept.
 
 Urge opens a sheet with ten minutes counting down, an ember bar, "An urge peaks and then passes, often within ten minutes.", the replacement with its own Keep it, and the urges held today. Stop ends it at no cost. Closing the sheet leaves the timer running. Held to the end, a candle lights at the cairn with a few ember sparks and no notice.
 

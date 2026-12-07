@@ -464,9 +464,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val next = Quits.slip(state, id, today, LocalTime.now())
         if (next === state) return
         update(next)
+        // No notice: the row already shows the days kept, and a slip should pass quietly.
         Audio.play(Sfx.Tab)
-        val n = Quits.days(state.habits.first { it.id == id })
-        say(if (n == 0) "Noted." else "Noted. Your $n ${if (n == 1) "day stays" else "days stay"}.")
     }
 
     override val urgeSecondsLeft: Int? get() = state.urge?.secondsLeft(now)
