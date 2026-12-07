@@ -439,7 +439,9 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 Foot.Keepsake -> KeepsakeBar(vm)
                 Foot.Place -> PlacementBar(vm)
                 Foot.Tiles -> {
-                    vm.morning?.let { m ->
+                    // The line keeps each open habit on a copy of the village, so it is worked out once per change.
+                    val morning = remember(vm.state, vm.today, vm.timeOfDay) { vm.morning }
+                    morning?.let { m ->
                         MorningLine(m, onTap = vm::greet, Modifier.align(Alignment.CenterHorizontally).padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {

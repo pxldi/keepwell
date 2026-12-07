@@ -1120,7 +1120,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * Throws the village away for [next]: a new game, an imported save or a showcase. It is set
      * straight, not through update(), whose new-day line and raiders belong to a day played here.
      */
-    private fun replaceVillage(next: GameState) {
+    private fun replaceVillage(new: GameState) {
+        // When the owner's day starts belongs to the owner, not the village, so it stays.
+        val next = Rhythms.setStarts(new, Rhythms.starts(state))
         focusJob?.cancel()
         Focus.stop(app)
         fight = null

@@ -124,7 +124,9 @@ object Rhythms {
      * a whole routine's event, a keepsake, or a run worth marking. Otherwise the deed itself.
      */
     fun promise(s: GameState, open: List<Habit>, date: LocalDate, at: LocalTime): String {
-        val found = open.mapNotNull { h -> gain(s, h, date, at)?.let { h to it } }
+        // Compared by kind and habit id: the kept copy of a habit is a different value.
+        val had = Keepsakes.forSale(s, date).map { it.kind to it.habit?.id }.toSet()
+        val found = open.mapNotNull { h -> gain(s, h, date, at, had)?.let { h to it } }
         val best = found.minByOrNull { it.second.rank } ?: return if (open.size == 1) "It brings a deed." else "Each one brings a deed."
         return "${best.first.name.trim()} ${best.second.text}."
     }
@@ -132,7 +134,7 @@ object Rhythms {
     /** What keeping [h] on [date] would bring that the village marks, and how much it counts. */
     private class Gain(val rank: Int, val text: String)
 
-    private fun gain(s: GameState, h: Habit, date: LocalDate, at: LocalTime): Gain? {
+    private fun gain(s: GameState, h: Habit, date: LocalDate, at: LocalTime, had: Set<Pair<KeepsakeKind, String?>>): Gain? {
         // A timed habit whose window is still ahead is kept, for the copy, at its target time.
         val time = h.window?.let { w -> if (w.contains(at)) at else w.at } ?: at
         val after = Actions.checkHabit(s, h.id, date, time)
@@ -143,8 +145,6 @@ object Rhythms {
             if (now > was) return Gain(0, "raises the ${g.kind.label.lowercase()} to level $now")
         }
         Festivals.today(after, date)?.takeIf { Festivals.today(s, date) == null }?.let { return Gain(1, "brings the ${it.label.lowercase()}") }
-        // Compared by kind and habit id: the kept copy of a habit is a different value.
-        val had = Keepsakes.forSale(s, date).map { it.kind to it.habit?.id }.toSet()
         val earned = Keepsakes.forSale(after, date).filter { (it.kind to it.habit?.id) !in had }
         earned.firstOrNull()?.let { e ->
             val name = if (e.habit != null) "the ${e.kind.label.lowercase()} of ${e.habit.name.trim()}" else aOrAn(e.kind.label.lowercase())
@@ -231,6 +231,12 @@ object Rhythms {
         return after.copy(rhythm = after.rhythm.copy(start = DayStart(day, reach(before), before.taken, before.outposts)))
     }
 
-    /** The evening close of the owner's day at [at] was opened and closed, so it does not show again that evening. */
-    fun close(s: GameState, date: LocalDate, at: LocalTime): GameState = s.copy(rhythm = s.rhythm.copy(closed = day(s, date, at)))
+    /**
+     * The evening close was read and closed at [at], so it does not show again that evening. Closed
+     * just after the day turned, it marks the evening it showed, not the new day.
+     */
+    fun close(s: GameState, date: LocalDate, at: LocalTime): GameState {
+        val day = day(s, date, at)
+        return s.copy(rhythm = s.rhythm.copy(closed = if (evenTime(s, at)) day else day.minusDays(1)))
+    }
 }

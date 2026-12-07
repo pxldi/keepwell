@@ -143,6 +143,10 @@ class RhythmTest {
         assertNull(Rhythms.evening(closed, tuesday, at(1)))
         assertNotNull(Rhythms.evening(closed, tuesday, at(19)))
         assertNull(Rhythms.evening(s.copy(tour = Tour.Keep), monday, at(21)))
+        // Opened before the day turned and closed just after it: the evening it showed is the one marked.
+        val late = Rhythms.close(s, tuesday, at(4, 1))
+        assertEquals(monday, late.rhythm.closed)
+        assertNotNull(Rhythms.evening(late, tuesday, at(19)))
     }
 
     @Test fun theEveningLineNeverScolds() {
