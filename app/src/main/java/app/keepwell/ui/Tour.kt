@@ -32,16 +32,20 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.keepwell.core.FightStage
+import app.keepwell.core.Building
 import app.keepwell.core.GameState
 import app.keepwell.core.Habit
-import app.keepwell.core.Kind
+import app.keepwell.core.HabitDay
+import app.keepwell.core.Homes
 import app.keepwell.core.KeepStage
+import app.keepwell.core.Kind
+import app.keepwell.core.Lamp
 import app.keepwell.core.Onboarding
+import app.keepwell.core.Rhythms
 import app.keepwell.core.Starter
 import app.keepwell.core.Tour
-import app.keepwell.core.Troop
-import app.keepwell.core.Village
+import app.keepwell.core.Villagers
+import java.time.LocalDateTime
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.ChoiceCard
@@ -60,15 +64,22 @@ import app.keepwell.ui.kit.StepDots
 /** The full screens the tour can find the player on. */
 enum class TourScreen { Village, Army, Campaign, Other }
 
-private fun hasCamp(s: GameState): Boolean =
-    s.buildings.any { it.kind == Kind.Camp } || s.sites.any { it.kind == Kind.Camp }
+/** The building the tour points to in the build sheet: its tower, until one stands or is under way. */
+fun tourBuild(s: GameState): Kind? =
+    if (s.tour == Tour.Build && s.sites.none { it.kind == Onboarding.BUILD } && !Onboarding.towered(s)) Onboarding.BUILD else null
 
-/** The building the tour points to in the build sheet, or null when it points to none. */
-fun tourBuild(s: GameState): Kind? = when {
-    s.tour == Tour.Build -> if (!hasCamp(s)) Kind.Camp else Kind.Barracks
-    s.tour == Tour.Fight && Onboarding.fight(s) == FightStage.Camp -> Kind.Camp
-    s.tour == Tour.Fight && Onboarding.fight(s) == FightStage.Workshop -> Kind.Barracks
-    else -> null
+/**
+ * The building the tour turns the camera to: the first habit's home once it is kept, and again at
+ * the farewell, so the tour ends with the habit's villager in view.
+ */
+fun tourHome(vm: GameUi, todayOpen: Boolean): Building? {
+    val s = vm.state
+    val show = when (s.tour) {
+        Tour.Keep -> !todayOpen && Onboarding.keep(s, vm.today, vm.timeOfDay) is KeepStage.Kept
+        Tour.Farewell -> true
+        else -> false
+    }
+    return if (show) Onboarding.home(s) else null
 }
 
 /** A new habit as the welcome's [pick] suggests it; null is "My own", a blank one. */
@@ -168,8 +179,8 @@ private class Coach(
 fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: () -> Unit) {
     val s = vm.state
     if (s.tour == Tour.Done || s.tour == Tour.Welcome || vm.fight != null) return
-    if (s.tour == Tour.Sky) {
-        if (screen == TourScreen.Village) SkyStep(vm.sky, kicker(Tour.Sky), onDone = vm::tourNext)
+    if (s.tour == Tour.Sky && screen == TourScreen.Village) {
+        SkyStep(vm.sky, kicker(Tour.Sky), onDone = vm::tourNext)
         return
     }
     val keep = if (s.tour == Tour.Keep) Onboarding.keep(s, vm.today, vm.timeOfDay) else null
@@ -198,129 +209,92 @@ fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: ()
 private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStage?, onNewHabit: () -> Unit): Coach? {
     val s = vm.state
     val sheet = o.today || o.building || o.trading || o.growth || vm.selected != null || vm.selectedWall != null
+    // The rest of the tour happens in the village; on the army or the map a mark leads back.
+    val away = screen == TourScreen.Army || screen == TourScreen.Campaign
+    if (away && !(s.tour == Tour.Defend && screen == TourScreen.Campaign) && s.tour != Tour.Habit) {
+        return Coach("Back to the village", "The tour goes on there.", if (screen == TourScreen.Army) Place.Bottom else Place.UnderTitle)
+    }
     return when (s.tour) {
         Tour.Habit -> if (o.editing != null || screen != TourScreen.Village) null else Coach(
             "Make your first habit",
-            "Something small you mean to do each day. Keeping it brings the village what it needs.",
+            "Something small you mean to do each day.",
             action = "Make a habit", onAction = onNewHabit,
         )
         Tour.Keep -> keepCoach(vm, o, screen, keep)
         Tour.Build -> buildCoach(vm, o, screen, sheet)
-        Tour.Fight -> fightCoach(vm, o, screen, sheet)
-        Tour.Farewell -> if (screen != TourScreen.Village) null else Coach(
-            "The Wolf den is yours",
-            "Its spoils are in the store. Next comes the Hearth: it reaches ${Village.hearthName(2)} after " +
-                "${Kind.Hall.levels[1].activeDays} days you show up, and opens more to build. " +
-                (s.habits.firstOrNull()?.let { "Come back tomorrow and keep ${it.name}." } ?: "Come back tomorrow."),
-            action = "To the village", onAction = vm::tourNext,
+        Tour.Defend -> defendCoach(o, screen, sheet)
+        Tour.Farewell -> if (screen != TourScreen.Village || sheet) null else Coach(
+            "Until tomorrow",
+            s.habits.firstOrNull()?.let { "Keep ${it.name} again and its villager goes back to work." } ?: "Keep a habit and the village grows.",
+            target = TOUR_HOME, pointed = false, action = "To the village", onAction = vm::tourNext,
         )
         else -> null
     }
 }
+
+/** The coach target the village puts on the first habit's home building ([tourHome]). */
+const val TOUR_HOME = "home"
 
 private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStage?): Coach? {
     if (screen != TourScreen.Village || o.editing != null) return null
     return when (keep) {
         null -> null
         is KeepStage.Open -> if (o.today) Coach(
-            "Tap ${keep.habit.name}", "Do this once you have done it today. Its seal turns red and it brings in the day's harvest.",
+            "Tap ${keep.habit.name}", "Tap it once you have done it today.",
             Place.Top, target = "habit:${keep.habit.id}",
         ) else Coach(
-            "Keep it for today", "Done ${keep.habit.name} today? Open Today and tap it. Not yet? Do it now; the tour waits.",
+            "Keep it for today", "Done ${keep.habit.name}? Open Today and tap it. The tour waits.",
             target = "today",
         )
         is KeepStage.Shut -> Coach(
             if (keep.closed) "${keep.habit.name} closed for today" else "${keep.habit.name} opens at ${clockText(keep.opens)}",
-            (if (keep.closed) "A timed habit counts only inside its window. Tomorrow is another one. " else "A timed habit counts only inside its window. Keep it then. ") +
-                "For now, on to the next step.",
+            "It counts only in its window. For now, on to the next step.",
             action = "Next", onAction = vm::tourNext,
         )
         is KeepStage.Kept -> if (o.today) null else Coach(
-            keep.amount.parts.joinToString("  ") { (r, n) -> "+$n ${r.label}" },
-            "The day's harvest went to the store, top right. Each habit you keep brings in its share of it, and farms and lumber camps make the harvest grow.",
-            target = "bar:${(keep.amount.parts.firstOrNull()?.first ?: keep.habit.yields).name}", action = "Next", onAction = vm::tourNext,
+            "${keep.habit.name} kept",
+            keptLine(vm, keep.habit),
+            target = TOUR_HOME, pointed = false, action = "Next", onAction = vm::tourNext,
         )
     }
+}
+
+/**
+ * What the kept habit changed in the village, as the scene shows it now. Before the owner's day
+ * starts the villager and the lamp still show the day before, so the line says when they turn.
+ */
+private fun keptLine(vm: GameUi, habit: Habit): String {
+    val s = vm.state
+    val now = LocalDateTime.of(vm.today, vm.timeOfDay)
+    val working = Villagers.of(s, now, s.habits.size).firstOrNull { it.habit.id == habit.id }?.day == HabitDay.Kept
+    val lit = Onboarding.home(s)?.let { Homes.lamps(s, vm.today, vm.timeOfDay, Rhythms.starts(s))[it.id] } == Lamp.Lit
+    return if (working && lit) "Its villager goes to work, and its lamp is lit." else "Its villager and lamp show it from ${clockText(Rhythms.starts(s))}."
 }
 
 private fun buildCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boolean): Coach? {
     if (screen != TourScreen.Village || o.editing != null) return null
     val s = vm.state
-    val needCamp = !hasCamp(s)
-    val campSite = s.sites.firstOrNull { it.kind == Kind.Camp && !it.upgrade }
-    val workshopSite = s.sites.firstOrNull { it.kind == Kind.Barracks && !it.upgrade }
+    val site = s.sites.any { it.kind == Onboarding.BUILD }
     return when {
         // The placing bar already says how to move it, and an arrow would sit on those words.
-        vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
-        o.building -> if (needCamp) Coach(
-            "The army camp", "Tap it. Your troops gather here between fights.",
-            Place.Top, target = "row:${Kind.Camp.name}",
-        ) else Coach(
-            "The workshop", "Tap it. It is paid from the store and wakes troops for your first fight.",
-            Place.Top, target = "row:${Kind.Barracks.name}",
-        )
-        workshopSite != null || (campSite != null && Village.buildersFree(s) <= 0) -> if (sheet) null else Coach(
-            "Builders at work",
-            "This first one is quick. Later buildings take minutes or hours, and builders work ${Village.FOCUS_BUILD_SPEED} times faster while you focus.",
+        vm.placing != null -> Coach("A spot for the tower", "Tap Build here.", Place.Top, target = "place", pointed = false)
+        o.building -> if (site) null else Coach(
+            "The tower", "Tap it. It shoots raiders.",
+            Place.Top, target = "row:${Onboarding.BUILD.name}",
         )
         sheet -> null
-        needCamp -> Coach("Build an army camp", "Your troops gather here between fights. Tap Build.", target = "build")
-        else -> Coach("Build a workshop", "It wakes troops for the fight ahead. Tap Build.", target = "build")
+        site -> Coach("Builders at work", "This first tower is quick. Later buildings take longer.")
+        else -> Coach(
+            "Spend your deed",
+            (s.habits.firstOrNull()?.let { "Keeping ${it.name} gave you a deed. " } ?: "A kept habit gives a deed. ") + "Tap Build.",
+            target = "build",
+        )
     }
 }
 
-private fun fightCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boolean): Coach? {
-    if (o.editing != null) return null
-    val s = vm.state
-    val target = "Wolf den"
-    return when (val stage = Onboarding.fight(s)) {
-        FightStage.Camp -> when {
-            screen != TourScreen.Village -> null
-            o.building -> Coach("The army camp", "Tap it. Troops need a camp to gather in.", Place.Top, target = "row:${Kind.Camp.name}")
-            vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
-            s.sites.any { it.kind == Kind.Camp } -> if (sheet) null else Coach("Builders at work", "The army camp is nearly up.")
-            sheet -> null
-            else -> Coach("Build an army camp first", "Troops need a camp to gather in. Tap Build.", target = "build")
-        }
-        FightStage.Workshop -> when {
-            screen != TourScreen.Village -> null
-            o.building -> Coach("The workshop", "Tap it. Troops need one to wake.", Place.Top, target = "row:${Kind.Barracks.name}")
-            vm.placing != null -> Coach("A spot by the Hearth", "Tap Build here.", Place.Top, target = "place", pointed = false)
-            s.sites.any { it.kind == Kind.Barracks } -> if (sheet) null else Coach("Builders at work", "The workshop is nearly up.")
-            sheet -> null
-            else -> Coach("Build a workshop first", "Troops need one to wake. Tap Build.", target = "build")
-        }
-        is FightStage.Train -> {
-            val n = stage.more
-            val what = if (n == 1) "1 clay brute" else "$n clay brutes"
-            when (screen) {
-                TourScreen.Army -> Coach(
-                    "Train $what", "Tap the plus${if (n > 1) " $n times" else ""}. Each costs ${Troop.Warden.cost.food} dew, trains at the workshop and then waits in camp.",
-                    Place.Bottom, target = "train:${Troop.Warden.name}",
-                )
-                TourScreen.Village -> if (sheet) null else Coach(
-                    "Make a small army", "The $target is next. Train ${if (n == 1) "1 more clay brute" else "$n more clay brutes"} first. Tap Army.", target = "army",
-                )
-                else -> null
-            }
-        }
-        is FightStage.Waiting -> when (screen) {
-            TourScreen.Army -> Coach(
-                "Training", "Today each troop takes a few seconds. Later ones take minutes, and every habit you keep trains them faster.",
-                Place.Bottom,
-            )
-            TourScreen.Village -> if (sheet) null else Coach("Training", "Your clay brutes are nearly ready.", target = "army")
-            else -> null
-        }
-        FightStage.Attack -> when {
-            screen == TourScreen.Army -> Coach("Your army is ready", "Close the army and tap Battle.", Place.Bottom)
-            screen == TourScreen.Campaign -> Coach(
-                "Attack the $target", "Fog wolves hold it. In the fight, pick clay brutes and tap the grass to send them in, all from one side.",
-                Place.UnderTitle, target = "attack",
-            )
-            screen != TourScreen.Village -> null
-            sheet -> null
-            else -> Coach("Your army is ready", "Tap Battle and attack the $target.", target = "battle")
-        }
-    }
+private fun defendCoach(o: Overlays, screen: TourScreen, sheet: Boolean): Coach? = when {
+    o.editing != null -> null
+    screen == TourScreen.Campaign -> Coach("Defend the Hearth", "Tap Defend and watch your tower.", Place.UnderTitle, target = "defend")
+    screen != TourScreen.Village || sheet -> null
+    else -> Coach("Raiders come once a day", "Your tower holds them off. Tap Battle.", target = "battle")
 }

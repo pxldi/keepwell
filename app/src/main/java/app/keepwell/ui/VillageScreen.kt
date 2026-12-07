@@ -8,6 +8,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import app.keepwell.core.Tour
+import app.keepwell.ui.kit.kwReducedMotion
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import app.keepwell.ui.kit.kwClickable
@@ -152,8 +160,12 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
         }
         shownHearth = hearth
     }
-    val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
+    val cam = rememberIsoCam(centre = Village.SIZE / 2f + LOOK_AHEAD, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     val held = remember { HeldFinger() }
+    // The tour turns to the first habit's home as it is kept and again at its farewell.
+    val home = tourHome(vm, overlays.today)
+    val reduced = kwReducedMotion()
+    LaunchedEffect(home?.id, s.tour) { home?.let { glide(cam, it, reduced) } }
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
             VillageScene(
@@ -211,11 +223,56 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 carryFits = vm.carryFits,
                 collected = vm.collected,
                 onCollect = vm::collect,
+                // The keep step's villager waits at its door while the camera turns to it.
+                walkLead = if (s.tour == Tour.Keep) WALK_LEAD else 0f,
+                overlay = { size -> home?.let { HomeMark(cam, size, it) } },
             )
         }
         Mist()
         VillageHud(vm, overlays, onArmy, onFocus, onBattle)
     }
+}
+
+/**
+ * How far past a building, on both axes, the camera looks to show it: the village sits in the open
+ * band between the header and the bottom row, so the camera aims a little towards the near corner.
+ */
+private const val LOOK_AHEAD = 2.5f
+
+/** Seconds the tour's kept villager waits at its door: the Today sheet closes and the camera turns first. */
+private const val WALK_LEAD = 1.0f
+
+/** Moves the camera so [b] sits where the Hearth sits on a fresh village. */
+private suspend fun glide(cam: IsoCam, b: Building, reduced: Boolean) {
+    val from = cam.view
+    val tx = (b.cx + LOOK_AHEAD).coerceIn(cam.bounds)
+    val tz = (b.cz + LOOK_AHEAD).coerceIn(cam.bounds)
+    if (reduced) {
+        cam.view = from.copy(targetX = tx, targetZ = tz)
+        return
+    }
+    animate(0f, 1f, animationSpec = KwMotion.move(KwMotion.Travel + KwMotion.Base)) { f, _ ->
+        cam.view = cam.view.copy(targetX = from.targetX + (tx - from.targetX) * f, targetZ = from.targetZ + (tz - from.targetZ) * f)
+    }
+}
+
+/** An empty box over building [b] on screen, which the tour's coach mark rings ([TOUR_HOME]). */
+@Composable
+private fun HomeMark(cam: IsoCam, size: IntSize, b: Building) {
+    if (size.width == 0) return
+    val top = minOf(heightOf(b.kind, b.level), 2.6f)
+    val n = b.kind.size.toFloat()
+    val corners = listOf(0f, top).flatMap { y -> listOf(0f to 0f, n to 0f, 0f to n, n to n).map { (dx, dz) -> cam.screen(b.x + dx, y, b.z + dz, size) } }
+    val left = corners.minOf { it.x }
+    val topY = corners.minOf { it.y }
+    val w = corners.maxOf { it.x } - left
+    val h = corners.maxOf { it.y } - topY
+    val d = LocalDensity.current
+    Box(
+        Modifier.offset { IntOffset(left.roundToInt(), topY.roundToInt()) }
+            .size(with(d) { w.toDp() }, with(d) { h.toDp() })
+            .coachTarget(TOUR_HOME),
+    )
 }
 
 /** What a held finger moves in the village. */

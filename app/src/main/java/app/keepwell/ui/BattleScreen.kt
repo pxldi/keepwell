@@ -912,6 +912,8 @@ internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
         }
         return "$what · ${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s" to emptyList()
     }
+    // The tour's defence pays nothing and takes nothing, so it has no ladder or reward to name.
+    if (f.tour) return if (f.held) "Your tower drove them off" to emptyList() else "They got through" to listOf("Nothing was lost. Tap Defend to try again.")
     val o = Defence.outcome(f.battle)
     val stood = "${Math.round(o.standing * 100)}% of the village stood"
     return when {

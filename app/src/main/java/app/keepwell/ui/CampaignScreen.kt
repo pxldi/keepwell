@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
 import app.keepwell.core.Defence
+import app.keepwell.core.Tour
 import app.keepwell.core.Incursions
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.KwButton
@@ -393,10 +394,15 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit) {
                 KwIconImage(KwIcon.Defend, 50.dp)
                 RowText(
                     "Defence",
-                    if (paid) "Today's reward is paid" else "Pays up to ${Defence.most(s).describe()}",
+                    when {
+                        // The tour's defence is a small fixed wave that pays nothing ([Onboarding.defence]).
+                        s.tour == Tour.Defend -> "A first, small wave"
+                        paid -> "Today's reward is paid"
+                        else -> "Pays up to ${Defence.most(s).describe()}"
+                    },
                     Modifier.weight(1f),
                 )
-                KwButton(if (paid) "Again" else "Defend", vm::defend, tone = ButtonTone.Blue, enabled = why == null, reason = why)
+                KwButton(if (paid) "Again" else "Defend", vm::defend, Modifier.coachTarget("defend"), tone = ButtonTone.Blue, enabled = why == null, reason = why)
             }
         },
     ) {

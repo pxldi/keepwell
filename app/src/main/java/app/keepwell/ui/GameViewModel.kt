@@ -33,6 +33,7 @@ import app.keepwell.core.Chronicle
 import app.keepwell.core.Growth
 import app.keepwell.core.Offer
 import app.keepwell.core.Onboarding
+import app.keepwell.core.Tour
 import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
@@ -111,8 +112,11 @@ data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>?
     val tiles: List<Pair<Int, Int>> get() = if (start == null || end == null) emptyList() else Walls.line(start, end)
 }
 
-/** A battle on screen. [target] is null for a defence; [outpost] is the place whose outpost is defended. */
-class Fight(val battle: Battle, val target: Target?, val outpost: Target? = null) {
+/**
+ * A battle on screen. [target] is null for a defence; [outpost] is the place whose outpost is
+ * defended; [tour] marks the first-run tour's defence ([Onboarding.defence]), which pays nothing.
+ */
+class Fight(val battle: Battle, val target: Target?, val outpost: Target? = null, val tour: Boolean = false) {
     var result by mutableStateOf<BattleResult?>(null)
     /** What the battle paid, set when it is settled: the store and the piles together. */
     var paid by mutableStateOf(Stock())
@@ -856,8 +860,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (fight != null) return
         tick()
         Defence.blocked(state)?.let { fail(it); return }
-        val b = Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay())
-        fight = Fight(b, null)
+        fight = if (state.tour == Tour.Defend) {
+            Fight(Onboarding.defence(state, seed = System.nanoTime()), null, tour = true)
+        } else {
+            Fight(Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay()), null)
+        }
         Audio.play(Sfx.RaidersHorn)
     }
 
@@ -875,9 +882,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             // A defence called off early has not been held, whatever still stands.
             f.stopped = f.battle.retreated
             f.held = f.battle.holding && !f.stopped
-            f.firstToday = before.defendedOn != today
+            f.firstToday = !f.tour && before.defendedOn != today
             update(
                 when {
+                    f.tour -> Onboarding.defended(before, f.held)
                     f.outpost != null -> Outposts.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
                     else -> Actions.settleDefence(before, today, f.battle)
                 },

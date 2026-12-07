@@ -289,14 +289,12 @@ private val TourWalk = starterHabit("walk", Onboarding.STARTERS[1])
 private val TourHabit: GameState = Onboarding.next(Onboarding.start())
 private val TourKeep: GameState = Onboarding.advance(Actions.saveHabit(TourHabit, TourWalk))
 private val TourKept: GameState = Actions.checkHabit(TourKeep, "walk", Today, Morning)
-// Past the local sky's opt-in, which follows the keep.
-private val TourBuild: GameState = Onboarding.next(Onboarding.next(TourKept))
+private val TourBuild: GameState = Onboarding.next(TourKept)
 private val TourSpot = Village.freeSpot(TourBuild, Onboarding.BUILD)!!
 private val TourSite: GameState = Onboarding.quick(Actions.build(TourBuild, Onboarding.BUILD, TourSpot.first, TourSpot.second, 0L)!!)
     .let { it.copy(sites = it.sites.map { c -> c.copy(left = c.left / 3) }) }
-private val TourFight: GameState = Onboarding.advance(Actions.advance(TourSite, Onboarding.QUICK_MS))
-private val TourReady: GameState = Training.finishAll(Actions.train(Actions.train(TourFight, Troop.Warden, Onboarding.QUICK_MS)!!, Troop.Warden, Onboarding.QUICK_MS)!!)
-private val TourWon: GameState = Onboarding.advance(Actions.settleRaid(TourReady, "den", Playthrough.attackWest(Den, TourReady.army, emptyMap(), seed = 7)))
+private val TourDefend: GameState = Onboarding.advance(Actions.advance(TourSite, Onboarding.QUICK_MS))
+private val TourFarewell: GameState = Onboarding.next(Onboarding.defended(TourDefend, held = true))
 
 /** The village HUD with [sheet] and the tour's coach mark over it, pointers and all. */
 @Composable
@@ -332,28 +330,18 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "tour_build_place" to { Toured(FakeGame(TourBuild).apply { placing = Placement(Onboarding.BUILD, TourSpot.first, TourSpot.second) }) },
     "tour_build_wait" to { Toured(FakeGame(TourSite)) },
-    "tour_fight_village" to { Toured(FakeGame(TourFight)) },
-    "tour_fight_army" to {
-        val vm = FakeGame(TourFight)
+    "tour_defend_village" to { Toured(FakeGame(TourDefend)) },
+    "tour_defend_map" to {
+        val vm = FakeGame(TourDefend)
         val targets = remember { CoachTargets() }
         ProvideCoachTargets(targets) {
             Box(Modifier.fillMaxSize().background(Backdrop)) {
-                ArmyHud(vm) {}
-                TourLayer(vm, Overlays(), TourScreen.Army) {}
-            }
-        }
-    },
-    "tour_fight_map" to {
-        val vm = FakeGame(TourReady)
-        val targets = remember { CoachTargets() }
-        ProvideCoachTargets(targets) {
-            Box(Modifier.fillMaxSize().background(Backdrop)) {
-                CampaignScreen(vm, {}, {})
+                CampaignScreen(vm, {}, {}, card = MapCard.Home)
                 TourLayer(vm, Overlays(), TourScreen.Campaign) {}
             }
         }
     },
-    "tour_farewell" to { Toured(FakeGame(TourWon)) },
+    "tour_farewell" to { Toured(FakeGame(TourFarewell)) },
     "village" to { Village() },
     "village_new_iron" to { Village(FakeGame(Village3.copy(seen = setOf(Res.Food, Res.Timber, Res.Embers)))) },
     "village_placing" to {

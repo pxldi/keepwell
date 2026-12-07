@@ -1,6 +1,7 @@
 package app.keepwell.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,13 @@ class OnboardingTest {
     /** What the game does after each action: the tour moves on for every goal met. */
     private fun act(s: GameState) = Onboarding.advance(s)
 
+    /** The tour's defence fought to its end, settled as the app settles it. */
+    private fun defend(s: GameState, seed: Long = 1): Pair<GameState, Battle> {
+        val b = Onboarding.defence(s, seed)
+        b.run()
+        return act(Onboarding.defended(s, b.holding && !b.retreated)) to b
+    }
+
     @Test fun aNewGameStartsAtTheWelcomeWithHearthOnlyAndNoLooseTroops() {
         val s = Onboarding.start()
         assertEquals(Tour.Welcome, s.tour)
@@ -24,7 +32,13 @@ class OnboardingTest {
         assertEquals(1, Village.builders(s))
         assertEquals(Start.village().buildings, s.buildings)
         assertEquals(Start.village().store, s.store)
-        assertTrue(Village.used(s) < Village.space(s))
+    }
+
+    @Test fun theTourTeachesKeepDeedTowerDefenceInThatOrder() {
+        assertEquals(
+            listOf(Tour.Welcome, Tour.Habit, Tour.Keep, Tour.Build, Tour.Defend, Tour.Sky, Tour.Farewell),
+            Tour.STEPS,
+        )
     }
 
     @Test fun theWholeTourPlaysThroughWithTheRealRules() {
@@ -34,70 +48,80 @@ class OnboardingTest {
         s = act(Actions.saveHabit(s, walk))
         assertEquals(Tour.Keep, s.tour)
         assertEquals(KeepStage.Open(s.habits[0]), Onboarding.keep(s, day, evening))
-        assertTrue("a goal places its building", s.buildings.any { it.kind == Kind.TrainingYard })
+        val home = Onboarding.home(s)!!
+        assertEquals("a goal places its building, and the habit lives there", Kind.TrainingYard, home.kind)
 
         val before = s
         s = act(Actions.checkHabit(s, "walk", day, evening))
         assertEquals("the keep step waits for a tap", Tour.Keep, s.tour)
         val kept = Onboarding.keep(s, day, evening) as KeepStage.Kept
-        // The only habit brings in the whole harvest: the Hearth's garden, as no yard stands yet.
-        assertEquals(Village.harvest(before), kept.amount)
         assertEquals(before.store + kept.amount, s.store)
+        assertEquals("the keep gives a deed", before.deeds + 1, s.deeds)
+        assertEquals("its home's lamp is lit", Lamp.Lit, Homes.lamps(s, day, evening)[home.id])
+        assertEquals("its villager is at work", HabitDay.Kept, Villagers.of(s, day.atTime(evening), 8).single().day)
 
         s = Onboarding.next(s)
+        assertEquals(Tour.Build, s.tour)
+        assertEquals("the defence waits for the tower", "Build a tower first", Defence.blocked(s))
+        val spot = Village.freeSpot(s, Onboarding.BUILD)!!
+        val t0 = 1_000_000L
+        val deeds = s.deeds
+        s = act(Onboarding.quick(Actions.build(s, Onboarding.BUILD, spot.first, spot.second, t0)!!))
+        assertEquals("the tower takes the deed", deeds - 1, s.deeds)
+        val site = s.sites.single()
+        assertEquals(Onboarding.QUICK_MS, site.left)
+        assertEquals("a site does not count", Tour.Build, s.tour)
+        s = act(Actions.advance(s, t0 + Onboarding.QUICK_MS))
+        assertEquals(1, Village.level(s, Kind.Tower))
+        assertEquals(Tour.Defend, s.tour)
+
+        val store = s.store
+        val (after, b) = defend(s)
+        assertTrue("the first defence holds", b.holding)
+        s = after
         assertEquals(Tour.Sky, s.tour)
+        assertEquals("the tour's defence pays nothing", store, s.store)
+        assertEquals("and takes nothing", 0, s.ladder.step)
+        assertNull("the day's real defence is still to come", s.defendedOn)
+        assertTrue("the tour taught the defence, so its hint is spent", Hint.Defence in s.hints)
+
         assertEquals("the sky step waits for Yes or Not now", Tour.Sky, act(s).tour)
         s = Onboarding.next(s)
-        assertEquals(Tour.Build, s.tour)
-        assertEquals(Kind.Camp, Onboarding.nextBuild(s))
-        val campSpot = Village.freeSpot(s, Kind.Camp)!!
-        val t0 = 1_000_000L
-        s = act(Actions.build(s, Kind.Camp, campSpot.first, campSpot.second, t0)!!)
-        val campSite = s.sites.single()
-        assertEquals(Onboarding.QUICK_MS, campSite.left)
-        assertEquals("the bar starts empty", 0f, campSite.progress, 0.001f)
-        assertEquals(Tour.Build, s.tour)
-        assertEquals(Kind.Barracks, Onboarding.nextBuild(s))
-        val t1 = t0 + Onboarding.QUICK_MS
-        s = act(Actions.advance(s, t1))
-        assertEquals(1, Village.level(s, Kind.Camp))
-        assertEquals("still in Build until the workshop stands too", Tour.Build, s.tour)
-        assertEquals(Kind.Barracks, Onboarding.nextBuild(s))
-
-        val shopSpot = Village.freeSpot(s, Kind.Barracks)!!
-        s = act(Actions.build(s, Kind.Barracks, shopSpot.first, shopSpot.second, t1)!!)
-        val shopSite = s.sites.single()
-        assertEquals(Onboarding.QUICK_MS, shopSite.left)
-        assertEquals("the bar starts empty", 0f, shopSite.progress, 0.001f)
-        assertEquals(Tour.Build, s.tour)
-        assertNull(Onboarding.nextBuild(s))
-        val t2 = t1 + Onboarding.QUICK_MS
-        s = act(Actions.advance(s, t2))
-        assertEquals(1, Village.level(s, Kind.Barracks))
-        assertEquals(Tour.Fight, s.tour)
-
-        assertEquals(FightStage.Train(4), Onboarding.fight(s))
-        s = act(Actions.train(s, Troop.Warden, t2)!!)
-        assertEquals(FightStage.Train(3), Onboarding.fight(s))
-        s = act(Actions.train(s, Troop.Warden, t2)!!)
-        assertEquals(FightStage.Train(2), Onboarding.fight(s))
-        s = act(Actions.train(s, Troop.Warden, t2)!!)
-        assertEquals(FightStage.Train(1), Onboarding.fight(s))
-        s = act(Actions.train(s, Troop.Warden, t2)!!)
-        assertEquals("the troops still train", FightStage.Waiting(4), Onboarding.fight(s))
-        // The tour's troops train within seconds.
-        s = act(Actions.advance(s, t2 + 4 * Training.QUICK_MS))
-        assertEquals(FightStage.Attack, Onboarding.fight(s))
-
-        val den = Campaign.target(Onboarding.TARGET)!!
-        val r = attack(den, s.army)
-        assertTrue("$r", r.stars > 0)
-        s = act(Actions.settleRaid(s, den.id, r))
         assertEquals(Tour.Farewell, s.tour)
-
+        assertEquals("the farewell shows the habit's home", home.id, Onboarding.home(s)!!.id)
         s = Onboarding.next(s)
         assertEquals(Tour.Done, s.tour)
-        assertEquals("finishing the tour gives nothing back", 0, s.army[Troop.Warden] ?: 0)
+        assertTrue("finishing the tour gives no troops", s.army.isEmpty())
+    }
+
+    @Test fun theTourDefenceHoldsWhereverTheTowerStands() {
+        val lost = mutableListOf<String>()
+        var slowest = 0f
+        for (habit in listOf(walk, Habit("own", "Tidy"), Habit("wake", "Wake up", goal = Goal.Sleep))) {
+            val base = Actions.checkHabit(Actions.saveHabit(Onboarding.start().copy(tour = Tour.Build), habit), habit.id, day, evening)
+            val lo = Village.openStart(1)
+            val hi = Village.openEnd(1) - Onboarding.BUILD.size
+            for (x in lo..hi) for (z in lo..hi) {
+                if (!Village.fits(base, Onboarding.BUILD.size, x, z)) continue
+                val built = Actions.advance(Onboarding.quick(Actions.build(base, Onboarding.BUILD, x, z, 0L)!!), Onboarding.QUICK_MS)
+                for (seed in 1L..3L) {
+                    val b = Onboarding.defence(built, seed)
+                    b.run()
+                    val hearth = b.structures.first { it.site.main }
+                    if (!b.holding || hearth.hp < hearth.site.hp) lost += "${habit.name} $x,$z seed $seed"
+                    slowest = maxOf(slowest, b.time)
+                }
+            }
+        }
+        assertTrue("${lost.size} lost: ${lost.take(40)}", lost.isEmpty())
+        assertTrue("the slowest is over in $slowest s", slowest < 40f)
+    }
+
+    @Test fun aLostOrStoppedDefenceWaitsForAnotherTry() {
+        val s = Onboarding.start().copy(tour = Tour.Defend, buildings = Onboarding.start().buildings + Building(9, Kind.Tower, 1, 10, 10))
+        assertEquals(s, Onboarding.defended(s, held = false))
+        assertEquals(Tour.Sky, Onboarding.defended(s, held = true).tour)
+        assertEquals("only the tour's own defence moves it", s.copy(tour = Tour.Done), Onboarding.defended(s.copy(tour = Tour.Done), held = true))
     }
 
     @Test fun skippingTheHabitStepPassesOverTheKeep() {
@@ -105,34 +129,34 @@ class OnboardingTest {
         assertEquals(Tour.Build, s.tour)
     }
 
-    @Test fun skippingTheBuildRequiresBothCampAndWorkshop() {
-        // The step before Build, wherever the tour puts it.
-        val onlyShop = Onboarding.start().copy(tour = Tour.entries[Tour.Build.ordinal - 1], buildings = Onboarding.start().buildings + Building(9, Kind.Barracks, 1, 4, 4))
-        assertEquals(Tour.Build, Onboarding.next(onlyShop).tour)
-        val both = onlyShop.copy(buildings = onlyShop.buildings + Building(10, Kind.Camp, 1, 8, 4))
-        assertEquals(Tour.Fight, Onboarding.next(both).tour)
+    @Test fun aTowerAlreadyStandingGoesStraightToTheDefence() {
+        val s = Onboarding.start().copy(tour = Tour.Keep, buildings = Onboarding.start().buildings + Building(9, Kind.Tower, 1, 10, 10))
+        assertEquals(Tour.Defend, Onboarding.next(s).tour)
     }
 
-    @Test fun everyStepCanBeSkippedToTheEnd() {
-        var s = Onboarding.start()
-        val seen = mutableListOf(s.tour)
-        while (s.tour != Tour.Done) { s = Onboarding.next(s); seen += s.tour }
-        assertEquals(Tour.Done, seen.last())
-        assertTrue(seen.size <= Tour.entries.size)
+    @Test fun noStepWaitsForATowerTheVillageCannotHave() {
+        val start = Onboarding.start().copy(tour = Tour.Keep)
+        assertEquals("no deed left", Tour.Sky, Onboarding.next(start.copy(deeds = 0)).tour)
+        assertEquals("no gold left", Tour.Sky, Onboarding.next(start.copy(store = Stock())).tour)
+        // A builder busy on something else finishes, so the step waits for it.
+        val camp = Village.freeSpot(start, Kind.Camp)!!
+        val busy = Actions.build(start, Kind.Camp, camp.first, camp.second, 0L)!!
+        assertEquals(Tour.Build, Onboarding.next(busy).tour)
+        // A defence with its tower gone moves on too.
+        assertEquals(Tour.Sky, Onboarding.advance(start.copy(tour = Tour.Defend)).tour)
     }
 
-    @Test fun leavingOrSkippingBeforeTheFightAddsNoFreeTroops() {
-        val left = Onboarding.end(Onboarding.start())
-        assertEquals(Tour.Done, left.tour)
-        assertTrue(left.army.isEmpty())
-        val skipped = Onboarding.skip(Onboarding.start())
-        assertEquals(Tour.Done, skipped.tour)
-        assertTrue(skipped.army.isEmpty())
-    }
-
-    @Test fun leavingDuringTheFightGivesNothingBack() {
-        val s = Onboarding.start().copy(tour = Tour.Fight)
-        assertEquals(s.army, Onboarding.end(s).army)
+    @Test fun everyStepReachesTheEndFromAnEmptyVillage() {
+        for (step in Tour.STEPS) {
+            var s = Onboarding.start().copy(tour = step, store = Stock(), deeds = 0)
+            var taps = 0
+            while (s.tour != Tour.Done && taps < Tour.entries.size) {
+                // A tap where the step offers one, as the coach marks and the sky's Not now do.
+                s = Onboarding.advance(if (s.tour == Tour.Defend) Onboarding.defended(s, held = true) else Onboarding.next(s))
+                taps++
+            }
+            assertEquals("from $step", Tour.Done, s.tour)
+        }
     }
 
     @Test fun anEndedTourStaysEnded() {
@@ -140,9 +164,10 @@ class OnboardingTest {
         assertEquals(s, Onboarding.next(s))
         assertEquals(s, Onboarding.end(s))
         assertEquals(s, Onboarding.advance(s))
+        assertTrue(s.army.isEmpty())
     }
 
-    @Test fun onlyTheToursCampAndWorkshopAreQuick() {
+    @Test fun onlyTheToursTowerIsQuick() {
         val s = Onboarding.start().copy(tour = Tour.Build)
         val (fx, fz) = Village.freeSpot(s, Kind.Farm)!!
         val farm = Actions.build(s, Kind.Farm, fx, fz, 0L)!!
@@ -151,21 +176,23 @@ class OnboardingTest {
 
         val (cx, cz) = Village.freeSpot(s, Kind.Camp)!!
         val camp = Actions.build(s, Kind.Camp, cx, cz, 0L)!!
-        assertEquals(Onboarding.QUICK_MS, camp.sites.single().left)
-        assertEquals(Onboarding.QUICK_MS, camp.sites.single().total)
+        assertEquals(Kind.Camp.levels[0].minutes * 60_000L, camp.sites.single().total)
 
-        val (bx, bz) = Village.freeSpot(s, Kind.Barracks)!!
-        val shop = Actions.build(s, Kind.Barracks, bx, bz, 0L)!!
-        assertEquals(Onboarding.QUICK_MS, shop.sites.single().left)
-        assertEquals(Onboarding.QUICK_MS, shop.sites.single().total)
+        val (tx, tz) = Village.freeSpot(s, Kind.Tower)!!
+        val tower = Actions.build(s, Kind.Tower, tx, tz, 0L)!!
+        assertEquals(Onboarding.QUICK_MS, tower.sites.single().left)
+        assertEquals(Onboarding.QUICK_MS, tower.sites.single().total)
 
-        val laterCamp = Actions.build(s.copy(tour = Tour.Done), Kind.Camp, cx, cz, 0L)!!
-        assertEquals(laterCamp, Onboarding.quick(laterCamp))
-        assertEquals(Kind.Camp.levels[0].minutes * 60_000L, laterCamp.sites.single().total)
+        val later = Actions.build(s.copy(tour = Tour.Done), Kind.Tower, tx, tz, 0L)!!
+        assertEquals(later, Onboarding.quick(later))
+        assertEquals(Kind.Tower.levels[0].minutes * 60_000L, later.sites.single().total)
+    }
 
-        val laterShop = Actions.build(s.copy(tour = Tour.Done), Kind.Barracks, bx, bz, 0L)!!
-        assertEquals(laterShop, Onboarding.quick(laterShop))
-        assertEquals(Kind.Barracks.levels[0].minutes * 60_000L, laterShop.sites.single().total)
+    @Test fun theStartingStoreAndDeedsPayForTheTower() {
+        val s = Onboarding.start()
+        assertTrue(s.store.covers(Onboarding.BUILD.levels[0].cost))
+        assertTrue(Deeds.has(s))
+        assertNull(Village.blockedBuild(s, Onboarding.BUILD))
     }
 
     @Test fun aTimedHabitOutsideItsWindowSaysWhenItOpens() {
@@ -178,47 +205,56 @@ class OnboardingTest {
         assertEquals(KeepStage.Open(s.habits[0]), Onboarding.keep(s, day, LocalTime.of(7, 5)))
     }
 
-    @Test fun theFightAsksForACampThenAWorkshopWhenNobodyCanTrain() {
-        val bare = Onboarding.start().copy(tour = Tour.Fight, army = emptyMap())
-        assertEquals(FightStage.Camp, Onboarding.fight(bare))
-        val withCamp = bare.copy(buildings = bare.buildings + Building(9, Kind.Camp, 1, 4, 4))
-        assertEquals(FightStage.Workshop, Onboarding.fight(withCamp))
-        assertEquals("brutes in camp can attack without a workshop", FightStage.Attack, Onboarding.fight(withCamp.copy(army = mapOf(Troop.Warden to 2))))
+    @Test fun aHabitWithoutAGoalLivesAtTheHearth() {
+        val s = Actions.saveHabit(Onboarding.start().copy(tour = Tour.Habit), Habit("own", "Tidy"))
+        assertEquals(Kind.Hall, Onboarding.home(s)?.kind)
+        assertNull(Onboarding.home(Onboarding.start()))
     }
 
-    @Test fun aLostFightSendsThePlayerBackToTrain() {
-        val s = Onboarding.start().copy(
-            tour = Tour.Fight,
-            army = emptyMap(),
-            buildings = Onboarding.start().buildings + Building(9, Kind.Camp, 1, 4, 4) + Building(10, Kind.Barracks, 1, 8, 4),
-        )
-        assertEquals(FightStage.Train(Onboarding.ARMY), Onboarding.fight(s))
-        val starterNeed = Kind.Camp.levels[0].cost + Kind.Barracks.levels[0].cost + Troop.Warden.cost * Onboarding.ARMY + Kind.Farm.levels[0].cost + Kind.House.levels[0].cost
-        assertTrue("the starting store covers camp, workshop, four brutes, dew catcher, and first house", Start.village().store.covers(starterNeed))
+    @Test fun theDefenceComesFromTheSideOfTheTower() {
+        val s = Onboarding.start()
+        fun edge(x: Int, z: Int) = Onboarding.defence(s.copy(buildings = s.buildings + Building(9, Kind.Tower, 1, x, z)), 1).edges.single()
+        assertEquals(0, edge(7, 15))
+        assertEquals(1, edge(24, 15))
+        assertEquals(2, edge(15, 7))
+        assertEquals(3, edge(15, 24))
     }
 
-    @Test fun fourBrutesTakeTheDenFromAnySide() {
-        val den = Campaign.target(Onboarding.TARGET)!!
-        val army = mapOf(Troop.Warden to Onboarding.ARMY)
-        val sides = listOf(-1f to 8f, 17f to 8f, 8f to -1f, 8f to 17f, -1f to -1f)
-        for (seed in 1L..10L) for ((x, z) in sides) {
-            val b = Battle(den.sites, den.posts, army, seed = seed, field = Campaign.FIELD)
-            repeat(Onboarding.ARMY) { assertTrue(b.deploy(Troop.Warden, x, z)) }
-            val r = b.run()
-            assertTrue("seed $seed from $x,$z: $r", r.stars > 0)
+    @Test fun everyStepRoundTripsThroughASave() {
+        for (t in Tour.entries) {
+            val s = Onboarding.start().copy(tour = t)
+            assertEquals(t, Save.decode(Save.encode(s)).tour)
         }
     }
 
-    @Test fun theSkyStepIsSaved() {
-        val s = Onboarding.start().copy(tour = Tour.Sky)
-        assertEquals(Tour.Sky, Save.decode(Save.encode(s)).tour)
+    @Test fun anOldSaveInAStepThatWasTakenOutResumesAtTheBuild() {
+        fun at(step: String) = Save.decode("""{"version":${Save.CURRENT},"state":{"habits":[],"nextId":3,"tour":"$step"}}""").tour
+        assertEquals(Tour.Build, at("Fight"))
+        assertEquals(Tour.Build, at("Build"))
+        assertEquals(Tour.Sky, at("Sky"))
+        assertEquals(Tour.Farewell, at("Farewell"))
+        assertEquals(Tour.Done, at("Done"))
+        for (t in Tour.entries) assertEquals(t, at(t.name))
     }
 
-    @Test fun theStepIsSavedAndAnOldSaveNeverShowsTheTour() {
-        val s = Onboarding.start().copy(tour = Tour.Build)
-        assertEquals(Tour.Build, Save.decode(Save.encode(s)).tour)
+    @Test fun anOldSaveNeverShowsTheTour() {
         val old = """{"version":5,"state":{"habits":[],"nextId":3}}"""
         assertEquals(Tour.Done, Save.decode(old).tour)
+        val finished = """{"version":${Save.CURRENT},"state":{"habits":[],"nextId":3,"tour":"Done"}}"""
+        assertEquals(Tour.Done, Save.decode(finished).tour)
+    }
+
+    @Test fun aReplayedTourStartsAgainAndPlaysThrough() {
+        // Replay the tour (Settings) throws the village away for a new game at the welcome.
+        var s = Onboarding.start()
+        assertEquals(Tour.Welcome, s.tour)
+        s = act(Actions.saveHabit(Onboarding.next(s), walk))
+        s = Onboarding.next(act(Actions.checkHabit(s, "walk", day, evening)))
+        val spot = Village.freeSpot(s, Onboarding.BUILD)!!
+        s = act(Actions.advance(Onboarding.quick(Actions.build(s, Onboarding.BUILD, spot.first, spot.second, 0L)!!), Onboarding.QUICK_MS))
+        s = defend(s).first
+        assertNotNull(s)
+        assertEquals(Tour.Done, Onboarding.next(Onboarding.next(s)).tour)
     }
 
     @Test fun theStartersComeWithTheirGoals() {

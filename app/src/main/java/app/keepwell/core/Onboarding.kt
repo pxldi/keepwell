@@ -3,20 +3,23 @@ package app.keepwell.core
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.abs
 
 /**
  * The steps of the first-run tour, in order. The names are part of the save format: never rename
  * them. A save from before the tour has no step and loads as [Done], so it never shows the tour.
+ * [Save.decode] maps the names of removed steps to the step that took their place.
  */
 @Serializable
 enum class Tour(val title: String) {
     Welcome("Welcome"),
     Habit("First habit"),
     Keep("First keep"),
+    /** A tower, paid with the deed the keep gave. */
+    Build("First build"),
+    Defend("First defence"),
     /** The opt-in to the local sky ([LocalSky]); it waits for "Yes" or "Not now" and can sit anywhere in the tour. */
     Sky("Your sky"),
-    Build("First build"),
-    Fight("First fight"),
     Farewell("Well kept"),
     Done("");
 
@@ -26,6 +29,9 @@ enum class Tour(val title: String) {
     companion object {
         /** The steps the player sees; [Done] is not one of them. */
         val STEPS = entries.filter { it != Done }
+
+        /** Steps older versions saved, by the step that now stands in their place. */
+        val RENAMED = mapOf("Fight" to Build.name)
     }
 }
 
@@ -39,26 +45,20 @@ sealed interface KeepStage {
     data class Kept(val habit: Habit, val amount: Stock) : KeepStage
 }
 
-/** Where the fight step stands: an army camp or workshop to build first, troops to train, or the attack. */
-sealed interface FightStage {
-    data object Camp : FightStage
-    data object Workshop : FightStage
-    data class Train(val more: Int) : FightStage
-
-    /** Enough troops are queued; [queued] of them are still training ([Training.QUICK_MS] each). */
-    data class Waiting(val queued: Int) : FightStage
-    data object Attack : FightStage
-}
-
 /**
- * The first-run tour: welcome, a first habit, keeping it, the local sky's opt-in, building the
- * army camp and workshop, and a first fight. The step is saved, so a restart resumes it. A step
- * ends by what the player did in the game, so the tour reads the state after each action; only the
- * keep step, the sky and the farewell wait for a tap.
+ * The first-run tour teaches the habit loop: welcome, a first habit, keeping it and seeing its
+ * villager and lamp in the village, spending the deed it gave on a tower, a first defence, the
+ * local sky's opt-in, and a farewell at the habit's home. The step is saved, so a restart resumes
+ * it. A step ends by what the player did in the game, so the tour reads the state after each
+ * action; only the keep step, the sky and the farewell wait for a tap.
+ *
+ * The tour has no Skip, so no step may wait for something the village cannot do: a build step
+ * with no deed or gold left for a tower moves on without one, past the defence.
  *
  * Rule changes the tour needs, all only while it runs:
- * - Its first army camp and workshop are built in [QUICK_MS] instead of 10 minutes, and its troops
- *   train in [Training.QUICK_MS] each.
+ * - Its tower is built in [QUICK_MS] instead of 15 minutes, and troops train in [Training.QUICK_MS] each.
+ * - Its defence is a small fixed wave ([defence]) that pays nothing and takes nothing: the ladder,
+ *   the day's paid defence and the night watch's wisp are left for the real one.
  */
 object Onboarding {
     val STARTERS = listOf(
@@ -69,36 +69,45 @@ object Onboarding {
         Starter("Stretch", Goal.Exercise),
     )
 
-    /** The workshop, kept for callers that reference it directly; see [nextBuild] for the full build step. */
-    val BUILD = Kind.Barracks
+    /** The building the tour has the player build: the first defence waits for it ([Defence.blocked]). */
+    val BUILD = Kind.Tower
 
-    /** How long the tour's first army camp and workshop take to build, in milliseconds of real time. */
+    /** How long the tour's tower takes to build, in milliseconds of real time. */
     const val QUICK_MS = 10_000L
 
-    /** The place the tour attacks. */
-    const val TARGET = "den"
+    /**
+     * The tour's raiders: three fog wolves, one at a time, at half strength. One tower anywhere
+     * in the open ground drives them off before they reach the Hearth (OnboardingTest).
+     */
+    val WAVES = listOf(
+        Wave(1f, listOf(UnitKind.Wolf)),
+        Wave(7f, listOf(UnitKind.Wolf)),
+        Wave(13f, listOf(UnitKind.Wolf)),
+    )
 
-    /** The clay brutes the tour's fight wants; [BattleTest] shows four take the den. */
-    const val ARMY = 4
-
-    /** A fresh village starts with no loose troops before an army camp stands. */
-    const val START_ARMY = 0
+    /** How strong the tour's raiders are against a level-1 wolf. */
+    const val STRENGTH = 0.5f
 
     /** A new game: the usual village with the tour at its first step. */
     fun start(): GameState = Start.village().copy(tour = Tour.Welcome)
 
     fun active(s: GameState): Boolean = s.tour != Tour.Done
 
-    /** The next building the tour wants placed: an army camp first, then a workshop, or null once both exist or are under way. */
-    fun nextBuild(s: GameState): Kind? = when {
-        Village.count(s, Kind.Camp) == 0 -> Kind.Camp
-        Village.count(s, Kind.Barracks) == 0 -> Kind.Barracks
-        else -> null
-    }
+    /** A tower stands, so the defence can be fought. */
+    fun towered(s: GameState): Boolean = Defence.blocked(s) == null
 
     /**
-     * Moves the tour on for every step whose goal [s] already meets: a habit made, both an army
-     * camp and a workshop standing, the den taken. A keep step with no habit to keep is passed over.
+     * No tower stands or is under way, and none can be started today: no deed is left or the
+     * store is short. Busy builders finish, so they do not count.
+     */
+    fun noTower(s: GameState): Boolean =
+        !towered(s) && s.sites.none { it.kind in Defence.SHOOTERS } &&
+            (Deeds.blocked(s) != null || !s.store.covers(BUILD.levels[0].cost) || Village.count(s, BUILD) >= Village.maxCount(s, BUILD))
+
+    /**
+     * Moves the tour on for every step whose goal [s] already meets: a habit made, a tower
+     * standing. A keep step with no habit to keep is passed over, and so are the build and the
+     * defence when no tower can be had.
      */
     fun advance(s: GameState): GameState {
         var t = s.tour
@@ -106,8 +115,12 @@ object Onboarding {
             val next = when (t) {
                 Tour.Habit -> if (s.habits.isNotEmpty()) Tour.Keep else t
                 Tour.Keep -> if (s.habits.isEmpty()) Tour.Build else t
-                Tour.Build -> if (Village.level(s, Kind.Camp) >= 1 && Village.level(s, Kind.Barracks) >= 1) Tour.Fight else t
-                Tour.Fight -> if (TARGET in s.taken) Tour.Farewell else t
+                Tour.Build -> when {
+                    towered(s) -> Tour.Defend
+                    noTower(s) -> Tour.Sky
+                    else -> t
+                }
+                Tour.Defend -> if (!towered(s)) Tour.Sky else t
                 else -> t
             }
             if (next == t) break
@@ -116,28 +129,21 @@ object Onboarding {
         return if (t == s.tour) s else s.copy(tour = t)
     }
 
-    /** The player tapped Next or Skip: on to the following step, past any whose goal is already met. */
+    /** The player tapped Next: on to the following step, past any whose goal is already met. */
     fun next(s: GameState): GameState {
         if (s.tour == Tour.Done) return s
         val following = Tour.entries[s.tour.ordinal + 1]
         return if (following == Tour.Done) end(s) else advance(s.copy(tour = following))
     }
 
-    /** The tour is over, finished or left. */
+    /** The tour is over. */
     fun end(s: GameState): GameState = if (s.tour == Tour.Done) s else s.copy(tour = Tour.Done)
 
-    /** Skips the rest of the tour without adding free troops. */
-    fun skip(s: GameState): GameState = end(s)
-
-    /** The tour's army camp and workshop go up in [QUICK_MS]. */
+    /** The tour's tower goes up in [QUICK_MS]. */
     fun quick(s: GameState): GameState {
         if (!active(s)) return s
         return s.copy(sites = s.sites.map {
-            if ((it.kind == Kind.Camp || it.kind == Kind.Barracks) && !it.upgrade && it.left > QUICK_MS) {
-                it.copy(left = QUICK_MS, length = QUICK_MS)
-            } else {
-                it
-            }
+            if (it.kind == BUILD && !it.upgrade && it.left > QUICK_MS) it.copy(left = QUICK_MS, length = QUICK_MS) else it
         })
     }
 
@@ -150,19 +156,35 @@ object Onboarding {
         return KeepStage.Open(h)
     }
 
-    fun fight(s: GameState): FightStage {
-        val ready = Troop.entries.sumOf { Village.ready(s, it) }
-        val queued = Training.queue(s, Kind.Barracks).troops.size
-        val room = Village.space(s) - Village.used(s) - Training.queuedSpace(s)
-        val canTrain = Actions.blockedTrain(s, Troop.Warden) == null
-        return when {
-            ready >= ARMY || (room <= 0 && queued == 0) -> FightStage.Attack
-            Village.level(s, Kind.Camp) == 0 -> FightStage.Camp
-            Village.level(s, Kind.Barracks) == 0 -> if (ready > 0) FightStage.Attack else FightStage.Workshop
-            ready + queued >= ARMY || (room <= 0 && queued > 0) -> FightStage.Waiting(queued)
-            !canTrain && queued > 0 -> FightStage.Waiting(queued)
-            !canTrain && ready > 0 -> FightStage.Attack
-            else -> FightStage.Train(minOf(ARMY - ready - queued, room))
-        }
+    /** The building the first habit lives at ([Homes.of]), which the keep and the farewell show. */
+    fun home(s: GameState): Building? {
+        val h = s.habits.firstOrNull() ?: return null
+        val id = Homes.of(s)[h.id] ?: return null
+        return s.buildings.firstOrNull { it.id == id }
     }
+
+    /**
+     * The tour's defence: the village's own buildings against [WAVES], out of the fog on the side
+     * nearest its tower and level with it, so the tower meets the raiders wherever the player put it.
+     */
+    fun defence(s: GameState, seed: Long): Battle {
+        val tower = s.buildings.filter { it.kind in Defence.SHOOTERS }.minByOrNull { it.id }
+        val mid = Village.SIZE / 2f
+        val dx = (tower?.cx ?: mid) - mid
+        val dz = (tower?.cz ?: mid) - mid
+        val eastWest = abs(dx) >= abs(dz)
+        val edge = if (eastWest) (if (dx < 0) 0 else 1) else (if (dz < 0) 2 else 3)
+        return Battle(
+            Campaign.villageSites(s), emptyList(), waves = WAVES, seed = seed, field = Village.SIZE,
+            ring = Village.openStart(Village.hearth(s)), edges = listOf(edge), strength = STRENGTH,
+            along = (if (eastWest) tower?.cz else tower?.cx) ?: mid,
+        )
+    }
+
+    /**
+     * After the tour's defence: a held one moves the tour on. Nothing is paid or taken, and the
+     * defence hint is marked seen, since the tour just taught it. A lost or stopped one waits for another try.
+     */
+    fun defended(s: GameState, held: Boolean): GameState =
+        if (s.tour != Tour.Defend || !held) s else next(Hints.seen(s, Hint.Defence))
 }
