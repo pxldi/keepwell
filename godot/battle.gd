@@ -369,7 +369,8 @@ func _place_shot(s: Dictionary, u: float) -> void:
 		else:
 			tr.position = (p + tail) * 0.5
 			var b := Basis.looking_at(d.normalized(), Vector3.UP if absf(d.normalized().y) < 0.99 else Vector3.RIGHT)
-			tr.basis = b.scaled(Vector3(0.025, 0.025, d.length()))
+			# Scaled along its own axes, so the streak runs down the path behind the shot.
+			tr.basis = Basis(b.x * 0.025, b.y * 0.025, b.z * d.length())
 
 
 ## What a shot of [kind] does as it lands at [at].
@@ -614,17 +615,19 @@ func _head(kind: int) -> void:
 	var colour := Color("cfa672")
 	var mesh: Mesh
 	var hull: Mesh
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	match kind:
-		TOWER_ARROW, ARROW, BOLT:
-			var length := 0.48 if kind == BOLT else 0.32
-			var thick := 0.06 if kind == BOLT else 0.035
-			colour = Color("c9d3db") if kind == BOLT else Color("e0c08a")
-			var b := BoxMesh.new()
-			b.size = Vector3(thick, thick, length)
-			var h := BoxMesh.new()
-			h.size = Vector3(thick + 0.03, thick + 0.03, length + 0.03)
-			mesh = b
-			hull = h
+		TOWER_ARROW, ARROW:
+			# The tower archer's arrow (tools/art/defence.py): a pale oak shaft and a steel point,
+			# with red fletching so it reads as an arrow on the grass.
+			mesh = _arrow(0.36, 0.01, 0.028, 0.07, 0.034, 0.09, Color("cfa672"), Color("c9d3db"), Color("f2706a"), 0.0)
+			hull = _arrow(0.36, 0.01, 0.028, 0.07, 0.0, 0.0, Color(), Color(), Color(), 0.012)
+		BOLT:
+			# The air post's bolt: shorter and heavier for its length, with a steel head as big as the
+			# one on the crossbow.
+			mesh = _arrow(0.46, 0.017, 0.045, 0.1, 0.05, 0.12, Color("9c6b40"), Color("c9d3db"), Color("ece3c8"), 0.0)
+			hull = _arrow(0.46, 0.017, 0.045, 0.1, 0.0, 0.0, Color(), Color(), Color(), 0.015)
 		_:
 			var r := {SHELL: 0.13, STONE: 0.07, WEB: 0.08, BOULDER: 0.12}.get(kind, 0.08) as float
 			colour = {SHELL: Color("3e4048"), STONE: Color("9a8f7c"), WEB: Color("c4a0f8"), BOULDER: Color("5d6b3c")}.get(kind, colour)
@@ -640,12 +643,74 @@ func _head(kind: int) -> void:
 			h.rings = 4
 			mesh = s
 			hull = h
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = colour
+	if mesh is ArrayMesh:
+		# The fletching is two flat fins, seen from both sides.
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	else:
+		m.albedo_color = colour
 	heads[kind] = mesh
 	inks[kind] = hull
 	head_mats[kind] = m
+
+
+## An arrow [length] long from nock to point along -z, centred on its middle: a square shaft of
+## half width [r], a four-sided point [head_r] wide at its base and [head_len] long, and two crossed
+## fins [fin] out from the shaft along its last [fin_len]. With [grow] above 0 it is the ink hull:
+## the shaft and the point grown by that much and no fins, as the fins are too thin to ink.
+func _arrow(length: float, r: float, head_r: float, head_len: float, fin: float, fin_len: float,
+		shaft: Color, point: Color, feather: Color, grow: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var tail := length * 0.5 + grow
+	var neck := -length * 0.5 + head_len
+	var tip := -length * 0.5 - grow * 2.0
+	var w := r + grow
+	var b := head_r + grow
+	var corners := [Vector2(w, w), Vector2(-w, w), Vector2(-w, -w), Vector2(w, -w)]
+	# The shaft: four sides and the nock's end; the point covers its front end.
+	for i in 4:
+		var p: Vector2 = corners[i]
+		var q: Vector2 = corners[(i + 1) % 4]
+		_face(v, c, [Vector3(p.x, p.y, tail), Vector3(q.x, q.y, tail), Vector3(q.x, q.y, neck), Vector3(p.x, p.y, neck)], Vector3(0, 0, (tail + neck) * 0.5), shaft)
+	_face(v, c, [Vector3(w, w, tail), Vector3(-w, w, tail), Vector3(-w, -w, tail), Vector3(w, -w, tail)], Vector3(0, 0, 0), shaft)
+	# The point: a pyramid on a square base, turned 45 degrees so its edges show from above.
+	var base := []
+	for i in 4:
+		var a := TAU * i / 4.0
+		base.append(Vector3(cos(a) * b, sin(a) * b, neck))
+	var mid := Vector3(0, 0, (neck + tip) * 0.5)
+	for i in 4:
+		_face(v, c, [base[i], base[(i + 1) % 4], Vector3(0, 0, tip)], mid, point)
+	_face(v, c, base, mid, point)
+	# The fletching: one fin upright and one flat, each swept back from the shaft to the nock.
+	if fin > 0.0:
+		var front := tail - fin_len
+		for axis in [Vector3.UP, Vector3.RIGHT]:
+			for side in [1.0, -1.0]:
+				var o: Vector3 = axis * side
+				var quad := [o * r + Vector3(0, 0, front), o * (r + fin) + Vector3(0, 0, front + fin_len * 0.45),
+					o * (r + fin) + Vector3(0, 0, tail), o * r + Vector3(0, 0, tail)]
+				_face(v, c, quad, Vector3.ZERO, feather)
+	return _array_mesh(v, c)
+
+
+## Adds polygon [p] (a triangle or a flat quad) in colour [col], wound so that its front faces away
+## from [inside]: Godot draws clockwise faces as fronts, and the ink hull culls them.
+func _face(v: PackedVector3Array, c: PackedColorArray, p: Array, inside: Vector3, col: Color) -> void:
+	for i in range(1, p.size() - 1):
+		var a: Vector3 = p[0]
+		var b: Vector3 = p[i]
+		var d: Vector3 = p[i + 1]
+		var n := (b - a).cross(d - a)
+		if n.dot((a + b + d) / 3.0 - inside) > 0.0:
+			var t := b
+			b = d
+			d = t
+		for q in [a, b, d]:
+			v.append(q)
+			c.append(col)
 
 
 func _mark(mesh: Mesh, flash: bool) -> Dictionary:
