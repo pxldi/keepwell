@@ -31,7 +31,7 @@ The paid apps in this niche (Monke: every feature behind a subscription, 3.0 on 
 ## Capabilities and Constraints
 
 v1 pillars:
-1. Habits build a village: each habit brings in food or timber; focus minutes and timed habits kept in their window pay embers, which every building needs; buildings yield on active days.
+1. Habits build a village: each kept habit brings in its share of the day's harvest and one deed; a focus session held to the end gives a deed too. Starting a building or an upgrade, building an outpost and launching an attack each take a deed, so the habits kept today set how much the village can do (`core/Deeds.kt`, decided 2026-12-07). Unspent deeds carry over up to a cap. Focus minutes and timed habits kept in their window pay embers.
 2. War the user starts: a campaign map of seven targets over three Hearth levels; deploy-and-watch battles; iron only comes from war; taken places pay tribute.
 3. Defence the user starts: raiders attack the hall in three waves; whatever breaks is repaired at once, win or lose.
 Habits only: the owner decided on 2026-12-06 that the game has no tasks or to-do list, and no easier version of a habit.

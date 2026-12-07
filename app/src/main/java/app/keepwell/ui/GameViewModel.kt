@@ -16,6 +16,7 @@ import app.keepwell.audio.Sfx
 import app.keepwell.core.aOrAn
 import app.keepwell.core.Actions
 import app.keepwell.core.Battle
+import app.keepwell.core.Deeds
 import app.keepwell.core.BattleResult
 import app.keepwell.core.Campaign
 import app.keepwell.core.Festivals
@@ -832,6 +833,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (fight != null) return
         tick()
         Gates.blocked(state, t, today)?.let { fail(it); return }
+        Deeds.blocked(state)?.let { fail("No deeds left. Keep a habit or finish a focus session for one."); return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
         if (ready.isEmpty()) { fail("Nobody is in camp. Train troops in the Army tab."); return }
         fight = Fight(
@@ -1003,7 +1005,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         // Fills the store to what it holds; a store already over that keeps what it has.
         val cap = Storage.cap(built)
         val full = Res.entries.fold(Stock()) { a, r -> a + Stock.of(r, maxOf(built.store[r], cap[r])) }
-        update(built.copy(store = full))
+        update(built.copy(store = full, deeds = maxOf(built.deeds, Deeds.cap(built))))
         message = "Filled the store" + if (finished > 0) " and finished $finished buildings" else ""
     }
 

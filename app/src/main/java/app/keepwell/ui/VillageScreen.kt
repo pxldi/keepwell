@@ -452,6 +452,12 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                             ResourceChip(KwIcon.Focus, "%d:%02d".format(left / 60, left % 60), Modifier.kwClickable(onClickLabel = "Open the focus session", onClick = onFocus))
                             Spacer(Modifier.weight(1f))
                         }
+                        ResourceChip(
+                            KwIcon.Seal, "${s.deeds}",
+                            Modifier.coachTarget("deeds").kwClickable(onClickLabel = "Open today") { overlays.todayTab = 0; overlays.today = true }
+                                .semantics { contentDescription = "${s.deeds} deeds left. Each kept habit gives one." },
+                        )
+                        Spacer(Modifier.width(8.dp))
                         ResourceChip(KwIcon.Builder, "${Village.buildersFree(s)}/${Village.builders(s)}", Modifier.semantics { contentDescription = "${Village.buildersFree(s)} of ${Village.builders(s)} builders free" })
                     }
                     Spacer(Modifier.height(16.dp))
