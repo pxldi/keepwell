@@ -69,13 +69,13 @@ class HomesTest {
         assertEquals(null, lamp(resting, day = monday.plusDays(1)))
     }
 
-    @Test fun beforeDawnTheLampsShowTheDayBeforeAsItEnded() {
+    @Test fun beforeTheDayTurnsTheLampsShowTheDayBeforeAsItEnded() {
         val farm = Building(10, Kind.Farm, 1, 0, 0)
         val tuesday = monday.plusDays(1)
         fun lamp(h: Habit, at: LocalTime) = Homes.lamps(with(farm).copy(habits = listOf(h.copy(yields = Res.Food))), tuesday, at)[10]
         assertEquals(Lamp.Lit, lamp(Habit("k", "K", doneOn = setOf(monday)), LocalTime.of(0, 30)))
-        assertEquals(Lamp.Lit, lamp(Habit("k", "K", doneOn = setOf(monday)), LocalTime.of(6, 59)))
+        assertEquals(Lamp.Lit, lamp(Habit("k", "K", doneOn = setOf(monday)), LocalTime.of(3, 59)))
         assertEquals(Lamp.Dark, lamp(Habit("o", "O"), LocalTime.of(0, 30)))
-        assertEquals(Lamp.Waiting, lamp(Habit("k", "K", doneOn = setOf(monday)), NightWatch.DAWN))
+        assertEquals(Lamp.Waiting, lamp(Habit("k", "K", doneOn = setOf(monday)), Homes.DAY_TURNS))
     }
 }

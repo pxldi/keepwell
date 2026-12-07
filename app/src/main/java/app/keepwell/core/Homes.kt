@@ -44,6 +44,12 @@ object Homes {
     /** From this time a lamp whose habits are all unkept goes dark. */
     val EVENING: LocalTime = NightWatch.BEDTIME
 
+    /**
+     * Until this time the lamps still show the day before. 04:00 (owner's call, 2026-12-07) keeps a
+     * late night on the day it belongs to and leaves early risers a fresh day.
+     */
+    val DAY_TURNS: LocalTime = LocalTime.of(4, 0)
+
     /** The id of each habit's home building, by habit id. */
     fun of(s: GameState): Map<String, Int> {
         val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }?.id ?: return emptyMap()
@@ -70,11 +76,11 @@ object Homes {
      * building where only resting habits live has no lamp to show and is left out, like a
      * building no habit lives at.
      *
-     * Before dawn the lamps still show the day before as it ended, so a kept day stays lit through
-     * the night instead of every lamp waiting on a day that has not started.
+     * Before [DAY_TURNS] the lamps still show the day before as it ended, so a kept day stays lit
+     * through the night instead of every lamp waiting on a day that has not started.
      */
     fun lamps(s: GameState, day: LocalDate, at: LocalTime): Map<Int, Lamp> {
-        if (at.isBefore(NightWatch.DAWN)) return lamps(s, day.minusDays(1), LocalTime.MAX)
+        if (at.isBefore(DAY_TURNS)) return lamps(s, day.minusDays(1), LocalTime.MAX)
         val homes = of(s)
         return s.habits.groupBy { homes.getValue(it.id) }.mapNotNull { (building, habits) ->
             val days = habits.map { day(it, day, at) }.filter { it != HabitDay.Rest }
