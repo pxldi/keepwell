@@ -1,8 +1,18 @@
-// The trees of the woods round the village (forest.gd). Cel-baked like every model (cel.gdshader),
-// with three changes: each tree's leaves lean a little yellower or bluer, so the canopy is not one
-// green; trees deeper in the woods are darker and cooler, so the edge stands out and the depths read
-// as shade; and the crowns sway slowly in the same wind as the tufts. The ink hull is part of the
-// same mesh (forest.gd _meshes), marked by a clear vertex colour, and sways with the tree.
+// The trees of the woods round the village (forest.gd). The models carry plain colours
+// (tools/art/terrain.py forest) and this shader does the rest, because forest.gd turns every tree
+// its own way. A crown is a few rough heaps with round normals, so the sun rounds each heap, and
+// a small tiling picture of leaf clumps breaks that light up: every clump and every leaf in it is
+// lit on its upper left and shaded on its lower right, in four flat tones. Where a heap turns
+// away from the camera its clumps part and the crown's dark inside shows between them, so its
+// edge is drawn clump by clump, which hides the few straight sides the mesh has. Each tree's leaves lean
+// a little yellower or bluer, so the canopy is not one green; trees deeper in the woods are darker
+// and cooler, so the edge stands out and the depths read as shade; and the crowns sway slowly in
+// the same wind as the tufts. The ink hull is part of the same mesh (forest.gd _meshes), marked by
+// a clear vertex colour, and sways with the tree.
+//
+// The leaves cost one texture read a pixel. They only colour: the leafy edge is painted dark and
+// nothing is discarded, so the woods keep their early depth test on a phone, and the shadow pass,
+// which keeps no colour, never reads the picture.
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 
@@ -16,11 +26,34 @@ uniform float clear_t = 99.0;
 uniform float wave = 0.55;
 uniform float shake_time = 0.5;
 
+// The leaf clumps (tools/art/terrain.py leaves): red is the light on a clump and its leaves, from
+// the shaded lower right to the lit upper left, green one tone per clump, and blue 1 at a clump's
+// middle, falling to 0 between clumps.
+uniform sampler2D leaves : filter_linear_mipmap, repeat_enable;
+// How many tiles one repeat of the picture covers; it holds eight clumps across.
+uniform float leaf_span = 2.1;
+// Towards the sun, as kit.cel has it for the buildings.
+uniform vec3 to_sun = vec3(-0.339, 0.753, 0.565);
+
 // INSTANCE_CUSTOM: x the tree's tint from -1 (cool) to 1 (warm), y its depth past the edge in
 // tiles, z a phase for its sway.
 varying float tint;
 varying float depth;
 varying float ink;
+// The surface's normal in the world, and where the pixel lies in the leaf picture.
+varying vec3 normal;
+varying vec2 leaf_uv;
+
+// The four tones, from shade to a leaf's lit edge. Shade leans to the ink's violet, as on the
+// buildings, and the lit edge to the sun's yellow.
+const vec3 TONES[4] = vec3[4](vec3(0.46, 0.52, 0.64), vec3(0.7, 0.74, 0.78), vec3(1.0), vec3(1.2, 1.17, 0.98));
+// Where one tone gives way to the next. A trunk has no leaves, so it never reaches the last.
+const vec3 STEPS = vec3(-0.45, 0.1, 0.78);
+// The leafy edge: how far out from a heap's middle, as the camera sees it (0 the middle, 1 the
+// rim), its clumps start to part, how far they have shrunk at the rim, and the colour of the
+// crown's dark inside that shows between them.
+const vec2 FRAY = vec2(0.66, 0.64);
+const vec3 INSIDE = vec3(0.3, 0.38, 0.48);
 
 vec3 encode(vec3 c) {
 	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
@@ -32,6 +65,14 @@ void vertex() {
 	depth = INSTANCE_CUSTOM.y;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	// The picture is laid flat to the camera, which never turns, and hangs on the tree: it is
+	// measured from the tree's root before the wind bends it, and shifted per tree, so no two
+	// crowns show the same clumps and none slides as the camera pans.
+	vec3 rel = w - root;
+	vec3 right = vec3(VIEW_MATRIX[0].x, VIEW_MATRIX[1].x, VIEW_MATRIX[2].x);
+	vec3 up = vec3(VIEW_MATRIX[0].y, VIEW_MATRIX[1].y, VIEW_MATRIX[2].y);
+	leaf_uv = vec2(dot(rel, right), dot(rel, up)) / leaf_span + INSTANCE_CUSTOM.z * vec2(0.37, 0.61);
 	float h = max(w.y - root.y, 0.0);
 	vec2 d = normalize(wind);
 	float along = dot(root.xz, d);
@@ -51,11 +92,33 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = encode(COLOR.rgb);
+	vec3 base = encode(COLOR.rgb);
+	vec3 c = base;
 	// Leaves are where green stands above red and blue; trunks and bark keep their colour.
-	float green = smoothstep(0.01, 0.06, c.g - max(c.r, c.b));
+	float green = smoothstep(0.01, 0.06, base.g - max(base.r, base.b));
 	c = mix(c, c * mix(vec3(0.9, 0.98, 1.08), vec3(1.1, 1.04, 0.82), tint * 0.5 + 0.5), green * abs(tint) * 0.8);
+	// The normal is made unit length for every pixel: a tone cut from a value that runs straight
+	// across a triangle would show the triangle.
+	vec3 n = normalize(normal);
+	// A clump's own light counts for more than the heap's, as in a drawing of leaves: the tones
+	// follow the clumps, and the heap's round light tips them lighter or darker. Cut from the
+	// heap's light alone, they would follow the mesh's few sides.
+	vec3 leaf = texture(leaves, leaf_uv).rgb;
+	float light = dot(n, to_sun) * mix(1.0, 0.55, green) + (leaf.r - 0.5) * 1.9 * green;
+	float soft = clamp(fwidth(light) * 0.75, 0.004, 0.2);
+	vec3 over = smoothstep(STEPS - soft, STEPS + soft, vec3(light));
+	c *= mix(mix(mix(TONES[0], TONES[1], over.x), TONES[2], over.y), TONES[3], over.z);
+	// Every clump has its own tone, from a cooler, darker green to a warmer, lighter one.
+	c *= mix(vec3(1.0), mix(vec3(0.9, 0.93, 0.96), vec3(1.1, 1.07, 0.9), leaf.g), green);
 	float shade = smoothstep(1.0, 12.0, depth);
 	c *= mix(vec3(1.0), vec3(0.66, 0.74, 0.82), shade);
+	// The leafy edge: the nearer a heap's rim, the smaller its clumps are drawn, and the crown's
+	// dark inside shows between them. At the rim each clump is a small round leaf against the
+	// dark.
+	float facing = dot(n, INV_VIEW_MATRIX[2].xyz);
+	float out_ = sqrt(max(1.0 - facing * facing, 0.0));
+	float cut = clamp((out_ - FRAY.x) / (1.0 - FRAY.x), 0.0, 1.0) * FRAY.y - leaf.b;
+	float gap = smoothstep(-0.5, 0.5, cut / max(fwidth(cut), 0.001)) * green;
+	c = mix(c, base * INSIDE * mix(vec3(1.0), vec3(0.66, 0.74, 0.82), shade), gap);
 	ALBEDO = mix(c, ink_colour, ink);
 }

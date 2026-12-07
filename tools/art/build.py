@@ -20,6 +20,7 @@ import sites  # noqa: E402
 import terrain  # noqa: E402
 import traps  # noqa: E402
 import units  # noqa: E402
+import village  # noqa: E402
 import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
@@ -87,6 +88,13 @@ for _map, _first in (("vale", "den"), ("marsh", "reeds")):
         f"{_map}_trees": (lambda m=_map: campaign.trees(m)),
         f"{_map}_clouds": (lambda m=_map, f=_first: campaign.clouds(m, {f})),
     })
+# The pilots of the new direction (docs/ART.md): these come from village.py and take its light
+# planes. Every other model keeps its old look until the direction is approved and it is remade.
+PILOTS = {"hall_1": lambda: village.hall(1), "hall_3": lambda: village.hall(3), "house_1": lambda: village.house(1),
+          "house_2": lambda: village.house(2), "farm_1": lambda: village.farm(1), "farm_2": lambda: village.farm(2)}
+MODELS.update(PILOTS)
+# The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
+UNLIT = {f"forest_{k}" for k in terrain.FOREST}
 MODELS.update(walls.models())
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
 
@@ -104,8 +112,9 @@ def banded(name):
 # signature colour from docs/ART.md. Keyed by kind, so every level gets them.
 # kind -> [(suffix, mirror, swaps)].
 VARIANTS = {
-    "house": [("b", True, {}), ("c", False, {"plaster": "plaster_rose", "plaster_shade": "plaster_rose_shade"})],
-    "farm": [("b", True, {}), ("c", False, {"thatch": "tile", "thatch_dark": "tile_dark"})],
+    "house": [("b", True, {}), ("c", False, {"plaster": "plaster_rose", "plaster_shade": "plaster_rose_shade", "daub": "daub_rose"})],
+    # A roof keeps its colour in the new direction, so the pilots' third look is a paler frame.
+    "farm": [("b", True, {}), ("c", False, {"thatch": "tile", "thatch_dark": "tile_dark", "oak_dark": "oak", "oak": "oak_pale"})],
     "lumber": [("b", True, {})],
     "quarry": [("b", True, {})],
     "tower": [("b", True, {})],
@@ -235,16 +244,22 @@ def main(argv):
             import bpy
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
-            kit.cel(upright=name in ANIMATED, skip=board)
+            kit.cel(upright=name in ANIMATED, skip=board, planes=name in PILOTS, flat=name in UNLIT)
             # Map trees and the village's woods are planted about 1.6 times their size, so their
             # ink is drawn thinner to match.
             ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith(("map_tree_", "forest_")) else 1)
             # A tuft's blades are too thin for a rim (terrain.tuft).
             blades = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith(".blades"))
             kit.ink(ink, skip=board + blades)
+            if name in UNLIT:
+                kit.drop_undersides(-0.75)
+                kit.round_normals()
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
             if name.endswith("_ground") and name[:-len("_ground")] in campaign.MAPS:
                 campaign.land(name[:-len("_ground")], out / f"{look}.png")
+            if name == "forest_oak":
+                # The leaf pattern the woods' shader lays over every crown (godot/forest.gdshader).
+                terrain.leaves(out / "forest_leaves.png")
             if preview:
                 import preview as pv
                 pv.render(look, preview, animated=name in ANIMATED, size=4.6 if kind_of(name)[0] in TILES else None)
