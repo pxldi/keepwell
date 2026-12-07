@@ -325,6 +325,14 @@ def restyle(mirror, swaps):
         for slot in ob.material_slots:
             if slot.material and slot.material.name in swaps:
                 slot.material = kit.material(swaps[slot.material.name])
+    if mirror:
+        # A pivot (defence.pivot) moves to where its mesh went; the mesh is in world places, so it
+        # hangs on the moved pivot with nothing in between.
+        for ob in [o for o in bpy.context.scene.objects if o.type == "EMPTY" and o.parent is None]:
+            ob.location = flip.to_3x3() @ ob.location
+            for child in ob.children:
+                child.matrix_parent_inverse = Matrix.Translation(ob.location).inverted()
+                child.matrix_basis = Matrix.Identity(4)
 
 
 main(sys.argv)
