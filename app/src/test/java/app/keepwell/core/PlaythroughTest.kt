@@ -73,7 +73,8 @@ class PlaythroughTest {
         // The Keeper fights from Kindling, so a steady player takes Varn a few days sooner.
         assertTrue("Varn and the Blight King fell on day $varn", varn in 36..52)
         // The plain player raises the Hearth to Flame after Varn; the marsh takes about three weeks, one drop.
-        assertTrue("Hearth 4 on day ${ageDay[4]}", ageDay[4]!! in varn + 1..varn + 7)
+        // Owner call 2026-12-07: a Hearth 1 defence one tower holds puts Flame 8 days after Varn.
+        assertTrue("Hearth 4 on day ${ageDay[4]}", ageDay[4]!! in varn + 1..varn + 8)
         val nest = takenDay["nest"]!!
         assertTrue("the Mire Mother fell on day $nest", nest in ageDay[4]!! + 12..ageDay[4]!! + 27)
         // Blaze comes a few days after the nest: the Hearth waits for its active days, not for stock.
