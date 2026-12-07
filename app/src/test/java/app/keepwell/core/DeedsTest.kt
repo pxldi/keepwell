@@ -51,6 +51,15 @@ class DeedsTest {
         assertNull(Actions.build(idle, Kind.Farm, spot.first, spot.second, t0))
     }
 
+    @Test fun movingABuildingTakesNoDeed() {
+        val none = village(0)
+        val b = none.buildings.first()
+        val (x, z) = Village.freeSpot(none, b.kind)!!
+        val moved = Actions.move(none, b.id, x, z)
+        assertNotNull(moved)
+        assertEquals(0, moved!!.deeds)
+    }
+
     @Test fun anAttackTakesADeed() {
         val t = Campaign.TARGETS.first()
         val s = Actions.settleRaid(village(2), t.id, BattleResult(destroyed = 0f, mainDown = false, spent = emptyMap(), foesFallen = 0, seconds = 10))
