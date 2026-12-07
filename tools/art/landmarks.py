@@ -65,6 +65,9 @@ class Mark(Model):
 
     def cyl(self, mat, at, r, h, n=12, rot=(0, 0, 0), bevel=0.03, seg=2, r_top=None):
         mat = COLOURS.get(mat, mat)
+        if h <= 0.1:
+            # A patch or a pool: a flat disc stays round, since the patch shader feathers its edge.
+            return super().cyl(mat, at, r, h, n=n, rot=rot, bevel=0.0, seg=1, r_top=r_top)
         if rot == (0, 0, 0) and r >= 0.2:
             top = r * TAPER if r_top is None else r_top
             return self.lathe(mat, at, [(r, 0), (top, h), (0, h)], n=min(n, 10), ink=INK_NONE if mat in GLOW else 1.0)

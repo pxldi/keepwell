@@ -267,7 +267,7 @@ def main(argv):
             import bpy
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
-            kit.cel(upright=name in ANIMATED, skip=board, planes=name in PILOTS, flat=name in UNLIT)
+            kit.cel(upright=name in ANIMATED, skip=board, planes=name not in ANIMATED, flat=name in UNLIT)
             # Map trees and the village's woods are planted about 1.6 times their size, so their
             # ink is drawn thinner to match.
             ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith(("map_tree_", "forest_")) else 1)

@@ -46,23 +46,26 @@ def _tiles(m, village, rnd, n, hi):
 
 
 def tree(m, x, z, rnd):
-    """A round leafy tree or a pine, a little different every time."""
+    """A round leafy tree or a pine, a little different every time, in the shapes of the map's
+    trees (campaign.map_tree): rough heaps on a trunk, or three tiers each a cone over a short
+    skirt. It draws the same random numbers as the trees it replaces, so each stands where it stood."""
     s = rnd.uniform(0.8, 1.25)
-    lean = (rnd.uniform(-5, 5), 0, rnd.uniform(-5, 5))
+    lx, lz = rnd.uniform(-5, 5) * 0.012 * s, rnd.uniform(-5, 5) * 0.012 * s
     if rnd.random() < 0.45:
         h = 0.45 * s
-        m.cyl("trunk", (x, 0, z), 0.09 * s, h + 0.2 * s, n=7, rot=lean, r_top=0.07 * s, bevel=0.02)
+        m.log((x, 0, z), (x + lx, h + 0.2 * s, z + lz), 0.085 * s, bark="trunk", cut="trunk", n=5)
         for i in range(3):
             a = rnd.uniform(0, 2 * math.pi)
             r = rnd.uniform(0.32, 0.42) * s
             off = 0.0 if i == 0 else 0.22 * s
-            m.ball("leaf" if i != 1 else "leaf_dark",
-                   (x + math.cos(a) * off, h + 0.35 * s + (0.18 * s if i == 0 else 0), z + math.sin(a) * off), r,
-                   squash=(1, 0.9, 1), detail=1)
+            m.rock("leaf" if i != 1 else "leaf_dark",
+                   (x + lx + math.cos(a) * off, h + 0.35 * s + (0.18 * s if i == 0 else 0), z + lz + math.sin(a) * off), r,
+                   squash=(1, 0.9, 1), seed=int(a * 1000) + i, rough=0.14, ink=0.8)
     else:
-        m.cyl("trunk", (x, 0, z), 0.07 * s, 0.3 * s, n=6, bevel=0.015)
+        m.log((x, 0, z), (x, 0.3 * s, z), 0.07 * s, bark="trunk", cut="trunk", n=5)
         for i, (y, r, h) in enumerate(((0.2, 0.42, 0.55), (0.52, 0.33, 0.5), (0.82, 0.22, 0.42))):
-            m.cone("pine" if i % 2 == 0 else "pine_dark", (x, y * s, z), r * s, h * s, n=8, rot=lean)
+            m.lathe("pine" if i % 2 == 0 else "pine_dark", (x + lx * i, y * s, z + lz * i),
+                    [(r * s * 0.86, 0), (r * s, 0.07 * s), (0, h * s)], n=6, turn=25 * i, ink=0.8)
 
 
 def ground(village, seed):

@@ -343,34 +343,35 @@ def bridge(name):
         t = (i + 0.5) / planks - 0.5
         x, y, z = deck(t, rnd.uniform(-0.04, 0.04))
         pitch = math.degrees(math.atan(8 * sag * t / length))
-        m.box("wood" if i % 3 else "shingle", (x, y - 0.05, z), (rnd.uniform(1.42, 1.56), 0.09, length / planks - 0.035),
-              rot=(pitch, yaw + rnd.uniform(-2.5, 2.5), 0), bevel=0.025, seg=1)
+        m.block("oak" if i % 3 else "oak_pale", (x, y - 0.05, z), (rnd.uniform(1.42, 1.56), 0.09, length / planks - 0.035),
+                rot=(pitch, yaw + rnd.uniform(-2.5, 2.5), 0), bevel=0.0, ink=0.5)
     posts = 5
     for side in (-1, 1):
         # A beam under each edge of the deck, in straight lengths between the posts.
         for i in range(posts - 1):
             t0, t1 = i / (posts - 1) - 0.5, (i + 1) / (posts - 1) - 0.5
-            m.strut("darkwood", deck(t0 - (0.02 if i == 0 else 0), side * 0.55, -0.14), deck(t1 + (0.02 if i == posts - 2 else 0), side * 0.55, -0.14), 0.13)
+            m.strut("oak_dark", deck(t0 - (0.02 if i == 0 else 0), side * 0.55, -0.14), deck(t1 + (0.02 if i == posts - 2 else 0), side * 0.55, -0.14),
+                    0.13, bevel=0.0)
         tops = []
         for i in range(posts):
             t = i / (posts - 1) * 0.96 - 0.48
             x, y, z = deck(t, side * 0.72)
             end = i in (0, posts - 1)
             h = 0.62 if end else 0.5
-            m.box("darkwood", (x, y + h / 2 - 0.16, z), (0.13, h + 0.16, 0.13), rot=(0, yaw, 0), bevel=0.03, seg=1)
+            m.block("oak_dark", (x, y + h / 2 - 0.16, z), (0.14, h + 0.16, 0.14), top=(0.86, 0.86), rot=(0, yaw, 0), bevel=0.0)
             if end:
-                m.box("beam", (x, y + h + 0.02, z), (0.18, 0.06, 0.18), rot=(0, yaw, 0), bevel=0.02, seg=1)
+                m.block("oak_pale", (x, y + h + 0.02, z), (0.19, 0.06, 0.19), rot=(0, yaw, 0), bevel=0.0, ink=0.5)
             tops.append((t, h))
         # The top rail and a lower one, post to post, so they follow the deck's sag.
         for (t0, h0), (t1, h1) in zip(tops, tops[1:]):
-            m.strut("wood", deck(t0, side * 0.72, min(h0, 0.5) - 0.06), deck(t1, side * 0.72, min(h1, 0.5) - 0.06), 0.08)
-            m.strut("darkwood", deck(t0, side * 0.72, 0.2), deck(t1, side * 0.72, 0.2), 0.06)
+            m.strut("oak", deck(t0, side * 0.72, min(h0, 0.5) - 0.06), deck(t1, side * 0.72, min(h1, 0.5) - 0.06), 0.08, bevel=0.0)
+            m.strut("oak_dark", deck(t0, side * 0.72, 0.2), deck(t1, side * 0.72, 0.2), 0.06, bevel=0.0, ink=0.5)
     for t in (-0.18, 0.18):
         x, y, z = deck(t)
-        m.cyl("stone", (x, -0.9, z), 0.42, y + 0.6, n=10)
-        m.cyl("stone_dark", (x, y - 0.4, z), 0.48, 0.1, n=10, bevel=0.02)
+        # A pier broad at its foot, turned in eight sides like the village's round stonework.
+        m.lathe("fieldstone", (x, -0.9, z), [(0.5, 0), (0.4, y + 0.5), (0.48, y + 0.5), (0.48, y + 0.6), (0, y + 0.6)], n=8, turn=22.5)
         # A cross beam on each pier carries the deck's beams.
-        m.box("beam", (x, y - 0.25, z), (1.6, 0.12, 0.16), rot=(0, yaw, 0), bevel=0.02, seg=1)
+        m.block("oak_dark", (x, y - 0.25, z), (1.6, 0.12, 0.16), rot=(0, yaw, 0), bevel=0.0)
 
 
 def near_feature(mp, x, z):
