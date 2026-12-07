@@ -7,10 +7,11 @@ Writes <name>.png at 256 px on a transparent background and small/<name>.png (tw
 the framing and the ink are those of tools/ui/building_icons.py, so the army sheet and the Build
 sheet read as one set.
 
-A troop's icon is its model standing in the first frame of its Idle, without its own ink. A spell
-has no model in the game, so tools/art/spells.py builds a small emblem for it, cut in flat faces
-and lit with the village's three planes. Names match KwIcon.
+A troop's icon is its model standing in the first frame of its Idle, without its own ink, unless
+POSES gives it another pose. A spell has no model in the game, so tools/art/spells.py builds a
+small emblem for it, cut in flat faces and lit with the village's three planes. Names match KwIcon.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -46,14 +47,23 @@ KNEES_UP = {'brute', 'archer', 'barkshield', 'slinger', 'keeper'}
 LOWER_LEG = ('.shin_', '.foot_')
 
 
-# The clip and the moment of it (0 to 1) a troop stands in, if not Idle's first frame. Attack poses
-# were tried for the archer and the slinger and read no better at 24 dp.
-POSES = {}
+# Troops that share a body need poses that tell them apart at 24 dp: the clip and the moment of it
+# (0 to 1) a troop stands in, the degrees it is turned about the vertical, an arm ('l' or 'r') swung
+# up about the shoulder by so many degrees, and its fist turned back about the wrist. The archer
+# draws its bow turned so the arc and the string face the camera; the slinger holds its arm up
+# with the sling and its glowing stone hanging from the fist. In the Idle both
+# showed the same wicker body, and the attack poses alone read no better, because both troops
+# share the archer's draw and its bow was seen end on.
+POSES = {
+    'archer': {'clip': ('Attack', 0.55), 'turn': 40.0},
+    'slinger': {'arm': ('r', 150.0), 'wrist': -110.0},
+}
 
 
 def troop(model, pose=('Idle', 0.0)):
     """Imports the model, stands it in the first frame of its Idle, and keeps its parts there as
-    plain meshes without their ink, each welded into one shape so the new ink runs round it."""
+    plain meshes without their ink, each welded into one shape so the new ink runs round it. Also
+    returns where each shoulder and fist is, for an arm swung up (POSES)."""
     before = set(bpy.context.scene.objects)
     bpy.ops.import_scene.gltf(filepath=str(bi.MODELS / f'{model}.glb'), merge_vertices=True)
     new = [o for o in bpy.context.scene.objects if o not in before]
@@ -68,6 +78,10 @@ def troop(model, pose=('Idle', 0.0)):
     else:
         bpy.context.scene.frame_set(0)
     bpy.context.view_layer.update()
+    joints = {}
+    if arm is not None:
+        for b in arm.pose.bones:
+            joints[b.name] = arm.matrix_world @ b.head
     keep = []
     for o in new:
         # The importer adds a hidden ball it draws bones with; it is no part of the model.
@@ -86,7 +100,30 @@ def troop(model, pose=('Idle', 0.0)):
         keep.append(part)
     for o in new:
         bpy.data.objects.remove(o, do_unlink=True)
-    return keep
+    return keep, joints
+
+
+def pose(obs, joints, spec):
+    """Swings an arm up about its shoulder, turns its fist and turns the figure, as POSES gives them."""
+    if 'arm' in spec:
+        side, degrees = spec['arm']
+        swing = about(joints['upper_' + side], degrees)
+        for o in obs:
+            if any(f'.{part}_{side}.' in o.name for part in ('upper', 'fore', 'hand')):
+                o.data.transform(swing)
+        if 'wrist' in spec:
+            wrist = about(swing @ joints['hand_' + side], spec['wrist'])
+            for o in obs:
+                if f'.hand_{side}.' in o.name:
+                    o.data.transform(wrist)
+    if 'turn' in spec:
+        for o in obs:
+            o.data.transform(Matrix.Rotation(math.radians(spec['turn']), 4, 'Z'))
+
+
+def about(at, degrees):
+    """A turn by [degrees] about the figure's front-to-back axis through point [at]."""
+    return Matrix.Translation(at) @ Matrix.Rotation(math.radians(degrees), 4, 'Y') @ Matrix.Translation(-at)
 
 
 def emblem(build):
@@ -102,7 +139,12 @@ def emblem(build):
 
 def one(name, ink, path):
     kit.reset()
-    obs = troop(TROOPS[name], POSES.get(name, ('Idle', 0.0))) if name in TROOPS else emblem(spells.SPELLS[name])
+    if name in TROOPS:
+        spec = POSES.get(name, {})
+        obs, joints = troop(TROOPS[name], spec.get('clip', ('Idle', 0.0)))
+        pose(obs, joints, spec)
+    else:
+        obs = emblem(spells.SPELLS[name])
     if name in KNEES_UP:
         for o in [o for o in obs if any(k in o.name for k in LOWER_LEG)]:
             obs.remove(o)
