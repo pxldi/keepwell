@@ -198,12 +198,15 @@ below keep the names of the time they were written in.
    nothing is lost. An air post alone does not count, since it shoots only fliers. The Battle
    tile's "Defend" pip, the evening close's defence row and the defence hint wait for it too.
 
-   The patrol post (`core/Patrol.kt`, owner's request of 2026-12-07) opens at Ember, the one
-   Hearth level that opened no new building. Its clay brutes are its own: 2, 2 and 3 by its level,
-   fighting at the post's level, never the forge's. Raiders pass the post itself by. In the village they walk a round on the free tiles next to it;
-   in the daily defence they start from that round and fight raiders that come near it. Nothing
-   about them is saved, so a lost defence takes none of them. They fight on foot, so bat swarms
-   still need the air posts. The playthrough never builds one, so the approved pacing did not move.
+   The patrol post (`core/Patrol.kt`, owner's request of 2026-12-07) opens at Flame, where the
+   defence first brings hurlers that outrange the towers. Flame allows levels 1 and 2, Blaze level
+   3. Its patrol is its own: one clay brute and one wicker archer at every level, both fighting at
+   the post's level, never the forge's. The archer shoots from range and can hit bats. Raiders pass
+   the post itself by. In the village the two walk a round on the free tiles next to it, half a
+   round apart; in the daily defence they start from that round and fight raiders that come near
+   it. Nothing about them is saved, so a lost defence takes none of them. A third troop at level 3
+   was measured and added about 3 points of held defences at Blaze, so the post keeps two. The
+   playthrough never builds one, so the approved pacing did not move.
 
 Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
 trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
