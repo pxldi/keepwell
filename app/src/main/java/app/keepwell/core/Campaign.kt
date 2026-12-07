@@ -539,7 +539,7 @@ object Models {
         UnitKind.Spiderling -> 0.2f
         UnitKind.MireMother -> 0.75f
         UnitKind.Ram -> 0.6f
-        UnitKind.Keeper -> 0.85f
+        UnitKind.Keeper -> 1.05f
         UnitKind.Shield -> 0.72f
         UnitKind.Slinger -> 0.75f
         UnitKind.Sapper -> 0.6f
