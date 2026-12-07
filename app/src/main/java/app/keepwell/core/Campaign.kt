@@ -346,10 +346,11 @@ object Campaign {
      * walls from Ember and hurlers outrange towers from Flame (DefenceBalanceTest).
      */
     val WAVES: List<List<Wave>> = listOf(
-        // The first village has one tower, so the raiders come a few at a time.
+        // The first village has the tour's one tower and no walls yet, so the raiders come a few at a
+        // time and it holds most days (EarlyEconomyTest).
         listOf(
-            Wave(1f, n(1, UnitKind.Wolf) + n(1, UnitKind.Bandit)),
-            Wave(30f, n(3, UnitKind.Wolf)),
+            Wave(1f, n(2, UnitKind.Wolf)),
+            Wave(30f, n(1, UnitKind.Wolf)),
             Wave(60f, n(1, UnitKind.Bandit)),
         ),
         listOf(
