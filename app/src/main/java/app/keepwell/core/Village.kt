@@ -110,7 +110,7 @@ enum class Kind(
             // Blaze, the second content drop (docs/CONTENT.md).
             Level(Stock(timber = 780, iron = 70, embers = 65), 1300, activeDays = 72, minutes = 960, holds = Stock(food = 320, timber = 320, iron = 100, embers = 150)),
         ),
-        "The heart of the village. Each level of the hearth opens more buildings and higher levels, and holds a little more of everything.",
+        "The heart of the village. Each level opens new buildings and holds a little more of everything.",
     ),
     House(
         "House", 2, listOf(1, 2, 3, 4, 4), listOf(1, 2, 3, 4, 4),
@@ -120,7 +120,7 @@ enum class Kind(
             Level(Stock(embers = 100), 200, minutes = 180),
             Level(Stock(embers = 150), 240, minutes = 300),
         ),
-        "Home to a builder: the first house shelters the builder you start with, and each house after it brings one more. Each level up makes every builder a little faster.",
+        "Home to a builder. Each new house brings one more; each level makes every builder a little faster.",
     ),
     Camp(
         "Army camp", 3, listOf(1, 2, 3, 4, 4), listOf(1, 2, 3, 3, 3),
@@ -158,7 +158,7 @@ enum class Kind(
             Level(Stock(food = 240), 200, minutes = 60),
             Level(Stock(food = 460), 240, minutes = 180),
         ),
-        "Trains the troops on foot: clay brutes and wicker archers, bark shields at level 2 and wicker slingers at level 3.",
+        "Trains clay brutes and wicker archers. Bark shields at level 2, slingers at level 3.",
     ),
     Tower(
         "Tower", 1, listOf(1, 2, 4, 5, 6), listOf(1, 2, 3, 4, 4),
@@ -190,7 +190,7 @@ enum class Kind(
             Level(Stock(food = 200), 180, minutes = 90, holds = Stock(iron = 30)),
             Level(Stock(food = 400), 220, minutes = 180, holds = Stock(iron = 60)),
         ),
-        "Turns iron into better troops, and keeps more iron than the hearth alone.",
+        "Turns iron into stronger troops and holds more iron.",
     ),
     Watermill(
         "Watermill", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 1, 1, 1),
@@ -204,7 +204,7 @@ enum class Kind(
             Level(Stock(food = 380), 190, minutes = 180),
             Level(Stock(food = 580), 230, minutes = 360),
         ),
-        "Brews spells from embers: a rally horn, an ember burst at level 2 and a fog lift at level 3. Each is used once in an attack.",
+        "Brews spells from embers: a rally horn, an ember burst at level 2, a fog lift at level 3. Each is used once.",
     ),
     Stoneworks(
         "Stoneworks", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 1, 1, 2),
@@ -247,7 +247,7 @@ enum class Kind(
             Level(Stock(timber = 320), 180, minutes = 240, holds = Stock(embers = 200)),
             Level(Stock(timber = 450), 210, minutes = 480, holds = Stock(embers = 300)),
         ),
-        "Holds embers. Embers that do not fit wait by the chest until there is room.",
+        "Holds more embers.",
     ),
 
     // Goal buildings come with a habit's goal, not from the build list ([Goals]). Their cost is in
@@ -255,12 +255,12 @@ enum class Kind(
     BellTower(
         "Bell tower", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 160), Level(Stock(embers = 36), 200), Level(Stock(embers = 90), 240), Level(Stock(embers = 150), 280), Level(Stock(embers = 230), 320)),
-        "Rings when you keep a sleep and waking habit. Builders work faster for an hour after it rings.",
+        "Rings when you keep your sleep habit. Builders work faster for an hour after.",
     ),
     TrainingYard(
         "Training yard", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 150), Level(Stock(embers = 36), 190), Level(Stock(embers = 90), 230), Level(Stock(embers = 150), 270), Level(Stock(embers = 230), 310)),
-        "Where exercise shows. Your troops have more health.",
+        "Grows as you exercise. Your troops get tougher.",
     ),
     Scriptorium(
         "Scriptorium", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
@@ -271,12 +271,12 @@ enum class Kind(
             Level(Stock(embers = 150), 230, yields = Stock(food = 13)),
             Level(Stock(embers = 230), 260, yields = Stock(food = 16)),
         ),
-        "Where study and reading show. Its scholars keep a garden that adds dew to the day's harvest.",
+        "Grows as you study. Its garden adds dew to the harvest.",
     ),
     StandingStone(
         "Standing stone", 1, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 200), Level(Stock(embers = 36), 260), Level(Stock(embers = 90), 320), Level(Stock(embers = 150), 380), Level(Stock(embers = 230), 440)),
-        "Stands for any other goal. Everything the village yields grows a little.",
+        "Stands for any other goal. Everything yields a little more.",
     ),
 }
 
@@ -369,7 +369,7 @@ object Walls {
             new.any { (x, z) -> !free(s, x, z) } -> "Something is in the way"
             s.walls.size + new.size > max(s) -> {
                 val left = max(s) - s.walls.size
-                if (left <= 0) "You have all ${max(s)} tiles of wall this Hearth level allows" else "Only $left more tiles of wall at this Hearth level"
+                if (left <= 0) "All ${max(s)} wall tiles laid for now" else "Only $left more wall tiles for now"
             }
             !s.store.covers(cost(s, tiles)) -> "Not enough for ${new.size} tiles"
             else -> null
@@ -399,7 +399,7 @@ object Walls {
     fun blockedUpgrade(s: GameState, walls: List<Wall>): String? = when {
         walls.isEmpty() -> "No wall there"
         walls.any { it.level >= LEVELS.size } -> "Highest level"
-        walls.any { it.level >= maxLevel(s) } -> "Upgrade the hearth first"
+        walls.any { it.level >= maxLevel(s) } -> "Raise the Hearth first"
         else -> null
     }
 
@@ -613,7 +613,7 @@ object Village {
 
     fun buildersFree(s: GameState): Int = builders(s) - s.sites.size
 
-    private fun busy(s: GameState) = if (buildersFree(s) <= 0) "All ${builders(s)} builders are busy" else null
+    private fun busy(s: GameState) = if (buildersFree(s) <= 0) "All builders busy" else null
 
     /** Tables per Hearth level end where a kind stops growing; later levels keep the last entry. */
     fun maxCount(s: GameState, k: Kind) = k.counts[(hearth(s) - 1).coerceIn(0, k.counts.lastIndex)]
@@ -632,29 +632,29 @@ object Village {
 
     /** Why the next level of [k] cannot be built or reached, or null when it can. Costs are checked apart. */
     fun blockedBuild(s: GameState, k: Kind): String? = when {
-        Goals.goalOf(k) != null -> "Comes with a goal: give a habit one in its editor"
+        Goals.goalOf(k) != null -> "Comes with a habit's goal"
         k.counts.all { it == 0 } -> "Not available"
         maxCount(s, k) == 0 -> "Opens at ${hearthTitle(k.counts.indexOfFirst { it > 0 } + 1)}"
         count(s, k) >= maxCount(s, k) -> {
             val next = k.counts.indexOfFirst { it > count(s, k) }
-            if (next < 0) "You have all of them" else "More at ${hearthTitle(next + 1)}"
+            if (next < 0) "All built" else "More at ${hearthTitle(next + 1)}"
         }
         else -> busy(s) ?: Deeds.blocked(s)
     }
 
     fun blockedUpgrade(s: GameState, b: Building): String? {
         if (b.level >= b.kind.levels.size) return "Highest level"
-        if (s.sites.any { it.upgrade && it.id == b.id }) return "Already being upgraded"
+        if (s.sites.any { it.upgrade && it.id == b.id }) return "Upgrading"
         if (b.kind == Kind.Hall) {
             val need = b.kind.levels[b.level].activeDays
-            if (s.activeDays.size < need) return "Needs $need active days (you have ${s.activeDays.size})"
+            if (s.activeDays.size < need) return "Needs $need kept days (${s.activeDays.size})"
             Goals.blockedHearth(s, b.level + 1)?.let { return it }
             // A cost bigger than the store holds could never be saved for, so it names the storage to build.
             Storage.tooBig(s, b.kind.levels[b.level].cost)?.let { return it }
             return busy(s) ?: Deeds.blocked(s)
         }
         Goals.goalOf(b.kind)?.let { return Goals.blockedUpgrade(s, b, it) }
-        if (b.level >= maxLevel(s, b.kind)) return "Upgrade the hearth first"
+        if (b.level >= maxLevel(s, b.kind)) return "Raise the Hearth first"
         Storage.tooBig(s, b.kind.levels[b.level].cost)?.let { return it }
         return busy(s) ?: Deeds.blocked(s)
     }

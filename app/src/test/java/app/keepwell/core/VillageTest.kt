@@ -121,16 +121,16 @@ class VillageTest {
     @Test fun buildersLimitWhatIsUnderWay() {
         val rich = start.copy(store = Stock(9999, 9999, 9999, 9999))
         val one = Actions.build(rich, Kind.Camp, o, o, t0)!!
-        assertEquals("All 1 builders are busy", Village.blockedBuild(one, Kind.Farm))
+        assertEquals("All builders busy", Village.blockedBuild(one, Kind.Farm))
         assertNull(Actions.build(one, Kind.Farm, o + 4, o, t0))
         // The first house is the first builder's home; the second brings another.
         val oneHouse = rich.copy(buildings = rich.buildings + Building(9, Kind.House, 1, o + 8, o))
-        assertEquals("All 1 builders are busy", Village.blockedBuild(Actions.build(oneHouse, Kind.Camp, o, o, t0)!!, Kind.Farm))
+        assertEquals("All builders busy", Village.blockedBuild(Actions.build(oneHouse, Kind.Camp, o, o, t0)!!, Kind.Farm))
         val kindling = oneHouse.buildings.map { if (it.kind == Kind.Hall) it.copy(level = 2) else it }
         val withHouse = oneHouse.copy(buildings = kindling + Building(10, Kind.House, 1, o + 8, o + 3))
         var s = Actions.build(withHouse, Kind.Camp, o, o, t0)!!
         s = Actions.build(s, Kind.Farm, o + 4, o, t0)!!
-        assertEquals("All 2 builders are busy", Village.blockedBuild(s, Kind.Lumber))
+        assertEquals("All builders busy", Village.blockedBuild(s, Kind.Lumber))
         assertNull(Actions.build(s, Kind.Lumber, o + 6, o, t0))
     }
 
@@ -144,7 +144,7 @@ class VillageTest {
         val up = Actions.upgrade(town, id, later + 24 * 3_600_000L)!!
         assertEquals(1, up.buildings.first { it.id == id }.level)
         assertEquals(Village.dailyYield(town), Village.dailyYield(up))
-        assertEquals("Already being upgraded", Village.blockedUpgrade(up, up.buildings.first { it.id == id }))
+        assertEquals("Upgrading", Village.blockedUpgrade(up, up.buildings.first { it.id == id }))
     }
 
     @Test fun aSiteCanBeMovedAndFinishesWhereItStands() {
