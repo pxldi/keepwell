@@ -3,10 +3,10 @@
 
     python3 tools/audio/mix_battle.py [--music <keepwell-audio checkout>] [--out <wav>]
 
-The volumes come from app/.../audio/Catalog.kt (each Sfx's trim, Music.gains, Music.TRIM_DB), Mix.kt
-(BATTLE_DB, which every sound on the battlefield gets) and the
-default settings (effects 8, music 7 of 10, squared as AudioSettings does), so the mix is what a
-phone plays at the defaults. Each start gets the game's variation (pitch and volume) and a place on
+The volumes come from app/.../audio/Catalog.kt (each Sfx's trim, Music.gains, Music.TRIM_DB), from
+Mix.kt (BATTLE_DB, which every sound on the battlefield gets) and from the default settings
+(effects 8, music 7 of 10, squared as AudioSettings does), so the mix is what a phone plays at the
+defaults. Each start gets the game's variation (pitch and volume) and a place on
 screen; Sfx.gapMs and Sfx.voices drop starts as Audio.play does.
 
 It reports three mixes, as integrated loudness (LUFS) and true peak (dBTP, ffmpeg ebur128):
