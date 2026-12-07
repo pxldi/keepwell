@@ -341,7 +341,7 @@ fun villageScene(
     val villagers = Villagers.of(s, now, MAX_WALKERS)
     val patrol = Patrol.walkers(s, skip = placing?.moving)
     val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
-        patrol.indices.map { Actor(PATROL_ID_BASE + it, Models.unit(Patrol.TROOP.unit)) } +
+        patrol.mapIndexed { i, w -> Actor(PATROL_ID_BASE + i, Models.unit(w.troop.unit)) } +
         villagers.mapIndexed { i, v -> Actor(VILLAGER_ID_BASE + i, Models.villager(v.habit.goal, v.woman)) }
     val looks = villagers.mapIndexed { i, v -> VillagerLook(VILLAGER_ID_BASE + i, v.lantern) }
     // The woods stand round the plot even once the Hearth has opened all of it.
@@ -372,10 +372,10 @@ private const val MAX_WALKERS = 18
 /** The actor id of the first villager; troops take the ids below it. */
 const val VILLAGER_ID_BASE = 1000
 
-/** The actor id of the first patrol brute ([Patrol]); the camps' troops take the ids below it. */
+/** The actor id of the first patrol troop ([Patrol]); the camps' troops take the ids below it. */
 const val PATROL_ID_BASE = 900
 
-/** Poses the patrol posts' brutes of [walkers] at [t] seconds, as [villageScene] added them. */
+/** Poses the patrol posts' troops of [walkers] at [t] seconds, as [villageScene] added them. */
 fun posePatrol(walkers: List<Patrol.Walker>, t: Float, poses: Poses) {
     for ((i, w) in walkers.withIndex()) stroll(poses, Patrol.pose(w, t), PATROL_ID_BASE + i, w.post * 7 + w.i, t)
 }

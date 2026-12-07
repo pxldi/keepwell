@@ -337,7 +337,7 @@ shape is what the player reads at phone size.
 | Ember chest | a small bark-brown canopy on four posts over a chest |
 | Tower | the slate-blue cone on a narrow shaft with lit slits |
 | Air post | an open deck on timber legs with a great crossbow tilted at the sky, its bow painted slate blue |
-| Patrol post | a guardhouse under slate beside a timber gate with a slate cap and a lantern hanging in it; its clay brutes walk round it (`core/Patrol.kt`) |
+| Patrol post | a guardhouse under slate beside a timber gate with a slate cap and a lantern hanging in it; a clay brute and a wicker archer walk round it (`core/Patrol.kt`) |
 | Watermill | the wheel and its blue water |
 | Ember mortar | a round stone drum with a slate rim and a fat iron barrel aimed at the sky, embers glowing in its mouth |
 | Outpost | a stone watch house with a round lookout under the tower's slate-blue cap, and moss banners; it stands only on the campaign field |

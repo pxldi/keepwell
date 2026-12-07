@@ -186,16 +186,16 @@ enum class Kind(
         ),
         "A big crossbow. It shoots only fliers, further and faster than a tower.",
     ),
-    // Opens at Ember, the one Hearth level that opened no new building, where sappers start to
-    // break the walls. Its brutes are its own, not the camps' ([Patrol]).
+    // Opens at Flame, once the defence brings hurlers that outrange the towers. Its troops are its
+    // own, not the camps' ([Patrol]): a clay brute and a wicker archer, stronger at each level.
     PatrolPost(
-        "Patrol post", 2, listOf(0, 0, 1, 1, 1), listOf(0, 0, 1, 2, 3),
+        "Patrol post", 2, listOf(0, 0, 0, 1, 1), listOf(0, 0, 0, 2, 3),
         listOf(
-            Level(Stock(food = 300), 220, patrol = 2, minutes = 120),
-            Level(Stock(food = 520, iron = 20), 280, patrol = 2, minutes = 300),
-            Level(Stock(food = 760, iron = 40), 340, patrol = 3, minutes = 600),
+            Level(Stock(food = 420, iron = 15), 240, patrol = 2, minutes = 240),
+            Level(Stock(food = 620, iron = 30), 300, patrol = 2, minutes = 420),
+            Level(Stock(food = 820, iron = 50), 360, patrol = 2, minutes = 720),
         ),
-        "Clay brutes walk round it and fight in every defence. They are back after each one, held or lost. Each level makes them stronger.",
+        "A clay brute and a wicker archer walk round it and fight in every defence. They are back after each one, held or lost. Each level makes them stronger.",
     ),
     Forge(
         "Forge", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 2, 2),

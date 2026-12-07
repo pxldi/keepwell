@@ -85,7 +85,7 @@ val Kind.tagline: String
             Kind.Tower -> "Shoots raiders, ${l.damage} damage a shot"
             Kind.Mortar -> "Fires embers a long way"
             Kind.AirPost -> "Shoots fliers, far and fast"
-            Kind.PatrolPost -> "${l.patrol} clay brutes on patrol"
+            Kind.PatrolPost -> "A brute and an archer on patrol"
             Kind.Forge -> "Opens troop research"
             Kind.Watermill -> "Dew catchers make 50% more"
             Kind.Shrine -> "Brews spells from embers"
