@@ -334,7 +334,7 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
                     }
                 }
                 if (!taken) KwButton(
-                    "Attack", { vm.attack(t) }, Modifier.coachTarget("attack"),
+                    "Attack", { vm.attack(t) }, Modifier.coachTarget("attack").coachTarget("attack:${t.id}"),
                     enabled = why == null, reason = why, icon = KwIcon.Battle,
                 )
             }

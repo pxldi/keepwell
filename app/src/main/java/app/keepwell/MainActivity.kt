@@ -96,7 +96,9 @@ import app.keepwell.ui.KeepsakeSheet
 import app.keepwell.ui.WallSheet
 import app.keepwell.ui.HabitTip
 import app.keepwell.ui.MapCard
+import app.keepwell.ui.MomentLayer
 import app.keepwell.ui.TourLayer
+import app.keepwell.ui.momentBuild
 import app.keepwell.ui.TourScreen
 import app.keepwell.ui.WelcomeScreen
 import app.keepwell.ui.starterHabit
@@ -296,7 +298,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onBuild = { overlays.today = false; overlays.building = true },
                 onTrain = { overlays.today = false; army() },
             )
-            BuildSheet(vm, overlays.building, overlays.buildTab, { overlays.buildTab = it }, onClose = { overlays.building = false })
+            BuildSheet(vm, overlays.building, overlays.buildTab, { overlays.buildTab = it }, next = momentBuild(vm.moment), onClose = { overlays.building = false })
             SelectionSheet(
                 vm, lastBuilding, vm.selected != null, onClose = { vm.selected = null },
                 onFocus = { vm.selected = null; overlays.todayTab = 1; overlays.today = true },
@@ -344,16 +346,14 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                     onSkip = vm::tourEnd,
                 )
             } else {
-                TourLayer(
-                    vm, overlays,
-                    when (screen) {
-                        Screen.Village -> TourScreen.Village
-                        Screen.Army -> TourScreen.Army
-                        Screen.Campaign -> TourScreen.Campaign
-                        Screen.Focus -> TourScreen.Other
-                    },
-                    onNewHabit = { overlays.editing = Draft.HabitDraft(starterHabit(vm.newId(), null), isNew = true) },
-                )
+                val on = when (screen) {
+                    Screen.Village -> TourScreen.Village
+                    Screen.Army -> TourScreen.Army
+                    Screen.Campaign -> TourScreen.Campaign
+                    Screen.Focus -> TourScreen.Other
+                }
+                TourLayer(vm, overlays, on, onNewHabit = { overlays.editing = Draft.HabitDraft(starterHabit(vm.newId(), null), isNew = true) })
+                MomentLayer(vm, overlays, on, vm.moment, onShown = vm::showMoment, onDone = vm::closeMoment)
             }
             Celebrations(vm)
         }

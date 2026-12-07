@@ -9,8 +9,14 @@ import java.time.LocalDate
 class HintsTest {
     private val day = LocalDate.of(2026, 12, 7)
 
+    /** The first-time moments for the army, already shown, so the older hints can be tested alone. */
+    private val army = setOf(Hint.Camp, Hint.Workshop, Hint.Train, Hint.Raid)
+
+    /** A village after the tour whose army moments are spent. */
+    private fun bare() = Start.village().copy(tour = Tour.Done, hints = army)
+
     @Test fun aPileExplainsItselfOnce() {
-        val s = Start.village().copy(tour = Tour.Done)
+        val s = bare()
         assertNull(Hints.due(s, day))
         val piled = s.copy(pile = Stock(food = 5))
         assertEquals(Hint.Piles, Hints.due(piled, day))
@@ -23,7 +29,7 @@ class HintsTest {
     }
 
     @Test fun theDefenceWaitsForTheSecondDayAndATower() {
-        val bare = Start.village().copy(tour = Tour.Done, activeDays = setOf(day))
+        val bare = bare().copy(activeDays = setOf(day))
         val s = bare.copy(buildings = bare.buildings + Building(50, Kind.Tower, 1, 10, 10))
         assertNull(Hints.due(s, day))
         assertNull("no tower, no word about a defence", Hints.due(bare.copy(activeDays = setOf(day, day.plusDays(1))), day))
@@ -46,7 +52,7 @@ class HintsTest {
 
     @Test fun theLockIsOfferedOnTheThirdDay() {
         val days = (0L until Hints.LOCK_DAYS).map { day.minusDays(it) }.toSet()
-        val s = Start.village().copy(tour = Tour.Done, defendedOn = day, activeDays = days)
+        val s = bare().copy(defendedOn = day, activeDays = days)
         assertEquals(Hint.Lock, Hints.due(s, day))
         assertNull(Hints.due(s.copy(activeDays = days.drop(1).toSet()), day))
     }
