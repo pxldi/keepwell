@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -76,10 +77,11 @@ fun Modifier.coachTarget(key: String): Modifier = composed {
 /**
  * A step of a guided tour on dark oak: a small-caps [kicker] such as "First keep · 3 of 6", a
  * [title], one or two sentences of [body], then quiet actions on the left and one [action] on the right.
+ * A first-time moment outside the tour has no step to count, so its [kicker] is null.
  */
 @Composable
 fun CoachMark(
-    kicker: String,
+    kicker: String?,
     title: String,
     body: String,
     modifier: Modifier = Modifier,
@@ -88,8 +90,8 @@ fun CoachMark(
     quiet: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     FramedPanel(modifier.fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 12.dp) {
-        BasicText(kicker, style = Kw.type.label.copy(color = KwColors.BronzeHi))
-        BasicText(title, Modifier.padding(top = 2.dp), style = Kw.type.titleLarge.copy(color = KwColors.LightCream, shadow = KwTextShadow.OnDark))
+        if (kicker != null) BasicText(kicker, style = Kw.type.label.copy(color = KwColors.BronzeHi))
+        BasicText(title, Modifier.padding(top = if (kicker != null) 2.dp else 0.dp), style = Kw.type.titleLarge.copy(color = KwColors.LightCream, shadow = KwTextShadow.OnDark))
         BasicText(body, Modifier.padding(top = 4.dp), style = Kw.type.body.copy(color = KwColors.Light))
         if (action != null || quiet.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -131,6 +133,12 @@ fun CoachPointer(target: Rect, modifier: Modifier = Modifier, corner: Dp = 14.dp
             drawRoundRect(KwColors.Outline, tl, sz, radius, style = Stroke(4.5.dp.toPx()))
             drawRoundRect(KwColors.EmberHi, tl, sz, radius, style = Stroke(2.5.dp.toPx()))
         }
+        // An empty box where the ring is, so a test can find the ring and check what it surrounds.
+        Box(
+            Modifier.offset { IntOffset(ring.left.roundToInt(), ring.top.roundToInt()) }
+                .size(with(density) { ring.width.toDp() }, with(density) { ring.height.toDp() })
+                .testTag(COACH_RING),
+        )
         if (!pointed || r.width > width * 0.6f) return@BoxWithConstraints
         // +1 puts the arrow right of or below the ring, toward the middle of the screen. A target near
         // the middle gets a straight arrow, since a slanted one would reach the controls beside it.
@@ -155,6 +163,9 @@ fun CoachPointer(target: Rect, modifier: Modifier = Modifier, corner: Dp = 14.dp
         }
     }
 }
+
+/** The test tag on the box [CoachPointer] puts where its ring is. */
+const val COACH_RING = "coach_ring"
 
 /** Dots for the steps of a tour, the current one lit. */
 @Composable

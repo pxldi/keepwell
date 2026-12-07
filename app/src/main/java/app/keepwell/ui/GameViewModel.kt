@@ -180,10 +180,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the village yield, and the owner hears what came in.
      */
     private fun update(after: GameState) {
-        val advanced = Onboarding.advance(after)
-        // A system the owner meets for the first time gets one line, once.
-        val hint = Hints.due(advanced, today)
-        val hinted = if (hint != null) Hints.seen(advanced, hint) else advanced
+        val advanced = Hints.closeTour(state, Onboarding.advance(after), today)
+        // A system the owner meets for the first time gets one line, once. A first-time moment is
+        // marked when its ring is first drawn ([showMoment]), since a sheet may hide its control now.
+        val hint = Hints.due(advanced, today)?.takeIf { !it.ringed }
+        val hinted = if (hint != null) Hints.shown(advanced, hint, today) else advanced
         // The day's first change notes the village as it began, and a keep or a deed puts the morning line away.
         val at = LocalTime.now()
         val begun = Rhythms.begin(state, hinted, today, at)
@@ -229,6 +230,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** A one-time explanation of a system met for the first time ([Hints]). */
     var hintMessage by mutableStateOf<String?>(null)
+
+    /** The first-time moment on screen ([MomentLayer]) until OK or until its system is started. */
+    var moment by mutableStateOf<Hint?>(null)
+        private set
+
+    /** [MomentLayer] drew the ring of moment [h]: it counts as shown, and no other hint comes today. */
+    fun showMoment(h: Hint) {
+        if (moment == h) return
+        moment = h
+        update(Hints.shown(state, h, today))
+    }
+
+    fun closeMoment() { moment = null }
 
     /** The next notice to show (kit `NoticeHost`). The app takes it and sets this back to null. */
     var notice by mutableStateOf<Notice?>(null)
@@ -936,6 +950,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun attack(t: Target) {
         if (fight != null) return
+        // The raid it asked for has begun, whatever comes of it.
+        moment = null
         tick()
         Gates.blocked(state, t, today)?.let { fail(it); return }
         Deeds.blocked(state)?.let { fail(it); return }
@@ -1214,6 +1230,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         focusJob?.cancel()
         Focus.stop(app)
         fight = null
+        moment = null
         placing = null
         selected = null
         wallDraft = null

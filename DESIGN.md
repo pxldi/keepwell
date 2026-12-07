@@ -324,6 +324,16 @@ defence is still there afterwards. Then the local sky's opt-in, and a farewell w
 back on the habit's home. A village with no deed or gold left for a tower passes over the tower
 and the defence, so no step can wait for ever.
 
+### First-time moments
+What the tour no longer teaches gets a moment of its own when the player first reaches it: the
+army camp and the workshop once one can be started, training once the first troop can be trained,
+and an attack on the wolf den once troops wait in camp. A `CoachMark` with no kicker, a title, one
+line and OK sits over the village and a `CoachPointer` rings the control that starts it (Build,
+Army, Battle); the ring follows into the sheet or screen that control opens (the building's card,
+Build here, the clay brute's plus, the den's Attack). It ends with OK or once the thing is started,
+and it counts as shown only once its ring is on screen. One hint of any kind a day, none during
+the tour, and none on the day the tour ends (`core/Hints.kt`).
+
 ### Launcher Icon
 A bronze lantern with a three-tongue flame on a teal night, rendered in Blender from the game's lantern model at the game's camera angle. README.md describes the pipeline.
 
