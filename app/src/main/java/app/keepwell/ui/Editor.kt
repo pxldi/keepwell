@@ -57,6 +57,7 @@ import app.keepwell.ui.kit.ChoiceCard
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.FieldLabel
 import app.keepwell.ui.kit.GhostButton
+import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.KwColors
@@ -83,7 +84,7 @@ sealed interface Draft {
 }
 
 /**
- * One sheet for adding and editing habits. Saving is the one gold action; deleting
+ * One sheet for adding and editing habits. Saving is the one crimson action; deleting
  * needs a second tap, because it cannot be undone (what the habit earned stays either way).
  */
 @Composable
@@ -101,6 +102,8 @@ fun EditorSheet(
     cues: List<String> = emptyList(),
     /** Only the name and the goal, for the tour's first habit; the rest waits for a later edit. */
     short: Boolean = false,
+    /** Opened over another sheet (Today), so a back arrow leads to it; otherwise an X closes. */
+    pushed: Boolean = false,
 ) {
     var draft by remember(start) { mutableStateOf(start) }
     val d = draft
@@ -110,15 +113,15 @@ fun EditorSheet(
     Sheet(
         visible, onClose,
         if (d.isNew) "New habit" else "Edit habit",
-        leading = { BackButton(onClose, Modifier.semantics { role = Role.Button; contentDescription = "Back" }) },
-        closable = false,
+        leading = if (pushed) { { BackButton(onClose, Modifier.semantics { role = Role.Button; contentDescription = "Back" }) } } else null,
+        closable = !pushed,
         bottomBar = {
             SheetFoot {
                 if (!d.isNew) GhostButton(if (armed) "Sure?" else "Delete", { if (armed) onDelete(d.habit) else armed = true }, Modifier.semantics { role = Role.Button })
-                ActButton(
+                KwButton(
                     if (d.isNew) "Add habit" else "Save habit",
                     { onSaveHabit(d.habit) },
-                    Modifier.weight(1f), tone = ButtonTone.Gold, enabled = valid,
+                    Modifier.weight(1f), enabled = valid, reason = "Name it first",
                 )
             }
         },

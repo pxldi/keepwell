@@ -75,6 +75,10 @@ import app.keepwell.remind.KeptInbox
 import app.keepwell.screen.ScreenTime
 import app.keepwell.screen.ScreenTimeModel
 import app.keepwell.remind.Reminders
+import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.Notice
+import app.keepwell.ui.kit.NoticeAmount
+import app.keepwell.ui.kit.NoticeKind
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -169,24 +173,38 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         // The lock service reads the day's habits from here, so a kept habit banks its minutes at once.
         ScreenTime.publish(app, next, today)
         if (newDay && !yielded.isEmpty) {
-            dayMessage = "A new day in the village: ${yielded.describe()} came in." + if (piled) " Tap the piles to collect." else ""
+            dayNotice = Notice(NoticeKind.Reward, "A new day", KwIcon.Day, gains(yielded))
             Audio.playLater(Sfx.Coins, 700)
         }
     }
 
     /** An action the game turned down: the owner reads why and hears a soft knock. */
     private fun fail(text: String?) {
-        message = text
+        if (text != null) notice = Notice(NoticeKind.Blocked, text)
         Audio.play(Sfx.Error)
     }
 
-    /** Shown once after the first action of a day. */
-    var dayMessage by mutableStateOf<String?>(null)
+    /** A plain fact after an action, such as "Wall laid · 6 tiles". */
+    private fun say(text: String, icon: KwIcon? = null, amounts: List<NoticeAmount> = emptyList()) {
+        notice = Notice(NoticeKind.Info, text, icon, amounts)
+    }
+
+    /** Something earned: the amounts lead, the text names where they came from. */
+    private fun earn(text: String, amounts: List<NoticeAmount>, icon: KwIcon? = null) {
+        notice = Notice(NoticeKind.Reward, text, icon, amounts)
+    }
+
+    /**
+     * The new day's yield. The app shows it after the notice of the action that began the day, since
+     * both are raised in the same moment.
+     */
+    var dayNotice by mutableStateOf<Notice?>(null)
 
     /** A one-time explanation of a system met for the first time ([Hints]). */
     var hintMessage by mutableStateOf<String?>(null)
 
-    var message by mutableStateOf<String?>(null)
+    /** The next notice to show (kit `NoticeHost`). The app takes it and sets this back to null. */
+    var notice by mutableStateOf<Notice?>(null)
 
     private val app get() = getApplication<Application>()
 
@@ -209,7 +227,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         for (e in kept) s = Actions.checkHabit(s, e.habitId, e.day, e.at, e.millis)
         if (s == state) return
         update(s)
-        message = "Kept from the reminder: ${names.joinToString()}."
+        say(if (names.size == 1) "${clip(names[0])} kept" else "${names.size} habits kept", KwIcon.Seal)
     }
 
     // Habits.
@@ -259,8 +277,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun buildOutpost(id: String) {
         val next = Outposts.build(state, id)
-        if (next == null) { message = Campaign.target(id)?.let { Outposts.blocked(state, it) }; return }
+        if (next == null) { fail(Campaign.target(id)?.let { Outposts.blocked(state, it) }); return }
         update(next)
+        say("Outpost built", KwIcon.Campaign)
     }
 
     /** The trader's cart and anything else the village shows that is not a building. */
@@ -273,7 +292,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         timeOfDay = at
         val w = habit.window
         if (w != null && !w.contains(at)) {
-            fail(if (at.isBefore(w.opens)) "${habit.name} opens at ${clockText(w.opens)}" else "${habit.name} closed at ${clockText(w.closes)}. Tomorrow is another window.")
+            fail(if (at.isBefore(w.opens)) "Opens at ${clockText(w.opens)}" else "Closed at ${clockText(w.closes)}")
             return
         }
         tick()
@@ -292,35 +311,26 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (grown != null) Audio.playLater(Sfx.BuildDone, 900)
         if (troopsReady || spellsReady) Audio.playLater(Sfx.TroopTrained, 850)
         if (keeperUp) Audio.playLater(Sfx.Victory, 1100)
-        val keeperNote = if (keeperUp) " The Keeper reached level $keeperAfter!" else ""
-        val trainedNote = when {
-            troopsReady && spellsReady -> " Troops and spells are ready."
-            troopsReady -> " Troops are ready in camp."
-            spellsReady -> " A spell is ready at the shrine."
-            else -> ""
-        }
+        val name = clip(habit.name)
         val cue = habit.routine
         if (cue != null && !Routines.complete(before, cue, today) && Routines.complete(state, cue, today)) {
             Audio.playLater(Cues.star(3), 700)
             val feast = Festivals.today(state, today)?.takeIf { Festivals.today(before, today) == null }
             feast?.let { Audio.playLater(Cues.feast(it), 1300); Audio.playLater(Sfx.Festival, 2100) }
-            message = "${habit.name} kept. The whole routine \"$cue\" is kept today: +${Routines.bonus(state, cue)} embers." +
-                (feast?.let { " ${it.label}: ${it.blurb}" } ?: "") + keeperNote + trainedNote
+            // The festival gets its own fanfare, so the notice names only the routine.
+            earn("${clip(cue)} kept", listOf(deed()) + gains(reward) + NoticeAmount(KwIcon.Embers, Routines.bonus(state, cue), "embers for the routine"), KwIcon.Seal)
             return
         }
         if (!Rules.isDue(habit, today)) {
-            message = "${habit.name} kept. This week's count is already met, so it brings nothing more." + keeperNote + trainedNote
+            say("$name kept · week met", KwIcon.Seal)
             return
         }
-        val share = if (shares == 1) "today's whole harvest" else "1/$shares of today's harvest"
-        val piled = reward.parts.any { (r, _) -> state.pile[r] > before.pile[r] }
-        message = "${habit.name} kept: " + reward.parts.joinToString(", ") { (r, n) -> "+$n ${r.label}" } + ", $share." +
-            (if (piled) " It waits in the piles." else "") + when {
-            grown != null -> " The ${grown.kind.label.lowercase()} reaches level ${grown.level}."
-            habit.goal == Goal.Sleep && state.bellAt != before.bellAt -> " The bell rings, so builders work faster for an hour."
-            w != null -> " +${Rules.TIMED_EMBERS} embers for keeping it in its window."
-            else -> ""
-        } + keeperNote + trainedNote
+        val timed = if (w != null) listOf(NoticeAmount(KwIcon.Embers, Rules.TIMED_EMBERS, "embers for its window")) else emptyList()
+        earn(
+            if (grown != null) "${grown.kind.label} level ${grown.level}" else "$name kept",
+            listOf(deed()) + gains(reward) + timed,
+            KwIcon.Seal,
+        )
     }
 
     /** The seal on a kept habit, then what it brings in, then anything it set off in the village. */
@@ -348,9 +358,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         growing = null
         val before = state
         update(Growth.accept(state, id, today, next))
-        val goal = next.goal
-        message = "${next.name.trim()}: +${Growth.EMBERS} embers" +
-            if (goal != null && Goals.cap(state, goal) > Goals.cap(before, goal)) ". The ${goal.kind.label.lowercase()} can grow a level higher." else ""
+        earn("${clip(next.name)} taken on", listOf(NoticeAmount(KwIcon.Embers, Growth.EMBERS, "embers")), KwIcon.Reward)
     }
 
     override val chronicle: Week? get() = if (loaded) Chronicle.due(state, today) else null
@@ -362,7 +370,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun declineGrowth() {
         val id = suggestion?.habitId ?: return
         update(Growth.decline(state, id, today))
-        message = "Kept as it is. Nothing lost."
+        say("Kept as it is", KwIcon.Seal)
     }
 
     override fun buyOffer() {
@@ -372,7 +380,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val offer = Trader.offer(today)
         val before = state
         update(Trader.buyOffer(state, today, at, System.currentTimeMillis()) ?: return)
-        message = "${offer.label} bought"
+        say("${offer.label} bought", KwIcon.Trader)
         Audio.play(Sfx.Coins)
         if (offer == Offer.BuildersHour && state.sites.size < before.sites.size) {
             if (Village.hearth(state) > Village.hearth(before)) {
@@ -392,17 +400,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val before = state
         update(Actions.saveHabit(state, habit, today))
         val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
-        message = when {
-            raised != null -> "${habit.name.trim()} saved. ${aOrAn(raised.kind.label.lowercase()).replaceFirstChar { it.uppercase() }} stands in the village for it.".also { Audio.play(Sfx.BuildDone) }
-            added -> "${habit.name.trim()} added. Keep it to bring in its share of the harvest."
-            else -> "Saved"
+        when {
+            raised != null -> { say("${raised.kind.label} raised", raised.kind.icon); Audio.play(Sfx.BuildDone) }
+            added -> say("${clip(habit.name)} added", KwIcon.Seal)
+            else -> say("Saved", KwIcon.Edit)
         }
     }
 
     override fun deleteHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         update(Actions.deleteHabit(state, id))
-        message = "${habit.name} deleted. What it brought in stays."
+        say("${clip(habit.name)} deleted")
     }
 
     // The village.
@@ -428,7 +436,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override var selectedWall by mutableStateOf<Pair<Int, Int>?>(null)
 
     override fun beginWalls() {
-        if (state.walls.size >= Walls.max(state)) { message = "You have all ${Walls.max(state)} tiles of wall this Hearth level allows"; return }
+        if (state.walls.size >= Walls.max(state)) { fail("All ${Walls.max(state)} wall tiles laid"); return }
         if (!state.store.covers(Walls.LEVELS[0].cost)) { fail(short(Walls.LEVELS[0].cost)); return }
         selected = null
         wallDraft = WallDraft()
@@ -445,7 +453,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val d = wallDraft ?: return
         Walls.blockedLine(state, d.tiles)?.let { fail(it); return }
         update(Actions.buildWalls(state, d.tiles) ?: return)
-        message = "${d.tiles.size} tiles of wall laid"
+        say(if (d.tiles.size == 1) "Wall laid" else "Wall laid · ${d.tiles.size} tiles", KwIcon.Wall)
         Audio.play(Sfx.BuildPlace)
         wallDraft = WallDraft(d.end, d.end)
     }
@@ -455,7 +463,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val cost = Walls.upgradeCost(walls)
         if (!state.store.covers(cost)) { fail(short(cost)); return }
         update(Actions.upgradeWalls(state, walls) ?: return)
-        message = if (walls.size == 1) "Wall upgraded" else "${walls.size} tiles of wall upgraded"
+        say(if (walls.size == 1) "Wall upgraded" else "Wall upgraded · ${walls.size} tiles", wallIcon(walls.first().level + 1))
         Audio.play(Sfx.BuildWork)
     }
 
@@ -510,9 +518,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Audio.play(Sfx.BuildPlace)
         if (next.sites.any { it.id == next.nextId - 1 }) {
             Audio.playLater(Sfx.BuildWork, 250)
-            message = "Builders started on the ${p.kind.label.lowercase()}"
+            say("${p.kind.label} under way", p.kind.icon)
             keepBuilding()
-        } else message = "${p.kind.label} built"
+        } else say("${p.kind.label} built", p.kind.icon)
     }
 
     override var trapping by mutableStateOf<TrapKind?>(null)
@@ -543,7 +551,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val next = Traps.rearm(state) ?: run { fail(short(cost)); return }
         update(next)
         Audio.play(Sfx.TrapSpike, 0.6f, 0.8f)
-        message = "Every trap is set again."
+        say("Traps set again", KwIcon.Spikepit)
     }
 
     override fun removeTrap(x: Int, z: Int) {
@@ -559,7 +567,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val next = Keepsakes.buy(state, e, today) ?: run { fail(Keepsakes.blocked(state, e, today)); return }
         update(next)
         Audio.play(Sfx.BuildPlace)
-        message = "${e.label} is yours. Tap a free tile to set it down."
+        say("${clip(e.label, 30)} is yours", KwIcon.Reward)
         beginKeepsake(next.keepsakes.last())
     }
 
@@ -584,7 +592,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Keepsakes.putAway(state, x, z))
         Audio.play(Sfx.Timber, 0.6f)
         selectedKeepsake = null
-        message = "Put away. Place it again from Build, Keepsakes."
+        say("Put away")
     }
 
     override fun moveKeepsake(x: Int, z: Int) {
@@ -602,11 +610,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val got = Piles.takes(state)
         if (got.isEmpty) {
             val full = state.pile.parts.map { it.first }.filter { Storage.full(state, it) }
-            fail("The store is full of ${full.joinToString(" and ") { it.label }}. Spend some, or build or upgrade storage. The pile waits.")
+            fail("Store full of ${full.joinToString(" and ") { it.label }}")
             return
         }
         update(Piles.collect(state))
-        if (!state.pile.isEmpty) message = "The store is full. The rest waits in the piles."
+        if (!state.pile.isEmpty) say("Store full · the rest waits")
         collected = Collect(got, (collected?.n ?: 0) + 1)
         Audio.play(Sfx.PileCollect)
         got.parts.forEachIndexed { i, (r, _) -> Audio.playLater(Cues.income(r), 160L + i * 160L) }
@@ -623,11 +631,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val instant = before.sites.size == state.sites.size &&
             state.buildings.any { it.id == id && it.level > b.level }
         Audio.play(if (instant) Sfx.BuildDone else Sfx.BuildWork)
-        message = when {
-            b.kind == Kind.Hall -> "Builders started on ${Village.hearthTitle(b.level + 1)}"
-            Goals.goalOf(b.kind) != null -> "The ${b.kind.label.lowercase()} reaches level ${b.level + 1}"
-            else -> "Builders started on level ${b.level + 1} of the ${b.kind.label.lowercase()}"
-        }
+        say(
+            when {
+                instant -> "${b.kind.label} level ${b.level + 1}"
+                b.kind == Kind.Hall -> "${Village.hearthTitle(b.level + 1)} under way"
+                else -> "${b.kind.label} level ${b.level + 1} under way"
+            },
+            b.kind.icon,
+        )
         keepBuilding()
     }
 
@@ -651,10 +662,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             val ready = Training.armyReady(state) && !Training.armyReady(was)
             if (ready) {
                 Audio.play(Sfx.TroopTrained)
-                message = "The army is ready. Tap Battle."
+                say("Army ready", KwIcon.Army)
             } else if (!Training.busy(state)) {
                 Audio.play(Sfx.TroopTrained)
-                message = if (next.spells != was.spells && next.army == was.army) "The shrine has brewed every spell" else "Every troop is trained"
+                if (next.spells != was.spells && next.army == was.army) say("Spells brewed", KwIcon.Shrine) else say("Troops trained", KwIcon.Army)
             }
             return
         }
@@ -663,11 +674,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             Audio.play(Sfx.HearthRoar)
             Audio.playLater(Sfx.LevelUpBell, 450)
         } else Audio.play(Sfx.BuildDone)
-        message = when {
-            hall != null -> "The hearth burns brighter: ${Village.hearthTitle(hall.level)}"
-            done.size > 1 -> "${done.size} buildings are ready"
-            done[0].upgrade -> "${done[0].kind.label} is now level ${done[0].level}"
-            else -> "The ${done[0].kind.label.lowercase()} is ready"
+        // A new Hearth level gets its own fanfare (Celebrations), so it has no notice.
+        when {
+            hall != null -> {}
+            done.size > 1 -> say("${done.size} buildings ready", KwIcon.Builder)
+            done[0].upgrade -> say("${done[0].kind.label} level ${done[0].level}", done[0].kind.icon)
+            else -> say("${done[0].kind.label} ready", done[0].kind.icon)
         }
     }
 
@@ -712,7 +724,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Spells.blocked(state, spell)?.let { fail(it); return }
         update(Spells.brew(state, spell, System.currentTimeMillis()) ?: return)
         Audio.play(Sfx.SpellHeal)
-        message = "${spell.label} is brewing: ready in ${shortTime(Training.timeLeft(state, Kind.Shrine))}"
+        say("${spell.label} brewing · ${shortTime(Training.timeLeft(state, Kind.Shrine))}", spell.icon)
         keepBuilding()
     }
 
@@ -720,7 +732,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Actions.blockedResearch(state, t)?.let { fail(it); return }
         update(Actions.research(state, t) ?: return)
         Audio.play(Sfx.BuildDone)
-        message = "${t.plural.replaceFirstChar { it.uppercase() }} reach level ${Village.troopLevel(state, t)}"
+        say("${t.plural.replaceFirstChar { it.uppercase() }} level ${Village.troopLevel(state, t)}", t.icon)
     }
 
     override fun temperKeeper() {
@@ -728,14 +740,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         Keeper.blockedTemper(state)?.let { fail(it); return }
         update(Keeper.temper(state) ?: return)
         Audio.play(Sfx.BuildDone)
-        message = "Keeper's gear forged to rank ${state.keeperGear}."
+        say("Keeper's gear rank ${state.keeperGear}", KwIcon.Forge)
     }
 
-    /** "Needs 20 more timber". */
-    fun short(cost: Stock): String {
-        val missing = cost.parts.filter { (r, n) -> state.store[r] < n }.map { (r, n) -> "${n - state.store[r]} more ${r.label}" }
-        return "Needs " + missing.joinToString(" and ")
-    }
+    /** "Needs 20 timber". */
+    fun short(cost: Stock): String = shortfall(state.store, cost) ?: "Needs more"
 
     // Battles.
 
@@ -746,9 +755,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (fight != null) return
         tick()
         Gates.blocked(state, t, today)?.let { fail(it); return }
-        Deeds.blocked(state)?.let { fail("No deeds left. Keep a habit or finish a focus session for one."); return }
+        Deeds.blocked(state)?.let { fail(it); return }
         val ready = Troop.entries.associateWith { Village.ready(state, it) }.filterValues { it > 0 }
-        if (ready.isEmpty()) { fail("Nobody is in camp. Train troops in the Army tab."); return }
+        if (ready.isEmpty()) { fail(NobodyInCamp); return }
         fight = Fight(
             Battle(
                 t.sites, t.posts, ready, state.troopLevels, seed = System.nanoTime(), field = Campaign.FIELD, toughness = Goals.toughness(state),
@@ -906,8 +915,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         focusTrained = false
         if (result.finished) Audio.play(Sfx.FocusEnd)
         if (focusOnScreen) focusOutcome = outcome
-        else message = if (result.finished) "Session held. +${outcome.embers} embers."
-        else "You left after ${result.minutesDone} min. +${outcome.embers} embers, half the minutes."
+        else if (result.finished) earn("Session held", listOf(deed(), NoticeAmount(KwIcon.Embers, outcome.embers, "embers")), KwIcon.Focus)
+        else say("Left early", KwIcon.Focus, listOf(NoticeAmount(KwIcon.Embers, outcome.embers, "embers")))
     }
 
     // Debug builds only: shortcuts for trying every screen without waiting days.
@@ -919,13 +928,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val cap = Storage.cap(built)
         val full = Res.entries.fold(Stock()) { a, r -> a + Stock.of(r, maxOf(built.store[r], cap[r])) }
         update(built.copy(store = full, deeds = maxOf(built.deeds, Deeds.cap(built))))
-        message = "Filled the store" + if (finished > 0) " and finished $finished buildings" else ""
+        say(if (finished > 0) "Store filled · $finished built" else "Store filled")
     }
 
     override fun debugAddDay() {
         val first = state.activeDays.minOrNull() ?: today
         update(state.copy(activeDays = state.activeDays + first.minusDays(1)))
-        message = "${state.activeDays.size} active days"
+        say("${state.activeDays.size} active days", KwIcon.Day)
     }
 
     override fun debugJump(age: Int) {
@@ -936,13 +945,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val s = Training.finishAll(Playthrough.fill(reached.copy(store = reached.store + Stock(food = 40 * Village.space(reached), timber = 10 * Village.space(reached), iron = 50)), now = now))
             .copy(trainedAt = now, store = reached.store)
         update(s.copy(habits = state.habits, focus = state.focus, activeDays = s.activeDays + state.activeDays, army = s.army))
-        message = "Jumped to ${Village.hearthTitle(age)}"
+        say("Jumped to ${Village.hearthTitle(age)}")
     }
 
     /** Throws the village away for a hand-laid one, as it should look in a screenshot. */
     override fun debugShowcase(stage: Showcase.Stage) {
         replaceVillage(Showcase.village(stage, today, System.currentTimeMillis()))
-        message = "Loaded the ${stage.label} showcase"
+        say("${stage.label.replaceFirstChar { it.uppercase() }} showcase")
     }
 
     /** Adds three sample habits with some history, so the screens have something to show. */
@@ -959,7 +968,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
                 activeDays = state.activeDays + past(1, 2, 3, 5),
             ),
         )
-        message = "Added sample habits"
+        say("Sample habits added")
     }
 
     // Settings.
@@ -973,7 +982,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.encodeToByteArray()) } }.isSuccess
             }
-            if (ok) message = "Save exported" else fail("Could not write the save there")
+            if (ok) say("Save exported") else fail("Could not write the save there")
         }
     }
 
@@ -986,7 +995,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
                 runCatching { app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.mapCatching(Save::decode)
             }
             read.onSuccess { pendingImport = it }.onFailure { e ->
-                fail(if (e.message?.contains("newer") == true) "That save comes from a newer Keepwell. Update the app first." else "That file is not a Keepwell save.")
+                fail(if (e.message?.contains("newer") == true) "Needs a newer Keepwell" else "Not a Keepwell save")
             }
         }
     }
@@ -996,7 +1005,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         pendingImport = null
         replaceVillage(next)
         resumeFocus()
-        message = "Save imported"
+        say("Save imported")
     }
 
     override fun cancelImport() {
@@ -1035,4 +1044,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** Debug builds start the same as a release: the sample habits are a debug-menu entry. */
     private fun firstRun(): GameState = Onboarding.start()
+
+    private companion object {
+
+        /** A store or a reward as notice amounts, each resource as its icon. */
+        fun gains(stock: Stock): List<NoticeAmount> = stock.parts.map { (r, n) -> NoticeAmount(r.icon, n, r.label) }
+
+        /** The deed a kept habit or a held session brings. */
+        fun deed(): NoticeAmount = NoticeAmount(KwIcon.Seal, 1, "deed")
+
+        /** A name the owner typed, short enough for a one-line notice. */
+        fun clip(name: String, max: Int = 18): String = name.trim().let { if (it.length > max) it.take(max - 1).trimEnd() + "…" else it }
+    }
 }
+
+/** Why an attack cannot start: no troops are ready. */
+const val NobodyInCamp = "Nobody in camp"

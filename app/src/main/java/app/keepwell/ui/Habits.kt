@@ -134,12 +134,11 @@ fun TodaySheet(
     val today = vm.today
     Sheet(
         visible, onClose, "Today",
-        leading = { HeaderNote(dateLine(today)) },
         bottomBar = {
             SheetTabs(
                 listOf(
-                    SheetTab(Rules.forToday(s.habits, today).let { h -> "${h.count { today in it.doneOn }}/${h.size}" }, "Habits"),
-                    SheetTab(vm.focusSecondsLeft?.let { "%d:%02d".format(it / 60, it % 60) } ?: "${vm.focusPlanned} min", "Focus"),
+                    SheetTab("Habits", Rules.forToday(s.habits, today).let { h -> "${h.count { today in it.doneOn }}/${h.size} kept" }),
+                    SheetTab("Focus", vm.focusSecondsLeft?.let { "%d:%02d left".format(it / 60, it % 60) } ?: "${vm.focusPlanned} min"),
                 ),
                 tab, onTab,
             )

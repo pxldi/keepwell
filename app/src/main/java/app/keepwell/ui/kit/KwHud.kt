@@ -9,6 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -201,27 +204,59 @@ private fun Modifier.freshGlow(r: Dp): Modifier = drawBehind {
     )
 }
 
-/** The crimson banner under the storage chips for a resource met for the first time: "New: iron" and where it comes from. */
+/** How far a [KwPopover]'s notch stands above its body. */
+val PopoverNotch = 8.dp
+
+/**
+ * A small parchment card in a bronze rim with a notch on its top edge that points up at what it
+ * belongs to, such as a storage chip. [notchFromEnd] is the notch's centre measured from the card's
+ * right edge, so a card aligned to the chips' right edge can point at any of them. The notch draws
+ * above the card's bounds.
+ */
 @Composable
-fun NewResourceBanner(title: String, line: String, modifier: Modifier = Modifier) {
+fun KwPopover(notchFromEnd: Dp, modifier: Modifier = Modifier, width: Dp = 236.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
-            .widthIn(max = 260.dp)
-            .kwFrame(
-                Corners(8.dp), KwBrush.vertical(KwColors.BannerHi, KwColors.BannerLo),
-                rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)),
-                shadows = listOf(BoxShadow(y = 2.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.4f))),
-            )
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        horizontalAlignment = Alignment.End,
-    ) {
-        BasicText(title, style = Kw.type.titleSmall.copy(color = KwColors.LightWarm))
-        BasicText(line, style = Kw.type.bodySmall.copy(fontSize = 12.sp, color = Color(0xFFF2C9A0), textAlign = TextAlign.End))
+            .width(width)
+            .drawWithContent {
+                drawContent()
+                // The notch goes over the frame's rings, so it reads as one piece with the card.
+                val cx = size.width - notchFromEnd.toPx()
+                val h = PopoverNotch.toPx()
+                val half = h * 1.1f
+                fun tri(grow: Float, base: Float, color: Color) {
+                    val p = Path().apply {
+                        moveTo(cx - half - grow, base)
+                        lineTo(cx, -h - grow)
+                        lineTo(cx + half + grow, base)
+                        close()
+                    }
+                    drawPath(p, color)
+                }
+                tri(3.5.dp.toPx(), 0f, KwColors.Outline)
+                tri(2.dp.toPx(), 0f, KwColors.Bronze)
+                tri(0f, 1.5.dp.toPx(), KwColors.ParchmentHi)
+            }
+            .kwFrame(Corners(KwRadius.Row), KwBrush.Parchment, rings = KwShadow.SheetRings, shadows = listOf(BoxShadow(y = 4.dp, blur = 12.dp, color = Color.Black.copy(alpha = 0.45f))))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        content = content,
+    )
+}
+
+/** The popover under a resource's chip the first time it shows: "New: iron" and where it comes from. */
+@Composable
+fun NewResourceBanner(icon: KwIcon, title: String, line: String, notchFromEnd: Dp, modifier: Modifier = Modifier) {
+    KwPopover(notchFromEnd, modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KwIconImage(icon, 24.dp)
+            BasicText(title, style = Kw.type.titleSmall.copy(color = KwColors.Ink))
+        }
+        BasicText(line, Modifier.padding(top = 4.dp), style = Kw.type.bodySmall.copy(color = KwColors.InkMuted))
     }
 }
 
 @Composable
-private fun Modifier.glassRing(r: Dp, color: Color = KwColors.GlassRing, width: Dp = 1.5.dp): Modifier = drawBehind {
+internal fun Modifier.glassRing(r: Dp, color: Color = KwColors.GlassRing, width: Dp = 1.5.dp): Modifier = drawBehind {
     val w = width.toPx()
     drawRoundRect(
         color, topLeft = Offset(w / 2, w / 2),
@@ -312,15 +347,32 @@ fun ResourceChip(icon: KwIcon, text: String, modifier: Modifier = Modifier) {
 
 /**
  * An icon and an amount, inline on parchment. [short] paints it red when you have too little.
- * [iconModifier] and [textModifier] move the icon or the number alone, as a reward does.
+ * [iconModifier] and [textModifier] move the icon or the number alone, as a reward does. On dark
+ * smoke, pass a light [color].
  */
 @Composable
-fun Amount(icon: KwIcon, text: String, modifier: Modifier = Modifier, short: Boolean = false, iconSize: Dp = 20.dp, large: Boolean = false, iconModifier: Modifier = Modifier, textModifier: Modifier = Modifier) {
+fun Amount(icon: KwIcon, text: String, modifier: Modifier = Modifier, short: Boolean = false, iconSize: Dp = 20.dp, large: Boolean = false, iconModifier: Modifier = Modifier, textModifier: Modifier = Modifier, color: Color = KwColors.Ink) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         KwIconImage(icon, iconSize, iconModifier)
         val style = if (large) Kw.type.titleLarge.copy(fontSize = Kw.type.titleLarge.fontSize * 1.24f) else Kw.type.amount
-        BasicText(text, textModifier, style = style.copy(color = if (short) KwColors.Short else KwColors.Ink))
+        BasicText(text, textModifier, style = style.copy(color = if (short) KwColors.Short else color))
     }
+}
+
+/**
+ * A dark smoke tablet for running text over the village, in the event tray's glass, so light text
+ * reads on any sky.
+ */
+@Composable
+fun SmokeTablet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .kwFrame(Corners(14.dp), KwBrush.vertical(KwColors.Glass, KwColors.Glass))
+            .glassRing(14.dp, KwColors.GlassRing, 1.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content,
+    )
 }
 
 /**

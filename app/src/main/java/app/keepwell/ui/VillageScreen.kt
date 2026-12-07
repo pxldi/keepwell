@@ -90,6 +90,7 @@ import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.KwButton
+import app.keepwell.ui.kit.ReasonFits
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.EventTray
 import app.keepwell.ui.kit.KwFill
@@ -302,7 +303,6 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 )
             }
         }
-        StoreBars(s, hudKeys(vm, overlays), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp), onSeen = vm::seeResource)
         // The foot swaps between the tiles and the bar for placing a building or laying a wall.
         val foot = when {
             vm.wallDraft != null -> Foot.Wall
@@ -386,6 +386,8 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 }
             }
         } }
+        // Last, so a store's popover and the layer that closes it lie over the foot as well.
+        StoreBars(s, hudKeys(vm, overlays), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp), onSeen = vm::seeResource)
     }
 }
 
@@ -446,26 +448,6 @@ private fun systemBars(view: View, shown: Boolean) {
 fun dateLine(d: LocalDate) =
     "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${d.dayOfMonth} ${d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}"
 
-/** A kit button that can say no, and says why to a screen reader. */
-@Composable
-fun ActButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tone: ButtonTone = ButtonTone.Crimson,
-    enabled: Boolean = true,
-    size: ButtonSize = ButtonSize.Regular,
-    icon: KwIcon? = null,
-    costIcon: KwIcon? = null,
-    cost: String? = null,
-) {
-    KwButton(
-        text, onClick,
-        modifier.semantics { role = Role.Button; if (!enabled) contentDescription = "$text, not possible yet" },
-        tone = tone, size = size, icon = icon, costIcon = costIcon, cost = cost, enabled = enabled,
-    )
-}
-
 @Composable
 private fun PlacementBar(vm: GameUi) {
     val p = vm.placing ?: return
@@ -481,7 +463,7 @@ private fun PlacementBar(vm: GameUi) {
         // Cancel is a quiet word, so the one enamel button is the build.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             GhostButton("Cancel", { vm.placing = null }, color = KwColors.InkMuted)
-            ActButton(if (p.moving != null) "Move here" else "Build here", { kw.firm(); vm.confirmPlace() }, Modifier.weight(1f).coachTarget("place"), enabled = vm.placeFits)
+            KwButton(if (p.moving != null) "Move here" else "Build here", { kw.firm(); vm.confirmPlace() }, Modifier.weight(1f).coachTarget("place"), enabled = vm.placeFits, reason = "Something is in the way")
         }
     }
 }
@@ -508,7 +490,7 @@ private fun WallBar(vm: GameUi) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KwButton("Done", { vm.wallDraft = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
-            ActButton("Build wall", { kw.firm(); vm.confirmWalls() }, Modifier.weight(1.3f), enabled = new > 0 && blocked == null)
+            KwButton("Build wall", { kw.firm(); vm.confirmWalls() }, Modifier.weight(1.3f), enabled = new > 0 && blocked == null, reason = blocked ?: "Tap the ground first")
         }
     }
 }
@@ -556,7 +538,7 @@ fun KeepsakeSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: ()
         visible, onClose, keepsakeName(k.kind, k.name),
         bottomBar = {
             SheetFoot {
-                ActButton("Move", { vm.moveKeepsake(k.x!!, k.z!!); onClose() }, Modifier.weight(1f))
+                KwButton("Move", { vm.moveKeepsake(k.x!!, k.z!!); onClose() }, Modifier.weight(1f), tone = ButtonTone.Gold)
                 GhostButton("Put away", { vm.putAwayKeepsake(k.x!!, k.z!!); onClose() }, Modifier.semantics { role = Role.Button })
             }
         },
@@ -582,9 +564,9 @@ fun TrapSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
         bottomBar = {
             SheetFoot {
                 GhostButton("Take up", { vm.removeTrap(t.x, t.z); onClose() }, Modifier.semantics { role = Role.Button })
-                if (sprung.isNotEmpty()) ActButton(
+                if (sprung.isNotEmpty()) KwButton(
                     if (sprung.size == 1) "Re-arm" else "Re-arm all ${sprung.size}", { vm.rearmTraps(); onClose() }, Modifier.weight(1f),
-                    enabled = s.store.covers(cost),
+                    enabled = s.store.covers(cost), reason = shortfall(s.store, cost),
                 )
             }
         },
@@ -634,8 +616,8 @@ private fun BuildingSheet(vm: GameUi, b: Building, visible: Boolean, onClose: ()
             SheetFoot {
                 KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
                 if (canRise) {
-                    val ok = blocked == null && s.store.covers(b.kind.levels[b.level].cost)
-                    ActButton("Upgrade", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = ok)
+                    val why = blocked ?: shortfall(s.store, b.kind.levels[b.level].cost)
+                    KwButton("Upgrade", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = why == null, reason = why)
                 }
             }
         },
@@ -652,7 +634,8 @@ private fun BuildingSheet(vm: GameUi, b: Building, visible: Boolean, onClose: ()
                 RowText(nextEffect(b) ?: "A stronger ${b.kind.label.lowercase()}", buildTime(next.minutes), Modifier.weight(1f))
                 CostRow(next.cost, s.store)
             }
-            if (blocked != null) Warning(blocked, Modifier.padding(top = 6.dp, start = 4.dp))
+            // The Upgrade button says why it is blocked; a reason too long for its second line also shows here.
+            if (blocked != null && blocked.length > ReasonFits) Warning(blocked, Modifier.padding(top = 6.dp, start = 4.dp))
         } else {
             SectionLabel("Top level")
             Note(
@@ -728,7 +711,10 @@ fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
         bottomBar = {
             SheetFoot {
                 GhostButton("Take down", { vm.removeWall(x, z); onClose() }, Modifier.semantics { role = Role.Button })
-                if (next != null) ActButton("Upgrade", { vm.upgradeWalls(listOf(w)) }, Modifier.weight(1f), enabled = ok && s.store.covers(next.cost))
+                if (next != null) {
+                    val why = Walls.blockedUpgrade(s, listOf(w)) ?: shortfall(s.store, next.cost)
+                    KwButton("Upgrade", { vm.upgradeWalls(listOf(w)) }, Modifier.weight(1f), enabled = why == null, reason = why)
+                }
             }
         },
     ) {
@@ -749,13 +735,14 @@ fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
                         RowText("The row of ${row.size}", "${next.hp} hit points each")
                         CostRow(Walls.upgradeCost(row), s.store, Modifier.padding(top = 4.dp))
                     }
-                    ActButton(
+                    val why = Walls.blockedUpgrade(s, row) ?: shortfall(s.store, Walls.upgradeCost(row))
+                    KwButton(
                         "Upgrade ${row.size}", { vm.upgradeWalls(row) }, tone = ButtonTone.Gold, size = ButtonSize.Small,
-                        enabled = ok && s.store.covers(Walls.upgradeCost(row)),
+                        enabled = why == null, reason = why,
                     )
                 }
             }
-            Walls.blockedUpgrade(s, listOf(w))?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
+            Walls.blockedUpgrade(s, listOf(w))?.takeIf { it.length > ReasonFits }?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
         }
         Note("Taking a wall down pays nothing back.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
     }
@@ -816,8 +803,8 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
             SheetFoot {
                 if (moveInFoot) KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
                 if (raise) {
-                    val ok = Village.blockedUpgrade(s, b) == null && s.store.covers(next.cost)
-                    ActButton("Raise", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = ok, costIcon = KwIcon.Embers, cost = "${next.cost.embers}")
+                    val why = Village.blockedUpgrade(s, b) ?: shortfall(s.store, next.cost)
+                    KwButton("Raise", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = why == null, reason = why, costIcon = KwIcon.Embers, cost = "${next.cost.embers}")
                 }
                 if (trader) KwButton("Trader", { onClose(); onTrader() }, Modifier.weight(1f), tone = ButtonTone.Gold, icon = KwIcon.Trader)
             }
@@ -942,7 +929,7 @@ fun TraderSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
                 RowText(o.label, o.blurb)
                 CostRow(o.cost, s.store, Modifier.padding(top = 4.dp), iconSize = 15.dp)
             }
-            ActButton("Buy", vm::buyOffer, tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = blocked == null)
+            KwButton("Buy", vm::buyOffer, tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = blocked == null, reason = blocked)
         }
         blocked?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
         Row(Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -969,7 +956,8 @@ fun GrowthSheet(vm: GameUi, visible: Boolean, onEdit: (Draft) -> Unit, onClose: 
         visible, onClose, "Ready for more?",
         bottomBar = {
             if (g != null && h != null) SheetFoot {
-                KwButton("Not now", { vm.declineGrowth(); onClose() }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                GhostButton("Not now", { vm.declineGrowth(); onClose() }, Modifier.semantics { role = Role.Button })
+                Spacer(Modifier.weight(0.3f))
                 KwButton(
                     if (g.next != null) "Yes" else "Write it",
                     {

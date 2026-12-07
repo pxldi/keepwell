@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import app.keepwell.ui.kit.KwPopover
+import app.keepwell.ui.kit.NewResourceBanner
+import app.keepwell.ui.kit.PopoverNotch
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -206,16 +210,18 @@ fun String.capitalised() = replaceFirstChar { it.uppercase() }
 fun storeFraction(s: GameState, r: Res): Float = Storage.fill(s, r).coerceAtLeast(0.04f)
 
 /**
- * The storage chips in the HUD's top right, for the resources [keys] lists ([BarsOn]): food and
- * timber as large chips, embers and iron as a small second row ([Hud]). Chips slide in and out as
+ * The storage chips in the HUD's top right, for the resources [keys] lists ([BarsOn]): timber, food
+ * and iron as large chips, embers as a small one under them ([Hud]). Chips slide in and out as
  * sheets open. A chip that comes back counts up from what it last showed, so what was earned while
  * it was hidden flies in then.
  *
- * A resource shown for the first time ([Hud.fresh]) gets a gold rim and a banner for
+ * A resource shown for the first time ([Hud.fresh]) gets a gold rim and a popover for
  * [Hud.FRESH_MS]; then [onSeen] records it, so the moment plays once.
  *
- * A tap on a chip opens what lies behind its number under the chips ([storeLines]) and a second
- * tap closes it. The chip takes the tap, so it never reaches the building drawn behind it.
+ * A tap on a chip opens a popover under it with what lies behind its number ([StorePopover]). A
+ * second tap on the chip, a tap anywhere else or [StoreOpenMs] closes it. While it is open a clear
+ * layer over the screen takes the outside tap, so the tap never reaches the village. The whole
+ * thing fills its parent; [modifier] places the chips in it.
  */
 @Composable
 fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSeen: (Res) -> Unit = {}, startOpen: Res? = null) {
@@ -228,6 +234,12 @@ fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSe
         onSeen(fresh)
     }
     var open by remember { mutableStateOf(startOpen) }
+    val shown = open?.takeIf { it in keys }
+    LaunchedEffect(shown) {
+        if (shown == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(StoreOpenMs)
+        open = null
+    }
     @Composable
     fun chip(r: Res, large: Boolean, modifier: Modifier) {
         val from = remember { seen[r] }
@@ -240,79 +252,141 @@ fun StoreBars(s: GameState, keys: List<Res>, modifier: Modifier = Modifier, onSe
         )
         SideEffect { seen[r] = s.store[r] }
     }
-    Column(modifier, horizontalAlignment = Alignment.End) {
-        for (r in Hud.Primary) {
+    Box(Modifier.fillMaxSize()) {
+        if (shown != null) Box(
+            Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Close") { open = null },
+        )
+        Box(modifier) {
+            Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End) {
+                for (r in Hud.Primary) {
+                    AnimatedVisibility(
+                        r in keys,
+                        enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top) + slideInHorizontally(KwMotion.enter()) { it / 3 },
+                        exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top) + slideOutHorizontally(KwMotion.exit()) { it / 3 },
+                    ) { chip(r, large = true, Modifier.padding(bottom = ChipGap)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    for ((i, r) in Hud.Secondary.withIndex()) {
+                        AnimatedVisibility(
+                            r in keys,
+                            enter = fadeIn(KwMotion.enter()) + androidx.compose.animation.expandHorizontally(KwMotion.enter(), expandFrom = Alignment.End) + slideInHorizontally(KwMotion.enter()) { it / 3 },
+                            exit = fadeOut(KwMotion.exit()) + androidx.compose.animation.shrinkHorizontally(KwMotion.exit(), shrinkTowards = Alignment.End) + slideOutHorizontally(KwMotion.exit()) { it / 3 },
+                        ) {
+                            // The gap sits before every chip but the first, so a lone chip still lines up at the right.
+                            chip(r, large = false, Modifier.padding(start = if (i > 0) app.keepwell.ui.kit.SmallChipGap else 0.dp, bottom = ChipGap))
+                        }
+                    }
+                }
+            }
+            // The breakdown wins over the first-sight popover; both hang under their own chip.
+            val news = fresh?.let { Hud.news(it) }?.takeIf { shown == null }
+            val at = shown ?: fresh?.takeIf { news != null }
             AnimatedVisibility(
-                r in keys,
-                enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top) + slideInHorizontally(KwMotion.enter()) { it / 3 },
-                exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top) + slideOutHorizontally(KwMotion.exit()) { it / 3 },
-            ) { chip(r, large = true, Modifier.padding(bottom = 6.dp)) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            for ((i, r) in Hud.Secondary.withIndex()) {
-                AnimatedVisibility(
-                    r in keys,
-                    enter = fadeIn(KwMotion.enter()) + androidx.compose.animation.expandHorizontally(KwMotion.enter(), expandFrom = Alignment.End) + slideInHorizontally(KwMotion.enter()) { it / 3 },
-                    exit = fadeOut(KwMotion.exit()) + androidx.compose.animation.shrinkHorizontally(KwMotion.exit(), shrinkTowards = Alignment.End) + slideOutHorizontally(KwMotion.exit()) { it / 3 },
-                ) {
-                    // The gap sits before every chip but the first, so a lone chip still lines up at the right.
-                    chip(r, large = false, Modifier.padding(start = if (i > 0) app.keepwell.ui.kit.SmallChipGap else 0.dp, bottom = 6.dp))
+                at != null,
+                Modifier.align(Alignment.TopEnd),
+                enter = fadeIn(KwMotion.enter()) + slideInVertically(KwMotion.enter()) { -it / 8 },
+                exit = fadeOut(KwMotion.exit()),
+            ) {
+                // The last popover shown stays while it fades out.
+                val last = remember { mutableStateOf(at to news) }
+                if (at != null) last.value = at to news
+                val (r, line) = last.value
+                if (r != null) {
+                    val (top, notch) = chipAnchor(r, keys)
+                    val place = Modifier.padding(top = top + PopoverNotch + 2.dp)
+                    if (line != null && shown == null) NewResourceBanner(r.icon, line.first, line.second, notch, place)
+                    else StorePopover(s, r, notch, place.kwClickable(depth = 0.99f, sound = null, onClickLabel = "Hide") { open = null })
                 }
             }
         }
-        val shown = open?.takeIf { it in keys }
-        AnimatedVisibility(
-            shown != null,
-            enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top),
-            exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top),
-        ) {
-            // The last breakdown shown stays while it fades out.
-            val last = remember { mutableStateOf(shown) }
-            if (shown != null) last.value = shown
-            last.value?.let { r ->
-                val lines = storeLines(s, r)
-                app.keepwell.ui.kit.NewResourceBanner(
-                    lines.first(), lines.drop(1).joinToString("\n"),
-                    Modifier.padding(top = 2.dp, bottom = 6.dp).kwClickable(onClickLabel = "Hide") { open = null },
-                )
-            }
-        }
-        val news = fresh?.let { Hud.news(it) }
-        AnimatedVisibility(
-            news != null,
-            enter = fadeIn(KwMotion.enter()) + expandVertically(KwMotion.enter(), expandFrom = Alignment.Top),
-            exit = fadeOut(KwMotion.exit()) + shrinkVertically(KwMotion.exit(), shrinkTowards = Alignment.Top),
-        ) {
-            // The last banner shown stays while it fades out.
-            val last = remember { mutableStateOf(news) }
-            if (news != null) last.value = news
-            last.value?.let { (title, line) -> app.keepwell.ui.kit.NewResourceBanner(title, line, Modifier.padding(top = 2.dp)) }
-        }
     }
+}
+
+/** The gap under each chip in the stack. */
+private val ChipGap = 6.dp
+
+/** How long a store's popover stays open without a tap, in milliseconds. */
+const val StoreOpenMs = 6_000L
+
+/**
+ * Where [r]'s chip ends and where its middle is, for a popover hung under it: the chip's bottom
+ * from the top of the stack, and its centre from the stack's right edge. Worked out from the chip
+ * sizes, not measured, so the first frame (and a screenshot test) already has it right.
+ */
+private fun chipAnchor(r: Res, keys: List<Res>): Pair<Dp, Dp> {
+    val large = Hud.Primary.filter { it in keys }
+    val small = Hud.Secondary.filter { it in keys }
+    val i = large.indexOf(r)
+    if (i >= 0) return (40.dp + ChipGap) * i + 40.dp to app.keepwell.ui.kit.LargeChipWidth / 2
+    val j = small.indexOf(r).coerceAtLeast(0)
+    val w = app.keepwell.ui.kit.SmallChipWidth
+    return (40.dp + ChipGap) * large.size + 30.dp to (w + app.keepwell.ui.kit.SmallChipGap) * (small.size - 1 - j) + w / 2
 }
 
 /**
- * What a storage chip's tap shows: a title with the store against its cap, what waits in piles and
- * where, and what holds the resource ([Storage.holders]).
+ * What a storage chip's tap shows: the resource, the store against what it holds and a bar in its
+ * fill; what waits in piles, when some does; and what holds it, building by building.
  */
-fun storeLines(s: GameState, r: Res): List<String> {
+@Composable
+fun StorePopover(s: GameState, r: Res, notchFromEnd: Dp, modifier: Modifier = Modifier) {
     val cap = Storage.cap(s)[r]
-    val out = mutableListOf("${r.label.capitalised()}: ${s.store[r]} of $cap")
-    if (Storage.full(s, r)) out += "The store is full. More waits in piles."
     val pile = s.pile[r]
-    if (pile > 0) {
-        val spot = Piles.spot(s, r)
-        val n = s.buildings.count { it.kind == spot }
-        out += "$pile more in piles by the ${if (spot == Kind.Hall) "hearth" else plural(spot.label.lowercase(), n)}."
+    val holders = Storage.holders(s, r).filter { it.amount > 0 }
+    val said = buildString {
+        append("${r.label.capitalised()}, ${s.store[r]} of $cap")
+        if (Storage.full(s, r)) append(", store full")
+        if (pile > 0) append(". $pile more in piles; tap a pile to collect it")
+        append(". Held by ")
+        append(holders.joinToString(", ") { h -> "${holderName(h.kind, h.count)} ${h.amount}" })
     }
-    val (hall, rest) = Storage.holders(s, r).filter { it.amount > 0 }.partition { it.kind == Kind.Hall }
-    out += (hall.map { "The hearth holds ${it.amount}" } + rest.map { "${if (it.count > 1) "${it.count} ${plural(it.kind.label.lowercase(), it.count)}" else "the ${it.kind.label.lowercase()}"} ${it.amount}" })
-        .joinToString(", ").capitalised() + "."
-    return out
+    KwPopover(notchFromEnd, modifier.clearAndSetSemantics { contentDescription = said }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KwIconImage(r.icon, 26.dp)
+            BasicText(r.label.capitalised(), Modifier.weight(1f), style = Kw.type.titleSmall.copy(color = KwColors.Ink))
+            BasicText("${s.store[r]} / $cap", style = Kw.type.number.copy(color = if (Storage.full(s, r)) KwColors.Short else KwColors.Ink))
+        }
+        StoreLine(Storage.fill(s, r), r.fill, Modifier.padding(top = 6.dp))
+        if (pile > 0) {
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("In piles", Modifier.weight(1f), style = Kw.type.label.copy(color = KwColors.Label))
+                Amount(r.icon, "$pile", iconSize = 16.dp)
+            }
+            BasicText(
+                if (Storage.full(s, r)) "Spend some to make room" else "Tap a pile to collect it",
+                style = Kw.type.bodySmall.copy(color = KwColors.InkMuted),
+            )
+        }
+        BasicText("Held by", Modifier.padding(top = 10.dp, bottom = 2.dp), style = Kw.type.label.copy(color = KwColors.Label))
+        for (h in holders) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KwIconImage(h.kind.icon, 24.dp)
+            BasicText(
+                holderName(h.kind, h.count),
+                Modifier.weight(1f),
+                style = Kw.type.body.copy(color = KwColors.Ink),
+                maxLines = 1,
+            )
+            BasicText("${h.amount}", style = Kw.type.number.copy(color = KwColors.InkSoft))
+        }
+    }
 }
 
-/** "farm" or "farms", "granary" or "granaries". */
-private fun plural(word: String, n: Int) = if (n == 1) word else if (word.endsWith("y")) word.dropLast(1) + "ies" else word + "s"
+/** "Hearth", "Granary", "Granary ×2". */
+private fun holderName(k: Kind, n: Int) = (if (k == Kind.Hall) "Hearth" else k.label.capitalised()) + if (n > 1) " ×$n" else ""
+
+/** A slim storage bar on parchment, in the resource's own fill. */
+@Composable
+private fun StoreLine(fraction: Float, fill: KwFill, modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().height(10.dp)
+            .kwFrame(Corners(5.dp), KwBrush.vertical(Color(0x2E3A240C), Color(0x2E3A240C)), rings = listOf(Ring(1.dp, Color(0x667A5320))))
+            .padding(1.5.dp),
+    ) {
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth(app.keepwell.ui.kit.animatedFill(fraction).coerceAtLeast(0.03f))
+                .kwFrame(Corners(3.5.dp), KwBrush.vertical(fill.top, fill.bottom)),
+        )
+    }
+}
 
 /** A sheet's body that changes with its tabs: the new tab slides in from the side it is on. */
 @Composable
@@ -343,6 +417,13 @@ fun Mist(top: Dp = 190.dp, bottom: Dp = 260.dp) {
 }
 
 // Costs and amounts.
+
+/** "Needs 20 more timber and 5 more iron", or null when [store] covers [cost]. */
+fun shortfall(store: Stock, cost: Stock): String? {
+    val missing = cost.parts.filter { (r, n) -> store[r] < n }
+    if (missing.isEmpty()) return null
+    return "Needs " + missing.joinToString(" and ") { (r, n) -> "${n - store[r]} more ${r.label}" }
+}
 
 /** A cost as icons and numbers. Amounts the store cannot cover show in red. */
 @Composable
@@ -525,13 +606,5 @@ fun SheetBody(
                 if (bottomBar == null) Spacer(Modifier.navigationBarsPadding())
             }
         }
-    }
-}
-
-/** A passing message, on dark wood so it reads over grass and cloud. */
-@Composable
-fun Message(text: String, modifier: Modifier = Modifier) {
-    FramedPanel(modifier.padding(horizontal = 16.dp).fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 14.dp) {
-        BasicText(text, style = Kw.type.body.copy(color = KwColors.LightCream))
     }
 }

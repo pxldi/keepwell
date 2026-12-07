@@ -101,17 +101,32 @@ fun ParchmentSheet(
     }
 }
 
+/**
+ * The oak bar with a title, [leading] at the left and the close button at the right. A sheet wears
+ * it as its top; a full screen with no sheet (Focus) wears it [floating], as a plaque in a bronze
+ * rim under the status bar, so every screen opens under the same header.
+ */
 @Composable
-private fun SheetHeader(title: String, onClose: (() -> Unit)?, leading: (@Composable () -> Unit)?) {
+fun SheetHeader(
+    title: String,
+    onClose: (() -> Unit)?,
+    leading: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    floating: Boolean = false,
+) {
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(52.dp)
-            .kwFrame(Corners.top(18.dp), KwBrush.vertical(KwColors.WoodHi, KwColors.Wood))
-            .drawBehind {
-                val y = size.height - 1.dp.toPx()
-                drawLine(KwColors.Bronze, Offset(0f, y), Offset(size.width, y), 2.dp.toPx())
-            },
+            .then(
+                if (floating) Modifier.kwFrame(Corners(KwRadius.Card), KwBrush.vertical(KwColors.WoodHi, KwColors.Wood), rings = KwShadow.SheetRings, shadows = KwShadow.Card)
+                else Modifier
+                    .kwFrame(Corners.top(18.dp), KwBrush.vertical(KwColors.WoodHi, KwColors.Wood))
+                    .drawBehind {
+                        val y = size.height - 1.dp.toPx()
+                        drawLine(KwColors.Bronze, Offset(0f, y), Offset(size.width, y), 2.dp.toPx())
+                    },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(title, style = Kw.type.sheetTitle.copy(color = KwColors.LightWarm))
@@ -120,7 +135,7 @@ private fun SheetHeader(title: String, onClose: (() -> Unit)?, leading: (@Compos
     }
 }
 
-/** A small-caps note in the sheet header's left corner, such as the date. */
+/** A small-caps note in the sheet header's left corner. */
 @Composable
 fun HeaderNote(text: String) {
     BasicText(text, style = Kw.type.label.copy(color = Color(0xFFE3C48C)))
@@ -171,8 +186,8 @@ fun SheetFoot(modifier: Modifier = Modifier, content: @Composable RowScope.() ->
     )
 }
 
-/** One tab at the foot of a sheet: a big value over a small-caps label. */
-data class SheetTab(val value: String, val label: String)
+/** One tab at the foot of a sheet: its name as the title and an optional small [note] under it, such as "1/4 kept". */
+data class SheetTab(val label: String, val note: String? = null)
 
 /** The tabs at the foot of a sheet. The selected one is a parchment tablet, which slides to the tab tapped. */
 @Composable
@@ -208,8 +223,8 @@ fun SheetTabs(tabs: List<SheetTab>, selected: Int, onSelect: (Int) -> Unit, modi
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    BasicText(tab.value, style = Kw.type.number.copy(color = ink))
-                    BasicText(tab.label, style = Kw.type.label.copy(color = note))
+                    BasicText(tab.label, style = Kw.type.titleSmall.copy(color = ink), maxLines = 1)
+                    if (tab.note != null) BasicText(tab.note, style = Kw.type.caption.copy(color = note), maxLines = 1)
                 }
             }
         }

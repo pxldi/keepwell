@@ -39,12 +39,12 @@ import app.keepwell.core.Rules
 import app.keepwell.core.Training
 import app.keepwell.core.GameState
 import app.keepwell.core.Village
-import app.keepwell.ui.kit.BackButton
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.FramedPanel
 import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwFill
@@ -53,6 +53,8 @@ import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.LabeledProgressBar
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SegmentedChoice
+import app.keepwell.ui.kit.SheetHeader
+import app.keepwell.ui.kit.SmokeTablet
 import app.keepwell.ui.kit.countUp
 import app.keepwell.ui.kit.kwStamp
 import app.keepwell.ui.kit.rememberKwHaptics
@@ -89,18 +91,15 @@ fun FocusHud(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, onTr
     val running = left != null
     val outcome = vm.focusOutcome
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton(onBack)
-            BasicText(
-                if (running && busy(vm.state)) "Builders at work" else "Focus",
-                Modifier.padding(start = 14.dp),
-                style = Kw.type.display.copy(fontSize = Kw.type.display.fontSize * 0.85f, color = KwColors.LightCream, shadow = KwTextShadow.Embossed),
-            )
-        }
+        // The same oak bar as a sheet's header, so Focus reads as one more place with an X to leave it.
+        SheetHeader(
+            if (running && busy(vm.state)) "Builders at work" else "Focus", onBack,
+            modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp), floating = true,
+        )
         // Before a start the picker below explains the session, so the notes up here are only for a running one.
-        if (running) {
-            LightNote("Lock the phone if you like. Switching apps ends the session early, at half the embers.", Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp))
-            LightNote(workLine(vm.state, true), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp))
+        if (running) SmokeTablet(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+            LightNote(workLine(vm.state, true))
+            LightNote("Lock the phone if you like. Switching apps ends the session early, at half the embers.")
         }
         Spacer(Modifier.weight(1f))
         if (left != null) {
@@ -122,11 +121,12 @@ fun FocusHud(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, onTr
                     Note("Leave early for half the embers and no banked screen time?", Modifier.padding(horizontal = 4.dp))
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KwButton("Keep going", { leaving = false }, Modifier.weight(1f), tone = ButtonTone.Ember)
-                        KwButton("Leave early", { leaving = false; vm.leaveFocus() }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                        // Leaving gives up half the embers, so it is the quiet word and keeping on is the button.
+                        GhostButton("Leave early", { leaving = false; vm.leaveFocus() }, color = KwColors.InkMuted)
+                        KwButton("Keep going", { leaving = false }, Modifier.weight(1f))
                     }
                 } else {
-                    KwButton("Leave early", { leaving = true }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+                    GhostButton("Leave early", { leaving = true }, Modifier.align(Alignment.CenterHorizontally), color = KwColors.InkMuted)
                 }
             }
         } else if (outcome != null) {
@@ -219,7 +219,7 @@ fun ColumnScope.FocusResultCard(o: FocusOutcome, onClose: () -> Unit) {
     )
     for (line in lines) Note(line, Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp))
     Spacer(Modifier.height(12.dp))
-    KwButton("Done", onClose, Modifier.fillMaxWidth(), tone = ButtonTone.Ember)
+    KwButton("Done", onClose, Modifier.fillMaxWidth())
 }
 
 /** True when a session would speed something up: a site or a training queue. */
