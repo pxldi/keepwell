@@ -81,7 +81,7 @@ object Training {
         val camps = s.buildings.filter { it.kind == Kind.Camp }
         val rising = s.sites.filter { it.kind == Kind.Camp }
         return when {
-            rising.isNotEmpty() -> "The camp the builders are on brings more."
+            rising.isNotEmpty() -> "The army camp being built brings more."
             Village.count(s, Kind.Camp) < Village.maxCount(s, Kind.Camp) ->
                 if (camps.isEmpty()) "Build an army camp for more room." else "Build another army camp for more room."
             camps.any { it.level < Village.maxLevel(s, Kind.Camp) } -> "Upgrade an army camp for more room."

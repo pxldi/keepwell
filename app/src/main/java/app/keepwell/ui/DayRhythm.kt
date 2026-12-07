@@ -68,7 +68,7 @@ fun EveningTray(e: Evening, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     EventTray(
         KwIcon.Day, "Evening", if (e.due == 0) "A day of rest" else "${e.kept.size}/${e.due} kept",
         expanded = true, onToggle = onOpen,
-        modifier = modifier.semantics { role = Role.Button; contentDescription = "Open the evening close" },
+        modifier = modifier.semantics { role = Role.Button; contentDescription = "Open the evening summary" },
     )
 }
 
@@ -149,7 +149,7 @@ fun EveningSheet(
                 }
                 Open.Piles -> TapRow(onCollect, Modifier.padding(vertical = 3.dp), clickLabel = "Collect the piles") {
                     Medal(KwIcon.Food)
-                    RowText("Piles to collect", "Tap to bring them in", Modifier.weight(1f))
+                    RowText("Piles to collect", "Tap to collect them", Modifier.weight(1f))
                 }
             }
         }

@@ -421,7 +421,7 @@ private fun HabitLine(
     Box {
         TapRow(
             onClick = { if (!done) { if (!closed) kw.light(); vm.checkHabit(h.id) } },
-            clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
+            clickLabel = if (done) "${h.name} is kept today" else "Keep ${h.name}",
             faded = done || met || closed, vertical = 6.dp,
             sound = if (closed) null else Sfx.Tap,
             modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
@@ -581,7 +581,7 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 KwIconImage(KwIcon.Trader, 28.dp)
-                Note("The trader stands by the Hearth until ${clockText(w.closes.plusMinutes(Trader.STAYS.toLong()))}", Modifier.weight(1f), small = true)
+                Note("The trader is by the Hearth until ${clockText(w.closes.plusMinutes(Trader.STAYS.toLong()))}", Modifier.weight(1f), small = true)
                 KwIconImage(KwIcon.Forward, 22.dp)
             }
         }

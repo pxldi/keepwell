@@ -115,17 +115,17 @@ internal fun momentumText(h: Habit, today: LocalDate): String {
     val keptToday = today in h.doneOn && m < Rules.MOMENTUM_CAP
     val main = when {
         age != null && age <= 0 ->
-            "New today. Momentum counts the days kept before today, so it starts tomorrow. Each day kept makes its share of the harvest bigger, up to $most% more."
+            "New today. From tomorrow, each day kept makes its harvest bigger, up to $most% more."
         age != null && age < Rules.LOOKBACK -> {
             val kept = Rules.keptBefore(h, today)
             val days = if (age == 1) "the 1 day" else "the $age days"
             val record = if (h.schedule == Schedule.Daily) "kept $kept of $days since it began" else "kept ${times(kept)} in $days since it began"
-            "Momentum $m: $record, so its share of the harvest is ${m * Rules.MOMENTUM_PERCENT}% bigger."
+            "Momentum $m: $record. Its harvest is ${m * Rules.MOMENTUM_PERCENT}% bigger."
         }
         else -> {
             val asked = Rules.asked(h)
             val kept = Rules.keptBefore(h, today).coerceAtMost(asked)
-            "Momentum $m: kept $kept of the $asked days it asked for in the last ${Rules.LOOKBACK}, so its share of the harvest is ${m * Rules.MOMENTUM_PERCENT}% bigger."
+            "Momentum $m: kept $kept of the $asked days due in the last ${Rules.LOOKBACK}. Its harvest is ${m * Rules.MOMENTUM_PERCENT}% bigger."
         }
     }
     val extra = when {

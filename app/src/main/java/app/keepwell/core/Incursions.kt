@@ -39,9 +39,9 @@ object Incursions {
 
     private val TIERS = listOf("Blight scouts", "Blight camp", "Blight warband")
     private val BLURBS = listOf(
-        "A few blight scouts dug in at the fog edge this week. An easy raid for iron.",
-        "The blight raised a camp at the edge of the fog. It is gone by Monday.",
-        "A warband of the blight gathers where the fog thins. Hard, and rich in iron and embers.",
+        "A few blight scouts, here until Monday. An easy attack for iron.",
+        "A blight camp, here until Monday.",
+        "A blight warband, here until Monday. Hard, and pays the most iron and embers.",
     )
 
     fun weekOf(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -145,7 +145,7 @@ object Incursions {
             posts = posts,
             spoils = spoils(tier, h),
             mapX = 0f, mapY = 0f,
-            advice = if (fliers) "Bats fly over the camp. Bring archers or slingers." else "The totem falls fast once the tents are down. A mixed army does well.",
+            advice = if (fliers) "Bats fly over the camp. Bring archers or slingers." else "Break the tents first, then the totem. Bring a mix of troops.",
             mix = if (h >= 3) mapOf(Troop.Warden to 40, Troop.Archer to 30, Troop.Rider to 30) else mapOf(Troop.Warden to 60, Troop.Archer to 40),
             campaign = map,
             ground = Terrain.Blight,

@@ -34,7 +34,7 @@ fun ChronicleSheet(week: Week?, onClose: () -> Unit) {
         bottomBar = { SheetFoot { KwButton("On to this week", onClose, Modifier.weight(1f)) } },
     ) {
         if (w == null) return@Sheet
-        Note("The week from $from, as the village's scribe wrote it down.", Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
+        Note("The week from $from.", Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
         SectionLabel("Habits")
         Column {
             for (h in w.habits) TapRow(null, Modifier.padding(vertical = 3.dp)) {

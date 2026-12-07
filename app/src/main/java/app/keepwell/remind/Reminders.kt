@@ -117,7 +117,7 @@ object Reminders {
     internal fun text(habit: Habit): String {
         if (habit.quit) return QUIT_TEXT
         val w = habit.window
-        if (w != null) return "Open until %02d:%02d. The trader's cart is by the Hearth.".format(w.closes.hour, w.closes.minute)
+        if (w != null) return "Open until %02d:%02d. The trader is by the Hearth.".format(w.closes.hour, w.closes.minute)
         return "Still open today."
     }
 

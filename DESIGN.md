@@ -242,7 +242,7 @@ Radii from `KwRadius`: 8 dp chips, 10 dp input wells, 11 dp small buttons, 12 dp
 `ParchmentSheet` has an oak header (`SheetHeader`) with the title, an optional note at the left and the red close button at the right, then a parchment body. The X closes a sheet. A back arrow takes its place only on a page pushed inside a sheet: the editor opened from Today, and the app picker opened from screen time. The Focus screen wears the same oak bar, floating in a bronze rim, with an X. Its optional oak foot holds `SheetTabs` (Today: Habits, Focus; Build: Buildings, Walls, Keepsakes; Army: Troops, Forge, Shrine) or the sheet's buttons in a `SheetFoot`. A tab reads its name first ("Habits") with its state under it as a small muted note ("1/4 kept"). A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage chips stay in view.
 
 ### Buttons
-`KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Raise · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete; on parchment it takes ink muted. `CornerTile` is the square Battle and Build tile.
+`KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Upgrade · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete; on parchment it takes ink muted. `CornerTile` is the square Battle and Build tile.
 
 A button that cannot act now is `KwButton(enabled = false, reason = ...)`. It wears the Off enamel and shows the reason as a second line at caption size ("Needs 12 more embers"). A tap on it shakes it sideways for 320 ms, plays the error sound and the reject haptic, and shows the reason as a blocked notice. The reasons come from the same functions the actions check (`Village.blockedBuild`, `blockedUpgrade`, `Deeds.blocked`, `Walls.blockedUpgrade`, `shortfall`), so the button and the refusal say the same thing. A Small button has no room for the second line: its row keeps the reason, and the tap still gives the notice. A reason longer than about 28 characters also shows in full above the button.
 
@@ -283,12 +283,12 @@ Each goal building owns one part of the game, and keeping its goal makes that pa
 
 | Building | Goal | Owns | Its line on the sheet |
 | --- | --- | --- | --- |
-| Bell tower | Sleep and waking | the night defence: the village's towers, air posts and mortar, and the night watch's wisp | "Owns the watch. Towers hit harder when raiders come, and the night wisp is tougher." |
-| Training yard | Exercise | troop strength: health of the village's troops | "Owns troop strength. Your troops have more health." |
-| Scriptorium | Study and reading | forge research: what the forge asks for a troop level | "Owns forge research. Forge research costs less." |
-| Standing stone | Any other goal | the harvest: every yield and tribute | "Owns the harvest. Every harvest and tribute grows." |
+| Bell tower | Sleep and waking | the night defence: the village's towers, air posts and mortar, and the night watch's wisp | "Towers hit harder in a defence, and the night wisp is tougher." |
+| Training yard | Exercise | troop strength: health of the village's troops | "Your troops have more health." |
+| Scriptorium | Study and reading | forge research: what the forge asks for a troop level | "Forge research costs less." |
+| Standing stone | Any other goal | the harvest: every yield and tribute | "Every harvest and tribute is bigger." |
 
-The lines are words only, as docs/VOICE.md asks of a sheet; the sizes by level live in `core/Goals.kt` and docs/CONTENT.md. The four share one sheet: the building in a brass medal with its level coin, its goal as the title and its line under it, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept with what that level brings ("Towers hit harder still."), the cap until a harder version is taken, and the Hearth's need. The Build sheet's goal cards say the same in a few words ("Owns the watch: towers hit harder").
+The lines are words only, as docs/VOICE.md asks of a sheet; the sizes by level live in `core/Goals.kt` and docs/CONTENT.md. The four share one sheet: the building in a brass medal with its level coin, its goal as the title and its line under it, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept with what that level brings ("Towers hit harder still."), the cap until a harder version is taken, and the Hearth's need. The Build sheet's goal cards say the same in a few words ("Towers hit harder").
 
 ### Placement
 The Build sheet lists buildings in a two-column grid of cards, grouped by role: homes and food, defence, army and magic, and goals. Each card leads with the building's icon on a parchment stage, with the build time on the stage and the count built of allowed in its corner, then the name, a line on what it does and the cost as chips that turn red where the store is short. A kind that is not open yet greys its icon, shows a lock and says which Hearth level opens it. Within a group, what can be built comes first. The Walls tab shows the wall as one wide card and the traps as a pair.
@@ -309,7 +309,7 @@ A full screen with the troop list (Train) and a Forge tab (level, health, Resear
 
 ### First-run tour
 A new game opens on the welcome (mockup `welcome-coc`): the Hearth's flame in its medallion, the
-wordmark, one line, a grid of first habits and the ember "Light the hearth". After it, each step is
+wordmark, one line, a grid of first habits and the ember "Start". After it, each step is
 a `CoachMark` on dark oak in the middle of the village, or at the top while a sheet is open, and a
 `CoachPointer` rings the real control to use. Nothing is blocked: the player does every step with
 the game's own controls. The tour has no Skip and no End, as in Clash of Clans: a new player

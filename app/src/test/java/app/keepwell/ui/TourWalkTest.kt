@@ -184,10 +184,10 @@ class TourWalkTest {
 
     /** Taps through the tour from the welcome to its end. */
     private fun walk(vm: TourGame) {
-        // The welcome: Walk is a starter with a goal, and "Light the hearth" opens the editor with it.
+        // The welcome: Walk is a starter with a goal, and "Start" opens the editor with it.
         noWayOut()
         rule.onNode(hasText("Walk") and hasClickAction()).performClick()
-        tap("Light the hearth")
+        tap("Start")
         rule.waitForIdle()
         assertEquals(Tour.Habit, vm.state.tour)
         tap("Add habit")
@@ -195,9 +195,9 @@ class TourWalkTest {
         assertEquals(Tour.Keep, vm.state.tour)
 
         // Keep it once: the coach points at Today, then at the habit's row.
-        coach("Keep it for today", "Done Walk? Open Today and tap it. The tour waits.", "today")
+        coach("Keep it for today", "Kept Walk? Open Today and tap it. The tour waits.", "today")
         rule.onNodeWithText("Today").performClick()
-        coach("Tap Walk", "Tap it once you have done it today.", "habit:walk")
+        coach("Tap Walk", "Tap it once you have kept it today.", "habit:walk")
         rule.onNode(hasText("Walk") and hasClickAction()).performClick()
         rule.waitForIdle()
         // The keep closes Today, so the village shows the villager and the lamp at the habit's home.
@@ -287,7 +287,7 @@ class TourWalkTest {
     @Test fun theEditorsTipFits() {
         rule.setContent { KwTheme { HabitTip() } }
         rule.waitForIdle()
-        assertTrue(lines("Change the name if you like. Its goal raises a building. Then tap Add habit.") <= 2)
+        assertTrue(lines("Change the name if you like. Its goal adds a building. Then tap Add habit.") <= 2)
     }
 
     @Test fun theCameraTurnsToTheHomeOnceKeptAndAtTheFarewell() {
@@ -307,7 +307,7 @@ class TourWalkTest {
         val vm = TourGame(Onboarding.start().copy(tour = Tour.Done), OffSky())
         rule.setContent { App(vm) }
         rule.waitForIdle()
-        rule.onAllNodesWithText("Light the hearth").assertCountEquals(0)
+        rule.onAllNodesWithText("Start").assertCountEquals(0)
         rule.onAllNodesWithText("Make your first habit").assertCountEquals(0)
     }
 }

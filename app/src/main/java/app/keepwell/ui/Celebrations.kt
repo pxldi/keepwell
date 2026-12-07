@@ -71,7 +71,7 @@ fun Celebrations(vm: GameUi) {
     key(next.id) {
         when (next) {
             is Moment.Hearth -> KwFanfare(
-                Fanfare("Hearth level ${next.level}", Village.hearthName(next.level), "The hearth burns brighter.") {
+                Fanfare("Hearth level ${next.level}", Village.hearthName(next.level), "New buildings and levels open.") {
                     FlameMedallion(next.level, size = 96.dp)
                 },
                 onDone = { queue.remove(next) },
