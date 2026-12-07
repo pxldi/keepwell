@@ -29,6 +29,8 @@ import kotlinx.coroutines.launch
  */
 object Reminders {
     private const val CHANNEL = "reminders"
+    internal const val QUIT_TITLE = "Keepwell"
+    internal const val QUIT_TEXT = "Time for the evening check."
     private const val EXTRA_ID = "habit"
 
     /** Brings the alarms in line with [new]: alarms for habits gone or without a time are cancelled. */
@@ -88,13 +90,14 @@ object Reminders {
         )
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle(habit.name)
+            .setContentTitle(title(habit))
             .setContentText(text(habit))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)
-        // A habit with a window is kept in the app, where the window is checked; any other can be kept from here.
-        if (habit.window == null) {
+        // A habit with a window is kept in the app, where the window is checked; any other can be kept
+        // from here. A quit habit is confirmed in the app, in the evening.
+        if (habit.window == null && !habit.quit) {
             val kept = PendingIntent.getBroadcast(
                 context, 0,
                 Intent(context, KeptReceiver::class.java).setData(Uri.parse("keepwell://kept/${Uri.encode(habit.id)}")).putExtra(EXTRA_ID, habit.id),
@@ -105,7 +108,14 @@ object Reminders {
         nm.notify(noteId(habit.id), note.build())
     }
 
-    private fun text(habit: Habit): String {
+    /**
+     * The reminder's title. A quit habit's name never shows: a notification can be read on the
+     * lock screen and over the owner's shoulder.
+     */
+    internal fun title(habit: Habit): String = if (habit.quit) QUIT_TITLE else habit.name
+
+    internal fun text(habit: Habit): String {
+        if (habit.quit) return QUIT_TEXT
         val w = habit.window
         if (w != null) return "Open until %02d:%02d. The trader's cart is by the Hearth.".format(w.closes.hour, w.closes.minute)
         return "Still open today."
