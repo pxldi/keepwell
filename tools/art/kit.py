@@ -519,7 +519,10 @@ def cel(upright=False, skip=(), bands=(1.0, 0.78, 0.6), planes=False, flat=False
             if flat:
                 c = base
             elif planes:
-                _, band, lean = next(p for p in PLANES if d > p[0])
+                # A figure turns, so its planes follow height on the body: the same two cuts the
+                # older bands used under the upright light.
+                cut = (0.3, -0.1, -2.0) if upright else [p[0] for p in PLANES]
+                _, band, lean = next(p for p, c in zip(PLANES, cut) if d > c)
                 c = Vector((base.x * band * lean[0], base.y * band * lean[1], base.z * band * lean[2]))
             else:
                 band = bands[0] if d > 0.3 else (bands[1] if d > -0.1 else bands[2])
