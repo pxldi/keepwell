@@ -93,6 +93,8 @@ import app.keepwell.ui.TraderSheet
 import app.keepwell.ui.VillageScreen
 import app.keepwell.ui.TrapSheet
 import app.keepwell.ui.KeepsakeSheet
+import app.keepwell.ui.CairnSheet
+import app.keepwell.ui.UrgeSheet
 import app.keepwell.ui.WallSheet
 import app.keepwell.ui.HabitTip
 import app.keepwell.ui.MapCard
@@ -204,6 +206,8 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     var lastTrap by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     vm.selectedTrap?.let { lastTrap = it }
     var lastKeepsake by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    // Urge on a quit habit starts its timer, or shows the one that runs, over whatever sheet is open.
+    val urge: (String) -> Unit = { id -> vm.startUrge(id); overlays.urge = vm.state.urge?.habit ?: id }
     vm.selectedKeepsake?.let { lastKeepsake = it }
     var lastHint by remember { mutableStateOf<String?>(null) }
     vm.hintMessage?.let { lastHint = it }
@@ -295,6 +299,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onTrader = { overlays.today = false; overlays.trading = true },
                 onBuild = { overlays.today = false; overlays.building = true },
                 onTrain = { overlays.today = false; army() },
+                onUrge = urge,
             )
             BuildSheet(vm, overlays.building, overlays.buildTab, { overlays.buildTab = it }, onClose = { overlays.building = false })
             SelectionSheet(
@@ -317,16 +322,22 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onToday = { overlays.evening = false; vm.closeEvening(); overlays.todayTab = 0; overlays.today = true },
                 onBattle = { overlays.evening = false; vm.closeEvening(); map() },
                 onCollect = vm::collect,
+                onNotToday = vm::confirmQuit,
+                onSlip = vm::slipQuit,
             )
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
             TrapSheet(vm, lastTrap, vm.selectedTrap != null, onClose = { vm.selectedTrap = null })
             KeepsakeSheet(vm, lastKeepsake, vm.selectedKeepsake != null, onClose = { vm.selectedKeepsake = null })
+            CairnSheet(vm, vm.selectedCairn, vm.selectedCairn != null, onClose = { vm.selectedCairn = null }, onUrge = urge)
+            UrgeSheet(vm, overlays.urge, overlays.urge != null, onClose = { overlays.urge = null })
             EditorSheet(
                 visible = overlays.editing != null,
                 start = lastDraft,
                 today = vm.today,
                 cues = vm.state.habits.mapNotNull { it.routine }.distinct(),
                 onSaveHabit = { vm.saveHabit(it); overlays.editing = null },
+                onSaveQuit = { h, fresh -> vm.saveQuit(h, fresh); overlays.editing = null },
+                habits = vm.state.habits,
                 onDelete = { vm.deleteHabit(it.id); overlays.editing = null },
                 // Closing the editor drops a harder version the owner was writing.
                 onClose = { overlays.editing = null; vm.growing = null },

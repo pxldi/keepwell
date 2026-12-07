@@ -22,7 +22,12 @@ import app.keepwell.core.Evening
 import app.keepwell.core.Habit
 import app.keepwell.core.Morning
 import app.keepwell.core.Open
+import app.keepwell.core.Quits
 import app.keepwell.core.Rhythms
+import androidx.compose.foundation.layout.Arrangement
+import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.ButtonTone
+import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.EventTray
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwButton
@@ -79,6 +84,10 @@ fun EveningSheet(
     onToday: () -> Unit = {},
     onBattle: () -> Unit = {},
     onCollect: () -> Unit = {},
+    /** "Not today" on a quit habit ([app.keepwell.core.Quits.confirm]). */
+    onNotToday: (String) -> Unit = {},
+    /** "I slipped" on a quit habit ([app.keepwell.core.Quits.slip]). */
+    onSlip: (String) -> Unit = {},
 ) {
     // The last close shown stays drawn while the sheet slides away.
     var shown by remember { mutableStateOf(evening) }
@@ -102,6 +111,26 @@ fun EveningSheet(
             for (h in e.kept) TapRow(null, Modifier.padding(vertical = 3.dp)) {
                 WaxSeal(SealState.Kept, size = 30.dp)
                 RowText(h.name, null, Modifier.weight(1f))
+            }
+        }
+        if (e.quits.isNotEmpty()) {
+            SectionLabel("How did today go?")
+            for (h in e.quits) {
+                TapRow(null, Modifier.padding(top = 3.dp)) {
+                    WaxSeal(SealState.Open, size = 30.dp)
+                    val n = Quits.days(h)
+                    RowText(h.name, "$n ${if (n == 1) "day" else "days"} without", Modifier.weight(1f))
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KwButton(
+                        "Not today", { onNotToday(h.id) }, Modifier.weight(1f).semantics { role = Role.Button },
+                        tone = ButtonTone.Gold, size = ButtonSize.Small,
+                    )
+                    GhostButton("I slipped", { onSlip(h.id) }, Modifier.semantics { role = Role.Button }, color = KwColors.InkMuted)
+                }
             }
         }
         if (e.left.isNotEmpty()) {

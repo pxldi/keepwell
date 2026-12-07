@@ -6,13 +6,13 @@ import kotlin.math.absoluteValue
 
 /** How a habit stands at a moment of a day, as the village shows it. */
 enum class HabitDay {
-    /** Kept that day. */
+    /** Kept that day. A quit habit is kept once the owner confirms the day. */
     Kept,
 
     /** Due that day, not kept yet, and still keepable. */
     Open,
 
-    /** Due that day and no longer keepable: its time window has closed. */
+    /** Due that day and no longer keepable: its time window has closed, or the owner slipped on a quit habit. */
     Missed,
 
     /** Not due that day: a weekly habit whose count is met. */
@@ -50,10 +50,10 @@ object Homes {
      */
     val DAY_TURNS: LocalTime = LocalTime.of(4, 0)
 
-    /** The id of each habit's home building, by habit id. */
+    /** The id of each habit's home building, by habit id. A quit habit lives at its cairn instead ([Cairns]). */
     fun of(s: GameState): Map<String, Int> {
         val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }?.id ?: return emptyMap()
-        return s.habits.associate { h ->
+        return s.habits.filter { !it.quit }.associate { h ->
             val goal = h.goal?.let { g -> s.buildings.firstOrNull { it.kind == g.kind } }
             val home = goal ?: Piles.yard(h.yields)?.let { k ->
                 val yards = s.buildings.filter { it.kind == k }.sortedBy { it.id }
@@ -63,9 +63,13 @@ object Homes {
         }
     }
 
-    /** How [habit] stands on [day] at [at]. */
+    /**
+     * How [habit] stands on [day] at [at]. A quit habit is open all day and into the night until the
+     * owner confirms or slips; it is never missed by the clock.
+     */
     fun day(habit: Habit, day: LocalDate, at: LocalTime): HabitDay = when {
         day in habit.doneOn -> HabitDay.Kept
+        habit.quit -> if (day in habit.slipped) HabitDay.Missed else HabitDay.Open
         !Rules.isDue(habit, day) -> HabitDay.Rest
         habit.window?.let { at.isAfter(it.closes) } == true -> HabitDay.Missed
         else -> HabitDay.Open
@@ -83,7 +87,7 @@ object Homes {
     fun lamps(s: GameState, day: LocalDate, at: LocalTime, turns: LocalTime = DAY_TURNS): Map<Int, Lamp> {
         if (at.isBefore(turns)) return lamps(s, day.minusDays(1), LocalTime.MAX, turns)
         val homes = of(s)
-        return s.habits.groupBy { homes.getValue(it.id) }.mapNotNull { (building, habits) ->
+        return s.habits.filter { !it.quit }.groupBy { homes.getValue(it.id) }.mapNotNull { (building, habits) ->
             val days = habits.map { day(it, day, at) }.filter { it != HabitDay.Rest }
             val lamp = when {
                 days.isEmpty() -> return@mapNotNull null
@@ -93,5 +97,21 @@ object Homes {
             }
             building to lamp
         }.toMap()
+    }
+
+    /**
+     * The lamp of each quit habit's cairn, by habit id: waiting until the owner confirms the day,
+     * lit once they do and dark after a slip. It does not go dark by the clock, since the day can be
+     * confirmed until it turns at [turns]; before then it shows the day before.
+     */
+    fun quitLamps(s: GameState, day: LocalDate, at: LocalTime, turns: LocalTime = DAY_TURNS): Map<String, Lamp> {
+        val shown = if (at.isBefore(turns)) day.minusDays(1) else day
+        return s.habits.filter { it.quit }.associate { h ->
+            h.id to when {
+                shown in h.doneOn -> Lamp.Lit
+                shown in h.slipped -> Lamp.Dark
+                else -> Lamp.Waiting
+            }
+        }
     }
 }

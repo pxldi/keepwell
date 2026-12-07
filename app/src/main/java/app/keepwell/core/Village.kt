@@ -671,7 +671,8 @@ object Village {
                 val kx = k.x ?: return@none false
                 val kz = k.z ?: return@none false
                 x < kx + k.kind.size && kx < x + size && z < kz + k.kind.size && kz < z + size
-            }
+            } &&
+            s.cairns.none { c -> x < c.x + Cairns.SIZE && c.x < x + size && z < c.z + Cairns.SIZE && c.z < z + size }
     }
 
     /** True when a [size] square at ([x], [z]) has [GAP] free tiles round it, the village edge aside. */

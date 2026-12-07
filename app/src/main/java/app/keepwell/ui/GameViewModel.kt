@@ -50,6 +50,9 @@ import app.keepwell.core.Prop
 import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Routines
+import app.keepwell.core.Cairn
+import app.keepwell.core.Cairns
+import app.keepwell.core.Quits
 import app.keepwell.core.Rhythms
 import app.keepwell.core.Morning
 import app.keepwell.core.Evening
@@ -103,8 +106,15 @@ data class Placement(val kind: Kind, val x: Int, val z: Int, val moving: Int? = 
  * A trap or a keepsake lifted by a long press, its corner over ([x], [z]). [from] is the corner it
  * was lifted from, or null for a put-away keepsake being placed.
  */
-data class Carried(val x: Int, val z: Int, val from: Pair<Int, Int>?, val trap: Trap? = null, val keepsake: Keepsake? = null) {
-    val size: Int get() = keepsake?.kind?.size ?: 1
+data class Carried(
+    val x: Int,
+    val z: Int,
+    val from: Pair<Int, Int>?,
+    val trap: Trap? = null,
+    val keepsake: Keepsake? = null,
+    val cairn: Cairn? = null,
+) {
+    val size: Int get() = keepsake?.kind?.size ?: if (cairn != null) Cairns.SIZE else 1
 }
 
 /** A line of wall being laid: the first tap sets [start], later taps move [end]. */
@@ -156,6 +166,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             // Sets every alarm on each launch, which also covers a fresh install or an update.
             withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
             resumeFocus()
+            resumeUrge()
             ScreenTime.publish(app, state, today)
             screen.refresh()
             keepBuilding()
@@ -419,6 +430,79 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         }
     }
 
+    // Quit habits.
+
+    override var selectedCairn by mutableStateOf<String?>(null)
+
+    override fun saveQuit(quit: Habit, replacementName: String?) {
+        val added = state.habits.none { it.id == quit.id }
+        val replacement = replacementName?.trim()?.takeIf { it.isNotEmpty() }?.let { Habit(newId(), it) }
+        update(Actions.saveQuit(state, quit, replacement, today))
+        say(if (added) "${clip(quit.name)} added" else "Saved", if (added) KwIcon.Seal else KwIcon.Edit)
+    }
+
+    override fun confirmQuit(id: String) {
+        val at = LocalTime.now()
+        timeOfDay = at
+        Quits.blockedConfirm(state, at)?.let { fail(it); return }
+        val habit = state.habits.firstOrNull { it.id == id } ?: return
+        val day = Rhythms.day(state, today, at)
+        tick()
+        val reward = Rules.harvestShare(state, habit, day)
+        val before = state
+        val next = Quits.confirm(state, id, today, at, System.currentTimeMillis())
+        if (next === before) return
+        update(next)
+        Reminders.dismiss(app, id)
+        habitSounds(habit, before)
+        val n = Quits.days(state.habits.first { it.id == id })
+        // The name stays out of the notice: it is read on the village, where others may look.
+        earn("$n ${if (n == 1) "day" else "days"} without", listOf(deed()) + gains(reward), KwIcon.Seal)
+    }
+
+    override fun slipQuit(id: String) {
+        val next = Quits.slip(state, id, today, LocalTime.now())
+        if (next === state) return
+        update(next)
+        // No notice: the row already shows the days kept, and a slip should pass quietly.
+        Audio.play(Sfx.Tab)
+    }
+
+    override val urgeSecondsLeft: Int? get() = state.urge?.secondsLeft(now)
+
+    private var urgeJob: Job? = null
+
+    override fun startUrge(id: String) {
+        if (!loaded || state.urge != null) return
+        update(Quits.startUrge(state, id, System.currentTimeMillis(), today, LocalTime.now()))
+        Audio.play(Sfx.FocusStart)
+        resumeUrge()
+    }
+
+    override fun stopUrge() = settleUrge(stopped = true)
+
+    /** Counts the urge timer down every second while it runs, and settles it at its end. */
+    private fun resumeUrge() {
+        settleUrge(stopped = false)
+        if (state.urge == null || urgeJob?.isActive == true) return
+        urgeJob = viewModelScope.launch {
+            while (state.urge != null) {
+                now = System.currentTimeMillis()
+                settleUrge(stopped = false)
+                delay(1000 - now % 1000)
+            }
+        }
+    }
+
+    // An urge held to the end shows at the cairn, as a candle and a few sparks, with no notice.
+    private fun settleUrge(stopped: Boolean) {
+        val next = Quits.settleUrge(state, System.currentTimeMillis(), stopped) ?: return
+        val held = next.habits.sumOf { it.urges.held } != state.habits.sumOf { it.urges.held }
+        update(next)
+        urgeJob?.cancel()
+        if (held) Audio.play(Sfx.FocusEnd)
+    }
+
     override fun deleteHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         update(Actions.deleteHabit(state, id))
@@ -635,9 +719,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             when {
                 c.trap != null -> Traps.fits(state.copy(traps = state.traps - c.trap), c.x, c.z)
                 c.keepsake != null -> Keepsakes.fits(state, c.keepsake, c.x, c.z)
+                c.cairn != null -> Cairns.fits(state, c.cairn, c.x, c.z)
                 else -> false
             }
         } ?: false
+
+    override fun liftCairn(habitId: String) {
+        val c = Cairns.of(state, habitId) ?: return
+        selectedCairn = null
+        carried = Carried(c.x, c.z, c.x to c.z, cairn = c)
+    }
 
     override fun liftTrap(x: Int, z: Int) {
         val t = Traps.at(state, x, z) ?: return
@@ -681,6 +772,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val from = c.from
         val k = c.keepsake
         when {
+            c.cairn != null -> Cairns.move(state, c.cairn.habit, c.x, c.z)
+                ?.let { update(it); Audio.play(Sfx.BuildPlace, 0.7f, 1.2f) }
+                ?: fail("Something is in the way. The cairn stays where it was.")
             c.trap != null -> Traps.move(state, c.trap.x, c.trap.z, c.x, c.z)
                 ?.let { update(it); Audio.play(Sfx.BuildPlace, 0.7f, 1.3f) }
                 ?: fail("Something is in the way. The trap stays where it was.")
@@ -962,6 +1056,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         tick()
         takeKept()
         resumeFocus()
+        resumeUrge()
         keepBuilding()
         ScreenTime.publish(app, state, today)
         screen.refresh()

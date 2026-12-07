@@ -35,6 +35,7 @@ v1 pillars:
 2. War the user starts: a campaign map of seven targets over three Hearth levels; deploy-and-watch battles; iron only comes from war; taken places pay tribute.
 3. Defence the user starts: raiders attack the hall in three waves; whatever breaks is repaired at once, win or lose.
 Habits only: the owner decided on 2026-12-06 that the game has no tasks or to-do list, and no easier version of a habit.
+Quit habits (decided 2026-12-07): a habit can be one to stop, such as smoking. It names a normal habit the owner does instead when the urge comes. The owner confirms each evening that they did not ("Not today"); nothing keeps it by itself. A kept day pays like any kept habit. A slip takes nothing away and resets no count: the game shows the total of kept days ("23 days without"), with marks at 1, 3, 7, 14, 30 and 90 days. An Urge button runs a ten-minute timer that shows the replacement; holding to the end pays a few embers, at most three times a day. Its place in the village is a cairn that gains a stone per kept day. Its name never shows in a notification, a reminder or on the lock screen (`core/Quits.kt`).
 
 Out of v1: gods and myth powers, app blocking (needs Accessibility), other players.
 

@@ -53,6 +53,9 @@ object Villagers {
     private const val STROLL_WALK = 5.5f
     private const val STROLL_STAY = 3.0f
 
+    /** How fast a villager on watch turns its head from side to side, in radians a second. */
+    private const val WATCH_TURN = 0.35f
+
     /** Seconds a villager takes to walk out of the door when its habit is kept while the owner looks. */
     const val WALK_OUT = 2.2f
 
@@ -80,6 +83,11 @@ object Villagers {
         val byId = s.buildings.associateBy { it.id }
         val count = HashMap<Int, Int>()
         return s.habits.take(max).mapNotNull { h ->
+            if (h.quit) {
+                // A quit habit's villager keeps to its cairn, and the day stays open until it turns.
+                val c = Cairns.of(s, h.id) ?: return@mapNotNull null
+                return@mapNotNull Villager(h, Cairns.standIn(c), Homes.day(h, day, at), 0)
+            }
             val home = homes[h.id]?.let(byId::get) ?: return@mapNotNull null
             val d = Homes.day(h, day, at).let { if (early && it == HabitDay.Open) HabitDay.Missed else it }
             val slot = count.getOrDefault(home.id, 0)
@@ -96,7 +104,7 @@ object Villagers {
     fun pose(s: GameState, v: Villager, t: Float, keptAt: Float? = null): Pose = when (v.day) {
         HabitDay.Open -> door(v).let { (x, z) -> Pose(x, z, out(v.home), Act.Stand) }
         HabitDay.Missed -> door(v).let { (x, z) -> Pose(x, z, out(v.home), Act.Sit) }
-        HabitDay.Kept -> {
+        HabitDay.Kept -> if (v.habit.quit) watch(v, t) else {
             val since = keptAt?.let { t - it }
             if (since != null && since < 0f) {
                 door(v).let { (x, z) -> Pose(x, z, out(v.home), Act.Stand) }
@@ -162,6 +170,17 @@ object Villagers {
         } else {
             Pose(bx, bz, atan2(b.cx - bx, b.cz - bz), Act.Stand, k * 1.5f + d)
         }
+    }
+
+    /**
+     * Standing watch at a kept quit habit's cairn: at its far corner, looking out over the village
+     * edge, and turning slowly from side to side.
+     */
+    private fun watch(v: Villager, t: Float): Pose {
+        val b = v.home
+        val n = b.kind.size.toFloat()
+        val look = sin((t + seed(v.habit) % 31) * WATCH_TURN) * 0.6f
+        return Pose(b.x + n + 0.3f, b.z + n * 0.35f, atan2(1f, 0.15f) + look, Act.Stand)
     }
 
     /** Resting for the week: a slow walk from the home's door to the Hearth and back, with a stop at each end. */

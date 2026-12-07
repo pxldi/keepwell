@@ -69,7 +69,8 @@ object Chronicle {
             }
             HabitWeek(h, kept, asked, line(h, kept, asked))
         }
-        val longest = s.habits.map { h -> h to run(h, monday.minusDays(1)) }.filter { it.second >= 2 }.maxByOrNull { it.second }
+        // A quit habit counts its days in all, never a run ([Quits]).
+        val longest = s.habits.filter { !it.quit }.map { h -> h to run(h, monday.minusDays(1)) }.filter { it.second >= 2 }.maxByOrNull { it.second }
         val l = s.ledger
         val built = s.buildings.mapNotNull { b ->
             val was = l.levels[b.id]
@@ -97,7 +98,11 @@ object Chronicle {
     /** One line for a habit's week. The habit's name stays as the player wrote it. */
     fun line(h: Habit, kept: Int, asked: Int): String {
         val share = if (kept >= asked) "every day it was due" else "on $kept of $asked days"
-        return if (kept == 0) "${h.name} was not kept this week." else "You kept ${h.name} $share."
+        return when {
+            h.quit -> if (kept == 0) "${h.name}: no days without this week." else "${h.name}: $kept ${if (kept == 1) "day" else "days"} without this week."
+            kept == 0 -> "${h.name} was not kept this week."
+            else -> "You kept ${h.name} $share."
+        }
     }
 
     /** Closes this week's chronicle, or starts the ledger: the village as it is now is what the next one compares with. */
