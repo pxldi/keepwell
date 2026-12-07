@@ -47,6 +47,9 @@ const WEATHER := {
 }
 ## Quads in the shower mesh. A storm shows them all, rain a share.
 const DROPS := 1600
+## How far the glowing parts of the models (windows, water, embers) follow the night's tint. They
+## dim less than the rest, so a window still glows, but not so bright that it outshines a lamp.
+const GLOW_DIM := 0.5
 ## Seconds the light takes to move to a new time of day or weather.
 const EASE := 0.8
 
@@ -58,6 +61,9 @@ var shower_mat: ShaderMaterial
 var flash := 0.0
 var next_flash := 0.0
 var lightning := false
+## The factor on the glow materials now, and how many there were, so they are set only on a change.
+var glow_k := Color.WHITE
+var glow_n := 0
 
 
 func _ready() -> void:
@@ -152,6 +158,7 @@ func _put(l: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("day_haze", Vector4(haze.r, haze.g, haze.b, haze.a))
 	# The lamps glow as the world darkens, by night and under storm clouds alike.
 	RenderingServer.global_shader_parameter_set("day_glow", clampf((1.0 - tint.get_luminance()) / (1.0 - DARKEST), 0.0, 1.0))
+	_glows(Color.WHITE.lerp(tint, GLOW_DIM))
 	if sun == null:
 		return
 	var height := deg_to_rad(float(l["height"]))
@@ -167,6 +174,22 @@ func _put(l: Dictionary) -> void:
 	sun.shadow_opacity = SHADOW_OPACITY * float(l["share"])
 	if env != null:
 		env.ambient_light_energy = (1.0 - share) * total
+
+
+## Multiplies the models' shared glow materials (main.gd _share) by [k]. They are unshaded
+## materials, which the day_tint global does not reach. Each keeps its own colour in a meta.
+func _glows(k: Color) -> void:
+	if main == null or (k.is_equal_approx(glow_k) and main.shared.size() == glow_n):
+		return
+	glow_k = k
+	glow_n = main.shared.size()
+	for m: BaseMaterial3D in main.shared.values():
+		if m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or m.resource_name == "ink":
+			continue
+		if not m.has_meta("day"):
+			m.set_meta("day", m.albedo_color)
+		var c: Color = m.get_meta("day")
+		m.albedo_color = Color(c.r * k.r, c.g * k.g, c.b * k.b, c.a)
 
 
 ## How bright a lightning flash is now, from 0 to 1: two quick strokes.

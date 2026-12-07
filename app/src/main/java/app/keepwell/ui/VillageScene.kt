@@ -272,7 +272,7 @@ fun villageScene(
     val daylight = Daylight(light.sun, weather?.name?.lowercase(), light.warm, light.arc, light.phase.name.lowercase())
     // Falling rain and snow need frames; clear weather leaves the idle village at its low rate.
     val fps = if (weather in FALLING) CALM_FPS else null
-    return Scene(g.items, actors, woods, preload = preload + "lantern", lamps = lamps, daylight = daylight, fps = fps)
+    return Scene(g.items, actors, woods, preload = preload, lamps = lamps, daylight = daylight, fps = fps)
 }
 
 /** A time of day or a weather the debug tools force on the village, so each can be seen at any hour. */

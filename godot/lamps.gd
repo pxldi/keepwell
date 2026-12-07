@@ -17,12 +17,13 @@ const OUT := 0.12
 ## inner tongue): dark glass, and a low ember in the waiting one.
 const GLASS := Color("#2e2630")
 const EMBER := [Color("#2e2630"), Color("#b8401a"), Color("#ff8a2a")]
-const TONGUES := ["hearth_amber", "hearth_gold", "hearth_white"]
 
 ## Item key -> {"node": the lamp, "on": the building's node, "state": its state}.
 var lamps := {}
 var dark_glass: StandardMaterial3D
 var ember := []
+## A lit lantern's own flame materials, which the night does not dim.
+var flame: Array = [null, null, null]
 var halo: ShaderMaterial
 var small_halo: ShaderMaterial
 var pool: ShaderMaterial
@@ -67,7 +68,7 @@ func _lamp() -> Node3D:
 	var h := MeshInstance3D.new()
 	h.name = "halo"
 	var q := QuadMesh.new()
-	q.size = Vector2(1.6, 1.6)
+	q.size = Vector2(1.8, 1.8)
 	h.mesh = q
 	h.position = Vector3(0, 0.45 * SCALE * 1.32, 0)
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -102,17 +103,26 @@ func _place(l: Dictionary) -> void:
 func _show(n: Node3D, state: String) -> void:
 	var lantern := n.get_node("lantern")
 	for mi in lantern.find_children("*", "MeshInstance3D", true, false):
+		if str(mi.name).ends_with("_ink"):
+			continue
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		# The tongues are the model's glow surfaces, outer to inner, and the only ones main.gd
+		# leaves as plain materials. They are found by order, since main.gd shares glow materials
+		# by colour and a tongue may carry another model's material name.
+		var tongue := -1
 		for i in mesh.get_surface_count():
-			var m := mesh.surface_get_material(i)
-			var tongue := TONGUES.find(m.resource_name if m != null else "")
-			if tongue < 0:
+			if not (mesh.surface_get_material(i) is BaseMaterial3D):
 				continue
-			var over: Material = null
-			if state == "dark":
-				over = dark_glass
-			elif state == "waiting":
-				over = ember[tongue]
+			tongue += 1
+			if tongue >= EMBER.size():
+				break
+			var over: Material = flame[tongue] if state == "lit" else ember[tongue] if state == "waiting" else dark_glass
+			if over == null:
+				# The model's own colours, kept from before daylight.gd dims the shared glow at night.
+				var own := mesh.surface_get_material(i) as BaseMaterial3D
+				over = own.duplicate()
+				(over as BaseMaterial3D).albedo_color = own.get_meta("day", own.albedo_color)
+				flame[tongue] = over
 			(mi as MeshInstance3D).set_surface_override_material(i, over)
 	var h := n.get_node("halo") as MeshInstance3D
 	h.visible = state != "dark"
@@ -134,7 +144,7 @@ func _materials() -> void:
 	halo = ShaderMaterial.new()
 	halo.shader = shader
 	halo.set_shader_parameter("colour", Color("#ffb54a"))
-	halo.set_shader_parameter("day", 0.55)
+	halo.set_shader_parameter("day", 0.9)
 	halo.set_shader_parameter("night", 1.0)
 	small_halo = ShaderMaterial.new()
 	small_halo.shader = shader
