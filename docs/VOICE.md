@@ -50,8 +50,8 @@ Rules for a new name:
 | Action | An ordinary verb, the same one on the button and in the sentence that names the button. | Upgrade, Defend, Attack again |
 | Spell, trap, keepsake | What it is, in two words. | Rally horn, Spike pit, Lantern arch |
 
-A later feature follows the same table: a patrol building is a "patrol post", a habit you quit
-keeps the habit words (keep, kept, kept day).
+A later feature follows the same table: a patrol building is a "patrol post". A habit you quit
+counts "days without" and is confirmed, never "kept"; its place in the village is "the cairn".
 
 ## Words
 
