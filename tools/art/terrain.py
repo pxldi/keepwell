@@ -46,23 +46,26 @@ def _tiles(m, village, rnd, n, hi):
 
 
 def tree(m, x, z, rnd):
-    """A round leafy tree or a pine, a little different every time."""
+    """A round leafy tree or a pine, a little different every time, in the shapes of the map's
+    trees (campaign.map_tree): rough heaps on a trunk, or three tiers each a cone over a short
+    skirt. It draws the same random numbers as the trees it replaces, so each stands where it stood."""
     s = rnd.uniform(0.8, 1.25)
-    lean = (rnd.uniform(-5, 5), 0, rnd.uniform(-5, 5))
+    lx, lz = rnd.uniform(-5, 5) * 0.012 * s, rnd.uniform(-5, 5) * 0.012 * s
     if rnd.random() < 0.45:
         h = 0.45 * s
-        m.cyl("trunk", (x, 0, z), 0.09 * s, h + 0.2 * s, n=7, rot=lean, r_top=0.07 * s, bevel=0.02)
+        m.log((x, 0, z), (x + lx, h + 0.2 * s, z + lz), 0.085 * s, bark="trunk", cut="trunk", n=5)
         for i in range(3):
             a = rnd.uniform(0, 2 * math.pi)
             r = rnd.uniform(0.32, 0.42) * s
             off = 0.0 if i == 0 else 0.22 * s
-            m.ball("leaf" if i != 1 else "leaf_dark",
-                   (x + math.cos(a) * off, h + 0.35 * s + (0.18 * s if i == 0 else 0), z + math.sin(a) * off), r,
-                   squash=(1, 0.9, 1), detail=1)
+            m.rock("leaf" if i != 1 else "leaf_dark",
+                   (x + lx + math.cos(a) * off, h + 0.35 * s + (0.18 * s if i == 0 else 0), z + lz + math.sin(a) * off), r,
+                   squash=(1, 0.9, 1), seed=int(a * 1000) + i, rough=0.14, ink=0.8)
     else:
-        m.cyl("trunk", (x, 0, z), 0.07 * s, 0.3 * s, n=6, bevel=0.015)
+        m.log((x, 0, z), (x, 0.3 * s, z), 0.07 * s, bark="trunk", cut="trunk", n=5)
         for i, (y, r, h) in enumerate(((0.2, 0.42, 0.55), (0.52, 0.33, 0.5), (0.82, 0.22, 0.42))):
-            m.cone("pine" if i % 2 == 0 else "pine_dark", (x, y * s, z), r * s, h * s, n=8, rot=lean)
+            m.lathe("pine" if i % 2 == 0 else "pine_dark", (x + lx * i, y * s, z + lz * i),
+                    [(r * s * 0.86, 0), (r * s, 0.07 * s), (0, h * s)], n=6, turn=25 * i, ink=0.8)
 
 
 def ground(village, seed):
@@ -171,46 +174,203 @@ def tufts(n, village, rnd):
 
 # The woods round the village (godot/forest.gd): a broad oak, a tall fir, a pale birch and a low
 # bush for the undergrowth at the edge. Godot plants them 1.2 to 2.2 times their size, like the
-# map's trees, so their ink is drawn thinner (build.py).
+# map's trees, so their ink is drawn thinner (build.py). The woods fill most of the screen, so a
+# tree is a few dozen triangles: the crowns are rough lumps, build.py drops the undersides the
+# camera never sees, and the leaves are a pattern the game lays over them (leaves below,
+# godot/forest.gdshader).
 FOREST = ("oak", "fir", "birch", "bush")
+# Each tree's height at size 1; godot/forest.gd HEIGHT holds the same numbers.
+FOREST_HEIGHT = {"oak": 1.22, "fir": 1.42, "birch": 1.27, "bush": 0.42}
+
+
+# The woods' shader cuts a crown's leafy edge out of the mesh a little inside its outline
+# (godot/forest.gdshader FRAY), so the heaps and tiers are built this much larger than they show.
+LEAF_GROW = 1.3
+
+
+def _puff(m, mat, at, r, n, rnd, squash=0.9):
+    """One heap of leaves: a rough ball of three rings. Each point also carries the plain ball's
+    normal (dome), which the build writes over the mesh's own, so the light rounds the heap however
+    few sides it has, and the shader knows how far out from the heap's middle a pixel lies. It gets
+    no ink: the shader cuts and draws its edge."""
+    bm = bmesh.new()
+    dome = bm.verts.layers.float_vector.new("dome")
+    x, y, z = at
+    r *= LEAF_GROW
+
+    def vert(el, a, out):
+        c, s = math.cos(math.radians(el)), math.sin(math.radians(el))
+        v = bm.verts.new(g2b(x + math.cos(a) * c * r * out, y + s * r * squash * out, z + math.sin(a) * c * r * out))
+        v[dome] = g2b(math.cos(a) * c, s, math.sin(a) * c)
+        return v
+
+    turn = rnd.uniform(0, 2 * math.pi)
+    top = vert(90, 0, 1.0)
+    rings = []
+    for k, el in enumerate((44, 4, -40)):
+        # Each ring's points stand between the last one's, so no side is a straight run of edges.
+        rings.append([vert(el + rnd.uniform(-4, 4), turn + 2 * math.pi * (i + k * 0.5) / n, rnd.uniform(0.95, 1.05))
+                      for i in range(n)])
+    for i in range(n):
+        bm.faces.new((top, rings[0][i], rings[0][(i + 1) % n]))
+        for upper, lower in zip(rings, rings[1:]):
+            bm.faces.new((upper[i], lower[i], lower[(i + 1) % n], upper[(i + 1) % n]))
+    bm.faces.new(rings[-1])
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) == 4])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m._add("puff", bm, mat, smooth_angle=180, ink=0.0)
+
+
+def _boughs(m, mat, y, r, h, n, rnd):
+    """One tier of a fir: a cone on a short skirt that turns in under it. Its dome normals (as
+    _puff) are a cone's on the slope and turn down over the skirt, so the tier is shaded under its
+    edge and the shader cuts its outline in the skirt, as bough tips, and never at the mesh's edge.
+    Each side has its own tip point, because a cone's tip has no one normal, and a ring half way
+    up keeps that break in the light to the tip."""
+    bm = bmesh.new()
+    dome = bm.verts.layers.float_vector.new("dome")
+    r *= LEAF_GROW
+    turn = rnd.uniform(0, 2 * math.pi)
+
+    def ring(out, yy, el):
+        c, s = math.cos(math.radians(el)), math.sin(math.radians(el))
+        vs = []
+        for i in range(n):
+            a = turn + 2 * math.pi * i / n
+            k = out * rnd.uniform(0.94, 1.06)
+            vs.append(bm.verts.new(g2b(math.cos(a) * k, yy, math.sin(a) * k)))
+            vs[-1][dome] = g2b(math.cos(a) * c, s, math.sin(a) * c)
+        return vs
+
+    lip = 0.22 * r
+    mid, rim, foot = ring(r * 0.5, y + lip + (h - lip) * 0.5, 40), ring(r, y + lip, 8), ring(r * 0.86, y, -50)
+    for i in range(n):
+        tip = bm.verts.new(g2b(0, y + h, 0))
+        a = turn + 2 * math.pi * (i + 0.5) / n
+        tip[dome] = g2b(math.cos(a) * 0.77, 0.64, math.sin(a) * 0.77)
+        bm.faces.new((tip, mid[(i + 1) % n], mid[i]))
+        for upper, lower in ((mid, rim), (rim, foot)):
+            bm.faces.new((upper[i], upper[(i + 1) % n], lower[(i + 1) % n], lower[i]))
+    bm.faces.new(foot)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) == 4])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m._add("boughs", bm, mat, smooth_angle=180, ink=0.0)
 
 
 def forest(kind):
     """One tree of the woods round the village, at size 1, standing on the origin."""
     rnd = random.Random(FOREST.index(kind) + 31)
     m = Model(f"forest_{kind}")
-    lean = (rnd.uniform(-4, 4), 0, rnd.uniform(-4, 4))
+
     if kind == "oak":
-        m.cyl("trunk", (0, 0, 0), 0.1, 0.62, n=7, rot=lean, r_top=0.07, bevel=0.02)
-        # A wide crown of four heaps: a big one on top and three round its shoulders.
-        m.ball("leaf", (0.0, 0.86, 0.0), 0.38, squash=(1, 0.85, 1), detail=1)
-        for i in range(3):
-            a = 2 * math.pi * i / 3 + rnd.uniform(-0.4, 0.4)
-            m.ball("leaf_dark" if i == 1 else "leaf", (math.cos(a) * 0.27, 0.66 + rnd.uniform(0, 0.08), math.sin(a) * 0.27),
-                   rnd.uniform(0.27, 0.32), squash=(1, 0.85, 1), detail=1)
+        m.lathe("trunk", (0, 0, 0), [(0.11, 0), (0.075, 0.62)], n=5)
+        # A wide crown: one big heap and four smaller ones round its shoulders.
+        _puff(m, "leaf", (0.0, 0.88, 0.0), 0.4, 8, rnd)
+        for i in range(4):
+            a = 2 * math.pi * i / 4 + rnd.uniform(-0.3, 0.3)
+            _puff(m, "leaf_dark" if i % 2 else "leaf", (math.cos(a) * 0.32, 0.66 + rnd.uniform(0, 0.08), math.sin(a) * 0.32),
+                  rnd.uniform(0.25, 0.3), 7, rnd)
     elif kind == "fir":
-        m.cyl("trunk", (0, 0, 0), 0.06, 0.24, n=6, bevel=0.015)
-        # Five tiers, each narrower, so the fir stands tall and dark over the round trees.
-        for i, (y, r, h) in enumerate(((0.16, 0.4, 0.5), (0.42, 0.34, 0.46), (0.66, 0.28, 0.42), (0.88, 0.21, 0.38), (1.08, 0.14, 0.34))):
-            m.cone("pine_dark" if i % 2 == 0 else "pine", (0, y, 0), r, h, n=7, rot=lean)
+        m.lathe("trunk", (0, 0, 0), [(0.065, 0), (0.05, 0.3)], n=5)
+        # Three tiers, each narrower, so the fir stands tall over the round trees. Its shape tells
+        # it apart; its green stays near the oak's.
+        for i, (y, r, h) in enumerate(((0.16, 0.4, 0.56), (0.5, 0.32, 0.5), (0.82, 0.23, 0.6))):
+            _boughs(m, "fir_dark" if i % 2 == 0 else "fir", y, r, h, 8, rnd)
     elif kind == "birch":
-        m.cyl("birch", (0, 0, 0), 0.055, 0.9, n=6, rot=lean, r_top=0.04, bevel=0.01)
-        # Two dark bands on the pale bark, the birch's mark, thick enough to keep their colour.
-        for y in (0.22, 0.48):
-            m.cyl("birch_dark", (0, y, 0), 0.062, 0.06, n=6, rot=lean, bevel=0)
+        m.lathe("birch", (0, 0, 0), [(0.055, 0), (0.04, 0.94)], n=5)
+        # Two dark bands on the pale bark, the birch's mark, drawn without a rim so they stay bands.
+        for y in (0.22, 0.5):
+            m.lathe("birch_dark", (0, y, 0), [(0.06, 0), (0.058, 0.07)], n=5, ink=0.0)
         for i in range(3):
             a = 2 * math.pi * i / 3 + rnd.uniform(-0.5, 0.5)
-            off = 0.0 if i == 0 else 0.15
-            m.ball("birch_leaf" if i != 2 else "birch_leaf_dark", (math.cos(a) * off, 0.9 + (0.16 if i == 0 else 0), math.sin(a) * off),
-                   rnd.uniform(0.2, 0.25), squash=(1, 1.15, 1), detail=1)
+            off = 0.0 if i == 0 else 0.19
+            _puff(m, "birch_leaf" if i != 2 else "birch_leaf_dark", (math.cos(a) * off, 0.9 + (0.2 if i == 0 else 0), math.sin(a) * off),
+                  0.26 if i == 0 else 0.22, 8 if i == 0 else 7, rnd, squash=1.1)
     else:
-        # Low and round: three heaps on the ground and no trunk.
-        for i in range(3):
-            a = 2 * math.pi * i / 3 + rnd.uniform(-0.4, 0.4)
-            off = 0.0 if i == 0 else 0.18
-            m.ball("leaf_dark" if i == 2 else "leaf", (math.cos(a) * off, 0.16 + (0.06 if i == 0 else 0), math.sin(a) * off),
-                   0.24 if i == 0 else 0.19, squash=(1, 0.8, 1), detail=1)
-    m.join()
+        # Low and round, with no trunk: two heaps that stand just clear of the ground, so the shader
+        # cuts their lower edge into leaves too. A heap sunk in the ground ends in a straight line.
+        a = rnd.uniform(0, 2 * math.pi)
+        _puff(m, "leaf", (0, 0.2, 0), 0.32, 7, rnd, squash=0.95)
+        _puff(m, "leaf_dark", (math.cos(a) * 0.27, 0.15, math.sin(a) * 0.27), 0.25, 6, rnd, squash=0.95)
+    ob = m.join()
+    # The game caps and fells trees by height (godot/forest.gd HEIGHT), so each is sized to its line.
+    k = FOREST_HEIGHT[kind] / max((ob.matrix_world @ v.co).z for v in ob.data.vertices)
+    for v in ob.data.vertices:
+        v.co *= k
+
+
+def _discs(p, cells, rnd, reach=0.8, jitter=0.25):
+    """Round discs laid over one another like scales, one to a jittered grid cell, repeating over
+    0..1. For every point of p: where it lies on the topmost disc that covers it, from the middle
+    (0, 0) to the edge (length 1), that disc's number, and how deep it lies in the discs together,
+    from 0 outside them all to 1 at a disc's middle.
+    Discs and not the cells of the nearest middle, because cells meet along straight lines and a
+    crown drawn with them looks cut from facets."""
+    import numpy as np
+    centre = rnd.uniform(-jitter, jitter, (cells, cells, 2)) + 0.5
+    over = rnd.uniform(0.0, 1.0, (cells, cells))
+    size = rnd.uniform(0.85, 1.0, (cells, cells)) * reach
+    q = p * cells
+    home = np.floor(q).astype(int)
+    top = np.full(p.shape[:-1], -1.0)
+    deep = np.zeros(p.shape[:-1])
+    at = np.zeros_like(p)
+    ident = np.zeros(p.shape[:-1], int)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            g = home + (dx, dy)
+            i, j = g[..., 0] % cells, g[..., 1] % cells
+            v = (q - (g + centre[i, j])) / size[i, j][..., None]
+            far = np.hypot(v[..., 0], v[..., 1])
+            deep = np.maximum(deep, 1.0 - far)
+            wins = (far < 1.0) & (over[i, j] > top)
+            top = np.where(wins, over[i, j], top)
+            at = np.where(wins[..., None], v, at)
+            ident = np.where(wins, i * cells + j, ident)
+    return at, ident, deep
+
+
+def leaves(path, size=384, cells=8, seed=7):
+    """Writes the leaf pattern the woods' shader lays over the crowns (godot/forest.gdshader): a
+    tiling picture of round leaf clumps that overlap like scales, each made of leaves a third its
+    size. Red is the light on a clump and on its leaves, from the shaded lower right (0) to the lit
+    upper left (1); the light alone parts a clump from the next, and no dark seam runs round it.
+    Green is one tone per clump. Blue is 1 at a clump's middle and falls to 0 between clumps: the
+    shader fills the low parts with ink where a heap turns away, so its edge is drawn clump by
+    clump. The shader cuts red into flat tones, so the edges stay sharp at any zoom, and a phone
+    never has to work the clumps out per pixel."""
+    import struct
+    import zlib
+
+    import numpy as np
+    rnd = np.random.default_rng(seed)
+    u = (np.arange(size) + 0.5) / size
+    p = np.stack(np.meshgrid(u, u, indexing="xy"), -1)  # p[row, column] = (u, v)
+    light = np.array([-0.52, 0.66, 0.54])
+    light /= np.linalg.norm(light)
+
+    def dome(at, deep):
+        # A gap between discs is a hole into the shade.
+        v = at * 0.9
+        n = np.concatenate([v, np.sqrt(1.0 - (v ** 2).sum(-1))[..., None]], -1)
+        return np.where(deep > 0.0, 0.5 + 0.5 * n @ light, 0.0)
+
+    at, clump, deep = _discs(p, cells, rnd)
+    small, leaf, some = _discs(p, cells * 3, rnd)
+    grain = rnd.uniform(0.0, 1.0, cells * cells * 9)[leaf]
+    red = 0.72 * dome(at, deep) + 0.28 * dome(small, some) + 0.08 * (grain - 0.5)
+    lo, hi = np.percentile(red, (2, 98))
+    red = np.clip((red - lo) / (hi - lo), 0.0, 1.0)
+    tone = np.where(deep > 0.0, rnd.uniform(0.0, 1.0, cells * cells)[clump], 0.5)
+    img = np.stack([red, tone, deep], -1)
+    rows = (img[::-1] * 255.0 + 0.5).astype(np.uint8)  # PNG rows run top down; v runs up
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    raw = b"".join(b"\x00" + row.tobytes() for row in rows)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+    path.write_bytes(png + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
 def village_ground():

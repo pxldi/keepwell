@@ -77,11 +77,11 @@ ICONS = {
     'foglift': [],
 }
 
-# belltower_1 is a log shed beside a small tower; with the shed in frame the bell is about 2 px at
-# 24 px, so the icon keeps only the faces inside the tower's footprint (model units).
+# belltower_1 is a ringer's lodge beside a slim tower; with the lodge in frame the bell is about
+# 2 px at 24 px, so the icon keeps only the faces inside the tower's footprint (model units).
 # camp_1 spreads a log seat and a spear rack over three tiles, which leaves the tent a speck; the
 # icon keeps the tent and its campfire.
-KEEP = {'belltower': ((-0.1, -0.1, -1.0), (0.72, 0.72, 2.0)), 'camp': ((-1.35, -0.4, -1.0), (0.6, 1.25, 3.0))}
+KEEP = {'belltower': ((0.07, -0.66, -1.0), (0.74, 0.02, 2.0)), 'camp': ((-1.35, -0.4, -1.0), (0.6, 1.25, 3.0))}
 
 
 def hearth_flame():
@@ -93,16 +93,15 @@ def hearth_flame():
 
 def jar():
     """The fire jar of tools/art/traps.py lifted out of the ground. Buried to its shoulder, as the
-    village shows it, it reads as a clay mound at icon size. Same parts and colours, with the fuse
+    village shows it, it reads as a clay mound at icon size. Same shapes and colours, with the fuse
     lit."""
     m = Model('firejar')
-    m.cyl('dirt_dark', (0, 0.0, 0), 0.27, 0.02, n=14, bevel=0.0)
-    m.ball('clay', (0, 0.2, 0), 0.19, squash=(1, 1.0, 1), detail=2)
-    m.cyl('clay_dark', (0, 0.23, 0), 0.19, 0.025, n=14, bevel=0.008)
-    m.cyl('clay_dark', (0, 0.36, 0), 0.075, 0.07, n=10, bevel=0.012)
-    m.cyl('wood', (0, 0.42, 0), 0.06, 0.04, n=10, bevel=0.01)
-    m.cyl('leather_dark', (0.02, 0.46, 0), 0.012, 0.09, n=5, rot=(0, 0, -20), bevel=0.0)
-    m.ball('ember', (0.05, 0.55, 0), 0.03, detail=1)
+    m.lathe('dirt_dark', (0, 0, 0), [(0.27, 0), (0.25, 0.02), (0, 0.02)], n=10)
+    m.lathe('clay', (0, 0.02, 0), [(0.11, 0), (0.2, 0.1), (0.2, 0.25), (0.13, 0.34), (0.075, 0.36), (0.075, 0.4), (0, 0.4)], n=8)
+    m.lathe('clay_dark', (0, 0.22, 0), [(0.21, 0), (0.205, 0.04)], n=8)
+    m.lathe('oak', (0, 0.41, 0), [(0.06, 0), (0.05, 0.04), (0, 0.04)], n=6)
+    m.strut('ash', (0.0, 0.44, 0), (0.05, 0.52, 0), 0.03, bevel=0.0)
+    m.rock('ember', (0.055, 0.53, 0), 0.03, squash=(1, 1, 1), seed=1, rough=0.0)
 
 
 def _tube(m, mat, path, radius, ts, n=16):
@@ -215,6 +214,13 @@ def load(pieces, keep=None, extra=None):
                 continue
             o.data = o.data.copy()
             o.data.transform(Matrix.Translation(g2b(x, 0, z)) @ o.matrix_world)
+            # glTF stores a vertex per normal, so a model cut in flat faces arrives with every face
+            # loose. Welded, each part is one shape again and the ink runs round it.
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+            bm.to_mesh(o.data)
+            bm.free()
             obs.append(o)
         for o in new:
             if o not in obs:
@@ -240,7 +246,8 @@ def load(pieces, keep=None, extra=None):
             o.data.transform(o.matrix_world)
             o.matrix_world = Matrix.Identity(4)
         # The game's models carry their cel bands baked in; the kit-built parts get theirs here.
-        kit.cel(skip=[o.name for o in obs])
+        # The jar is cut in flat faces like the game's models, so it takes their three light planes.
+        kit.cel(skip=[o.name for o in obs], planes=extra is jar)
         obs += built
     pts = [v.co for o in obs for v in o.data.vertices]
     lo = Vector([min(p[i] for p in pts) for i in range(3)])

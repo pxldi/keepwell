@@ -124,13 +124,13 @@ def _clay(name, shield=False):
 
 
 
-def keeper(dress=None):
-    """The Keeper: the village's hero, a tall warden in an ember-red cloak with a bronze circlet and a
-    staff that carries a lantern of the hearth's fire. He strikes with the staff, two-handed.
+def warden(dress=None):
+    """The villagers' body (villagers.py): a warden in a cloak with a bronze circlet and a staff
+    that carries a lantern of the hearth's fire. It was the Keeper's body until the Keeper became a
+    hero (heroes.keeper), and its figure keeps the name, so the villagers' nodes keep theirs.
 
-    The villagers (villagers.py) are this body in other clothes: dress(fig, B, j) changes the parts
-    before they are joined and returns an Idle to use instead, or None. Returns fig and B, so a
-    caller can add clips."""
+    dress(fig, B, j) changes the parts before they are joined and returns an Idle to use instead,
+    or None. Returns fig and B, so a caller can add clips."""
     B = Biped(ankle=0.035, shin=0.12, thigh=0.12, socket=0.03, belly=0.07, chest=0.18, neck=0.03,
               hip_w=0.065, shoulder_w=0.12, shoulder_drop=0.04, upper=0.12, fore=0.11,
               stride=0.18, lift=0.05, dip=0.012, bob=0.012, sway=0.01, hip_yaw=7.0, foot_x=0.065,

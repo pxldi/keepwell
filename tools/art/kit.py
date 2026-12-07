@@ -33,7 +33,9 @@ PALETTE = {
     "patch": "#4a7d2f", "patch_dirt": "#7d7238", "patch_rot": "#4f5034",
     "soil": "#7a5232", "ink": "#2b2230", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
     "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",
-    "birch": "#ece6d6", "birch_dark": "#3f3a40", "birch_leaf": "#8fbf45", "birch_leaf_dark": "#6fa23a",
+    "birch": "#ece6d6", "birch_dark": "#3f3a40", "birch_leaf": "#6aa83b", "birch_leaf_dark": "#599537",
+    # The firs of the woods round the village. They stand close to the oaks' green, so the woods read as one mass.
+    "fir": "#3c8840", "fir_dark": "#327638",
     "flower": "#ffe066", "flower_red": "#f2706a", "fire": "#ff9a3a", "ember": "#ffd27a",
     "hearth_amber": "#ff6a10", "hearth_gold": "#ffb81f", "hearth_white": "#fff1c9", "hearth_flame": "#8fcbff", "granite": "#8d99a8", "granite_dark": "#68748a", "book": "#7a3a8a",
     "white": "#f7f3ea", "black": "#2a2622", "purple": "#7d4fb0", "purple_dark": "#5c3888", "marble": "#ece6d6", "marble_dark": "#c9c1ab",
@@ -54,9 +56,20 @@ PALETTE = {
     # Dew collectors & gold economy: luminous teal dew, silk strands, and gleaming gold ore.
     "dew": "#4be2ec", "dew_light": "#8bf8ff", "dew_dark": "#2bb5c4", "silk": "#f4efe2",
     "gold_ore": "#f6c83a", "gold_bright": "#fff0a0",
+    # The village palette of the new direction (docs/ART.md, Palette): warm and a little greyed, so
+    # the roofs' signature colours and the glows are the brightest things in the village.
+    "daub": "#f0dfba", "daub_rose": "#eccbb0", "oak": "#9c6b40", "oak_dark": "#5e3d27", "oak_pale": "#cfa672",
+    "straw": "#dfb252", "straw_dark": "#b88937", "madder": "#c9573c", "madder_dark": "#a4432f",
+    "fieldstone": "#bdb19c", "fieldstone_dark": "#9a8f7c", "ash": "#4b403b", "hearthgold": "#ecb748",
+    "hearthgold_dark": "#c18c2f", "lamplight": "#ffcb66", "crag": "#a39a8c", "crag_dark": "#84796c",
+    # Roofs of the stores (bark) and of the craft buildings (soot); parts.ROOFS gives every role its roof.
+    "bark": "#8a6440", "bark_dark": "#654528", "soot": "#5b5557", "soot_dark": "#403a3e",
+    # A door's leaf: oak_dark under its own name, so the stone band, which turns framing to granite, leaves doors wooden.
+    "plank": "#5e3d27",
 }
 # Glowing materials: windows at dusk, fire, magic, luminous dew and gleaming gold highlights.
-EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0, "dew": 0.65, "dew_light": 1.15, "gold_bright": 0.6}
+EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0, "dew": 0.65, "dew_light": 1.15, "gold_bright": 0.6,
+            "lamplight": 0.9}
 
 
 def linear(hexstr):
@@ -151,9 +164,91 @@ class Model:
     def _o(self, at):
         return (at[0] + self.offset[0], at[1] + self.offset[1], at[2] + self.offset[2])
 
-    def _add(self, name, bm, mat, smooth_angle=40.0):
+    def _add(self, name, bm, mat, smooth_angle=40.0, ink=1.0):
+        """ink scales the part's outline: 1 is the model's full rim, 0 none (docs/ART.md, Ink)."""
+        if ink != 1.0:
+            # Stored as what is taken off, so parts without the layer keep the full rim after a join.
+            thin = bm.faces.layers.float.new("thin")
+            for f in bm.faces:
+                f[thin] = 1.0 - ink
         ob = _object(f"{self.name}.{name}", bm, mat, smooth_angle)
         self.parts.append(ob)
+        return ob
+
+    def block(self, mat, at, size, top=(1.0, 1.0), rot=(0, 0, 0), bevel=0.04, ink=1.0):
+        """A box centred on at whose top is top[0] times as wide and top[1] times as deep as its foot,
+        with one chamfer: the tapered, hand-built mass of the new direction."""
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(size[0], size[2], size[1]), verts=bm.verts)
+        for v in bm.verts:
+            if v.co.z > 0:
+                v.co.x *= top[0]
+                v.co.y *= top[1]
+        _bevel(bm, min(bevel, min(size) * 0.3), 1)
+        _place(bm, self._o(at), rot)
+        return self._add("block", bm, mat, ink=ink)
+
+    def hull(self, mat, points, at=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, ink=1.0, flat=False):
+        """The convex shape round points, given in game coordinates about at."""
+        bm = bmesh.new()
+        bmesh.ops.convex_hull(bm, input=[bm.verts.new(g2b(*p)) for p in points])
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if not flat:
+            # The hull comes as triangles; flat sides become one face each, so they bevel cleanly.
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1), verts=bm.verts, edges=bm.edges)
+        _bevel(bm, bevel, 1)
+        _place(bm, self._o(at), rot)
+        return self._add("hull", bm, mat, smooth_angle=1 if flat else 40.0, ink=ink)
+
+    def lathe(self, mats, at, profile, n=12, turn=0.0, arc=360.0, ink=1.0):
+        """A shape turned about the upright axis through at: profile is (radius, height) points from
+        the outside foot upward, and each of the n segments takes the next name in mats, so a ring
+        of blocks is one mesh whose blocks differ by colour. arc under 360 gives a closed-ended bow."""
+        mats = [mats] if isinstance(mats, str) else list(mats)
+        bm = bmesh.new()
+        whole = arc >= 360.0
+        steps = n if whole else n + 1
+        cols = []
+        for i in range(steps):
+            a = math.radians(turn + arc * i / n)
+            cols.append([bm.verts.new(g2b(r * math.cos(a), y, r * math.sin(a))) if r > 1e-6 else None for r, y in profile])
+        tips = {j: bm.verts.new(g2b(0, y, 0)) for j, (r, y) in enumerate(profile) if r <= 1e-6}
+        for i in range(n):
+            a, b = cols[i], cols[(i + 1) % steps]
+            for j in range(len(profile) - 1):
+                # Wound so a profile that climbs on the outside faces out, and one that runs in faces up.
+                quad = [a[j] or tips[j], a[j + 1] or tips[j + 1], b[j + 1] or tips[j + 1], b[j] or tips[j]]
+                quad = [v for k, v in enumerate(quad) if v not in quad[:k]]
+                if len(quad) >= 3:
+                    bm.faces.new(quad).material_index = i % len(mats)
+        if not whole:
+            for col, sign in ((cols[0], -1), (cols[-1], 1)):
+                ring = [v for v in col if v is not None]
+                if len(ring) >= 3:
+                    f = bm.faces.new(ring)
+                    f.normal_update()
+                    a = math.radians(turn + (arc if sign > 0 else 0.0))
+                    if f.normal.dot(g2b(-math.sin(a), 0, math.cos(a))) * sign < 0:
+                        f.normal_flip()
+        _place(bm, self._o(at), (0, 0, 0))
+        ob = self._add("lathe", bm, mats[0], smooth_angle=1, ink=ink)
+        for name in mats[1:]:
+            ob.data.materials.append(material(name))
+        return ob
+
+    def log(self, a, b, r, bark="oak", cut="oak_pale", n=6, ink=1.0):
+        """A log from a to b with pale cut ends, one mesh."""
+        a, b = g2b(*self._o(a)), g2b(*self._o(b))
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=n, radius1=r, radius2=r, depth=(b - a).length)
+        for f in bm.faces:
+            f.material_index = 1 if len(f.verts) == n else 0
+        m = Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        ob = self._add("log", bm, bark, smooth_angle=50, ink=ink)
+        ob.data.materials.append(material(cut))
         return ob
 
     def box(self, mat, at, size, rot=(0, 0, 0), bevel=0.04, seg=2):
@@ -212,16 +307,16 @@ class Model:
         _place(bm, self._o(at), rot)
         return self._add("ring", bm, mat, smooth_angle=89)
 
-    def rock(self, mat, at, r, squash=(1, 0.7, 1), seed=0, rot=(0, 0, 0)):
+    def rock(self, mat, at, r, squash=(1, 0.7, 1), seed=0, rot=(0, 0, 0), rough=0.18, ink=1.0):
         """A faceted stone: a low icosphere pushed about, flat-shaded."""
         import random
         rnd = random.Random(seed)
         bm = bmesh.new()
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
         for v in bm.verts:
-            v.co *= 1 + rnd.uniform(-0.18, 0.18)
+            v.co *= 1 + rnd.uniform(-rough, rough)
         _place(bm, self._o(at), (rot[0], rot[1] + rnd.uniform(0, 360), rot[2]), squash)
-        return self._add("rock", bm, mat, smooth_angle=1)
+        return self._add("rock", bm, mat, smooth_angle=1, ink=ink)
 
     def prism(self, mat, at, width, depth, height, rot=(0, 0, 0), overhang=0.0, thick=0.0, bevel=0.03, ridge=0.0):
         """A gable: ridge along x, slopes down to z = +-depth/2. With thick, a slab roof of that thickness."""
@@ -303,7 +398,7 @@ class Model:
             y += course
             row += 1
 
-    def strut(self, mat, a, b, w, bevel=0.01):
+    def strut(self, mat, a, b, w, bevel=0.01, ink=1.0):
         """A square bar of width w from point a to point b, both in game coordinates."""
         a, b = g2b(*self._o(a)), g2b(*self._o(b))
         bm = bmesh.new()
@@ -312,7 +407,7 @@ class Model:
         _bevel(bm, min(bevel, w * 0.45), 2)
         m = Matrix.Translation((a + b) / 2) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
         bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
-        return self._add("strut", bm, mat)
+        return self._add("strut", bm, mat, ink=ink)
 
     def fuse(self, parts, name):
         """Unites overlapping parts into one solid mesh with exact booleans, so parts that only touch
@@ -397,11 +492,19 @@ def _cel_material():
     return m
 
 
-def cel(upright=False, skip=(), bands=(1.0, 0.78, 0.6)):
+# The three light planes of the new direction (docs/ART.md, Light): where a face's turn to the sun
+# puts it, how bright it is and how its colour leans. Tops and sun-facing roofs are lit and warm,
+# the wall facing +z is half, the wall facing +x is shade and leans to the ink's violet.
+PLANES = ((0.7, 1.0, (1.04, 1.0, 0.92)), (0.0, 0.8, (1.0, 0.99, 0.98)), (-2.0, 0.57, (0.9, 0.9, 1.16)))
+
+
+def cel(upright=False, skip=(), bands=(1.0, 0.78, 0.6), planes=False, flat=False):
     """Bakes cel shading into colour attributes: each face takes one of three light bands from the
     game's sun, and the shade band is cooler. Troops turn, so upright lights them from above and a
     little in front instead of from the sun. Glowing materials keep their own. The launcher icon
-    passes harder bands, because at that size the game's soft ones read as flat."""
+    passes harder bands, because at that size the game's soft ones read as flat. planes bakes the
+    new direction's three planes instead (PLANES). flat bakes no light at all, for the woods'
+    trees, which the game turns and lights itself (godot/forest.gdshader)."""
     to_light = (g2b(0.0, 1.0, 0.35) if upright else g2b(-0.45, 1.0, 0.75)).normalized()
     mat = _cel_material()
     for ob in [o for o in bpy.context.scene.objects if o.type == "MESH" and o.name not in skip]:
@@ -417,10 +520,19 @@ def cel(upright=False, skip=(), bands=(1.0, 0.78, 0.6)):
                 continue
             base = Vector(linear(PALETTE[src.name])[:3])
             d = (nm @ poly.normal).normalized().dot(to_light)
-            band = bands[0] if d > 0.3 else (bands[1] if d > -0.1 else bands[2])
-            c = base * band
-            if band < 0.7:
-                c = Vector((c.x * 0.88, c.y * 0.93, c.z * 1.12))
+            if flat:
+                c = base
+            elif planes:
+                # A figure turns, so its planes follow height on the body: the same two cuts the
+                # older bands used under the upright light.
+                cut = (0.3, -0.1, -2.0) if upright else [p[0] for p in PLANES]
+                _, band, lean = next(p for p, c in zip(PLANES, cut) if d > c)
+                c = Vector((base.x * band * lean[0], base.y * band * lean[1], base.z * band * lean[2]))
+            else:
+                band = bands[0] if d > 0.3 else (bands[1] if d > -0.1 else bands[2])
+                c = base * band
+                if band < 0.7:
+                    c = Vector((c.x * 0.88, c.y * 0.93, c.z * 1.12))
             for li in poly.loop_indices:
                 attr.data[li].color = (*c, 1.0)
             poly.material_index = slot
@@ -451,6 +563,7 @@ def ink(width, skip=()):
         bm.from_mesh(ob.data)
         bm.normal_update()
         glowing = {i for i, ms in enumerate(ob.data.materials) if ms and ms.name in EMISSIVE}
+        thin = bm.faces.layers.float.get("thin")
         seen, drop = set(), []
         for start in bm.faces:
             if start.index in seen:
@@ -466,10 +579,11 @@ def ink(width, skip=()):
                             seen.add(g.index)
                             stack.append(g)
             verts = {v for f in island for v in f.verts}
-            if all(f.material_index in glowing for f in island):
+            keep = 1.0 - island[0][thin] if thin else 1.0
+            if keep < 0.01 or all(f.material_index in glowing for f in island):
                 drop.extend(island)
                 continue
-            w = min(width, _thinnest(verts) / 3)
+            w = min(width * keep, _thinnest(verts) / 3)
             for v in verts:
                 v.co += v.normal * w
         if drop:
@@ -493,6 +607,34 @@ def ink(width, skip=()):
             hull.parent_bone = ob.parent_bone
         hull.matrix_parent_inverse = ob.matrix_parent_inverse.copy()
         hull.matrix_basis = ob.matrix_basis.copy()
+
+
+def drop_undersides(below=-0.5):
+    """Deletes the faces that look down more steeply than below from every mesh but the ink hulls.
+    The game's camera never sees them. The hulls keep theirs: a hull's underside is what draws the
+    outline along a shape's lower edge. Run it after ink()."""
+    for ob in [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.endswith(".ink")]:
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.normal_update()
+        up = ob.matrix_world.to_3x3().inverted().transposed()
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (up @ f.normal).normalized().z < below], context="FACES")
+        bm.to_mesh(ob.data)
+        bm.free()
+
+
+def round_normals():
+    """Gives every mesh that carries a dome layer (terrain._puff) those normals where the layer is
+    set, so a ragged heap of leaves is lit as the round thing it stands for. Run it last: taking
+    faces away would shift them."""
+    for ob in [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.endswith(".ink")]:
+        me = ob.data
+        dome = me.attributes.get("dome")
+        if dome is None:
+            continue
+        own = [n.vector.copy() for n in me.corner_normals]
+        want = [dome.data[loop.vertex_index].vector for loop in me.loops]
+        me.normals_split_custom_set([w.normalized() if w.length > 0.1 else o for w, o in zip(want, own)])
 
 
 def export(path, animations=False):

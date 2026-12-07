@@ -66,6 +66,12 @@ func _ready() -> void:
 	tree_mat.shader = load("res://forest.gdshader")
 	tree_mat.set_shader_parameter("wave", WAVE)
 	tree_mat.set_shader_parameter("shake_time", SHAKE)
+	# The crowns' leaf clumps (tools/art/terrain.py leaves), with mipmaps so far crowns do not shimmer.
+	var leaves := "res://models/forest_leaves.png"
+	if ResourceLoader.exists(leaves):
+		var img := (load(leaves) as Texture2D).get_image()
+		img.generate_mipmaps()
+		tree_mat.set_shader_parameter("leaves", ImageTexture.create_from_image(img))
 	floor_mat.shader = load("res://forestfloor.gdshader")
 	floor_mesh = MeshInstance3D.new()
 	var plane := PlaneMesh.new()

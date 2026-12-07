@@ -5,6 +5,7 @@ Every function takes the Model first and works in its coordinates; doors and win
 flat walls with a few large stones, thick roofs.
 """
 import math
+from types import SimpleNamespace
 import random
 
 PAD = 0.02  # height of the worn ground patch every building stands on
@@ -275,3 +276,236 @@ def stone_walls(m, w, d, y0, h, seed=1, mats=("stone", "stone_dark"), course=0.1
                 a, b = (size, size * 0.6) if long else (size * 0.6, size)
                 m.box(mats[1], (sx * (w / 2 - a / 2 + 0.02), y, sz * (d / 2 - b / 2 + 0.02)),
                       (a, course * 0.82, b), bevel=0.025, seg=1)
+
+
+# --- The new direction (docs/ART.md): roof first, tapered walls, few large details. ---------------
+
+TAPER = 0.94  # a wall's top is this much of its foot, so every building stands broad at the ground
+INK_TRIM = 0.5  # the outline of framing, doors and other parts that sit on a mass
+INK_NONE = 0.0  # parts drawn as colour only: strands, bands, shutters
+
+
+def _hat(w, d, y0, t, h, hip, gable):
+    """The corners of a half-hipped roof about the origin: a w x d eave with an upright edge t high
+    at y0, slopes to a ridge h over the edge, and gable ends upright to gable * h, then hipped back
+    by hip to the ridge."""
+    pts = [(sx * w / 2, y, sz * d / 2) for sx in (-1, 1) for sz in (-1, 1) for y in (y0, y0 + t)]
+    if hip > 0 and 0 < gable < 1:
+        pts += [(sx * w / 2, y0 + t + gable * h, sz * d / 2 * (1 - gable)) for sx in (-1, 1) for sz in (-1, 1)]
+    ridge = w / 2 - (hip if gable < 1 else 0)
+    return pts + [(-ridge, y0 + t + h, 0), (ridge, y0 + t + h, 0)]
+
+
+SKIRT = (0.2, 0.1)  # the roof's skirt: how far it runs in from the eave and how much it rises there
+
+
+def roof_side(d, thick, rise, skirt=SKIRT):
+    """A hat roof's outline seen from its end, for z >= 0: (z, y) from the eave's foot to the ridge."""
+    return [(d / 2, 0.0), (d / 2, thick), (d / 2 - skirt[0], thick + skirt[1]), (0.0, thick + rise)]
+
+
+# The roof colour of each role, light and dark (docs/ART.md, Palette), so a building's job reads from
+# its roof. Every builder takes its pair from here; moving a role to another colour is one line.
+ROOFS = {
+    "home": ("madder", "madder_dark"),  # the house
+    "harvest": ("straw", "straw_dark"),  # dew catcher, gold mine, watermill
+    "store": ("bark", "bark_dark"),  # dew basin, gold vault, ember chest
+    "army": ("slate", "slate_dark"),  # army camp, workshop, tower, air post, mortar, outpost
+    "craft": ("soot", "soot_dark"),  # forge, stoneworks, lantern loft
+    "goal": ("verdigris", "verdigris_dark"),  # bell tower, training yard, scriptorium, ember shrine
+}
+
+
+def hat_roof(m, mat, dark, at, w, d, rise, hip=0.3, gable=0.45, layers=1, thick=0.09, yaw=0, ridge=0.055, skirt=SKIRT):
+    """The village's roof: a broad, shallow skirt at the eave and a steep crown over it, half-hipped
+    at the ends, with a fat ridge roll. at is the middle of the eave's underside; w and d are the
+    eave's size, overhang included, and rise the height from the eave's edge to the ridge. layers
+    over 1 lays more courses up the crown, one per level. The ridge runs along x before yaw."""
+    x, y, z = at
+    run, low = skirt
+    step, edge = 0.04, 0.07
+    d1 = d - 2 * run
+    m.hull(mat, [(sx * w / 2, yy, sz * dd / 2) for sx in (-1, 1) for sz in (-1, 1)
+                 for yy, dd in ((0, d), (thick, d), (thick + low, d1))], at=at, rot=(0, yaw, 0))
+    y1, h1 = thick + low - 0.03, rise - low + 0.03 - edge
+    tan = h1 / (d1 / 2 + step)
+    for i in range(layers):
+        f = i / layers * 0.92
+        y0 = y1 + f * h1 + (0.03 if i else 0.0)
+        hi = y1 + edge + h1 + (0.03 if i else 0.0) - (y0 + edge)
+        over = y0 + edge - (y1 + edge + gable * h1)  # how far this course's eave is over the gable's top
+        if over <= 0:
+            wi, gi = w + 0.03 + 0.03 * i, -over / hi
+        else:
+            wi, gi = w - 2 * hip * over / (h1 * (1 - gable)) + 2 * step, 0.0
+        m.hull(mat, _hat(wi, (d1 + 2 * step) * (1 - f) + (2 * step if i else 0.0), y0, edge, hi, wi / 2 - (w / 2 - hip), gi),
+               at=at, rot=(0, yaw, 0))
+    reach = w / 2 - hip + 0.05
+    a, c = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    top = y + thick + rise + (0.03 if layers > 1 else 0.0)
+    m.log((x - reach * a, top, z + reach * c), (x + reach * a, top, z - reach * c), ridge, bark=dark, cut=dark)
+
+
+def gable_wall(m, mat, x, y, zw, d, thick, rise, gable, skirt=SKIRT, keep=0.76):
+    """The wall under a hat roof's +x end, at height y of the eave's underside: it runs up into the
+    roof's end as far as the hip and leaves the roof's thickness showing along the slopes, so the
+    solid roof reads as a slab laid on a wall. zw is half the wall's depth."""
+    side = [(zz * keep, yy * keep) for zz, yy in roof_side(d, thick, rise, skirt)]
+    top = thick + skirt[1] + gable * (rise - skirt[1]) - 0.04
+    (za, ya), (zb, yb) = side[2], side[3]
+    cut = (za + (zb - za) * (top - ya) / (yb - ya), top)
+    prof = [(min(zw, side[0][0]), 0.0), (min(zw, side[1][0]), side[1][1]), side[2], cut]
+    prof = prof + [(-zz, yy) for zz, yy in reversed(prof)]
+    m.hull(mat, [(x + sx, y + yy, zz) for zz, yy in prof for sx in (-0.03, 0.025)], ink=INK_NONE)
+
+
+def daub_walls(m, w, d, y0, h, wall="daub", beam="oak_dark", posts=True):
+    """One tapered wall mass with a dark timber post up each corner the camera sees."""
+    m.block(wall, (0, y0 + h / 2, 0), (w, h, d), top=(TAPER, TAPER))
+    if posts:
+        for sx, sz in ((1, 1), (-1, 1), (1, -1)):
+            foot = (sx * (w / 2 - 0.02), y0, sz * (d / 2 - 0.02))
+            head = (foot[0] * TAPER, y0 + h, foot[2] * TAPER)
+            m.strut(beam, foot, head, 0.1, bevel=0.0, ink=INK_TRIM)
+
+
+def _on(facing, c, size):
+    """A centre and a size given for the +z face, turned to the +x face when asked."""
+    return (c, size) if facing == "z" else ((c[2], c[1], c[0]), (size[2], size[1], size[0]))
+
+
+def plank_door(m, x, y, z, w=0.3, h=0.42, facing="z", leaf="plank", frame="oak_pale", step=True):
+    """A broad door with a shouldered top in a pale frame, and a stone step unless the tile has no room for one."""
+    def slab(mat, grow, out, ink):
+        ww, hh = w + grow, h + grow / 2
+        prof = [(-ww / 2, 0), (ww / 2, 0), (ww / 2, hh * 0.72), (ww * 0.26, hh), (-ww * 0.26, hh), (-ww / 2, hh * 0.72)]
+        pts = [((u, v, s) if facing == "z" else (s, v, u)) for u, v in prof for s in (-0.03, out)]
+        m.hull(mat, pts, at=(x, y, z), ink=ink)
+
+    slab(frame, 0.1, 0.03, INK_TRIM)
+    slab(leaf, 0.0, 0.05, INK_NONE)
+    if step:
+        c, size = _on(facing, (0, 0.025, 0.12), (w + 0.2, 0.05, 0.2))
+        m.block("fieldstone_dark", (x + c[0], y + c[1], z + c[2]), size, bevel=0.0, ink=INK_TRIM)
+
+
+def lit_window(m, x, y, z, w=0.22, h=0.24, facing="z", frame="oak_dark", shutters=None):
+    """One glowing pane in a dark frame; shutters take the roof's colour and no outline."""
+    c, size = _on(facing, (0, 0, 0), (w + 0.09, h + 0.09, 0.06))
+    m.block(frame, (x, y, z), size, bevel=0.0, ink=INK_TRIM)
+    c, size = _on(facing, (0, 0, 0.012), (w, h, 0.06))
+    m.block("lamplight", (x + c[0], y, z + c[2]), size, bevel=0.0)
+    if shutters:
+        for side in (-1, 1):
+            c, size = _on(facing, (side * (w / 2 + 0.1), 0, 0.005), (0.11, h + 0.07, 0.05))
+            m.block(shutters, (x + c[0], y, z + c[2]), size, bevel=0.0, ink=INK_NONE)
+
+
+def stack(m, x, y, z, w, h, mat="fieldstone", cap="fieldstone_dark", pot=None):
+    """A tapered chimney stack with a wider cap; pot stands a clay pot on it."""
+    m.block(mat, (x, y + h / 2, z), (w, h, w), top=(0.8, 0.8), bevel=0.03)
+    m.block(cap, (x, y + h + 0.035, z), (w * 0.95, 0.07, w * 0.95), bevel=0.0, ink=INK_TRIM)
+    if pot:
+        m.lathe(pot, (x, y + h + 0.07, z), [(0.06, 0), (0.045, 0.1), (0, 0.1)], n=6, ink=INK_TRIM)
+
+
+def woodpile(m, x, z, y=0.0, length=0.36, r=0.07, along="x", rows=(2, 1)):
+    """Split logs stacked with their pale ends to the camera."""
+    yy = y + r
+    for k in rows:
+        for i in range(k):
+            o = (i - (k - 1) / 2) * r * 2.05
+            if along == "x":
+                m.log((x - length / 2, yy, z + o), (x + length / 2, yy, z + o), r, ink=INK_TRIM)
+            else:
+                m.log((x + o, yy, z - length / 2), (x + o, yy, z + length / 2), r, ink=INK_TRIM)
+        yy += r * 1.75
+
+
+def pennant(m, x, y, z, facing="z", cloth="moss", trim="hearthgold", h=0.34, w=0.2):
+    """A banner hung flat from a short bar at y, on a face that looks to +z or +x: cloth with a
+    pointed foot and a gold diamond. Banners count the levels of the stone band (docs/ART.md, Levels)."""
+    def on(u, v, out):
+        return (x + u, y + v, z + out) if facing == "z" else (x + out, y + v, z + u)
+
+    m.strut("oak_dark", on(-w / 2 - 0.04, 0, 0.03), on(w / 2 + 0.04, 0, 0.03), 0.05, bevel=0.0, ink=INK_TRIM)
+    m.hull(cloth, [on(u, v, o) for u, v in ((-w / 2, 0), (w / 2, 0), (w / 2, -h), (0, -h - 0.1), (-w / 2, -h)) for o in (0.0, 0.04)], ink=INK_TRIM)
+    m.hull(trim, [on(u, v, o) for u, v in ((0, -h * 0.3), (w * 0.24, -h * 0.52), (0, -h * 0.74), (-w * 0.24, -h * 0.52)) for o in (0.04, 0.055)],
+           ink=INK_NONE)
+
+
+def finial(m, x, y, z, mat="hearthgold"):
+    """A gold knob on a short stem: the mark of a building's third level, on a ridge end or a cap."""
+    m.lathe(mat, (x, y, z), [(0.03, 0), (0.03, 0.07), (0.065, 0.11), (0.05, 0.18), (0, 0.21)], n=6, ink=INK_TRIM)
+
+
+def banner_pole(m, x, z, h, facing="z", y=PAD):
+    """A pennant on its own pole, for a building with no wall the camera sees to hang one on."""
+    m.strut("oak_dark", (x, y, z), (x, y + h, z), 0.07, bevel=0.0, ink=INK_TRIM)
+    pennant(m, x, y + h - 0.05, z, facing=facing, h=0.26, w=0.18)
+
+
+def lodge(m, w, d, eave, rise, roof, dark, foot=0.0, jut=0.0, layers=1, wall="daub", stone="fieldstone", gable=0.4, hip=0.3,
+          posts=True, attic=True, shutters=None):
+    """The village's house shape for any building that is one: a tapered wall under a hat roof whose
+    ridge runs along x, with the gable end on +x. foot is how high stone climbs the wall, and jut
+    how far the wall over the stone stands out. Returns the sizes the builder hangs its own parts on."""
+    over, thick = 0.13, 0.09
+    if foot:
+        m.block(stone, (0, PAD + foot / 2, 0), (w + 0.07, foot, d + 0.07), top=(0.97, 0.97))
+    daub_walls(m, w + jut, d + jut, PAD + foot, eave - PAD - foot, wall=wall, posts=posts)
+    rw, rd, y0 = (w + jut) * TAPER + 0.04, (d + jut) * TAPER + over * 2, eave - 0.05
+    hat_roof(m, roof, dark, (0, y0, 0), rw, rd, rise, hip=hip, gable=gable, layers=layers, thick=thick)
+    gable_wall(m, wall, rw / 2, y0, (d + jut) * TAPER / 2 - 0.02, rd, thick, rise, gable)
+    if attic:
+        lit_window(m, rw / 2 + 0.03, y0 + 0.2, 0, w=0.17, h=0.19, facing="x", shutters=shutters)
+    return SimpleNamespace(rw=rw, rd=rd, y0=y0, top=y0 + thick + rise + (0.03 if layers > 1 else 0.0), gable_x=rw / 2,
+                           door_x=(w + 0.07) / 2 - 0.012 if foot >= 0.4 else w / 2 - 0.005,
+                           side=(d + jut) * 0.97 / 2 + 0.01, foot_side=(d + 0.07) * 0.985 / 2 + 0.01, ridge=rw / 2 - hip + 0.05)
+
+
+def cone_roof(m, mat, dark, at, r, rise, n=8, turn=None, layers=1, thick=0.08, skirt=(0.14, 0.07), knob=True):
+    """The hat roof turned about its middle, for a round or a square building: a shallow skirt and a
+    steep crown, with one more course up the crown per layer. r reaches to the corners, so a square
+    roof (n=4) is 0.7 r from its middle to its eave."""
+    turn = 180 / n if turn is None else turn
+    run, low = skirt
+    x, y, z = at
+    m.lathe(mat, at, [(r, 0), (r, thick), (r - run, thick + low), (0, thick + rise)], n=n, turn=turn)
+    h1 = rise - low
+    for i in range(1, layers):
+        f = i / layers * 0.9
+        rr = (r - run) * (1 - f) + 0.035
+        m.lathe(mat, (x, y + thick + low + f * h1 - 0.02, z), [(rr, 0), (rr, 0.06), (0, 0.06 + h1 * (1 - f))], n=n, turn=turn)
+    if knob:
+        m.lathe(dark, (x, y + thick + rise - 0.07, z), [(0.075, 0), (0.075, 0.08), (0, 0.13)], n=6, ink=INK_TRIM)
+
+
+def cask(m, x, y, z, s=1.0, fill=None):
+    """A stave tub with one dark hoop; fill lays that colour in its top."""
+    m.lathe("oak", (x, y, z), [(0.1 * s, 0), (0.12 * s, 0.12 * s), (0.1 * s, 0.24 * s), (0 if not fill else 0.08 * s, 0.24 * s)], n=8, ink=INK_TRIM)
+    m.lathe("oak_dark", (x, y + 0.09 * s, z), [(0.125 * s, 0), (0.125 * s, 0.06 * s)], n=8, ink=INK_NONE)
+    if fill:
+        m.lathe(fill, (x, y + 0.21 * s, z), [(0.085 * s, 0), (0, 0)], n=8, ink=INK_NONE)
+
+
+def sack(m, x, y, z, s=1.0, mat="cloth", seed=1):
+    """A full sack: a soft lump with a tied neck."""
+    m.rock(mat, (x, y + 0.11 * s, z), 0.13 * s, squash=(1.0, 0.95, 0.9), seed=seed, rough=0.08, ink=INK_TRIM)
+    m.block(mat, (x, y + 0.24 * s, z), (0.07 * s, 0.06 * s, 0.07 * s), top=(1.4, 1.4), bevel=0.0, ink=INK_NONE)
+
+
+def lamp(m, x, y, z, s=1.0):
+    """A lantern hanging at (x, y, z): a dark cap over a block of lamplight, which gets no outline."""
+    m.block("oak_dark", (x, y - 0.025 * s, z), (0.12 * s, 0.05 * s, 0.12 * s), top=(0.5, 0.5), bevel=0.0, ink=INK_TRIM)
+    m.block("lamplight", (x, y - 0.11 * s, z), (0.1 * s, 0.12 * s, 0.1 * s), bevel=0.0, ink=INK_NONE)
+
+
+def ingots(m, x, y, z, rows=(2, 1), along="x", mat="gold_ore"):
+    """Cast bars stacked in rows, the widest at the bottom."""
+    for row, k in enumerate(rows):
+        for i in range(k):
+            o = (i - (k - 1) / 2) * 0.2
+            size = (0.18, 0.075, 0.11) if along == "x" else (0.11, 0.075, 0.18)
+            m.block(mat, (x + (o if along == "x" else 0), y + 0.04 + 0.075 * row, z + (0 if along == "x" else o)), size,
+                    top=(0.82, 0.72) if along == "x" else (0.72, 0.82), bevel=0.0, ink=INK_TRIM)

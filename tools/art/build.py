@@ -10,9 +10,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import army  # noqa: E402
 import buildings  # noqa: E402
 import campaign  # noqa: E402
+import defence  # noqa: E402
 import habits  # noqa: E402
+import heroes  # noqa: E402
 import landmarks  # noqa: E402
 import keepsakes  # noqa: E402
 import kit  # noqa: E402
@@ -20,6 +23,7 @@ import sites  # noqa: E402
 import terrain  # noqa: E402
 import traps  # noqa: E402
 import units  # noqa: E402
+import village  # noqa: E402
 import villagers  # noqa: E402
 import walls  # noqa: E402
 
@@ -32,8 +36,11 @@ LEVELS = {"hall": 5, "house": 4, "camp": 3, "farm": 4, "lumber": 4, "quarry": 4,
 BAND = 3
 STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose": "marble", "plaster_rose_shade": "marble_dark",
               "beam": "granite_dark", "darkwood": "granite_dark", "wood": "granite",
-              "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame"}
-# Kinds that draw their own level 4 (a slate roof, a banner) before the band's swaps; the rest reuse level 3.
+              "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame",
+              # The new direction's names: daub turns to field stone, framing and field stone to granite.
+              "daub": "fieldstone", "daub_rose": "marble", "oak_dark": "granite_dark", "fieldstone": "granite", "fieldstone_dark": "granite_dark"}
+# Kinds whose older builder in buildings.py drew its own level 4. The builders in REMADE replace
+# all of these below and draw every level themselves.
 OWN_BAND = {"farm", "lumber", "quarry", "library"}
 MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n if kind in OWN_BAND else min(n, BAND)))
           for kind, top in LEVELS.items() for n in range(1, top + 1)}
@@ -46,7 +53,7 @@ GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "
          "standingstone": habits.standing_stone}
 # Goal buildings grow with the Hearth to level 5; levels 4 and 5 keep the level 3 shape in the stone band.
 LEVELS.update({kind: 5 for kind in GOALS})
-MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(min(n, BAND))) for kind, f in GOALS.items() for n in range(1, 6)})
+MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in GOALS.items() for n in range(1, 6)})
 MODELS.update({
     "watermill": buildings.watermill, "lantern": buildings.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
@@ -59,7 +66,7 @@ MODELS.update({
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_champion": units.blight_champion, "blight_king": units.blight_king,
     "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm, "bog_spiderling": units.bog_spiderling,
-    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram, "keeper": units.keeper, "bark_shield": units.bark_shield, "wicker_slinger": units.wicker_slinger,
+    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram, "keeper": heroes.keeper, "bark_shield": units.bark_shield, "wicker_slinger": units.wicker_slinger,
     "rot_sapper": units.rot_sapper, "bog_hurler": units.bog_hurler,
     "mortar": buildings.mortar, "outpost": buildings.outpost, "loft": buildings.loft,
 })
@@ -90,6 +97,28 @@ for _map, _first in (("vale", "den"), ("marsh", "reeds")):
         f"{_map}_trees": (lambda m=_map: campaign.trees(m)),
         f"{_map}_clouds": (lambda m=_map, f=_first: campaign.clouds(m, {f})),
     })
+# Raider sites and rubble were drawn before the grass margin; they are narrowed to fit it in the
+# build. Village buildings are drawn to fit and fail the check instead.
+FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "stonetower", "mill", "fordtower",
+       "keep", "chapel", "castle", "nest", "rubble_1", "rubble_2", "rubble_3"}
+
+
+# The village's kinds (docs/ART.md): each builder draws every level of its kind, so a building
+# keeps its style as it grows. PILOTS holds these and the single models that replace the older
+# builders of buildings.py in MODELS.
+REMADE = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine, "granary": village.granary,
+          "timberyard": village.timberyard, "emberchest": village.emberchest, "quarry": village.quarry, "library": village.library}
+REMADE.update({"tower": defence.tower, "airpost": defence.airpost})
+REMADE.update({"camp": army.camp, "barracks": army.barracks, "stoneworks": army.stoneworks, "shrine": army.shrine, "forge": army.forge})
+PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
+PILOTS.update({"watermill": village.watermill, "loft": army.loft, "mortar": defence.mortar, "outpost": defence.outpost})
+PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("keepsake_", "trader_cart") + tuple(GOALS))})
+PILOTS.update({name: MODELS[name] for name in FIT})
+PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("lm_", "map_tree_"))})
+PILOTS.update({name: MODELS[name] for name in ("trap_spike", "trap_spike_sprung", "trap_fire", "trap_fire_sprung")})
+MODELS.update(PILOTS)
+# The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
+UNLIT = {f"forest_{k}" for k in terrain.FOREST}
 MODELS.update(walls.models())
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
 
@@ -107,8 +136,9 @@ def banded(name):
 # signature colour from docs/ART.md. Keyed by kind, so every level gets them.
 # kind -> [(suffix, mirror, swaps)].
 VARIANTS = {
-    "house": [("b", True, {}), ("c", False, {"plaster": "plaster_rose", "plaster_shade": "plaster_rose_shade"})],
-    "farm": [("b", True, {}), ("c", False, {"thatch": "tile", "thatch_dark": "tile_dark"})],
+    "house": [("b", True, {}), ("c", False, {"plaster": "plaster_rose", "plaster_shade": "plaster_rose_shade", "daub": "daub_rose"})],
+    # A roof keeps its colour in the new direction, so the pilots' third look is a paler frame.
+    "farm": [("b", True, {}), ("c", False, {"thatch": "tile", "thatch_dark": "tile_dark", "oak_dark": "oak", "oak": "oak_pale"})],
     "lumber": [("b", True, {})],
     "quarry": [("b", True, {})],
     "tower": [("b", True, {})],
@@ -238,28 +268,28 @@ def main(argv):
             import bpy
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
-            kit.cel(upright=name in ANIMATED, skip=board)
+            kit.cel(upright=name in ANIMATED, skip=board, planes=True, flat=name in UNLIT)
             # Map trees and the village's woods are planted about 1.6 times their size, so their
             # ink is drawn thinner to match.
             ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith(("map_tree_", "forest_")) else 1)
             # A tuft's blades are too thin for a rim (terrain.tuft).
             blades = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith(".blades"))
             kit.ink(ink, skip=board + blades)
+            if name in UNLIT:
+                kit.drop_undersides(-0.75)
+                kit.round_normals()
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
             if name.endswith("_ground") and name[:-len("_ground")] in campaign.MAPS:
                 campaign.land(name[:-len("_ground")], out / f"{look}.png")
+            if name == "forest_oak":
+                # The leaf pattern the woods' shader lays over every crown (godot/forest.gdshader).
+                terrain.leaves(out / "forest_leaves.png")
             if preview:
                 import preview as pv
                 pv.render(look, preview, animated=name in ANIMATED, size=4.6 if kind_of(name)[0] in TILES else None)
             print("built", look)
     if broken:
         raise SystemExit("models break docs/ART.md:\n  " + "\n  ".join(broken))
-
-
-# Raider sites and rubble were drawn before the grass margin; they are narrowed to fit it in the
-# build. Village buildings are drawn to fit and fail the check instead.
-FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "stonetower", "mill", "fordtower",
-       "keep", "chapel", "castle", "nest", "rubble_1", "rubble_2", "rubble_3"}
 
 
 def fit(name):

@@ -32,13 +32,70 @@ The raider camp that besieges the Hearth while a defence is open (CampaignMap.SI
     siege_ash  what is left once the defence is won: cold ash, charred logs and the banner thrown down
 
 The landmarks stand on the map, not on the village grid, so they keep no footprint rule. They use
-the same palette, cel bands and ink as the village.
+the same palette, light and ink as the village: Mark below draws every part in the direction's
+shapes (docs/ART.md), so the builders only say where things stand.
 """
 import math
 import random
 
+import kit
 from kit import Model
-from parts import PATCH
+from parts import INK_NONE, INK_TRIM, PATCH, TAPER, hat_roof
+from sites import sag_roof
+
+# The older colour names the builders below still use, in the direction's palette.
+COLOURS = {"plaster": "daub", "wood": "oak", "darkwood": "oak_dark", "beam": "oak_dark", "trunk": "oak", "door": "plank", "stone": "fieldstone",
+           "stone_dark": "fieldstone_dark", "thatch": "straw", "thatch_dark": "straw_dark", "tile": "madder", "tile_dark": "madder_dark",
+           "shingle": "oak", "shingle_dark": "oak_dark", "gold": "hearthgold", "gold_dark": "hearthgold_dark", "glass": "lamplight"}
+GLOW = {"blight", "amber", "ember", "lamplight", "fire"}  # glows get no outline
+RAIDER = {"rot", "rot_dark", "rot_light", "bog", "bog_dark", "mire", "mire_dark"}  # roofs in these sag
+
+
+class Mark(Model):
+    """A landmark's model. It takes the parts the builders ask for and draws them as the village
+    is drawn: walls narrow to the top, nothing is bevelled, round things are turned in few sides,
+    roofs are the village's hat or the raiders' sagging slopes, small parts get a thin outline and
+    glows none."""
+
+    def box(self, mat, at, size, rot=(0, 0, 0), bevel=0.04, seg=2):
+        mat = COLOURS.get(mat, mat)
+        wall = rot == (0, 0, 0) and size[1] > 0.45 and min(size[0], size[2]) > 0.3
+        ink = INK_NONE if mat in GLOW else INK_TRIM if min(size) < 0.12 else 1.0
+        return self.block(mat, at, size, top=(TAPER, TAPER) if wall else (1.0, 1.0), rot=rot, bevel=0.0, ink=ink)
+
+    def cyl(self, mat, at, r, h, n=12, rot=(0, 0, 0), bevel=0.03, seg=2, r_top=None):
+        mat = COLOURS.get(mat, mat)
+        if h <= 0.1:
+            # A patch or a pool: a flat disc stays round, since the patch shader feathers its edge.
+            return super().cyl(mat, at, r, h, n=n, rot=rot, bevel=0.0, seg=1, r_top=r_top)
+        if rot == (0, 0, 0) and r >= 0.2:
+            top = r * TAPER if r_top is None else r_top
+            return self.lathe(mat, at, [(r, 0), (top, h), (0, h)], n=min(n, 10), ink=INK_NONE if mat in GLOW else 1.0)
+        return super().cyl(mat, at, r, h, n=min(n, 6), rot=rot, bevel=0.0, seg=1, r_top=r_top)
+
+    def cone(self, mat, at, r, h, n=12, rot=(0, 0, 0)):
+        return super().cone(COLOURS.get(mat, mat), at, r, h, n=min(n, 8), rot=rot)
+
+    def ball(self, mat, at, r, squash=(1, 1, 1), rot=(0, 0, 0), detail=2, smooth=True):
+        mat = COLOURS.get(mat, mat)
+        ink = INK_NONE if mat in GLOW else INK_TRIM if r < 0.14 else 1.0
+        return self.rock(mat, at, r, squash=squash, seed=int(r * 997 + at[0] * 31) % 97, rot=rot, rough=0.06, ink=ink)
+
+    def rock(self, mat, at, r, squash=(1, 0.7, 1), seed=0, rot=(0, 0, 0), rough=0.18, ink=1.0):
+        return super().rock(COLOURS.get(mat, mat), at, r, squash=squash, seed=seed, rot=rot, rough=rough, ink=ink)
+
+    def prism(self, mat, at, width, depth, height, rot=(0, 0, 0), overhang=0.0, thick=0.0, bevel=0.03, ridge=0.0):
+        mat = COLOURS.get(mat, mat)
+        dark = mat + "_dark" if mat + "_dark" in kit.PALETTE else mat
+        if not thick or rot[0] or rot[2]:
+            # A gable's filling, or a roof that has fallen askew: the plain shape, unbevelled.
+            return super().prism(mat, at, width, depth, height, rot=rot, overhang=overhang, thick=thick, bevel=0.0, ridge=ridge)
+        rise = height * (depth / 2 + overhang) / (depth / 2)
+        low = (at[0], at[1] - (rise - height), at[2])
+        if mat in RAIDER and not rot[1]:
+            return sag_roof(self, mat, dark, low, width, depth + 2 * overhang, rise - 0.08, sag=0.12)
+        return hat_roof(self, mat, dark, low, width, depth + 2 * overhang, rise - 0.06, hip=min(0.3, width * 0.2), gable=0.0, yaw=rot[1],
+                        skirt=(min(0.2, depth * 0.14), 0.08))
 
 VALE = ["den", "mill", "camp", "ford", "hill", "abbey", "varn"]
 MARSH = ["reeds", "bogcamp", "farmstead", "causeway", "chapel", "stilts", "nest"]
@@ -499,7 +556,7 @@ def stakes(m, pts, h=0.42):
 def siege(raid=False):
     """The middle of the raider camp outside the Hearth: the campfire, the war banner, the weapons
     and the ladders for the wall. With [raid] the banners turn crimson and a second one goes up."""
-    m = Model("lm_siege_raid" if raid else "lm_siege")
+    m = Mark("lm_siege_raid" if raid else "lm_siege")
     fire_pit(m, 0, 0.25)
     war_banner(m, (0.45, 0, -0.45), "crimson" if raid else "rot")
     if raid:
@@ -516,7 +573,7 @@ def siege(raid=False):
 
 def siege_ash():
     """The camp once the village has held: the fire gone cold, the banner thrown down and broken."""
-    m = Model("lm_siege_ash")
+    m = Mark("lm_siege_ash")
     fire_pit(m, 0, 0.25, lit=False)
     m.cyl("darkwood", (0.2, 0.05, -0.45), 0.05, 1.3, n=8, rot=(90, 75, 0), bevel=0.0)
     m.box("rot", (-0.7, 0.03, -0.35), (0.5, 0.04, 0.42), rot=(0, 18, 4), bevel=0.01)
@@ -528,21 +585,21 @@ def siege_ash():
 
 def landmark(name, taken=False):
     """Builds one landmark at the origin."""
-    m = Model(f"lm_{name}")
+    m = Mark(f"lm_{name}")
     BUILD[name](m, taken)
     m.join()
 
 
 def flag():
     """The banner a taken place flies, standing at the origin."""
-    m = Model("lm_flag")
+    m = Mark("lm_flag")
     banner(m, (0, 0, 0), 1.0)
     m.join()
 
 
 def ring():
     """The gold ring the map draws round the picked place."""
-    m = Model("lm_ring")
+    m = Mark("lm_ring")
     n = 48
     for k in range(n):
         a = k * 2 * math.pi / n
