@@ -917,7 +917,7 @@ internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
     return when {
         f.outpost != null && f.held -> "${f.outpost.name} is safe" to listOf("The more of it stood, the more they left behind.")
         f.outpost != null -> "${f.outpost.name} is still yours" to listOf("Try again today, or let them leave at midnight.")
-        f.stopped -> "Nothing was paid" to listOfNotNull("Hold the Hearth to the end for today's reward.", fell(f), REPAIRED)
+        f.stopped -> "Nothing was paid" to listOfNotNull("Hold the Hearth to the end for today's spoils.", fell(f), REPAIRED)
         !f.held -> "Raiders came from more than one side" to
             listOfNotNull("Spread towers round the village, set air posts and traps, then try again.", fell(f), REPAIRED)
         f.firstToday -> (stood + if (o.whole) " · the Hearth untouched" else "") to listOf(
