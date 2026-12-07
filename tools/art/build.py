@@ -15,6 +15,7 @@ import buildings  # noqa: E402
 import campaign  # noqa: E402
 import defence  # noqa: E402
 import habits  # noqa: E402
+import heroes  # noqa: E402
 import landmarks  # noqa: E402
 import keepsakes  # noqa: E402
 import kit  # noqa: E402
@@ -65,7 +66,7 @@ MODELS.update({
     "fog_wolf": units.fog_wolf, "rot_imp": units.rot_imp, "bog_slinger": units.bog_slinger,
     "mire_troll": units.mire_troll, "blight_champion": units.blight_champion, "blight_king": units.blight_king,
     "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm, "bog_spiderling": units.bog_spiderling,
-    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram, "keeper": units.keeper, "bark_shield": units.bark_shield, "wicker_slinger": units.wicker_slinger,
+    "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram, "keeper": heroes.keeper, "bark_shield": units.bark_shield, "wicker_slinger": units.wicker_slinger,
     "rot_sapper": units.rot_sapper, "bog_hurler": units.bog_hurler,
     "mortar": buildings.mortar, "outpost": buildings.outpost, "loft": buildings.loft,
 })

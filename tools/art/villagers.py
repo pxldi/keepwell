@@ -1,10 +1,10 @@
-"""The villagers: one per habit (core/Villagers.kt). Each is the Keeper's body (units.keeper) in a
+"""The villagers: one per habit (core/Villagers.kt). Each is the warden's body (units.warden) in a
 cloak of its goal's colour, with one thing that says what the habit is: a nightcap for sleep, a
-headband for exercise, a book for study, nothing for the rest. None wears the Keeper's circlet.
+headband for exercise, a book for study, nothing for the rest. None wears the warden's circlet.
 
-The Keeper's lantern on its staff stays in the right hand as a part of its own, named "lantern":
+The lantern on its staff stays in the right hand as a part of its own, named "lantern":
 the game shows it once the habit has been kept on enough days (godot/villagers.gd). Besides the
-Keeper's clips a villager gets a calmer Idle and Sit, for the doorstep of a missed day.
+warden's clips a villager gets a calmer Idle and Sit, for the doorstep of a missed day.
 
 core's Models.villager names these models. The body's parts are cut in flat faces by body.Carved.
 """
@@ -23,7 +23,7 @@ LOOKS = {
     "villager_reader": ("purple", "purple_dark", "book"),
 }
 CLOAK = {"embercloth": 0, "embercloth_dark": 1}
-# The circlet marks the Keeper alone.
+# No villager wears the circlet.
 CIRCLET = {"bronze", "hearth_gold"}
 
 
@@ -73,7 +73,7 @@ def villager(name):
                            arm_r=("swing", 6 + 2 * s, 12, 30))
         return idle
 
-    fig, B = units.keeper(dress)
+    fig, B = units.warden(dress)
     # The staff is all the right hand holds, so its joined part is the lantern.
     bpy.data.objects[f"{fig.name}.hand_r"].name = f"{fig.name}.lantern"
     fig.clip("Sit", 120, lambda u: B.solve(_sit(B, u)))
