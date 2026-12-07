@@ -199,4 +199,8 @@ interface GameUi {
     fun debugJump(age: Int)
     /** Replaces the village with a hand-laid one for screenshots ([Showcase]). */
     fun debugShowcase(stage: Showcase.Stage)
+    /** The time of day and the weather the debug tools force on the village; null fields follow the clock and the sky. */
+    var debugSky: ForcedSky
+        get() = ForcedSky()
+        set(_) {}
 }

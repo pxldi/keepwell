@@ -31,6 +31,7 @@ class ShowcaseScenesTest {
         File(dir).mkdirs()
         for (stage in Showcase.Stage.entries) {
             val s = Showcase.village(stage, LocalDate.of(2026, 12, 6), 0L)
+            // At noon, so the light and the lamps do not depend on when the fixtures are written.
             val noon = LocalDate.of(2026, 12, 6).atTime(12, 0)
             val village = villageScene(s, now = noon)
             val walkers = Poses()

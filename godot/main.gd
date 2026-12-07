@@ -643,6 +643,8 @@ func _loaded(s: Dictionary) -> bool:
 		names.append(str(a["m"]))
 	if s.get("forest") is Dictionary:
 		names.append_array(Forest.KINDS)
+	if not s.get("lamps", {}).is_empty():
+		names.append("lantern")
 	for model in names:
 		if scenes.has(model):
 			continue
