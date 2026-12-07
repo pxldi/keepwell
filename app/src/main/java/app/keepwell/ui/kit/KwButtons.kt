@@ -164,6 +164,7 @@ fun CornerTile(
     pipIcon: KwIcon? = null,
     pipCount: Int? = null,
     pipText: String? = null,
+    pipModifier: Modifier = Modifier,
 ) {
     Box(modifier.width(76.dp).height(80.dp)) {
         Column(
@@ -201,6 +202,7 @@ fun CornerTile(
             Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 10.dp, y = (-10).dp)
+                .then(pipModifier)
                 .kwFrame(Corners(10.dp), KwBrush.vertical(Color(0xFFFFB35A), Color(0xFFD9541C)), rings = listOf(Ring(2.dp, KwColors.Outline)))
                 .padding(horizontal = 7.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
