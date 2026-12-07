@@ -58,7 +58,7 @@ motion, so a screen built from the kit moves without extra code.
 | `Slow` | 300 | sheets and screens opening, bars filling, a star filling |
 | `Count` | 420 | a number counting to its new value; longer so the count can be followed |
 | `Flight` | 480 | a resource flying to its bar |
-| `Travel` | 900 | the campaign camera pulling back from the village to the place it shows |
+| `Travel` | 500 | the campaign camera pulling back from the village to the place it shows |
 | `Stagger` | 35 | between rows (at most 8) or stars arriving one after another |
 
 Easing: `Enter` (a fast start that settles, for things arriving), `Exit` (a slow start that
@@ -90,10 +90,16 @@ comes back on a spring with one small overshoot.
   (`CheerColors`), no shake outside battle, haptics through `rememberKwHaptics`, sounds only from
   the `Sfx` catalog. Each modifier takes a count from `rememberCheer`, so a thing already earned
   when it first shows stays still.
-- Between Godot scenes: a move between the village and the campaign map passes under `Veil`
-  (`ui/Veil.kt`). The cloud comes in on `Base`, stays until Godot reports the new scene drawn
-  (`Feed.awaitSwap`; a cold map can take seconds to load), then lifts on `Slow`. The map then
-  pulls its camera back from the Hearth over `Travel`.
+- Between Godot scenes: a move between the village and the campaign map, and a battle closed over
+  the map, passes through `Veil` (`ui/Veil.kt`). To the map the camera climbs: the village's (or
+  the battle's) view widens and steepens while wisps of cloud stream down the window and thicken
+  over 260 ms, and the controls fade out. The scene swaps under full cover and the wisps keep
+  streaming until Godot reports the new scene drawn (`Feed.awaitSwap`; a cold map can take seconds
+  to load). They thin out over 360 ms while the map's camera comes up from close over the place,
+  and the map's first open then pulls back over `Travel`. Back to the village it is the same
+  descent: the map's camera sinks towards the Hearth, the wisps stream up, and the village's view
+  settles down into place. Scenes draw at 60 fps during the move (`Veil.FPS`, through the scene's
+  `fps`). Reduced motion swaps at once.
 - Reduced motion: when the system's animator duration scale is 0 (Remove animations),
   `kwReducedMotion()` is true. Compose then ends timed animations at once, and the kit skips the
   decoration: rows arriving, flights, stars popping, seal stamps, sparks, glows and embers.

@@ -447,9 +447,9 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "campaign_siege" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home) },
     // Every place of the Blight Lands taken: no place is Next there, and the title points at the Marsh.
     "campaign_done" to { CampaignScreen(FakeGame(Finished), {}, {}, start = "camp") },
-    // The cloud between the village, a battle and the map: closed, and parting over the scene.
+    // The cloud between the village, a battle and the map: closed, and thinning over the scene.
     "veil" to { OverScene { VeilCloud(1f) } },
-    "veil_parting" to { OverScene { VeilCloud(0.45f) } },
+    "veil_parting" to { OverScene { VeilCloud(0.45f, drift = 0.3f) } },
     "army" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame()) {} } },
     "army_full" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame(Full)) {} } },
     "army_forge" to { Box(Modifier.fillMaxSize().background(Backdrop)) { ArmyHud(FakeGame(), startTab = 1) {} } },

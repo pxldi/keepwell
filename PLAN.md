@@ -195,7 +195,7 @@ The models are built by Blender scripts in `tools/art/` from bevelled primitives
 | Build/release | Gradle, AGP, GitHub Actions builds signed APKs, git-cliff release notes, Conventional Commits | Obtainium reads GitHub Releases |
 | minSdk/target | 33 / 36 (compile 37) | |
 
-Battery: Godot caps its frame rate (`godot/main.gd` `_pace`). The village, the parade ground and the campaign map draw at 30 fps, and at 20 once the camera, the scene and the effects have kept still for 3 s. Battles draw at 60. The flame, the grass and the clouds move by shader time, so they keep their speed at the lower rates. They still move, so no scene stops drawing altogether.
+Battery: Godot caps its frame rate (`godot/main.gd` `_pace`). The village, the parade ground and the campaign map draw at 30 fps, and at 20 once the camera, the scene and the effects have kept still for 3 s. Battles draw at 60, and so does every scene during a move through the veil (`ui/Veil.kt`). The flame, the grass, the trees and the clouds move by shader time, so they keep their speed at the lower rates. They still move, so no scene stops drawing altogether.
 
 ## 5. Roadmap
 

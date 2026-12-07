@@ -120,15 +120,26 @@ fun IsoStage(
         Feed.open(owner)
         onDispose { Feed.close(owner) }
     }
-    val json = remember(scene) { scene.json() }
+    // During a move between scenes (Veil) the camera climbs, so the scene draws at the move's rate.
+    val veil = LocalVeil.current
+    val fast = veil?.moving == true && (scene.fps ?: 0) < Veil.FPS
+    val json = remember(scene, fast) { (if (fast) scene.copy(fps = Veil.FPS) else scene).json() }
     SideEffect { Feed.scene(owner, json) }
 
     var size by remember { mutableStateOf(IntSize.Zero) }
     // Left, top, width and height of this box in fractions of the window.
     var rect by remember { mutableStateOf(floatArrayOf(0f, 0f, 1f, 1f)) }
     LaunchedEffect(owner, cam) {
-        snapshotFlow { cam.view to rect }.collect { (v, r) ->
-            Feed.camera(owner, floatArrayOf(v.targetX, v.targetZ, v.yawDeg, v.pitchDeg, v.halfHeight, v.distance, r[0], r[1], r[2], r[3]))
+        // The veil's lift widens the view and steepens it for Godot only: the touches and the
+        // overlays keep the owner's own view, and the overlays are faded out meanwhile.
+        // The widening stops at the stage's own widest view, so a view already zoomed out only
+        // steepens and Godot draws no more of the plot than the owner can see by pinching.
+        snapshotFlow { Triple(cam.view, rect, veil?.lift ?: 0f) }.collect { (v, r, l) ->
+            val half = (v.halfHeight * (1f + Veil.ZOOM * l)).coerceAtMost(maxOf(v.halfHeight, cam.maxHalf))
+            Feed.camera(
+                owner,
+                floatArrayOf(v.targetX, v.targetZ, v.yawDeg, v.pitchDeg + Veil.PITCH * l, half, v.distance, r[0], r[1], r[2], r[3]),
+            )
         }
     }
     val frame by rememberUpdatedState(onFrame)
