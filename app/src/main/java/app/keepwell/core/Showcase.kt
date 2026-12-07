@@ -19,7 +19,7 @@ object Showcase {
         Stage.Early -> early(today, now)
         Stage.Mid -> mid(today, now)
         Stage.Late -> late(today, now)
-    }
+    }.let { it.copy(deeds = Deeds.cap(it)) }
 
     /** Kindling: the Hearth with its first farms, lumber camps and houses, and the first camp behind a palisade. */
     fun early(today: LocalDate, now: Long): GameState {

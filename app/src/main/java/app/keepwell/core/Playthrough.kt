@@ -103,7 +103,7 @@ object Playthrough {
         // One attack a day, and only with full camps: a half army is spent for nothing. The places
         // of the campaign also wait until every camp the Hearth allows stands at its best level.
         val full = Village.used(s) >= Village.space(s) && (target == null || target.repeatable || Village.space(s) >= fullRoom(target.age))
-        if (target != null && full) {
+        if (target != null && full && Deeds.has(s)) {
             val ready = Troop.entries.associateWith { Village.ready(s, it) }.filterValues { it > 0 }
             val r = attackWest(target, ready, s.troopLevels, seed = day.toEpochDay())
             log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}% with $ready at ${s.troopLevels}")

@@ -180,6 +180,8 @@ data class GameState(
     val keepsakes: List<Keepsake> = emptyList(),
     /** Focus sessions held to the end. Files from before this field start at 0. */
     val focusHeld: Int = 0,
+    /** What the village can still start ([Deeds]). Files from before this field start with [Deeds.START]. */
+    val deeds: Int = Deeds.START,
 )
 
 /**
@@ -358,7 +360,7 @@ object Actions {
         val reward = Rules.pays(s, habit, day)
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val paid = Piles.receive(markActive(s, day), reward).copy(habits = habits)
-        val kept = if (due) Training.hurry(if (now != null) Training.advance(paid, now) else paid, Training.HABIT_MS) else paid
+        val kept = if (due) Deeds.gain(Training.hurry(if (now != null) Training.advance(paid, now) else paid, Training.HABIT_MS)) else paid
         return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day), habitId, day, at, now)
     }
 
@@ -369,7 +371,8 @@ object Actions {
     /** Focus minutes become embers. */
     fun finishFocus(s: GameState, result: FocusResult, day: LocalDate): GameState {
         val held = if (result.finished) s.focusHeld + 1 else s.focusHeld
-        val next = Piles.receive(s.copy(focus = null, focusHeld = held), Stock(embers = Rules.focusReward(result)))
+        val ended = s.copy(focus = null, focusHeld = held)
+        val next = Piles.receive(if (result.finished) Deeds.gain(ended) else ended, Stock(embers = Rules.focusReward(result)))
         return if (result.minutesDone > 0) markActive(next, day) else next
     }
 
@@ -382,7 +385,7 @@ object Actions {
         val quick = Onboarding.active(s) && (kind == Kind.Camp || kind == Kind.Barracks)
         val duration = if (quick) Onboarding.QUICK_MS else kind.levels[0].minutes * 60_000L
         val site = Construction(s.nextId, kind, 1, x, z, duration, length = if (quick) Onboarding.QUICK_MS else null)
-        return begin(s.copy(store = s.store - cost, nextId = s.nextId + 1), site, now)
+        return begin(Deeds.spend(s.copy(store = s.store - cost, nextId = s.nextId + 1)), site, now)
     }
 
     fun upgrade(s: GameState, id: Int, now: Long): GameState? {
@@ -391,7 +394,7 @@ object Actions {
         val cost = b.kind.levels[b.level].cost
         if (!s.store.covers(cost)) return null
         val site = Construction(b.id, b.kind, b.level + 1, b.x, b.z, b.kind.levels[b.level].minutes * 60_000L, upgrade = true)
-        return begin(s.copy(store = s.store - cost), site, now)
+        return begin(Deeds.spend(s.copy(store = s.store - cost)), site, now)
     }
 
     private fun begin(s: GameState, site: Construction, now: Long): GameState {
@@ -504,8 +507,9 @@ object Actions {
      * After an attack: spoils, stars, the target taken, and every troop sent in gone from the camps.
      * Spoils that do not fit the store wait in the piles ([Piles.receive]).
      */
-    fun settleRaid(s: GameState, targetId: String, r: BattleResult): GameState {
-        val t = Campaign.target(targetId) ?: return s
+    fun settleRaid(start: GameState, targetId: String, r: BattleResult): GameState {
+        val t = Campaign.target(targetId) ?: return start
+        val s = Deeds.spend(start)
         val spoils = Campaign.spoils(s, t, r)
         if (Incursions.isOne(targetId)) {
             // A blight camp leaves no mark on the campaign: no stars, nothing taken, only broken for the week.
