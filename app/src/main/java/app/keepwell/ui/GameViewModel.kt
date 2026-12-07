@@ -237,7 +237,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** [MomentLayer] drew the ring of moment [h]: it counts as shown, and no other hint comes today. */
     fun showMoment(h: Hint) {
-        if (moment == h || h in state.hints) return
+        if (moment == h) return
         moment = h
         update(Hints.shown(state, h, today))
     }

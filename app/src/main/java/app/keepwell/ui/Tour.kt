@@ -326,17 +326,19 @@ fun momentBuild(h: Hint?): Kind? = when (h) {
  * system, and follows it through the sheet or screen it opens. A due moment counts as shown only
  * once its ring is on screen, so one picked while Today covers the village is not spent unseen:
  * [onShown] marks it then, and [shown] is the moment on screen since. It ends with OK ([onDone]),
- * or once what it asks for is done. Nothing waits for it, so it has no Skip.
+ * or once what it asks for is done, and the next due moment may then take its place. Nothing waits for it, so it has no Skip.
  */
 @Composable
 fun MomentLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, shown: Hint?, onShown: (Hint) -> Unit, onDone: () -> Unit) {
     val s = vm.state
     if (s.tour != Tour.Done || vm.fight != null) return
-    val hint = if (shown != null) shown.takeIf { Hints.shows(it, s, vm.today) } else Hints.due(s, vm.today)?.takeIf { it.ringed }
-    val coach = hint?.let { momentCoach(vm, overlays, screen, it, first = shown == null, onDone) } ?: return
+    // A moment whose system was started gives way, so the next one can come on a later day.
+    val live = shown?.takeIf { Hints.shows(it, s, vm.today) }
+    val hint = live ?: Hints.due(s, vm.today)?.takeIf { it.ringed }
+    val coach = hint?.let { momentCoach(vm, overlays, screen, it, first = live == null, onDone) } ?: return
     // Words about a control that is not on screen would only confuse, so the card goes with its ring.
     if (coach.target?.let { LocalCoachTargets.current?.get(it) } == null) return
-    if (shown == null) LaunchedEffect(hint) { onShown(hint) }
+    if (live == null) LaunchedEffect(hint) { onShown(hint) }
     CoachLayer(coach, kicker = null)
 }
 

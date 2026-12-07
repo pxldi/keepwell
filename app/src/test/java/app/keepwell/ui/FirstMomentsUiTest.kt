@@ -71,7 +71,7 @@ class FirstMomentsUiTest {
     private class Game(start: GameState) : GameUi by FakeGame(start) {
         override var state by mutableStateOf(start)
         override var placing by mutableStateOf<Placement?>(null)
-        override val today: LocalDate = LocalDate.of(2026, 12, 8)
+        override var today: LocalDate by mutableStateOf(LocalDate.of(2026, 12, 8))
         override val timeOfDay: LocalTime = LocalTime.of(18, 0)
         var moment by mutableStateOf<Hint?>(null)
         var attacked: Target? = null
@@ -187,6 +187,24 @@ class FirstMomentsUiTest {
         rule.onNodeWithText("Build here").performClick()
         rule.waitForIdle()
         noRing()
+    }
+
+    /** A moment whose system was started gives way to the next one on a later day, with the app still open. */
+    @Test fun theNextDayBringsTheNextMoment() {
+        val vm = start(village())
+        ringOn("build")
+        rule.onNode(hasText("Build") and hasClickAction()).performClick()
+        rule.onNode(hasText("Army camp") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Build here").performClick()
+        rule.waitForIdle()
+        noRing()
+        // The builders finish the camp overnight.
+        vm.state = Actions.advance(vm.state, 3_600_000L)
+        vm.today = vm.today.plusDays(1)
+        ringOn("build")
+        card("A workshop", "It trains troops for your raids. Tap Build.")
+        assertEquals(Hint.Workshop, vm.moment)
     }
 
     @Test fun okPutsTheMomentAway() {
