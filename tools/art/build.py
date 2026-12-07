@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import army  # noqa: E402
 import buildings  # noqa: E402
 import campaign  # noqa: E402
 import habits  # noqa: E402
@@ -98,8 +99,9 @@ for _map, _first in (("vale", "den"), ("marsh", "reeds")):
 # other model keeps its old look until it is remade.
 REMADE = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine, "granary": village.granary,
           "timberyard": village.timberyard, "emberchest": village.emberchest, "quarry": village.quarry, "library": village.library}
+REMADE.update({"camp": army.camp, "barracks": army.barracks, "stoneworks": army.stoneworks, "shrine": army.shrine, "forge": army.forge})
 PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
-PILOTS.update({"watermill": village.watermill})
+PILOTS.update({"watermill": village.watermill, "loft": army.loft})
 MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
 UNLIT = {f"forest_{k}" for k in terrain.FOREST}
