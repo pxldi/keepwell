@@ -306,6 +306,15 @@ a `CoachMark` on dark oak in the middle of the village, or at the top while a sh
 the game's own controls. The tour has no Skip and no End, as in Clash of Clans: a new player
 finishes it once (owner's call, 2026-12-07).
 
+It teaches the habit loop in this order: make a first habit and keep it once; the camera turns to
+the habit's home, where its villager waits at the door, walks out to work and the lamp is lit;
+the deed the keep gave pays for a tower, which the tour builds in seconds; the Battle tile opens
+the map on the village's own card and Defend starts a first defence. That defence is a small fixed
+wave from the tower's side that always holds, pays nothing and takes nothing, and the day's real
+defence is still there afterwards. Then the local sky's opt-in, and a farewell with the camera
+back on the habit's home. A village with no deed or gold left for a tower passes over the tower
+and the defence, so no step can wait for ever.
+
 ### Launcher Icon
 A bronze lantern with a three-tongue flame on a teal night, rendered in Blender from the game's lantern model at the game's camera angle. README.md describes the pipeline.
 

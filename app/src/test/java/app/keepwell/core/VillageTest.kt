@@ -49,12 +49,12 @@ class VillageTest {
         for (k in listOf(Kind.Camp, Kind.Barracks)) {
             assertEquals(1, Village.count(s, k))
         }
-        repeat(Onboarding.ARMY) {
+        repeat(4) {
             s = Actions.train(s, Troop.Warden, now) ?: error("could not train brute #$it with ${s.store}")
         }
         now += 24 * 3_600_000L
         s = Actions.advance(s, now)
-        assertEquals(Onboarding.ARMY, Village.ready(s, Troop.Warden))
+        assertEquals(4, Village.ready(s, Troop.Warden))
         val den = Campaign.target("den")!!
         assertTrue(Campaign.open(s, den))
         val r = Playthrough.attackWest(den, s.army, s.troopLevels, seed = 1)

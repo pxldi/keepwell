@@ -172,9 +172,9 @@ interface GameUi {
         set(_) {}
 
     // The first-run tour.
-    /** On to the tour's next step: the player tapped Next or Skip. */
+    /** On to the tour's next step: the player tapped Next, or answered the sky's opt-in. */
     fun tourNext()
-    /** Leaves the tour for good. */
+    /** Ends the tour for good. No control offers it to the player; the tour has no Skip. */
     fun tourEnd()
 
     // Settings.

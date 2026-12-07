@@ -95,6 +95,7 @@ import app.keepwell.ui.TrapSheet
 import app.keepwell.ui.KeepsakeSheet
 import app.keepwell.ui.WallSheet
 import app.keepwell.ui.HabitTip
+import app.keepwell.ui.MapCard
 import app.keepwell.ui.TourLayer
 import app.keepwell.ui.TourScreen
 import app.keepwell.ui.WelcomeScreen
@@ -243,7 +244,12 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val battleUi = remember(vm, reduced) {
         object : GameUi by vm {
             override fun closeFight() {
-                if (screen == Screen.Campaign) scope.launch { veil.across(reduced, up = true) { vm.closeFight() } } else vm.closeFight()
+                // The tour goes on in the village, so its held defence goes back there instead of to the
+                // map; one not held stays on the map, where Defend is.
+                val home = vm.fight?.let { it.tour && it.held } == true
+                if (screen == Screen.Campaign) {
+                    scope.launch { veil.across(reduced, up = !home) { vm.closeFight(); if (home) screen = Screen.Village } }
+                } else vm.closeFight()
             }
         }
     }
@@ -276,7 +282,8 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                         Screen.Village -> VillageScreen(vm, overlays, onArmy = army, onFocus = focus, onBattle = map)
                         Screen.Focus -> FocusScreen(vm, onBack = home, onBuild = { overlays.building = true; go(Screen.Village) }, onTrain = army)
                         Screen.Army -> ArmyScreen(vm, onClose = home)
-                        Screen.Campaign -> CampaignScreen(vm, onBack = home, onArmy = army)
+                        // The tour's defence step opens the map on the village's own card, where Defend is.
+                        Screen.Campaign -> CampaignScreen(vm, onBack = home, onArmy = army, card = if (vm.state.tour == Tour.Defend) MapCard.Home else MapCard.Place)
                     }
                 }
             }
@@ -352,7 +359,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         }
         vm.fight?.let { f ->
             if (f.result != null) LightStatusIcons()
-            BattleScreen(battleUi, f, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village")
+            BattleScreen(battleUi, f, back = if (screen == Screen.Campaign && !(f.tour && f.held)) "Back to the map" else "Back to the village")
         }
         // Over the battle, so the cloud rolls in over its result before the map comes back.
         VeilLayer(veil)

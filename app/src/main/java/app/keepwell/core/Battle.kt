@@ -174,6 +174,8 @@ class Battle(
     val edges: List<Int> = emptyList(),
     /** How much stronger every raider is than its level makes it ([Defence.strength]). */
     private val strength: Float = 1f,
+    /** Where along each of [edges] the raiders gather, in tiles from its start; null picks a place at random. */
+    private val along: Float? = null,
 ) {
     private val rng = Random(seed)
     val structures = sites.mapIndexed { i, s -> Structure(i, s) }
@@ -338,7 +340,11 @@ class Battle(
     val holding: Boolean get() = structures.none { it.site.main && !it.alive }
 
     /** Where along each of [edges] the raiders gather, as an offset from the middle of the side. */
-    private val gathers = edges.map { (rng.nextFloat() - 0.5f) * (field - 2 * ring) * 0.5f }
+    private val gathers = edges.map {
+        // The draw is made either way, so a battle with no set place plays as it always did.
+        val drawn = (rng.nextFloat() - 0.5f) * (field - 2 * ring) * 0.5f
+        along?.let { a -> a.coerceIn(ring + 1f, field - ring - 1f) - field / 2f } ?: drawn
+    }
 
     private fun sendWaves() {
         while (wavesSent < waves.size && time >= waves[wavesSent].at) {

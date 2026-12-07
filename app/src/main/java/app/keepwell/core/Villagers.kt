@@ -90,14 +90,17 @@ object Villagers {
 
     /**
      * Where [v] is at [t] seconds. [keptAt], when the owner saw the habit kept at that second, makes
-     * the villager walk out of the door first instead of appearing at work.
+     * the villager walk out of the door first instead of appearing at work. A [keptAt] still to
+     * come keeps it waiting at the door until then.
      */
     fun pose(s: GameState, v: Villager, t: Float, keptAt: Float? = null): Pose = when (v.day) {
         HabitDay.Open -> door(v).let { (x, z) -> Pose(x, z, out(v.home), Act.Stand) }
         HabitDay.Missed -> door(v).let { (x, z) -> Pose(x, z, out(v.home), Act.Sit) }
         HabitDay.Kept -> {
             val since = keptAt?.let { t - it }
-            if (since != null && since in 0f..WALK_OUT) {
+            if (since != null && since < 0f) {
+                door(v).let { (x, z) -> Pose(x, z, out(v.home), Act.Stand) }
+            } else if (since != null && since in 0f..WALK_OUT) {
                 val (ax, az) = door(v)
                 val to = work(v, keptAt + WALK_OUT)
                 val f = since / WALK_OUT
