@@ -178,14 +178,15 @@ def fog_wolf():
     _clips(fig, Q, idle, attack)
 
 
-def _bow(m, x, y, z, length=0.3):
+def _bow(m, x, y, z, length=0.4, belly=0.085):
     """A bow held at the fist, its arc running forward and back so it stands upright once the
-    arm points ahead; the belly bulges out to the side away from the body."""
-    n = 6
+    arm points ahead; the fist holds the middle and the tips bend back towards the body. It is long
+    and deeply bent so its arc reads at the army sheet's 24 dp, where a flatter bow was a stick."""
+    n = 8
     pts = []
     for i in range(n + 1):
         a = -0.5 + i / n
-        pts.append((x + 0.045 * math.cos(math.pi * a) * (1 if x > 0 else -1), y, z + length * a))
+        pts.append((x + belly * (math.cos(math.pi * a) - 1) * (1 if x > 0 else -1), y, z + length * a))
     for (x1, y1, z1), (x2, y2, z2) in zip(pts, pts[1:]):
         dx, dz = x2 - x1, z2 - z1
         seg = math.hypot(dx, dz)
@@ -207,11 +208,12 @@ def wicker_slinger():
 
 
 def _sling(m, x, y, z):
-    """Two cords down from the fist to a leather cradle holding an amber-hot pebble."""
-    for dx in (-0.012, 0.012):
+    """Two cords down from the fist to a leather cradle holding an amber-hot pebble. The pebble is
+    big enough to show as a glowing dot on the army sheet's 24 dp icon."""
+    for dx in (-0.014, 0.014):
         m.cyl("cloth", (x + dx, y - 0.12, z), 0.006, 0.12, bevel=0.0, n=6)
-    m.box("leather", (x, y - 0.13, z), (0.05, 0.02, 0.04), bevel=0.008)
-    m.ball("ember", (x, y - 0.11, z), 0.022)
+    m.box("leather", (x, y - 0.135, z), (0.07, 0.024, 0.055), bevel=0.008)
+    m.ball("ember", (x, y - 0.11, z), 0.034)
 
 
 def _wicker(name, sling=False):

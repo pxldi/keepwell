@@ -4,7 +4,9 @@ extends Node
 ## for contact sheets. The poses follow ui/BattleScreen.kt (strikePhase, the fall) and the records
 ## follow ui/BattleFx.kt, so the timing is the app's. Run with --fixed-fps 30 under xvfb-run:
 ##   godot --path <proj> --rendering-driver opengl3 --resolution 540x1200 --fixed-fps 30 \
-##     res://dev/battle_shot.tscn -- --out <dir> [--only mortar]
+##     res://dev/battle_shot.tscn -- --out <dir> [--only mortar] [--half 15]
+## --half sets every moment's half height in tiles, to see a moment at the game's default zoom
+## (ui/BattleScreen.kt: 11 in an attack, 15 in a defence) as well as close.
 
 const FPS := 30.0
 const STRIDE := 10
@@ -20,6 +22,7 @@ const FOLLOW_THROUGH := 0.45
 
 var out := "user://battle"
 var only := ""
+var half := 0.0
 var main: Node3D
 var fake: Fake
 var frame := -1
@@ -62,6 +65,8 @@ func _ready() -> void:
 			out = args[i + 1]
 		elif args[i] == "--only":
 			only = args[i + 1]
+		elif args[i] == "--half":
+			half = float(args[i + 1])
 	DirAccess.make_dir_recursive_absolute(out)
 	var f := FileAccess.open("res://dev/fixture_art_hero_defence.json", FileAccess.READ)
 	var s: Dictionary = JSON.parse_string(f.get_as_text())
@@ -233,6 +238,8 @@ func _script() -> void:
 
 
 func _moment(name: String, start: int, stop: int, cam: Array, saves: Array) -> void:
+	if half > 0.0:
+		cam[4] = half
 	moments[name] = {"start": start, "end": stop, "cam": PackedFloat32Array(cam), "saves": saves}
 	end = maxi(end, stop)
 

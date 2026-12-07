@@ -200,6 +200,12 @@ exception: they have no hull, and their shader draws their edge (see Trees).
   models, standing in the first frame of their Idle, and spell icons from the emblems of
   `tools/art/spells.py` (`tools/ui/unit_icons.py`). Every icon has a second render with twice the
   ink for 28 dp and under.
+- The wicker archer and the wicker slinger share one body, so their icons are posed apart
+  (`POSES` in `tools/ui/unit_icons.py`): the archer draws its bow, turned so the arc and the string
+  face the camera, and the slinger holds its sling up over its head with the glowing stone hanging
+  from the fist. The models carry the difference too: the bow is 0.4 long and bent 0.085 deep, and
+  the sling's stone has a radius of 0.034. `docs/screenshots/art-direction/icons_archer_slinger.png`
+  shows both before and after at 48, 32 and 24 dp.
 
 ## Light
 
