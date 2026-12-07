@@ -49,7 +49,8 @@ object Goals {
 
     /**
      * How much harder, in percent, the village's towers, air posts and mortar hit when raiders come,
-     * by the bell tower's level. Whole percents, because a float 1.05 times 10 rounds down to 10.
+     * and how much tougher the night watch's wisp is ([NightWatch.posts]), by the bell tower's level.
+     * Whole percents, because a float 1.05 times 10 rounds down to 10.
      */
     val WATCH = listOf(5, 10, 15, 20, 25)
 

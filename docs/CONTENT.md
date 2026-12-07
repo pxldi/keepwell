@@ -133,8 +133,10 @@ below keep the names of the time they were written in.
    Changed 2026-12-07: each goal building owns one part of the game and only adds to it. The bell
    tower owns the watch: in the daily defence and against the raiders at the fog edge the village's
    towers, air posts and mortar hit 5, 10, 15, 20 or 25 % harder by its level (whole percents,
-   rounded to the nearest). It no longer speeds builders; the morning bell of a kept routine still
-   does, 1.5 times for an hour. The night watch's wisps stay with a bedtime habit, whatever its goal.
+   rounded to the nearest), and the night watch's free wisp has as much more health. It no longer
+   speeds builders; the morning bell of a kept routine still does, 1.5 times for an hour. The night
+   watch itself still comes with a bedtime habit, whatever its goal. The sheet says all this in
+   words; the numbers live here and in `core/Goals.kt`.
    The training yard keeps troop health (5 to 25 %). The scriptorium owns forge research: every
    research costs 10, 15, 20, 25 or 30 % less, each resource rounded to the nearest; its garden and
    its dew are gone, since the standing stone owns the harvest. The standing stone keeps 5 to 20 %

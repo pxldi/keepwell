@@ -12,6 +12,7 @@ import app.keepwell.core.Habit
 import app.keepwell.core.Start
 import app.keepwell.ui.kit.KwTheme
 import app.keepwell.ui.kit.stillMotion
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -42,14 +43,16 @@ class GoalSheetTest {
         for (g in Goal.entries) {
             goal = g
             rule.waitForIdle()
-            rule.onNodeWithText(goalNow(g, 1)).assertExists()
+            rule.onNodeWithText(goalNow(g)).assertExists()
         }
     }
 
-    @Test fun theLinesSayWhatEachOwns() {
-        assertTrue(goalNow(Goal.Sleep, 1).startsWith("Owns the watch. Your towers hit 5% harder"))
-        assertTrue(goalNow(Goal.Exercise, 1).startsWith("Owns troop strength."))
-        assertTrue(goalNow(Goal.Study, 1).startsWith("Owns forge research. Research costs 10% less"))
-        assertTrue(goalNow(Goal.Other, 1).startsWith("Owns the harvest."))
+    @Test fun theLinesSayWhatEachOwnsInWords() {
+        assertTrue(goalNow(Goal.Sleep).startsWith("Owns the watch."))
+        assertTrue(goalNow(Goal.Exercise).startsWith("Owns troop strength."))
+        assertTrue(goalNow(Goal.Study).startsWith("Owns forge research."))
+        assertTrue(goalNow(Goal.Other).startsWith("Owns the harvest."))
+        // docs/VOICE.md: no percentages or formulas on a sheet.
+        for (g in Goal.entries) for (line in listOf(goalNow(g), goalNext(g))) assertFalse(line, line.any { it == '%' || it.isDigit() })
     }
 }

@@ -187,6 +187,18 @@ class GoalsTest {
         assertEquals("buildings that do not shoot stay at 0", 0, Campaign.villageSites(top).first { it.label == Kind.BellTower.label }.damage)
     }
 
+    @Test fun theBellTowerMakesTheNightWispTougher() {
+        val waiting = Start.village().copy(watch = Watch(wisp = true))
+        fun wispHp(s: GameState) = Campaign.defence(s, seed = 1).fighters.single { it.side == Side.Defend && it.kind == UnitKind.Wisp }.maxHp
+        val plain = wispHp(waiting)
+        assertEquals("without a bell tower the wisp is as it always was", UnitKind.Wisp.hp, plain)
+        val sleep = Actions.saveHabit(waiting, wake)
+        assertEquals(115, wispHp(sleep))
+        val top = sleep.copy(buildings = sleep.buildings.map { if (it.kind == Kind.BellTower) it.copy(level = 5) else it })
+        assertEquals(137, wispHp(top))
+        assertEquals("the raiders at the edge meet the same wisp", 115, Nudges.battle(sleep, seed = 1).fighters.single { it.side == Side.Defend && it.kind == UnitKind.Wisp }.maxHp)
+    }
+
     @Test fun aKeptSleepHabitNoLongerSpeedsBuilders() {
         val hour = 3_600_000L
         var s = with(wake.copy(window = null))
