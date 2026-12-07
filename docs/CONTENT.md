@@ -40,8 +40,11 @@ active-day gate stays: each level needs more days kept, as the ages do now.
 The blight fog stands round the village. Every Hearth level pushes it back and opens more ground,
 which is how the village expands. The plot is 32 tiles across; the open square is 20 tiles at
 Spark, 22 at Kindling and 24 at Ember (built), then 2 more every second level up to 32. Nothing new
-can be built under the fog, but what stood there before stays. The fog is a grey-lavender blanket
-with a bank of cloud puffs along its edge, and raiders in a defence walk out of it.
+can be built under the fog, but what stood there before stays. The game draws the edge as dense
+forest (`godot/forest.gd`): undergrowth and young trees at the edge, big oaks, firs and birches
+behind them, darker the deeper they stand. A new Hearth level clears a band of it in a wave, each
+tree shivering, throwing up its leaves and sinking into the ground. Raiders in a defence walk out
+of it.
 
 ### Height after level 3
 

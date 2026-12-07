@@ -60,7 +60,7 @@ import app.keepwell.core.Models
 import app.keepwell.core.Prop
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
-import app.keepwell.stage.Fog
+import app.keepwell.stage.Forest
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
@@ -228,11 +228,12 @@ fun villageScene(
     val villagers = Camps.villagerCount(s)
     val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
         List(villagers) { i -> Actor(VILLAGER_ID_BASE + i, VILLAGER_MODEL) }
-    val fog = Village.open(Village.hearth(s)).takeIf { it < Village.SIZE }?.let { Fog(it, Village.SIZE) }
+    // The woods stand round the plot even once the Hearth has opened all of it.
+    val woods = Forest(Village.open(Village.hearth(s)), Village.SIZE)
     val map = if (app.keepwell.core.Campaign.opened(s, 2)) 2 else 1
     val board = CampaignMap.board(map)
     val preload = listOf("${board.name}_ground", "${board.name}_trees", "${board.name}_clouds", "lm_ring", "lm_siege", "lm_den", "tent", "tent_b", "rot_imp", "bog_slinger")
-    return Scene(g.items, actors, fog, preload = preload)
+    return Scene(g.items, actors, woods, preload = preload)
 }
 
 private const val MAX_WALKERS = 18

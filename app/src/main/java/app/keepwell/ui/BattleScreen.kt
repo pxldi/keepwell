@@ -72,7 +72,7 @@ import app.keepwell.core.Spells
 import app.keepwell.core.Spell
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
-import app.keepwell.stage.Fog
+import app.keepwell.stage.Forest
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
@@ -425,8 +425,8 @@ internal fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, B
     // The owner sees the traps; the raiders walk on as if they were not there.
     for ((i, t) in b.traps.withIndex()) g.model("trap:$i", if (sprung[i] == true) t.kind.sprungModel else t.kind.model, t.x + 0.5f, 0f, t.z + 0.5f)
     val actors = b.fighters.take(count).map { Actor(it.id, Models.unit(it.kind)) }
-    val fog = if (b.ring > 0) Fog(b.field - 2 * b.ring, b.field) else null
-    return Scene(g.items, actors, fog, ground = ground?.key, fps = Scene.BATTLE_FPS)
+    val woods = if (b.ring > 0) Forest(b.field - 2 * b.ring, b.field) else null
+    return Scene(g.items, actors, woods, ground = ground?.key, fps = Scene.BATTLE_FPS)
 }
 
 /** Moves a fighter between ticks: walking, fighting or standing; a fall tips it over and sinks it. */

@@ -169,6 +169,50 @@ def tufts(n, village, rnd):
         _plant(f"tuft_grass_{'ab'[i % 2]}_{_count()}", x, z, rnd.random)
 
 
+# The woods round the village (godot/forest.gd): a broad oak, a tall fir, a pale birch and a low
+# bush for the undergrowth at the edge. Godot plants them 1.2 to 2.2 times their size, like the
+# map's trees, so their ink is drawn thinner (build.py).
+FOREST = ("oak", "fir", "birch", "bush")
+
+
+def forest(kind):
+    """One tree of the woods round the village, at size 1, standing on the origin."""
+    rnd = random.Random(FOREST.index(kind) + 31)
+    m = Model(f"forest_{kind}")
+    lean = (rnd.uniform(-4, 4), 0, rnd.uniform(-4, 4))
+    if kind == "oak":
+        m.cyl("trunk", (0, 0, 0), 0.1, 0.62, n=7, rot=lean, r_top=0.07, bevel=0.02)
+        # A wide crown of four heaps: a big one on top and three round its shoulders.
+        m.ball("leaf", (0.0, 0.86, 0.0), 0.38, squash=(1, 0.85, 1), detail=1)
+        for i in range(3):
+            a = 2 * math.pi * i / 3 + rnd.uniform(-0.4, 0.4)
+            m.ball("leaf_dark" if i == 1 else "leaf", (math.cos(a) * 0.27, 0.66 + rnd.uniform(0, 0.08), math.sin(a) * 0.27),
+                   rnd.uniform(0.27, 0.32), squash=(1, 0.85, 1), detail=1)
+    elif kind == "fir":
+        m.cyl("trunk", (0, 0, 0), 0.06, 0.24, n=6, bevel=0.015)
+        # Five tiers, each narrower, so the fir stands tall and dark over the round trees.
+        for i, (y, r, h) in enumerate(((0.16, 0.4, 0.5), (0.42, 0.34, 0.46), (0.66, 0.28, 0.42), (0.88, 0.21, 0.38), (1.08, 0.14, 0.34))):
+            m.cone("pine_dark" if i % 2 == 0 else "pine", (0, y, 0), r, h, n=7, rot=lean)
+    elif kind == "birch":
+        m.cyl("birch", (0, 0, 0), 0.055, 0.9, n=6, rot=lean, r_top=0.04, bevel=0.01)
+        # Two dark bands on the pale bark, the birch's mark, thick enough to keep their colour.
+        for y in (0.22, 0.48):
+            m.cyl("birch_dark", (0, y, 0), 0.062, 0.06, n=6, rot=lean, bevel=0)
+        for i in range(3):
+            a = 2 * math.pi * i / 3 + rnd.uniform(-0.5, 0.5)
+            off = 0.0 if i == 0 else 0.15
+            m.ball("birch_leaf" if i != 2 else "birch_leaf_dark", (math.cos(a) * off, 0.9 + (0.16 if i == 0 else 0), math.sin(a) * off),
+                   rnd.uniform(0.2, 0.25), squash=(1, 1.15, 1), detail=1)
+    else:
+        # Low and round: three heaps on the ground and no trunk.
+        for i in range(3):
+            a = 2 * math.pi * i / 3 + rnd.uniform(-0.4, 0.4)
+            off = 0.0 if i == 0 else 0.18
+            m.ball("leaf_dark" if i == 2 else "leaf", (math.cos(a) * off, 0.16 + (0.06 if i == 0 else 0), math.sin(a) * off),
+                   0.24 if i == 0 else 0.19, squash=(1, 0.8, 1), detail=1)
+    m.join()
+
+
 def village_ground():
     ground(True, 7)
 

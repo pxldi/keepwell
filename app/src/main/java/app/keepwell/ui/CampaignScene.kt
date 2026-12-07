@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,16 +79,23 @@ fun CampaignScene(
         Feed.open(owner)
         onDispose { Feed.close(owner) }
     }
-    val scene = remember(s, map, picked, day, siege) { campaignScene(s, map, picked, day, siege) }
-    val json = remember(scene) { scene.json() }
-    SideEffect { Feed.scene(owner, json) }
-
     val board = CampaignMap.board(map)
     // The map opens close over the home end and pulls back while it glides to the picked place,
     // as if the camera rose out of the village.
     val reduced = kwReducedMotion()
     val focus = remember(map) { Animatable(if (reduced) board.focus(picked) else board.near) }
     val pull = remember(map) { Animatable(if (reduced) 1f else 0f) }
+    val veil = LocalVeil.current
+    // The camera moves while it pulls back and while the veil carries it to or from the village or
+    // a battle, so the map draws at the move's rate then. It is set before a battle closes, so the
+    // map comes back at that rate.
+    val moving by remember(map) { derivedStateOf { pull.value < 1f || veil?.moving == true } }
+
+    val scene = remember(s, map, picked, day, siege, moving) {
+        campaignScene(s, map, picked, day, siege).let { if (moving) it.copy(fps = Veil.FPS) else it }
+    }
+    val json = remember(scene) { scene.json() }
+    SideEffect { Feed.scene(owner, json) }
     val scope = rememberCoroutineScope()
     // The pull starts once Godot shows the map, so it is not spent under the veil while the map loads.
     LaunchedEffect(map) { Feed.awaitShown(owner); pull.animateTo(1f, tween(KwMotion.Travel, easing = KwMotion.Move)) }
@@ -96,9 +104,14 @@ fun CampaignScene(
         if (pull.value < 1f) Feed.awaitShown(owner)
         focus.animateTo(board.focus(picked), tween(if (pull.value < 1f) KwMotion.Travel else 600, easing = KwMotion.Move))
     }
-    val distance = { CampaignMap.distance(pull.value) }
+    // The veil's lift is below 0 on the map: the camera sinks towards the village as it leaves for
+    // it, and comes up out of the cloud over the place it shows when a battle closes.
+    val sink = { -(veil?.lift ?: 0f).coerceAtMost(0f) }
+    val near = { pull.value * (1f - sink()) }
+    val distance = { CampaignMap.distance(near()) }
+    val look = { if (veil?.rising == false) focus.value + (board.near - focus.value) * sink() else focus.value }
     LaunchedEffect(owner) {
-        snapshotFlow { focus.value to distance() }.collect { (z, d) -> Feed.camera(owner, CampaignMap.camera(z, d)) }
+        snapshotFlow { look() to distance() }.collect { (z, d) -> Feed.camera(owner, CampaignMap.camera(z, d)) }
     }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val pick by rememberUpdatedState(onPick)
@@ -115,7 +128,7 @@ fun CampaignScene(
                 detectTapGestures { p ->
                     val reach = 56.dp.toPx()
                     (Campaign.places(s, day, map).filter { Campaign.open(s, it) }.map { it.id } + CampaignMap.SIEGE)
-                        .map { it to CampaignMap.screen(board.spot(it), focus.value, size, distance()) }
+                        .map { it to CampaignMap.screen(board.spot(it), look(), size, distance()) }
                         .minByOrNull { (_, at) -> hypot(at.x - p.x, at.y - p.y) }
                         ?.takeIf { (_, at) -> hypot(at.x - p.x, at.y - p.y) < reach }
                         ?.let { pick(it.first) }
@@ -124,8 +137,8 @@ fun CampaignScene(
     ) {
         // Where each landmark's top shows now, for plaques that follow the map as it moves. They
         // come in over the second half of the pull, once the places have settled near their spots.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (pull.value * 2f - 1f).coerceIn(0f, 1f) }) {
-            overlay { id -> CampaignMap.screen(board.spot(id), focus.value, size, distance()) }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (near() * 2f - 1f).coerceIn(0f, 1f) }) {
+            overlay { id -> CampaignMap.screen(board.spot(id), look(), size, distance()) }
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.CampaignScreen
 import app.keepwell.ui.Celebrations
+import app.keepwell.ui.LocalVeil
 import app.keepwell.ui.Veil
 import app.keepwell.ui.VeilLayer
 import app.keepwell.ui.Draft
@@ -227,18 +229,20 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val veil = remember { Veil() }
     val reduced = kwReducedMotion()
     val scope = rememberCoroutineScope()
-    // The village and the map are both Godot scenes, so a move between them passes under cloud.
+    // The village and the map are both Godot scenes, so a move between them passes through cloud:
+    // the camera climbs to the map and sinks back to the village.
     fun go(to: Screen) {
-        if (screen == Screen.Campaign || to == Screen.Campaign) scope.launch { veil.across(reduced) { screen = to } }
+        if (screen == Screen.Campaign || to == Screen.Campaign) scope.launch { veil.across(reduced, up = to == Screen.Campaign) { screen = to } }
         else screen = to
     }
     BackHandler(enabled = screen != Screen.Village && vm.fight == null) { go(Screen.Village) }
-    // A battle closed over the map passes under the cloud too: Godot puts the map back while it is
-    // up, which showed a blank sky for a moment (longer when a won place's landmark had to load).
+    // A battle closed over the map passes through the cloud too, climbing from the field to the map:
+    // Godot puts the map back while it hides the window, which showed a blank sky for a moment
+    // (longer when a won place's landmark had to load).
     val battleUi = remember(vm, reduced) {
         object : GameUi by vm {
             override fun closeFight() {
-                if (screen == Screen.Campaign) scope.launch { veil.across(reduced) { vm.closeFight() } } else vm.closeFight()
+                if (screen == Screen.Campaign) scope.launch { veil.across(reduced, up = true) { vm.closeFight() } } else vm.closeFight()
             }
         }
     }
@@ -251,15 +255,17 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val map = { go(Screen.Campaign) }
     val focus = { overlays.today = false; screen = Screen.Focus }
     val army = { go(Screen.Army) }
-    ProvideNotices(notices) { ProvideCoachTargets(targets) { FlightLayer {
+    CompositionLocalProvider(LocalVeil provides veil) { ProvideNotices(notices) { ProvideCoachTargets(targets) { FlightLayer {
         // A battle draws its own scene over everything; the app under it is hidden but stays composed.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f else 0f }) {
+        // The controls fade out as the veil comes in: the camera moves under them, and labels on
+        // the scene would slide off what they name.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f - (veil.cover / 0.6f).coerceAtMost(1f) else 0f }) {
             // Godot draws every screen's scene under this window, so the window lets it through.
             Box(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     screen,
                     transitionSpec = {
-                        // A move to or from the map already passes under the veil, so it swaps at once.
+                        // A move to or from the map already passes through the veil, so it swaps at once.
                         if (initialState == Screen.Campaign || targetState == Screen.Campaign) EnterTransition.None togetherWith ExitTransition.None
                         else fadeIn(KwMotion.enter(KwMotion.Slow)) togetherWith fadeOut(KwMotion.exit(KwMotion.Base))
                     },
@@ -354,7 +360,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         // Notices sit just under the HUD's top row: below the storage chips, clear of the profile
         // and of a sheet's header.
         NoticeHost(notices, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = NoticeTop, start = 16.dp, end = 16.dp))
-    } } }
+    } } } }
 }
 
 /** A dismissible dark-wood banner for one-time system hints, separate from transient snackbars. */
