@@ -18,6 +18,9 @@ data class Villager(
 ) {
     /** Kept on [Villagers.LANTERN_DAYS] days or more, so it carries the Hearth's lantern. */
     val lantern: Boolean get() = habit.doneOn.size >= Villagers.LANTERN_DAYS
+
+    /** A woman or a man ([Villagers.woman]); the same for a habit on every day. */
+    val woman: Boolean get() = Villagers.woman(habit)
 }
 
 /**
@@ -127,6 +130,13 @@ object Villagers {
     }
 
     private fun out(b: Building) = if (b.kind in DOOR_X) OUT_X else OUT_Z
+
+    /**
+     * Whether [h]'s villager is a woman. It comes from the habit's id alone, so a habit's villager
+     * never changes, and from another bit of its hash than [seed]'s uses, so it does not follow
+     * which way a villager strolls.
+     */
+    fun woman(h: Habit): Boolean = (h.id.hashCode() ushr 7) and 1 == 1
 
     /** A number of [h]'s own, from its id as [Homes.of] picks a yard, so other habits never change it. */
     private fun seed(h: Habit): Int = h.id.hashCode().absoluteValue
