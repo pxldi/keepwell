@@ -291,7 +291,8 @@ private val TourWalk = starterHabit("walk", Onboarding.STARTERS[1])
 private val TourHabit: GameState = Onboarding.next(Onboarding.start())
 private val TourKeep: GameState = Onboarding.advance(Actions.saveHabit(TourHabit, TourWalk))
 private val TourKept: GameState = Actions.checkHabit(TourKeep, "walk", Today, Morning)
-private val TourBuild: GameState = Onboarding.next(TourKept)
+// Past the local sky's opt-in, which follows the keep.
+private val TourBuild: GameState = Onboarding.next(Onboarding.next(TourKept))
 private val TourSpot = Village.freeSpot(TourBuild, Onboarding.BUILD)!!
 private val TourSite: GameState = Onboarding.quick(Actions.build(TourBuild, Onboarding.BUILD, TourSpot.first, TourSpot.second, 0L)!!)
     .let { it.copy(sites = it.sites.map { c -> c.copy(left = c.left / 3) }) }
