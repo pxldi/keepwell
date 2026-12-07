@@ -103,7 +103,7 @@ private val TrapKind.tagline: String
 
 /** Everything that can be built, what each costs, and why some cannot be built yet. */
 @Composable
-fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit = {}, onClose: () -> Unit) {
+fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit = {}, next: Kind? = null, onClose: () -> Unit) {
     val s = vm.state
     Sheet(
         visible, onClose, "Build",
@@ -122,7 +122,7 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
     ) {
         TabSwap(tab) {
             when (it) {
-                0 -> Buildings(vm, onClose)
+                0 -> Buildings(vm, next, onClose)
                 1 -> WallsTab(vm, onClose)
                 else -> KeepsakesTab(vm, onClose)
             }
@@ -131,7 +131,7 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
 }
 
 @Composable
-private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
+private fun ColumnScope.Buildings(vm: GameUi, next: Kind?, onClose: () -> Unit) {
     val s = vm.state
     Note(
         "${Village.buildersFree(s)} of ${Village.builders(s)} builders free. They work ${Village.FOCUS_BUILD_SPEED} times faster while you focus.",
@@ -147,8 +147,9 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
             Spacer(Modifier.height(8.dp))
         }
     }
-    // The first-run tour lights the building it suggests and puts it on top, where the coach mark finds it.
-    val suggested = tourBuild(s)
+    // The first-run tour lights the building it suggests and puts it on top, where the coach mark finds it;
+    // so does a first-time moment for the building it asks for ([momentBuild]), while one stands to be built.
+    val suggested = tourBuild(s) ?: next?.takeIf { Village.count(s, it) == 0 }
     if (suggested != null) {
         SectionLabel("Build this next")
         KindCard(vm, suggested, onClose, wide = true, live = true, modifier = Modifier.coachTarget("row:${suggested.name}"))
@@ -171,7 +172,7 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
         CardGrid(kinds) { k, m -> KindCard(vm, k, onClose, modifier = m.coachTarget("row:${k.name}")) }
     }
     Note(
-        "Embers come from focus sessions, timed habits kept in their window, whole routines and blight camps. Everything else comes from habits, buildings, attacks and defences.",
+        "Embers come from each kept day, focus sessions, timed habits kept in their window, whole routines and blight camps. Everything else comes from habits, buildings, attacks and defences.",
         Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }

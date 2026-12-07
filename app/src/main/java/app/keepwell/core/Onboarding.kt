@@ -38,7 +38,7 @@ enum class Tour(val title: String) {
 /** A habit the welcome screen offers to start with. [goal] is preset in the editor and can be changed there. */
 data class Starter(val name: String, val goal: Goal)
 
-/** Where the keep step stands: the habit can be kept now, its window is shut, or it was kept. */
+/** Where the keep step stands: the habit can be kept now, its window is shut, or it was kept and brought in [Kept.amount]. */
 sealed interface KeepStage {
     data class Open(val habit: Habit) : KeepStage
     data class Shut(val habit: Habit, val opens: LocalTime, val closed: Boolean) : KeepStage
@@ -150,7 +150,11 @@ object Onboarding {
     /** The habit the keep step is about: the first one made. */
     fun keep(s: GameState, day: LocalDate, at: LocalTime): KeepStage? {
         val h = s.habits.firstOrNull() ?: return null
-        if (day in h.doneOn) return KeepStage.Kept(h, Rules.harvestShare(s, h.copy(doneOn = h.doneOn - day), day))
+        if (day in h.doneOn) {
+            // The tour's keep is the game's first action, so it also made the first kept day and brought in its embers.
+            val first = if (s.activeDays == setOf(day)) Stock(embers = Rules.DAY_EMBERS) else Stock()
+            return KeepStage.Kept(h, Rules.harvestShare(s, h.copy(doneOn = h.doneOn - day), day) + first)
+        }
         val w = h.window
         if (w != null && !w.contains(at)) return KeepStage.Shut(h, w.opens, closed = at.isAfter(w.closes))
         return KeepStage.Open(h)

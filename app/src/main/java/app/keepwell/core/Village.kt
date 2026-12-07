@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * A resource. Four, as in Clash of Clans: timber builds (its gold), food feeds the army and the
- * forge (its elixir), iron only comes from war (its dark elixir), and embers come from focus and
- * timed habits (its gems). Habits pay food or timber. The names are part of the save format.
+ * forge (its elixir), iron only comes from war (its dark elixir), and embers come from kept days,
+ * focus and timed habits (its gems). Habits pay food or timber. The names are part of the save format.
  * Save version 5 and older had eight: also stone, lore, relics, and work where embers are now ([Save.RESOURCES]).
  */
 @Serializable

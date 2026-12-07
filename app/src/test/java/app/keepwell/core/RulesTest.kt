@@ -16,7 +16,8 @@ class RulesTest {
         assertEquals(Village.BASE_HARVEST, Village.harvest(s))
         assertEquals(Stock(food = 13, timber = 13), Rules.harvestShare(s, s.habits[0], today))
         val after = Actions.checkHabit(s, "a", today)
-        assertEquals(Stock(food = 13, timber = 13), after.store - s.store)
+        // The day's first keep also makes it a kept day, which pays its embers.
+        assertEquals(Stock(food = 13, timber = 13, embers = Rules.DAY_EMBERS), after.store - s.store)
     }
 
     @Test fun keepingEveryHabitBringsInTheWholeHarvest() {
@@ -90,7 +91,8 @@ class RulesTest {
     @Test fun leavingFocusEarlyKeepsHalfAndTakesNothing() {
         val s = GameState(store = Stock(embers = 50))
         val after = Actions.finishFocus(s, FocusResult(minutesDone = 10, minutesPlanned = 25), today)
-        assertEquals(55, after.store.embers)
+        // Half the 10 minutes, and the kept day the minutes made.
+        assertEquals(55 + Rules.DAY_EMBERS, after.store.embers)
     }
 
     @Test fun finishingFocusPaysTheBonus() {

@@ -73,9 +73,11 @@ class PlaythroughTest {
         // The Keeper fights from Kindling, so a steady player takes Varn a few days sooner.
         assertTrue("Varn and the Blight King fell on day $varn", varn in 36..52)
         // The plain player raises the Hearth to Flame after Varn; the marsh takes about three weeks, one drop.
-        assertTrue("Hearth 4 on day ${ageDay[4]}", ageDay[4]!! in varn + 1..varn + 7)
+        // Owner call 2026-12-07: a Hearth 1 defence one tower holds wins early spoils, so Varn and the
+        // nest fall a few days sooner against unchanged Hearth days: Flame 8 days after Varn, the nest 10 after Flame.
+        assertTrue("Hearth 4 on day ${ageDay[4]}", ageDay[4]!! in varn + 1..varn + 8)
         val nest = takenDay["nest"]!!
-        assertTrue("the Mire Mother fell on day $nest", nest in ageDay[4]!! + 12..ageDay[4]!! + 27)
+        assertTrue("the Mire Mother fell on day $nest", nest in ageDay[4]!! + 10..ageDay[4]!! + 27)
         // Blaze comes a few days after the nest: the Hearth waits for its active days, not for stock.
         assertTrue("Hearth 5 on day ${ageDay[5]}", ageDay[5]!! in nest + 1..maxOf(nest + 7, 75))
         assertTrue("an outpost built in the Blaze weeks", s.outposts.isNotEmpty())

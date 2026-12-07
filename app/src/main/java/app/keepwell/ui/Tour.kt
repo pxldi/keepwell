@@ -36,6 +36,8 @@ import app.keepwell.core.Building
 import app.keepwell.core.GameState
 import app.keepwell.core.Habit
 import app.keepwell.core.HabitDay
+import app.keepwell.core.Hint
+import app.keepwell.core.Hints
 import app.keepwell.core.Homes
 import app.keepwell.core.KeepStage
 import app.keepwell.core.Kind
@@ -44,6 +46,7 @@ import app.keepwell.core.Onboarding
 import app.keepwell.core.Rhythms
 import app.keepwell.core.Starter
 import app.keepwell.core.Tour
+import app.keepwell.core.Troop
 import app.keepwell.core.Villagers
 import java.time.LocalDateTime
 import app.keepwell.ui.kit.ButtonSize
@@ -172,6 +175,8 @@ private class Coach(
     val onAction: () -> Unit = {},
     /** False rings the target without an arrow, where an arrow would cover the words round it. */
     val pointed: Boolean = true,
+    /** False draws the ring alone, where the screen already says what to tap. */
+    val card: Boolean = true,
 )
 
 /**
@@ -190,9 +195,16 @@ fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: ()
     // Once the habit is kept, the Today sheet closes so the store it went to is in view.
     LaunchedEffect(keep is KeepStage.Kept) { if (keep is KeepStage.Kept) overlays.today = false }
     val coach = coachFor(vm, overlays, screen, keep, onNewHabit) ?: return
+    CoachLayer(coach, kicker(s.tour))
+}
+
+/** A coach mark where [coach] places it, and the ring on its target when that is on screen. */
+@Composable
+private fun CoachLayer(coach: Coach, kicker: String?) {
     val targets = LocalCoachTargets.current
     Box(Modifier.fillMaxSize()) {
         coach.target?.let { key -> targets?.get(key)?.let { CoachPointer(it, pointed = coach.pointed) } }
+        if (!coach.card) return@Box
         val place = when (coach.place) {
             Place.Top -> Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)
             Place.UnderTitle -> Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp)
@@ -202,7 +214,7 @@ fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: ()
         // The card swallows its own taps, so none falls through to the village; the clickable comes
         // after the padding so the space round the card stays open to the controls under it.
         CoachMark(
-            kicker(s.tour), coach.title, coach.body,
+            kicker, coach.title, coach.body,
             place.padding(horizontal = 16.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
             action = coach.action, onAction = coach.onAction,
         )
@@ -300,4 +312,76 @@ private fun defendCoach(o: Overlays, screen: TourScreen, sheet: Boolean): Coach?
     screen == TourScreen.Campaign -> Coach("Defend the Hearth", "Tap Defend and watch your tower.", Place.UnderTitle, target = "defend")
     screen != TourScreen.Village || sheet -> null
     else -> Coach("Raiders come once a day", "Your tower holds them off. Tap Battle.", target = "battle")
+}
+
+/** The building a first-time moment asks for, which the build sheet puts on top while it shows. */
+fun momentBuild(h: Hint?): Kind? = when (h) {
+    Hint.Camp -> Kind.Camp
+    Hint.Workshop -> Kind.Barracks
+    else -> null
+}
+
+/**
+ * A first-time moment ([Hint.ringed]) after the tour: a coach mark rings the control that starts the
+ * system, and follows it through the sheet or screen it opens. A due moment counts as shown only
+ * once its ring is on screen, so one picked while Today covers the village is not spent unseen:
+ * [onShown] marks it then, and [shown] is the moment on screen since. It ends with OK ([onDone]),
+ * or once what it asks for is done, and the next due moment may then take its place. Nothing waits for it, so it has no Skip.
+ */
+@Composable
+fun MomentLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, shown: Hint?, onShown: (Hint) -> Unit, onDone: () -> Unit) {
+    val s = vm.state
+    if (s.tour != Tour.Done || vm.fight != null) return
+    // A moment whose system was started gives way, so the next one can come on a later day.
+    val live = shown?.takeIf { Hints.shows(it, s, vm.today) }
+    val hint = live ?: Hints.due(s, vm.today)?.takeIf { it.ringed }
+    val coach = hint?.let { momentCoach(vm, overlays, screen, it, first = live == null, onDone) } ?: return
+    // Words about a control that is not on screen would only confuse, so the card goes with its ring.
+    if (coach.target?.let { LocalCoachTargets.current?.get(it) } == null) return
+    if (live == null) LaunchedEffect(hint) { onShown(hint) }
+    CoachLayer(coach, kicker = null)
+}
+
+/** The coach target on the Attack button of the den's card on the map. */
+val DEN_ATTACK = "attack:${Hints.DEN.id}"
+
+/**
+ * The coach mark for moment [h] on [screen], or null where its control is out of sight. A [first]
+ * showing waits for the village with nothing over it, so the ring is sure to be seen.
+ */
+private fun momentCoach(vm: GameUi, o: Overlays, screen: TourScreen, h: Hint, first: Boolean, onDone: () -> Unit): Coach? {
+    val title = h.title ?: return null
+    val covered = o.today || o.building || o.trading || o.growth || o.sound || o.screen || o.apps || o.evening || o.editing != null ||
+        vm.selected != null || vm.selectedWall != null || vm.selectedTrap != null || vm.selectedKeepsake != null ||
+        vm.wallDraft != null || vm.trapping != null || vm.placingKeepsake != null || vm.chronicle != null
+    // Build and Battle get no arrow: at a corner tile it would lie on the chips above the tile.
+    fun ring(body: String, target: String, place: Place = Place.Middle, pointed: Boolean = true) =
+        Coach(title, body, place, target = target, action = "OK", onAction = onDone, pointed = pointed)
+    if (first && (screen != TourScreen.Village || covered || vm.placing != null)) return null
+    return when (h) {
+        Hint.Camp, Hint.Workshop -> {
+            val kind = momentBuild(h) ?: return null
+            val placing = vm.placing
+            when {
+                screen != TourScreen.Village -> null
+                // The placing bar already says where to tap, so the ring is enough.
+                placing != null -> if (placing.kind == kind) Coach(title, "", target = "place", pointed = false, card = false) else null
+                o.building && o.editing == null -> ring(if (h == Hint.Camp) "It holds the troops you train. Tap Army camp." else "It trains troops for your attacks. Tap Workshop.", "row:${kind.name}", Place.Top)
+                covered -> null
+                else -> ring(h.text, "build", pointed = false)
+            }
+        }
+        Hint.Train -> when {
+            // A card would cover the army sheet's header or its rows, so the ring marks the button alone.
+            screen == TourScreen.Army -> Coach(title, "", target = "train:${Troop.Warden.name}", pointed = false, card = false)
+            screen != TourScreen.Village || covered || vm.placing != null -> null
+            else -> ring(h.text, "army")
+        }
+        Hint.Raid -> when {
+            screen == TourScreen.Campaign -> ring("Tap Attack and watch your troops.", DEN_ATTACK, Place.UnderTitle)
+            screen != TourScreen.Village || covered || vm.placing != null -> null
+            else -> ring(h.text, "battle", pointed = false)
+        }
+        else -> null
+    }
 }

@@ -180,10 +180,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the village yield, and the owner hears what came in.
      */
     private fun update(after: GameState) {
-        val advanced = Onboarding.advance(after)
-        // A system the owner meets for the first time gets one line, once.
-        val hint = Hints.due(advanced, today)
-        val hinted = if (hint != null) Hints.seen(advanced, hint) else advanced
+        val advanced = Hints.closeTour(state, Onboarding.advance(after), today)
+        // A system the owner meets for the first time gets one line, once. A first-time moment is
+        // marked when its ring is first drawn ([showMoment]), since a sheet may hide its control now.
+        val hint = Hints.due(advanced, today)?.takeIf { !it.ringed }
+        val hinted = if (hint != null) Hints.shown(advanced, hint, today) else advanced
         // The day's first change notes the village as it began, and a keep or a deed puts the morning line away.
         val at = LocalTime.now()
         val begun = Rhythms.begin(state, hinted, today, at)
@@ -229,6 +230,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** A one-time explanation of a system met for the first time ([Hints]). */
     var hintMessage by mutableStateOf<String?>(null)
+
+    /** The first-time moment on screen ([MomentLayer]) until OK or until its system is started. */
+    var moment by mutableStateOf<Hint?>(null)
+        private set
+
+    /** [MomentLayer] drew the ring of moment [h]: it counts as shown, and no other hint comes today. */
+    fun showMoment(h: Hint) {
+        if (moment == h) return
+        moment = h
+        update(Hints.shown(state, h, today))
+    }
+
+    fun closeMoment() { moment = null }
 
     /** The next notice to show (kit `NoticeHost`). The app takes it and sets this back to null. */
     var notice by mutableStateOf<Notice?>(null)
@@ -322,13 +336,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (troopsReady || spellsReady) Audio.playLater(Sfx.TroopTrained, 850)
         if (keeperUp) Audio.playLater(Sfx.Victory, 1100)
         val name = clip(habit.name)
+        // The first keep of a day makes it a kept day, which pays its embers ([Actions.markActive]).
+        val dayEmbers = if (today !in before.activeDays) listOf(NoticeAmount(KwIcon.Embers, Rules.DAY_EMBERS, "embers for the day")) else emptyList()
         val cue = habit.routine
         if (cue != null && !Routines.complete(before, cue, today) && Routines.complete(state, cue, today)) {
             Audio.playLater(Cues.star(3), 700)
             val feast = Festivals.today(state, today)?.takeIf { Festivals.today(before, today) == null }
             feast?.let { Audio.playLater(Cues.feast(it), 1300); Audio.playLater(Sfx.Festival, 2100) }
             // The festival gets its own fanfare, so the notice names only the routine.
-            earn("${clip(cue)} kept", listOf(deed()) + gains(reward) + NoticeAmount(KwIcon.Embers, Routines.bonus(state, cue), "embers for the routine"), KwIcon.Seal)
+            earn("${clip(cue)} kept", listOf(deed()) + gains(reward) + dayEmbers + NoticeAmount(KwIcon.Embers, Routines.bonus(state, cue), "embers for the routine"), KwIcon.Seal)
             return
         }
         if (!Rules.isDue(habit, today)) {
@@ -338,7 +354,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val timed = if (w != null) listOf(NoticeAmount(KwIcon.Embers, Rules.TIMED_EMBERS, "embers for its window")) else emptyList()
         earn(
             if (grown != null) "${grown.kind.label} level ${grown.level}" else "$name kept",
-            listOf(deed()) + gains(reward) + timed,
+            listOf(deed()) + gains(reward) + timed + dayEmbers,
             KwIcon.Seal,
         )
     }
@@ -936,6 +952,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun attack(t: Target) {
         if (fight != null) return
+        // The raid it asked for has begun, whatever comes of it.
+        moment = null
         tick()
         Gates.blocked(state, t, today)?.let { fail(it); return }
         Deeds.blocked(state)?.let { fail(it); return }
@@ -1214,6 +1232,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         focusJob?.cancel()
         Focus.stop(app)
         fight = null
+        moment = null
         placing = null
         selected = null
         wallDraft = null
