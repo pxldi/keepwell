@@ -27,4 +27,14 @@ class EditTest {
         assertEquals(emptyList<Habit>(), s.habits)
         assertEquals(Stock(timber = 50, embers = 30), s.store)
     }
+
+    @Test fun movingAHabitSortsTheList() {
+        val three = base.copy(habits = listOf(read, Habit("run", "Run"), Habit("tea", "Tea")))
+        assertEquals(listOf("tea", "read", "run"), Actions.moveHabit(three, "tea", before = "read").habits.map { it.id })
+        assertEquals(listOf("run", "tea", "read"), Actions.moveHabit(three, "read", before = null).habits.map { it.id })
+        assertEquals(listOf("run", "read", "tea"), Actions.moveHabit(three, "run", before = "read").habits.map { it.id })
+        assertEquals("an unknown habit changes nothing", three, Actions.moveHabit(three, "walk", before = "read"))
+        assertEquals("before itself changes nothing", three, Actions.moveHabit(three, "run", before = "run"))
+        assertEquals("history moves with the habit", setOf(day), Actions.moveHabit(three, "read", before = null).habits.last().doneOn)
+    }
 }

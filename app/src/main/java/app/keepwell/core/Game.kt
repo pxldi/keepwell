@@ -551,6 +551,18 @@ object Actions {
     }
 
     fun deleteHabit(s: GameState, id: String): GameState = Goals.settle(s, s.copy(habits = s.habits.filterNot { it.id == id }))
+
+    /**
+     * Moves habit [id] to just before habit [before] in the list, or to its end when [before] is null.
+     * The list's order is the Today list's order, so this is how the owner sorts it.
+     */
+    fun moveHabit(s: GameState, id: String, before: String?): GameState {
+        val h = s.habits.firstOrNull { it.id == id } ?: return s
+        if (before == id) return s
+        val rest = s.habits.filterNot { it.id == id }
+        val at = rest.indexOfFirst { it.id == before }.takeIf { it >= 0 } ?: rest.size
+        return s.copy(habits = rest.subList(0, at) + h + rest.subList(at, rest.size))
+    }
 }
 
 /** Where a new village starts. */
