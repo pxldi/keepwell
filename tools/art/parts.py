@@ -362,8 +362,8 @@ def _on(facing, c, size):
     return (c, size) if facing == "z" else ((c[2], c[1], c[0]), (size[2], size[1], size[0]))
 
 
-def plank_door(m, x, y, z, w=0.3, h=0.42, facing="z", leaf="plank", frame="oak_pale"):
-    """A broad door with a shouldered top in a pale frame, and a stone step."""
+def plank_door(m, x, y, z, w=0.3, h=0.42, facing="z", leaf="plank", frame="oak_pale", step=True):
+    """A broad door with a shouldered top in a pale frame, and a stone step unless the tile has no room for one."""
     def slab(mat, grow, out, ink):
         ww, hh = w + grow, h + grow / 2
         prof = [(-ww / 2, 0), (ww / 2, 0), (ww / 2, hh * 0.72), (ww * 0.26, hh), (-ww * 0.26, hh), (-ww / 2, hh * 0.72)]
@@ -372,8 +372,9 @@ def plank_door(m, x, y, z, w=0.3, h=0.42, facing="z", leaf="plank", frame="oak_p
 
     slab(frame, 0.1, 0.03, INK_TRIM)
     slab(leaf, 0.0, 0.05, INK_NONE)
-    c, size = _on(facing, (0, 0.025, 0.12), (w + 0.2, 0.05, 0.2))
-    m.block("fieldstone_dark", (x + c[0], y + c[1], z + c[2]), size, bevel=0.0, ink=INK_TRIM)
+    if step:
+        c, size = _on(facing, (0, 0.025, 0.12), (w + 0.2, 0.05, 0.2))
+        m.block("fieldstone_dark", (x + c[0], y + c[1], z + c[2]), size, bevel=0.0, ink=INK_TRIM)
 
 
 def lit_window(m, x, y, z, w=0.22, h=0.24, facing="z", frame="oak_dark", shutters=None):

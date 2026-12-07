@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import army  # noqa: E402
 import buildings  # noqa: E402
 import campaign  # noqa: E402
+import defence  # noqa: E402
 import habits  # noqa: E402
 import landmarks  # noqa: E402
 import keepsakes  # noqa: E402
@@ -99,14 +100,17 @@ for _map, _first in (("vale", "den"), ("marsh", "reeds")):
 # other model keeps its old look until it is remade.
 REMADE = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine, "granary": village.granary,
           "timberyard": village.timberyard, "emberchest": village.emberchest, "quarry": village.quarry, "library": village.library}
+REMADE.update({"tower": defence.tower, "airpost": defence.airpost})
 REMADE.update({"camp": army.camp, "barracks": army.barracks, "stoneworks": army.stoneworks, "shrine": army.shrine, "forge": army.forge})
 PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
-PILOTS.update({"watermill": village.watermill, "loft": army.loft})
+PILOTS.update({"watermill": village.watermill, "loft": army.loft, "mortar": defence.mortar, "outpost": defence.outpost})
+PILOTS.update({name: MODELS[name] for name in ("trap_spike", "trap_spike_sprung", "trap_fire", "trap_fire_sprung")})
 MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
 UNLIT = {f"forest_{k}" for k in terrain.FOREST}
 MODELS.update(walls.models())
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
+PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("wall_", "rotwall"))})
 
 
 def banded(name):
