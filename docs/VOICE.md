@@ -73,7 +73,7 @@ Use the word on the left. Never the ones on the right.
 | window | the time a timed habit counts in | slot |
 | goal / goal building | what a habit is for; the building that grows with it | |
 | focus session; held / left early | the timer; finished it / stopped it | completed, failed, abandoned |
-| attack | a battle you start on the map, and its button | raid, fight, assault, battle (in copy) |
+| attack | a battle you start on the map, and its button | raid, fight, assault |
 | defence / Defend | the one daily battle in which raiders come for the Hearth | raid, attack on you, nudge |
 | raiders | every enemy, on the map and in a defence | monsters, foes |
 | blight camp | a weekly enemy camp on the map | incursion |
@@ -84,7 +84,7 @@ Use the word on the left. Never the ones on the right.
 | health | how much a troop, raider or wall can take | hit points, HP |
 | heal | what wisps and the rally horn do | mend |
 | upgrade | raise a building, wall or the Hearth one level | raise, level up, temper |
-| set / sprung | a trap ready, a trap that went off | armed, re-arm |
+| set / sprung | a trap ready, a trap that went off; "set again" for a sprung one | armed, re-arm |
 | screen lock; bank | the app lock; the minutes kept habits earn for locked apps | |
 
 ## Length by surface
@@ -131,17 +131,17 @@ Taken from the game as it stood on 2026-12-07.
 
 | Before | After |
 | --- | --- |
-| Catches dew in silk nets for the harvest | Adds dew to each day's harvest |
+| Catches dew in silk nets for the harvest | Adds dew to each day's harvest. |
 | Owns the watch. Grows as you keep your sleep habit, and your towers hit harder when raiders come. | Grows with your sleep habit. Towers hit harder in a defence. |
 | Blight camps stand at the fog edge of the map this week. | Blight camps stand on the map this week, next to the places you have reached. |
 | Lights the lantern wisps, fliers that mend the troops round them. | Trains lantern wisps, fliers that heal troops near them. |
 | The week from 30 Nov, as the village's scribe wrote it down. | The week from 30 Nov. |
-| You kept walk on 5 of 7 days. The training yard heard every one. | You kept walk on 5 of 7 days. |
+| You kept walk on 5 of 7 days. The training yard heard every one. | You kept Walk on 5 of 7 days. |
 | The hearth burns brighter. | New buildings and levels open. |
-| 1 more steady day to level 3. A steady day keeps every daily habit. | 1 more full day to level 3. A full day keeps every habit due. |
+| 1 more steady day to level 3. A steady day keeps every daily habit. | 1 more full day to level 3. On a full day, every habit due is kept. |
 | Tribute from now on · Every day you show up | Tribute from now on · Each kept day |
 | Raid again | Attack again |
 | Temper | Upgrade |
-| You kept Walk for three good weeks. A harder version keeps it worth doing. | You kept Walk for three weeks. Make it harder? |
-| Momentum 4: kept 4 of the 9 days since it began, so its share of the harvest is 8% bigger. | Kept 4 of 9 days. |
-| Not yet. Every goal building has to keep up. | Upgrade every goal building to level 3 first. |
+| You kept Walk for three good weeks. A harder version keeps it worth doing. | You kept Walk for three weeks. Here is a harder version. |
+| Momentum 4: kept 4 of the 9 days since it began, so its share of the harvest is 8% bigger. | Momentum 4: kept 4 of the 9 days since it began. Its harvest is 8% bigger. |
+| Not yet. Every goal building has to keep up. | Every goal building needs this level first. |

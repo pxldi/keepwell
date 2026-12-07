@@ -94,17 +94,10 @@ object Chronicle {
         return n
     }
 
-    /** One line for a habit's week, in the words of its goal. */
+    /** One line for a habit's week. The habit's name stays as the player wrote it. */
     fun line(h: Habit, kept: Int, asked: Int): String {
-        val share = if (kept >= asked) "every day it asked for" else "on $kept of $asked days"
-        return when {
-            kept == 0 -> "${h.name} rested this week. One day is enough to start again."
-            h.goal == Goal.Sleep -> "You kept ${h.name.lowercase()} $share, and the bell rang for it."
-            h.goal == Goal.Exercise -> "You kept ${h.name.lowercase()} $share. The training yard heard every one."
-            h.goal == Goal.Study -> "You kept ${h.name.lowercase()} $share. The scriptorium's scholars copied along."
-            h.goal == Goal.Other -> "You kept ${h.name.lowercase()} $share. The standing stone glows a little warmer."
-            else -> "You kept ${h.name.lowercase()} $share."
-        }
+        val share = if (kept >= asked) "every day it was due" else "on $kept of $asked days"
+        return if (kept == 0) "${h.name} had a week off." else "You kept ${h.name} $share."
     }
 
     /** Closes this week's chronicle, or starts the ledger: the village as it is now is what the next one compares with. */

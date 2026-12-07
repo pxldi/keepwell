@@ -63,7 +63,7 @@ class DayRhythmTest {
         rule.setContent { KwTheme { VillageHud(vm, overlays, {}, {}) } }
         rule.onNodeWithText("1/2 kept").assertExists()
         rule.onAllNodesWithText(line).assertCountEquals(0)
-        rule.onNodeWithContentDescription("Open the evening close").performClick()
+        rule.onNodeWithContentDescription("Open the evening summary").performClick()
         assertTrue(overlays.evening)
     }
 

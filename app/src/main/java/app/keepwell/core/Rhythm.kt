@@ -98,7 +98,7 @@ object Rhythms {
         if (open.isEmpty()) {
             val today = Rules.forToday(s.habits, date)
             return when {
-                today.isEmpty() -> Morning(open, "No habit is due today. The village rests.")
+                today.isEmpty() -> Morning(open, "No habit is due today.")
                 today.all { date in it.doneOn } -> Morning(open, "Every habit is kept today.")
                 // Only closed windows are left, and the line never dwells on a miss.
                 else -> null

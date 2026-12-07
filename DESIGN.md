@@ -274,12 +274,12 @@ Each goal building owns one part of the game, and keeping its goal makes that pa
 
 | Building | Goal | Owns | Its line on the sheet |
 | --- | --- | --- | --- |
-| Bell tower | Sleep and waking | the night defence: the village's towers, air posts and mortar, and the night watch's wisp | "Owns the watch. Towers hit harder when raiders come, and the night wisp is tougher." |
-| Training yard | Exercise | troop strength: health of the village's troops | "Owns troop strength. Your troops have more health." |
-| Scriptorium | Study and reading | forge research: what the forge asks for a troop level | "Owns forge research. Forge research costs less." |
-| Standing stone | Any other goal | the harvest: every yield and tribute | "Owns the harvest. Every harvest and tribute grows." |
+| Bell tower | Sleep and waking | the night defence: the village's towers, air posts and mortar, and the night watch's wisp | "Towers hit harder in a defence, and the night wisp is tougher." |
+| Training yard | Exercise | troop strength: health of the village's troops | "Your troops have more health." |
+| Scriptorium | Study and reading | forge research: what the forge asks for a troop level | "Forge research costs less." |
+| Standing stone | Any other goal | the harvest: every yield and tribute | "Every harvest and tribute is bigger." |
 
-The lines are words only, as docs/VOICE.md asks of a sheet; the sizes by level live in `core/Goals.kt` and docs/CONTENT.md. The four share one sheet: the building in a brass medal with its level coin, its goal as the title and its line under it, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept with what that level brings ("Towers hit harder still."), the cap until a harder version is taken, and the Hearth's need. The Build sheet's goal cards say the same in a few words ("Owns the watch: towers hit harder").
+The lines are words only, as docs/VOICE.md asks of a sheet; the sizes by level live in `core/Goals.kt` and docs/CONTENT.md. The four share one sheet: the building in a brass medal with its level coin, its goal as the title and its line under it, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept with what that level brings ("Towers hit harder still."), the cap until a harder version is taken, and the Hearth's need. The Build sheet's goal cards say the same in a few words ("Towers hit harder").
 
 ### Placement
 The Build sheet lists buildings in a two-column grid of cards, grouped by role: homes and food, defence, army and magic, and goals. Each card leads with the building's icon on a parchment stage, with the build time on the stage and the count built of allowed in its corner, then the name, a line on what it does and the cost as chips that turn red where the store is short. A kind that is not open yet greys its icon, shows a lock and says which Hearth level opens it. Within a group, what can be built comes first. The Walls tab shows the wall as one wide card and the traps as a pair.
@@ -300,7 +300,7 @@ A full screen with the troop list (Train) and a Forge tab (level, health, Resear
 
 ### First-run tour
 A new game opens on the welcome (mockup `welcome-coc`): the Hearth's flame in its medallion, the
-wordmark, one line, a grid of first habits and the ember "Light the hearth". After it, each step is
+wordmark, one line, a grid of first habits and the ember "Start". After it, each step is
 a `CoachMark` on dark oak in the middle of the village, or at the top while a sheet is open, and a
 `CoachPointer` rings the real control to use. Nothing is blocked: the player does every step with
 the game's own controls. The tour has no Skip and no End, as in Clash of Clans: a new player

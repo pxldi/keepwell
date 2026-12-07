@@ -563,7 +563,7 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
             .background(KwColors.GlassDeep)
             .border(1.dp, KwColors.GoldHi.copy(alpha = 0.7f), RoundedCornerShape(50))
             .clickable(onClickLabel = "Collect") { haptics.performHapticFeedback(HapticFeedbackType.Confirm); onCollect() }
-            .semantics { contentDescription = "$amount ${r.label} waiting. Tap to collect." }
+            .semantics { contentDescription = "$amount ${r.label} in the pile. Tap to collect." }
             .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

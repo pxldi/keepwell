@@ -75,30 +75,30 @@ val Kind.tagline: String
         val l = levels[0]
         return when (this) {
             Kind.Hall -> "Opens more buildings and levels"
-            Kind.House -> "A builder for each after the first"
+            Kind.House -> "One more builder each"
             Kind.Camp -> "Room for ${l.space} more troops"
             Kind.Farm, Kind.Lumber -> "Adds ${l.yields.describe()} to the harvest"
             Kind.Barracks -> "Trains brutes and archers"
-            Kind.Stoneworks -> "Raises moss colossi"
-            Kind.Loft -> "Lights lantern wisps"
+            Kind.Stoneworks -> "Trains moss colossi"
+            Kind.Loft -> "Trains lantern wisps"
             Kind.Granary, Kind.TimberYard, Kind.EmberChest -> "Holds ${l.holds.describe()} more"
             Kind.Tower -> "Shoots raiders, ${l.damage} damage a shot"
-            Kind.Mortar -> "Lobs embers far over the walls"
+            Kind.Mortar -> "Fires embers a long way"
             Kind.AirPost -> "Shoots fliers, far and fast"
-            Kind.Forge -> "Turns iron into better troops"
-            Kind.Watermill -> "Dew catchers yield half again"
+            Kind.Forge -> "Researches troop levels"
+            Kind.Watermill -> "Dew catchers make 50% more"
             Kind.Shrine -> "Brews spells from embers"
-            Kind.BellTower -> "Owns the watch: towers hit harder"
-            Kind.TrainingYard -> "Owns troop strength: more health"
-            Kind.Scriptorium -> "Owns research: forge costs less"
-            Kind.StandingStone -> "Owns the harvest: yields grow"
+            Kind.BellTower -> "Towers hit harder"
+            Kind.TrainingYard -> "Troops get more health"
+            Kind.Scriptorium -> "Forge research costs less"
+            Kind.StandingStone -> "Bigger harvest and tribute"
         }
     }
 
 private val TrapKind.tagline: String
     get() = when (this) {
         TrapKind.Spike -> "A heavy blow to one raider"
-        TrapKind.Fire -> "Bursts into flame round a raider"
+        TrapKind.Fire -> "Burns raiders near it"
     }
 
 /** Everything that can be built, what each costs, and why some cannot be built yet. */
@@ -112,7 +112,7 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
                 listOf(
                     SheetTab("Buildings", "${Village.buildersFree(s)}/${Village.builders(s)} builders free"),
                     SheetTab("Walls", "${s.walls.size}/${Walls.max(s)} tiles"),
-                    SheetTab("Keepsakes", "${Keepsakes.forSale(s, vm.today).size + Keepsakes.stored(s).size} waiting"),
+                    SheetTab("Keepsakes", "${Keepsakes.forSale(s, vm.today).size + Keepsakes.stored(s).size} ready"),
                 ),
                 tab, onTab,
             )
@@ -171,7 +171,7 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
         CardGrid(kinds) { k, m -> KindCard(vm, k, onClose, modifier = m.coachTarget("row:${k.name}")) }
     }
     Note(
-        "Embers come from focus sessions, timed habits kept in their window, whole routines and blight camps. Everything else comes from habits, your buildings and war.",
+        "Embers come from focus sessions, timed habits kept in their window, whole routines and blight camps. Everything else comes from habits, buildings, attacks and defences.",
         Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
@@ -449,7 +449,7 @@ private fun ColumnScope.KeepsakesTab(vm: GameUi, onClose: () -> Unit) {
     val s = vm.state
     val embers = Keepsakes.embers(s)
     Note(
-        "Keepsakes mark what you kept. Reach a milestone, then buy its keepsake with embers, the ones waiting by the ember chest included. They take no part in battles.",
+        "A keepsake marks a milestone. Reach one, then buy its keepsake with embers, those in piles included. Keepsakes do nothing in battle.",
         Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
     )
     val stored = Keepsakes.stored(s)

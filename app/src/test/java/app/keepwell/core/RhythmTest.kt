@@ -89,7 +89,7 @@ class RhythmTest {
         val open = Habit("o", "Walk")
         assertEquals(listOf(open), Rhythms.morning(village(kept, resting, closed, open), tuesday, nine)!!.open)
         assertEquals("Every habit is kept today.", Rhythms.morning(village(kept, resting), tuesday, nine)!!.line)
-        assertEquals("No habit is due today. The village rests.", Rhythms.morning(village(resting), tuesday, nine)!!.line)
+        assertEquals("No habit is due today.", Rhythms.morning(village(resting), tuesday, nine)!!.line)
         assertNull("a closed window is never the only news", Rhythms.morning(village(kept, closed), tuesday, nine))
     }
 

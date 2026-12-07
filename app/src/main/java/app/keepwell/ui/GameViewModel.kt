@@ -413,7 +413,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Actions.saveHabit(state, habit, today))
         val raised = state.buildings.firstOrNull { b -> before.buildings.none { it.id == b.id } }
         when {
-            raised != null -> { say("${raised.kind.label} raised", raised.kind.icon); Audio.play(Sfx.BuildDone) }
+            raised != null -> { say("${raised.kind.label} built", raised.kind.icon); Audio.play(Sfx.BuildDone) }
             added -> say("${clip(habit.name)} added", KwIcon.Seal)
             else -> say("Saved", KwIcon.Edit)
         }
@@ -703,7 +703,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             return
         }
         update(Piles.collect(state))
-        if (!state.pile.isEmpty) say("Store full · the rest waits")
+        if (!state.pile.isEmpty) say("Store full · the rest is in piles")
         collected = Collect(got, (collected?.n ?: 0) + 1)
         Audio.play(Sfx.PileCollect)
         got.parts.forEachIndexed { i, (r, _) -> Audio.playLater(Cues.income(r), 160L + i * 160L) }

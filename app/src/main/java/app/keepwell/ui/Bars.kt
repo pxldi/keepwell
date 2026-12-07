@@ -85,7 +85,7 @@ object Hud {
 
     /** The banner for a resource's first showing: a title and where it comes from. */
     fun news(r: Res): Pair<String, String>? = when (r) {
-        Iron -> "New: iron" to "Raids and defences pay it. The forge and stronger buildings use it."
+        Iron -> "New: iron" to "Attacks and defences pay it. The forge and higher building levels use it."
         else -> null
     }
 }

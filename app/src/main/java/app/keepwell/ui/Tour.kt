@@ -93,7 +93,7 @@ internal fun tourName(h: Habit, max: Int = 14): String = h.name.trim().let { if 
 
 /**
  * The first screen of a new game, after the mockup welcome-coc: the Hearth's flame, the name, the
- * idea in one line, and a first habit to pick. "Light the hearth" opens the editor with the pick.
+ * idea in one line, and a first habit to pick. "Start" opens the editor with the pick.
  */
 @Composable
 fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSkip: () -> Unit = {}) {
@@ -138,7 +138,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
             }
             StepDots(Tour.STEPS.size, 0, Modifier.padding(top = 18.dp))
             KwButton(
-                "Light the hearth", { onPick(picks[chosen]) }, Modifier.padding(top = 16.dp).fillMaxWidth(),
+                "Start", { onPick(picks[chosen]) }, Modifier.padding(top = 16.dp).fillMaxWidth(),
                 tone = ButtonTone.Ember, size = ButtonSize.Large, icon = KwIcon.Begin,
             )
             Spacer(Modifier.height(16.dp))
@@ -220,7 +220,7 @@ private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStag
     return when (s.tour) {
         Tour.Habit -> if (o.editing != null || screen != TourScreen.Village) null else Coach(
             "Make your first habit",
-            "Something small you mean to do each day.",
+            "Something you mean to do each day.",
             action = "Make a habit", onAction = onNewHabit,
         )
         Tour.Keep -> keepCoach(vm, o, screen, keep)
@@ -246,7 +246,7 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
             "Tap ${tourName(keep.habit)}", "Tap it once you have done it today.",
             Place.Top, target = "habit:${keep.habit.id}",
         ) else Coach(
-            "Keep it for today", "Done ${tourName(keep.habit)}? Open Today and tap it. The tour waits.",
+            "Keep it for today", "Kept ${tourName(keep.habit)}? Open Today and tap it. The tour waits.",
             target = "today",
         )
         is KeepStage.Shut -> Coach(

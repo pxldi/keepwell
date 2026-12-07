@@ -895,7 +895,7 @@ private fun fell(f: Fight): String? =
     if (f.ladder.second < f.ladder.first) "The ladder steps back to ${f.ladder.second} of ${Defence.TOP}. Nothing else is taken." else null
 
 /** A defence leaves no damage behind, which a result that counts what stood should say. */
-private const val REPAIRED = "Nothing a defence breaks stays broken: the village is already rebuilt."
+private const val REPAIRED = "The village is already repaired."
 
 /**
  * Under the result's title: one short line, then the details as body text. The short line is
@@ -905,7 +905,7 @@ internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
     val t = f.target
     if (t != null) {
         val what = when {
-            r.stars > 0 && t.repeatable -> "The camp is raided"
+            r.stars > 0 && t.repeatable -> "The camp is beaten"
             r.stars > 0 && Incursions.isOne(t.id) -> "${t.name} broken until Monday"
             r.stars > 0 -> "${t.name} is yours"
             else -> "${t.name} holds"
@@ -927,12 +927,12 @@ internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
         !f.held -> "Raiders came from more than one side" to
             listOfNotNull("Spread towers round the village, set air posts and traps, then try again.", fell(f), REPAIRED)
         f.firstToday -> (stood + if (o.whole) " · the Hearth untouched" else "") to listOf(
-            "Today's reward and a banner are yours.",
+            "Today's spoils and a banner are yours.",
             if (f.ladder.second > f.ladder.first) "Ladder step ${f.ladder.second} of ${Defence.TOP}: the next raiders are stronger and pay more."
             else "The ladder is at its top step.",
             REPAIRED,
         )
-        else -> "Today's reward is already paid" to listOf("Come back tomorrow.", REPAIRED)
+        else -> "Today's spoils are already paid" to listOf("Come back tomorrow.", REPAIRED)
     }
 }
 
@@ -940,7 +940,7 @@ internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
 internal fun pileNote(s: GameState, piled: Stock): String {
     val parts = piled.parts.map { (r, n) -> "$n ${r.label} at the ${Piles.spot(s, r).label.lowercase()}" }
     val what = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
-    return "Waiting in the piles: $what. Tap a pile in the village to collect it."
+    return "In the piles: $what. Tap a pile in the village to collect it."
 }
 
 /**
@@ -974,7 +974,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
             )
             val title = when {
                 t == null -> if (f.held) "Defence held" else if (f.stopped) "Called off" else "Defence lost"
-                r.stars > 0 && t.repeatable -> "Raided"
+                r.stars > 0 && t.repeatable -> "Camp beaten"
                 r.stars > 0 -> "Victory"
                 else -> "Driven back"
             }
@@ -1022,7 +1022,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     Spacer(Modifier.height(8.dp))
                     TapRow(null) {
                         KwIconImage(KwIcon.Campaign, 40.dp)
-                        RowText("Tribute from now on", "Every day you show up", Modifier.weight(1f))
+                        RowText("Tribute from now on", "Each kept day", Modifier.weight(1f))
                         CostRow(t.tribute, null)
                     }
                 }

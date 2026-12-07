@@ -439,7 +439,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     icon, f.label,
                     when (f) {
                         Feast.Bell -> "Builders work faster"
-                        Feast.Market -> "Dew and gold came in"
+                        Feast.Market -> "Dew and gold in the piles"
                         Feast.Fire -> "A rally horn for battle"
                     },
                     expanded = open, onToggle = { open = !open },
@@ -449,9 +449,9 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             Traps.sprung(s).takeIf { it.isNotEmpty() }?.let { sprung ->
                 Spacer(Modifier.height(10.dp))
                 EventTray(
-                    KwIcon.Spikepit, "Traps sprung", "Re-arm ${sprung.size} for ${Traps.rearmCost(s).describe()}",
+                    KwIcon.Spikepit, "Traps sprung", "Set ${sprung.size} again for ${Traps.rearmCost(s).describe()}",
                     expanded = true, onToggle = vm::rearmTraps,
-                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Re-arm ${sprung.size} sprung traps" },
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Set ${sprung.size} sprung traps again" },
                 )
             }
             vm.evening?.let { e ->
@@ -541,7 +541,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                                 role = Role.Button
                                 when {
                                     defend -> stateDescription = "Today's defence still pays"
-                                    blight -> stateDescription = "Weekly blight camp waiting"
+                                    blight -> stateDescription = "Blight camps on the map"
                                 }
                             },
                             pipText = when {
@@ -747,7 +747,7 @@ fun TrapSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
             SheetFoot {
                 GhostButton("Take up", { vm.removeTrap(t.x, t.z); onClose() }, Modifier.semantics { role = Role.Button })
                 if (sprung.isNotEmpty()) KwButton(
-                    if (sprung.size == 1) "Re-arm" else "Re-arm all ${sprung.size}", { vm.rearmTraps(); onClose() }, Modifier.weight(1f),
+                    if (sprung.size == 1) "Set again" else "Set all ${sprung.size} again", { vm.rearmTraps(); onClose() }, Modifier.weight(1f),
                     enabled = s.store.covers(cost), reason = shortfall(s.store, cost),
                 )
             }
@@ -762,7 +762,7 @@ fun TrapSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
             )
         }
         if (sprung.isNotEmpty()) TapRow(null, Modifier.padding(top = 10.dp)) {
-            RowText("Re-arm ${sprung.size} sprung", "One tap sets every sprung trap again", Modifier.weight(1f))
+            RowText("Set ${sprung.size} again", "One tap sets every sprung trap again", Modifier.weight(1f))
             CostRow(cost, s.store)
         }
         Note("Taking a trap up pays nothing back.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
@@ -821,7 +821,7 @@ private fun BuildingSheet(vm: GameUi, b: Building, visible: Boolean, onClose: ()
         } else {
             SectionLabel("Top level")
             Note(
-                if (b.kind == Kind.Hall) "${Village.hearthName(b.level)} is as far as the hearth goes for now. Later versions of Keepwell add more levels."
+                if (b.kind == Kind.Hall) "${Village.hearthName(b.level)} is as far as the Hearth goes for now. Later versions of Keepwell add more levels."
                 else "The ${b.kind.label.lowercase()} goes no higher for now.",
                 Modifier.padding(horizontal = 4.dp), small = true,
             )
@@ -902,19 +902,19 @@ fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
     ) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Medal(wallIcon(w.level), 56.dp)
-            RowText("Level ${w.level} · ${spec.hp} hit points", "Raiders walk round a wall when the way round is short and break through when it is not.", Modifier.weight(1f))
+            RowText("Level ${w.level} · ${spec.hp} health", "Raiders walk round a wall when the way round is short and break through when it is not.", Modifier.weight(1f))
         }
         if (next != null) {
             SectionLabel("Next: ${next.label.lowercase()}")
             TapRow(null) {
-                RowText("This tile", "${next.hp} hit points", Modifier.weight(1f))
+                RowText("This tile", "${next.hp} health", Modifier.weight(1f))
                 CostRow(next.cost, s.store)
             }
             if (row.size > 1) {
                 Spacer(Modifier.height(6.dp))
                 TapRow(null) {
                     Column(Modifier.weight(1f)) {
-                        RowText("The row of ${row.size}", "${next.hp} hit points each")
+                        RowText("The row of ${row.size}", "${next.hp} health each")
                         CostRow(Walls.upgradeCost(row), s.store, Modifier.padding(top = 4.dp))
                     }
                     val why = Walls.blockedUpgrade(s, row) ?: shortfall(s.store, Walls.upgradeCost(row))
@@ -941,7 +941,7 @@ private fun effect(s: GameState, b: Building): String? {
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
         b.kind == Kind.House -> "Gives one builder. Your ${Village.builders(s)} builders work at ${Village.buildPercent(s)}% speed."
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
-        b.kind == Kind.Hall -> "Holds ${l.holds.describe()} itself; storages hold the rest. ${s.activeDays.size} active days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
+        b.kind == Kind.Hall -> "Holds ${l.holds.describe()} itself; storage buildings hold the rest. ${s.activeDays.size} kept days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
         b.kind == Kind.Shrine -> "Holds ${Spells.CAPACITY[b.level]} spells. ${Spells.held(s)} brewed. Brew them on the Army sheet."
         b.kind in Training.TROOP_KINDS -> "Trains " + Troop.entries.filter { it.building == b.kind && it.level <= b.level }.joinToString(" and ") { it.plural } + ". Queue them on the Army sheet."
@@ -958,7 +958,7 @@ private fun nextEffect(b: Building): String? {
         b.kind in Training.TROOP_KINDS -> Troop.entries.filter { it.building == b.kind && it.level == b.level + 1 }.takeIf { it.isNotEmpty() }?.let { t -> "Trains " + t.joinToString(" and ") { it.plural } }
         b.kind == Kind.House -> "Builders ${Village.HOUSE_SPEED}% faster"
         n.damage > 0 -> "${n.damage} damage a shot"
-        b.kind == Kind.Hall -> "Needs ${n.activeDays} active days"
+        b.kind == Kind.Hall -> "Needs ${n.activeDays} kept days"
         else -> null
     }
 }
@@ -984,7 +984,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
                 if (moveInFoot) KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
                 if (raise) {
                     val why = Village.blockedUpgrade(s, b) ?: shortfall(s.store, next.cost)
-                    KwButton("Raise", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = why == null, reason = why, costIcon = KwIcon.Embers, cost = "${next.cost.embers}")
+                    KwButton("Upgrade", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = why == null, reason = why, costIcon = KwIcon.Embers, cost = "${next.cost.embers}")
                 }
                 if (trader) KwButton("Trader", { onClose(); onTrader() }, Modifier.weight(1f), tone = ButtonTone.Gold, icon = KwIcon.Trader)
             }
@@ -1028,8 +1028,8 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
             Note(
                 when {
                     g !in Goals.live(s) -> "No habit has this goal now, so it stays as it is."
-                    timed -> "A timed habit serves it, so it is raised with embers."
-                    else -> "It levels by itself with the days its goal is kept. A timed habit would raise it with embers instead."
+                    timed -> "Its habit is timed, so you upgrade it with embers."
+                    else -> "It grows with the days its goal is kept. With a timed habit you would upgrade it with embers."
                 },
                 Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
             )
@@ -1038,7 +1038,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
             SectionLabel("Level ${b.level + 1}")
             TapRow(null) {
                 KwIconImage(KwIcon.Lock, 34.dp)
-                RowText("Capped at level ${b.level}", Village.blockedUpgrade(s, b), Modifier.weight(1f))
+                RowText("Stops at level ${b.level}", Village.blockedUpgrade(s, b), Modifier.weight(1f))
             }
         }
         val hearth = Village.hearth(s) + 1
@@ -1050,7 +1050,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
                     KwIconImage(KwIcon.Flame, 34.dp)
                     RowText(
                         "Hearth $hearth needs level $need",
-                        if (b.level >= need) "Met. Every goal building has to keep up." else "Not yet. Every goal building has to keep up.",
+                        if (b.level >= need) "Done. Every goal building needs this level." else "Every goal building needs this level first.",
                         Modifier.weight(1f),
                     )
                     WaxSeal(if (b.level >= need) SealState.Kept else SealState.Open, size = 30.dp)
@@ -1068,14 +1068,14 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
 }
 
 /**
- * What a goal building owns and what it does there. In words only, as docs/VOICE.md asks of a sheet:
+ * What a goal building does for the village. In words only, as docs/VOICE.md asks of a sheet:
  * the sizes by level are in [Goals] and docs/CONTENT.md.
  */
-internal fun goalNow(g: Goal): String = "Owns ${g.owns.lowercase()}. " + when (g) {
-    Goal.Sleep -> "Towers hit harder when raiders come, and the night wisp is tougher."
+internal fun goalNow(g: Goal): String = when (g) {
+    Goal.Sleep -> "Towers hit harder in a defence, and the night wisp is tougher."
     Goal.Exercise -> "Your troops have more health."
     Goal.Study -> "Forge research costs less."
-    Goal.Other -> "Every harvest and tribute grows."
+    Goal.Other -> "Every harvest and tribute is bigger."
 }
 
 /** What the next level of a goal building brings. */
@@ -1097,7 +1097,7 @@ fun TraderSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
             KwIconImage(KwIcon.Trader, 56.dp)
             RowText(
                 traderUntil(s, at)?.let { "Here until ${clockText(it)}" } ?: "Gone for today",
-                "The cart comes while a timed habit's window is open.", Modifier.weight(1f), large = true,
+                "The trader comes while a timed habit's window is open.", Modifier.weight(1f), large = true,
             )
         }
         SectionLabel("Today only")
@@ -1152,7 +1152,7 @@ fun GrowthSheet(vm: GameUi, visible: Boolean, onEdit: (Draft) -> Unit, onClose: 
         },
     ) {
         if (g == null || h == null) return@Sheet
-        Note("You kept ${h.name} for three good weeks. A harder version keeps it worth doing.", Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
+        Note("You kept ${h.name} for three weeks. Here is a harder version.", Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
         SectionLabel("The harder version")
         TapRow(null) {
             Medal(h.yields.icon)
@@ -1164,6 +1164,6 @@ fun GrowthSheet(vm: GameUi, visible: Boolean, onEdit: (Draft) -> Unit, onClose: 
             "The ${goal.kind.label.lowercase()} can grow a level higher.",
             Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
         )
-        Note("Saying no costs nothing. The next suggestion comes in three weeks either way.", Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true)
+        Note("Saying no costs nothing. The next offer comes in three weeks.", Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true)
     }
 }

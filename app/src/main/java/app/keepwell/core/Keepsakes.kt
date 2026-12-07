@@ -22,11 +22,11 @@ enum class KeepsakeKind(
 ) {
     Statue(
         "Statue", 1, 200, "Keep one habit 30 days in a row",
-        "A statue for a habit kept 30 days in a row. Its name is carved on the plinth.", "keepsake_statue",
+        "A statue for a habit kept 30 days in a row. It carries the habit's name.", "keepsake_statue",
     ),
     Fountain(
-        "Fountain", 2, 150, "Keep every habit on every day it asks, Monday to Sunday",
-        "A fountain for the first week with every habit kept on every day it asked for.", "keepsake_fountain",
+        "Fountain", 2, 150, "Keep every habit on each day it is due, Monday to Sunday",
+        "A fountain for the first week with every habit kept on each day it was due.", "keepsake_fountain",
     ),
     Banner(
         "Focus banner", 1, 300, "Hold ${Keepsakes.BANNER_SESSIONS} focus sessions to the end",
@@ -34,7 +34,7 @@ enum class KeepsakeKind(
     ),
     Arch(
         "Lantern arch", 2, 400, "Keep a whole routine on ${Keepsakes.ARCH_DAYS} days",
-        "An arch of lanterns for a routine kept whole on ${Keepsakes.ARCH_DAYS} days.", "keepsake_arch",
+        "A lantern arch for a whole routine kept on ${Keepsakes.ARCH_DAYS} days.", "keepsake_arch",
     ),
 }
 
