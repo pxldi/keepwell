@@ -182,7 +182,7 @@ FOREST_HEIGHT = {"oak": 1.22, "fir": 1.42, "birch": 1.27, "bush": 0.42}
 
 # The woods' shader cuts a crown's leafy edge out of the mesh a little inside its outline
 # (godot/forest.gdshader FRAY), so the heaps and tiers are built this much larger than they show.
-LEAF_GROW = 1.2
+LEAF_GROW = 1.3
 
 
 def _puff(m, mat, at, r, n, rnd, squash=0.9, low=True):
@@ -270,7 +270,7 @@ def forest(kind):
     elif kind == "fir":
         m.lathe("trunk", (0, 0, 0), [(0.065, 0), (0.05, 0.3)], n=5)
         # Three tiers, each narrower, so the fir stands tall and dark over the round trees.
-        for i, (y, r, h) in enumerate(((0.16, 0.42, 0.56), (0.5, 0.34, 0.5), (0.82, 0.25, 0.6))):
+        for i, (y, r, h) in enumerate(((0.16, 0.4, 0.56), (0.5, 0.32, 0.5), (0.82, 0.23, 0.6))):
             _boughs(m, "pine_dark" if i % 2 == 0 else "pine", y, r, h, 8, rnd)
     elif kind == "birch":
         m.lathe("birch", (0, 0, 0), [(0.055, 0), (0.04, 0.94)], n=5)
