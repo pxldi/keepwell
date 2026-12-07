@@ -99,7 +99,9 @@ fun rememberIsoCam(centre: Float = 8f, half: Float = 11f, minHalf: Float = 6f, m
  * [onFrame] runs once a frame and poses the scene's actors. [overlay] draws over the scene in
  * screen space and gets the size. Effects added to [fx] go to Godot after each frame's poses.
  * With [onHold], a finger held still for a long press stops panning and reports the ground under
- * it as it moves, then null as it lifts; a quick tap still goes to [onTap].
+ * it as it moves, then null as it lifts; a quick tap still goes to [onTap]. [onGrab], when given, is
+ * asked first: as the finger goes down (held false), where true takes the finger at once without a
+ * long press, and again at the long press (held true), where false leaves the finger to pan and tap.
  */
 @Composable
 fun IsoStage(
@@ -109,6 +111,7 @@ fun IsoStage(
     onFrame: ((nanos: Long, poses: Poses) -> Unit)? = null,
     onTap: ((tileX: Int, tileZ: Int, ground: Ground) -> Unit)? = null,
     onHold: ((ground: Ground?) -> Unit)? = null,
+    onGrab: ((ground: Ground, held: Boolean) -> Boolean)? = null,
     fx: Fx? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
@@ -133,6 +136,7 @@ fun IsoStage(
     // frame, as a battle does, does not restart a gesture under the finger.
     val tapNow by rememberUpdatedState(onTap)
     val holdNow by rememberUpdatedState(onHold)
+    val grabNow by rememberUpdatedState(onGrab)
     if (onFrame != null) LaunchedEffect(owner) {
         val poses = Poses()
         while (true) {
@@ -163,7 +167,7 @@ fun IsoStage(
                     if (zoom != 1f) cam.zoom(zoom, centroid, sz)
                 }
             }
-            .pointerInput(cam, onTap != null, onHold != null) {
+            .pointerInput(cam, onTap != null, onHold != null, onGrab != null) {
                 if (onTap == null) return@pointerInput
                 fun ground(p: Offset) = cam.ground(p, IntSize(this.size.width, this.size.height))
                 fun tap(p: Offset) = ground(p).let { g -> tapNow?.invoke(floor(g.x).toInt(), floor(g.z).toInt(), g) }
@@ -174,12 +178,19 @@ fun IsoStage(
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    // Up before the long press is a tap; a pan or a pinch cancels it.
-                    var up: PointerInputChange? = null
-                    val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { up = waitForUpOrCancellation(); true }
-                    if (early != null) {
-                        up?.let { tap(it.position) }
-                        return@awaitEachGesture
+                    if (grabNow?.invoke(ground(down.position), false) != true) {
+                        // Up before the long press is a tap; a pan or a pinch cancels it.
+                        var up: PointerInputChange? = null
+                        val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { up = waitForUpOrCancellation(); true }
+                        if (early != null) {
+                            up?.let { tap(it.position) }
+                            return@awaitEachGesture
+                        }
+                        // Turned down, the finger stays the camera's, and a lift that did not pan still taps.
+                        if (grabNow?.invoke(ground(down.position), true) == false) {
+                            waitForUpOrCancellation()?.let { tap(it.position) }
+                            return@awaitEachGesture
+                        }
                     }
                     // This handler sees each move before the pan does, and consumes it so the camera stays.
                     var at = down.position

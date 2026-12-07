@@ -34,6 +34,8 @@ interface GameUi {
     fun newId(): String
     fun saveHabit(habit: Habit)
     fun deleteHabit(id: String)
+    /** Moves habit [id] to just before habit [before] in the Today list, or to its end when [before] is null. */
+    fun moveHabit(id: String, before: String?) {}
 
     // A harder version of a habit, after three good weeks.
     val suggestion: Suggestion?
@@ -61,6 +63,8 @@ interface GameUi {
     var selectedWall: Pair<Int, Int>?
     fun beginWalls()
     fun aimWall(x: Int, z: Int)
+    /** Starts a new wall line on tile ([x], [z]), where a finger that draws one went down. */
+    fun startWall(x: Int, z: Int) {}
     fun confirmWalls()
     fun upgradeWalls(walls: List<Wall>)
     fun removeWall(x: Int, z: Int)
@@ -99,6 +103,18 @@ interface GameUi {
     fun putAwayKeepsake(x: Int, z: Int) {}
     /** Lifts the keepsake on ([x], [z]) and starts placing it again. */
     fun moveKeepsake(x: Int, z: Int) {}
+    /** A trap or keepsake held under a finger, or null. */
+    val carried: Carried? get() = null
+    /** True when [carried] could be set down where it hovers. */
+    val carryFits: Boolean get() = false
+    /** Picks up the trap on ([x], [z]). */
+    fun liftTrap(x: Int, z: Int) {}
+    /** Picks up the keepsake on tile ([x], [z]), or the one being placed, centred on that tile. */
+    fun liftKeepsake(x: Int, z: Int) {}
+    /** Moves what is carried so its corner is over ([x], [z]). */
+    fun carryTo(x: Int, z: Int) {}
+    /** Sets down what is carried where it hovers, if it fits there. */
+    fun dropCarried() {}
     /** The last collect from the piles at the farms and lumber camps, so the village flies its numbers up once. */
     val collected: Collect? get() = null
     /** Collects every pile ([app.keepwell.core.Piles]); the owner tapped a farm, a lumber camp or a pile. */
