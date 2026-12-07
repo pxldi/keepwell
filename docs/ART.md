@@ -187,7 +187,7 @@ each turned and sized at random.
 
 - A crown is a few rough heaps of leaves, each a ball of six to eight sides; a fir is three
   tiers, each a cone on a short skirt. An oak is 200 triangles, a fir 140, a birch 150 and a
-  bush 53, each fewer than the model it replaces. The meshes are built 1.3 times the size they
+  bush 65, each fewer than the model it replaces. The meshes are built 1.3 times the size they
   show (`terrain.LEAF_GROW`), because the shader cuts their edge away.
 - The models carry no baked light, because a turned tree would carry its light round with it.
   `godot/forest.gdshader` lights them from the same sun. Every heap carries the normals of a

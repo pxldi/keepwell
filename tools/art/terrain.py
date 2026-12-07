@@ -185,11 +185,11 @@ FOREST_HEIGHT = {"oak": 1.22, "fir": 1.42, "birch": 1.27, "bush": 0.42}
 LEAF_GROW = 1.3
 
 
-def _puff(m, mat, at, r, n, rnd, squash=0.9, low=True):
+def _puff(m, mat, at, r, n, rnd, squash=0.9):
     """One heap of leaves: a rough ball of three rings. Each point also carries the plain ball's
     normal (dome), which the build writes over the mesh's own, so the light rounds the heap however
     few sides it has, and the shader knows how far out from the heap's middle a pixel lies. It gets
-    no ink: the shader cuts and draws its edge. low=False sinks its foot into the ground, for a bush."""
+    no ink: the shader cuts and draws its edge."""
     bm = bmesh.new()
     dome = bm.verts.layers.float_vector.new("dome")
     x, y, z = at
@@ -204,7 +204,7 @@ def _puff(m, mat, at, r, n, rnd, squash=0.9, low=True):
     turn = rnd.uniform(0, 2 * math.pi)
     top = vert(90, 0, 1.0)
     rings = []
-    for k, el in enumerate((44, 4, -40) if low else (48, -8)):
+    for k, el in enumerate((44, 4, -40)):
         # Each ring's points stand between the last one's, so no side is a straight run of edges.
         rings.append([vert(el + rnd.uniform(-4, 4), turn + 2 * math.pi * (i + k * 0.5) / n, rnd.uniform(0.95, 1.05))
                       for i in range(n)])
@@ -283,11 +283,11 @@ def forest(kind):
             _puff(m, "birch_leaf" if i != 2 else "birch_leaf_dark", (math.cos(a) * off, 0.9 + (0.2 if i == 0 else 0), math.sin(a) * off),
                   0.26 if i == 0 else 0.22, 8 if i == 0 else 7, rnd, squash=1.1)
     else:
-        # Low and round: a heap that stands just clear of the ground, a smaller one sunk beside it,
-        # and no trunk.
+        # Low and round, with no trunk: two heaps that stand just clear of the ground, so the shader
+        # cuts their lower edge into leaves too. A heap sunk in the ground ends in a straight line.
         a = rnd.uniform(0, 2 * math.pi)
         _puff(m, "leaf", (0, 0.2, 0), 0.32, 7, rnd, squash=0.95)
-        _puff(m, "leaf_dark", (math.cos(a) * 0.27, 0.02, math.sin(a) * 0.27), 0.25, 6, rnd, squash=0.95, low=False)
+        _puff(m, "leaf_dark", (math.cos(a) * 0.27, 0.15, math.sin(a) * 0.27), 0.25, 6, rnd, squash=0.95)
     ob = m.join()
     # The game caps and fells trees by height (godot/forest.gd HEIGHT), so each is sized to its line.
     k = FOREST_HEIGHT[kind] / max((ob.matrix_world @ v.co).z for v in ob.data.vertices)
