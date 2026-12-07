@@ -24,6 +24,7 @@ var dust_mat := StandardMaterial3D.new()
 var chunk_mat: Material
 var puff_tex: Texture2D
 var cube := BoxMesh.new()
+var leaf := BoxMesh.new()
 ## The puffs' quad, turned to face the camera (_facing), and the camera turn it was made for.
 var quad: ArrayMesh
 var quad_for := Basis()
@@ -55,6 +56,7 @@ func _ready() -> void:
 	dust_mat.render_priority = 2
 	dust_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cube.size = Vector3(1, 1, 1)
+	leaf.size = Vector3(1.0, 0.25, 0.7)
 	chunk_mat = main.cel if main != null else null
 	_warm()
 
@@ -242,6 +244,53 @@ func _poof(at: Vector3, width: float) -> void:
 	p.initial_velocity_max = 1.7
 	add_child(p)
 	_burst(p, 1.0)
+
+
+## A tree of the woods (forest.gd) standing at [at] lets go of the ground as the clearing reaches
+## it: a spray of leaves bursts from its crown [crown] tiles up and tumbles down slowly, and a low
+## ring of dust rises at its foot. [size] is the tree's scale; a birch's leaves are yellower.
+func leaves(at: Vector3, crown: float, size: float, birch := false) -> void:
+	var holder := Node3D.new()
+	holder.position = at
+	add_child(holder)
+	var p := _chunks(int(9 + 5 * size), 0.45 * size)
+	p.position.y = crown
+	p.lifetime = 1.4
+	p.spread = 80.0
+	p.gravity = Vector3(0, -2.0, 0)
+	p.damping_min = 1.8
+	p.damping_max = 3.0
+	p.initial_velocity_min = 1.6 + 0.3 * size
+	p.initial_velocity_max = 3.0 + 0.6 * size
+	p.scale_amount_min = 0.14 + 0.03 * size
+	p.scale_amount_max = 0.22 + 0.04 * size
+	# Flat chips, so they flutter as they turn.
+	p.mesh = leaf
+	var green := Gradient.new()
+	green.set_color(0, Color("8fbf45" if birch else "4f9a35").srgb_to_linear())
+	green.set_color(1, Color("6fa23a" if birch else "2f7a45").srgb_to_linear())
+	green.add_point(0.5, Color("d8df6a" if birch else "82c44e").srgb_to_linear())
+	p.color_initial_ramp = green
+	holder.add_child(p)
+	var dust := _dust(int(4 + 2 * size), 0.16 + 0.12 * size, 0.8)
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	dust.emission_ring_axis = Vector3.UP
+	dust.emission_ring_radius = 0.3 * size
+	dust.emission_ring_inner_radius = 0.15 * size
+	dust.emission_ring_height = 0.05
+	dust.position.y = 0.08
+	dust.direction = Vector3.UP
+	dust.spread = 90.0
+	dust.flatness = 0.85
+	dust.initial_velocity_min = 0.6
+	dust.initial_velocity_max = 1.2 + 0.3 * size
+	# Forest earth: a lighter, greener dust than a building's.
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.86, 0.85, 0.72, 0.75))
+	ramp.set_color(1, Color(0.66, 0.66, 0.52, 0.0))
+	dust.color_ramp = ramp
+	holder.add_child(dust)
+	_burst(holder, 1.6)
 
 
 func _burst(n: Node3D, life: float) -> void:

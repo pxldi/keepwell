@@ -72,6 +72,7 @@ MODELS.update({
     "keepsake_banner": keepsakes.banner, "keepsake_arch": keepsakes.arch,
 })
 MODELS.update({f"tuft_{k}": (lambda k=k: terrain.tuft(k)) for k in terrain.TUFTS})
+MODELS.update({f"forest_{k}": (lambda k=k: terrain.forest(k)) for k in terrain.FOREST})
 # The campaign maps: a landmark per place, the banner of a taken one, the ring round the picked
 # one, the trees and the puff of cloud the maps are planted with, and per map its land, the places
 # of its woods and its cloud. The first place of each map is open from the start, so it gets no cloud.
@@ -235,8 +236,9 @@ def main(argv):
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
             kit.cel(upright=name in ANIMATED, skip=board)
-            # Map trees are planted 1.6 times their size, so their ink is drawn thinner to match.
-            ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith("map_tree_") else 1)
+            # Map trees and the village's woods are planted about 1.6 times their size, so their
+            # ink is drawn thinner to match.
+            ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith(("map_tree_", "forest_")) else 1)
             # A tuft's blades are too thin for a rim (terrain.tuft).
             blades = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith(".blades"))
             kit.ink(ink, skip=board + blades)

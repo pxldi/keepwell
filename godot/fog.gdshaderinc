@@ -1,6 +1,5 @@
-// What the village fog (clouds.gdshader, cloudfloor.gdshader) and the campaign cloud
-// (mapcloud.gdshader) share: soft light bands from the sun and the sky, and two layers of noise in
-// world space that drift at their own speeds. The noise is not tied to a puff, so no two puffs look
+// The campaign cloud's shading (mapcloud.gdshader): soft light bands from the sun and the sky, and
+// two layers of noise in world space that drift at their own speeds. The noise is not tied to a puff, so no two puffs look
 // alike and nothing repeats across the bank.
 
 uniform vec3 lit : source_color = vec3(1.0, 0.995, 1.0);

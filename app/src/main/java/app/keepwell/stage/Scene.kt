@@ -31,16 +31,16 @@ data class Item(
 @Serializable
 data class Actor(val i: Int, val m: String)
 
-/** The cloud fog round an open square [open] tiles across, centred on a plot [size] tiles across. */
+/** The woods round an open square [open] tiles across, centred on a plot [size] tiles across (godot/forest.gd). */
 @Serializable
-data class Fog(val open: Int, val size: Int)
+data class Forest(val open: Int, val size: Int)
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Scene(
     val items: List<Item> = emptyList(),
     val actors: List<Actor> = emptyList(),
-    val fog: Fog? = null,
+    val forest: Forest? = null,
     /** The ground gradient behind the scene (ui/Pane.kt): inner, middle and outer colour and radius in pixels. */
     @EncodeDefault val bg: List<String> = listOf("#1d4a3b", "#0e2b23", "#081a15", "1500"),
     /** On a campaign map, the places whose cloud is gone (godot/main.gd _clear). */

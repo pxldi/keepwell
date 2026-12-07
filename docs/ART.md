@@ -18,8 +18,8 @@ its smallest size, so eyes and buttons keep their colour. Glowing parts get no r
 ## The grid
 
 One tile is one unit. A building covers a whole square of tiles: 1×1, 2×2, 3×3. The village is
-32 tiles across, of which the blight fog leaves 20 to 24 open by Hearth level (the game draws the
-fog as banks of cloud, `godot/clouds.gd`), and campaign fields are 16, far more than the buildings
+32 tiles across, of which the blight leaves 20 to 24 open by Hearth level (the game draws the
+edge as dense forest, `godot/forest.gd`), and campaign fields are 16, far more than the buildings
 need, so buildings stand apart on open grass as in Clash of Clans. When the game picks a spot it
 leaves a tile of grass round the new building.
 
@@ -133,8 +133,8 @@ Each campaign is one map seen from the south through a perspective camera (`tool
 place (`tools/art/landmarks.py`). A landmark is a single building whose shape says what the place
 is: the Imp camp is one crooked imp house, the Ford tower one tower. Landmarks stand off the grid
 and keep no footprint rule. A taken place flies a moss and gold banner on its building. A place
-not yet open stays fully under cloud: no landmark, no name, no badge. The cloud uses the fog's
-soft bands, with no dither, and lifts away when the place opens.
+not yet open stays fully under cloud: no landmark, no name, no badge. The cloud takes its soft
+bands from `godot/fog.gdshaderinc`, with no dither, and lifts away when the place opens.
 
 The land takes its colours from a picture beside its model, `<map>_ground.png`, at eight texels a
 unit. Its alpha holds the distance to the nearest road, and `godot/terrain.gdshader` cuts the roads

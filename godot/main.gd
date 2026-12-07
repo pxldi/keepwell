@@ -1,9 +1,9 @@
 extends Node3D
 ## Draws the scene the app sends through the Keepwell plugin: models and boxes by key, posed
-## actors, the hearth fire and the cloud fog. The app owns the game, the camera and every touch,
+## actors, the hearth fire and the woods round the village. The app owns the game, the camera and every touch,
 ## so this script only renders. Run on a desktop without the plugin, it shows dev/fixture.json.
 
-const Clouds := preload("res://clouds.gd")
+const Forest := preload("res://forest.gd")
 const Fire := preload("res://fire.gd")
 const Fx := preload("res://fx.gd")
 
@@ -99,7 +99,8 @@ var swaps := {}
 var lands := {}
 var world: Node3D
 var cam: Camera3D
-var clouds: Node3D
+## The woods round the open square of the village (forest.gd).
+var forest: Node3D
 ## The battle's one-off effects (fx.gd).
 var fx: Node3D
 var sky: ShaderMaterial
@@ -131,7 +132,7 @@ var palette := ""
 ## Frames a second. The engine drew at the display's rate and kept a phone busy on the idle village.
 ## A scene may name its own rate ("fps", as a battle does); any other draws at CALM_FPS, and at
 ## REST_FPS once the camera, the scene and the effects have kept still for REST_AFTER seconds. The
-## flame, the grass and the clouds move by TIME, so they keep their speed at either rate.
+## flame, the grass and the trees move by TIME, so they keep their speed at either rate.
 const CALM_FPS := 30
 const REST_FPS := 20
 const REST_AFTER := 3.0
@@ -216,11 +217,13 @@ func _stage() -> void:
 
 	world = Node3D.new()
 	add_child(world)
-	clouds = Clouds.new()
-	add_child(clouds)
 	fx = Fx.new()
 	fx.main = self
 	add_child(fx)
+	forest = Forest.new()
+	forest.main = self
+	forest.fx = fx
+	add_child(forest)
 
 
 var warm_queue: Array[String] = []
@@ -396,7 +399,7 @@ func apply_scene(s: Dictionary) -> void:
 			actors.erase(id)
 
 	_backdrop(s)
-	_block(s.get("fog"))
+	_block(s.get("forest"))
 	_ground(str(s.get("ground", "meadow")))
 	scene_fps = int(s.get("fps", 0))
 	_preload(s.get("preload", []))
@@ -588,13 +591,13 @@ func _bounds(n: Node) -> AABB:
 	return box
 
 
-## The cloud fog and the ground gradient behind the scene.
+## The woods and the ground gradient behind the scene.
 func _backdrop(s: Dictionary) -> void:
-	var fog = s.get("fog")
-	if fog is Dictionary:
-		clouds.show_open(float(fog["open"]), float(fog["size"]))
+	var woods = s.get("forest")
+	if woods is Dictionary:
+		forest.show_open(float(woods["open"]), float(woods["size"]))
 	else:
-		clouds.clear()
+		forest.clear()
 
 	var bg = s.get("bg")
 	if bg is Array and bg.size() == 4:
@@ -615,6 +618,8 @@ func _loaded(s: Dictionary) -> bool:
 			names.append_array(_planted(str(it["m"])))
 	for a in s.get("actors", []):
 		names.append(str(a["m"]))
+	if s.get("forest") is Dictionary:
+		names.append_array(Forest.KINDS)
 	for model in names:
 		if scenes.has(model):
 			continue
@@ -639,14 +644,14 @@ func _planted(model: String) -> Array:
 
 ## Marks every tile where a building, a site, a wall or a prop stands, so the tufts there hide
 ## (sway.gdshader). A tile counts when its centre lies inside a model's bounds. Tiles deep in the
-## [fog] are marked too, since a tuft there would poke up through the cloud's floor.
-func _block(fog) -> void:
+## [woods] are marked too, since a tuft there would poke up through the forest's floor.
+func _block(woods) -> void:
 	if not items.values().any(func(e): return GROUNDS.has(e.sig.get_slice("|", 0))):
 		return
 	blocked.fill(Color.BLACK)
-	if fog is Dictionary:
-		var half := float(fog["open"]) / 2.0 + 1.5
-		var mid := float(fog["size"]) / 2.0
+	if woods is Dictionary:
+		var half := float(woods["open"]) / 2.0 + 1.5
+		var mid := float(woods["size"]) / 2.0
 		for x in blocked.get_width():
 			for z in blocked.get_height():
 				var at := Vector2(BLOCKED_AT.x + x + 0.5, BLOCKED_AT.y + z + 0.5) - Vector2(mid, mid)
