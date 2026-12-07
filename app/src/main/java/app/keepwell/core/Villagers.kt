@@ -133,10 +133,10 @@ object Villagers {
 
     /**
      * Whether [h]'s villager is a woman. It comes from the habit's id alone, so a habit's villager
-     * never changes, and from another bit of its hash than [seed]'s uses, so it does not follow
-     * which way a villager strolls.
+     * never changes. The hash is multiplied by an odd constant first so that ids differing only in
+     * their last character, like "habit-1" and "habit-2", still spread over both.
      */
-    fun woman(h: Habit): Boolean = (h.id.hashCode() ushr 7) and 1 == 1
+    fun woman(h: Habit): Boolean = (h.id.hashCode() * -0x61c88647) ushr 31 == 1
 
     /** A number of [h]'s own, from its id as [Homes.of] picks a yard, so other habits never change it. */
     private fun seed(h: Habit): Int = h.id.hashCode().absoluteValue
