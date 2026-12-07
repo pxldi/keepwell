@@ -146,6 +146,8 @@ interface GameUi {
     // Focus.
     /** The screen lock ([ScreenTimeUi]), or null where there is none, as in most screenshot tests. */
     val screen: ScreenTimeUi? get() = null
+    /** The owner's local sky ([SkyUi]), or null where there is none, as in screenshot tests. */
+    val sky: SkyUi? get() = null
     var focusPlanned: Int
     val focusSecondsLeft: Int?
     val focusMinutes: Int

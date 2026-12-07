@@ -165,6 +165,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 selectedTrap = vm.selectedTrap,
                 selectedKeepsake = vm.selectedKeepsake,
                 keepsaking = vm.placingKeepsake != null,
+                sky = vm.sky?.sky,
                 onTap = { x, z, g ->
                     when {
                         vm.wallDraft != null -> { kw.light(); vm.aimWall(x, z) }

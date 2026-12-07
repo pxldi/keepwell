@@ -29,7 +29,7 @@ Your village is never lost: a defence repairs everything. Troops you send into a
 
 ## What it is not
 
-No account, no ads, no tracking, no subscription and no paywall. Everything runs on your phone. There are no other players and no raids you did not start.
+No account, no ads, no tracking, no subscription and no paywall. Everything runs on your phone, with one exception you choose: the local sky. If you turn it on, in the first tour or in Settings, the village follows your real daylight and weather. For that, the app sends a rough location (rounded to about 10 km) to [Open-Meteo](https://open-meteo.com), a free weather service with no account, at most every 30 minutes while the app is open. If you would rather not share your location, you can type a town instead; its name goes to Open-Meteo to find it. Nothing else leaves the phone, and turning the sky off deletes the stored position. There are no other players and no raids you did not start.
 
 ## Status
 

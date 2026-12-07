@@ -75,6 +75,7 @@ import app.keepwell.focus.Focus
 import app.keepwell.remind.KeptInbox
 import app.keepwell.screen.ScreenTime
 import app.keepwell.screen.ScreenTimeModel
+import app.keepwell.sky.SkyModel
 import app.keepwell.remind.Reminders
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.Notice
@@ -223,6 +224,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /** The screen lock: its settings, permissions and today's minutes in locked apps. */
     override val screen = ScreenTimeModel(app, viewModelScope)
+
+    /** The local sky: its weather is read only while the app is in front ([onAppStart] to [onAppStop]). */
+    override val sky = SkyModel(app, viewModelScope)
 
     override fun onCleared() {
         KeptInbox.stop(app, keptListener)
@@ -949,6 +953,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun leaveFocus() = settleFocus(left = true)
 
     fun onAppStart() {
+        sky.start()
         if (!loaded) return
         noteFocusWork()
         tick()
@@ -965,6 +970,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the session early. With the screen off the phone was only locked, and the session runs on.
      */
     fun onAppStop(screenOn: Boolean) {
+        sky.stop()
         if (loaded && screenOn) settleFocus(left = true)
     }
 
