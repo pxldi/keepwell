@@ -361,7 +361,7 @@ def _on(facing, c, size):
     return (c, size) if facing == "z" else ((c[2], c[1], c[0]), (size[2], size[1], size[0]))
 
 
-def plank_door(m, x, y, z, w=0.3, h=0.42, facing="z", leaf="oak_dark", frame="oak_pale"):
+def plank_door(m, x, y, z, w=0.3, h=0.42, facing="z", leaf="plank", frame="oak_pale"):
     """A broad door with a shouldered top in a pale frame, and a stone step."""
     def slab(mat, grow, out, ink):
         ww, hh = w + grow, h + grow / 2
@@ -406,3 +406,26 @@ def woodpile(m, x, z, y=0.0, length=0.36, r=0.07, along="x", rows=(2, 1)):
             else:
                 m.log((x + o, yy, z - length / 2), (x + o, yy, z + length / 2), r, ink=INK_TRIM)
         yy += r * 1.75
+
+
+def pennant(m, x, y, z, facing="z", cloth="moss", trim="hearthgold", h=0.34, w=0.2):
+    """A banner hung flat from a short bar at y, on a face that looks to +z or +x: cloth with a
+    pointed foot and a gold diamond. Banners count the levels of the stone band (docs/ART.md, Levels)."""
+    def on(u, v, out):
+        return (x + u, y + v, z + out) if facing == "z" else (x + out, y + v, z + u)
+
+    m.strut("oak_dark", on(-w / 2 - 0.04, 0, 0.03), on(w / 2 + 0.04, 0, 0.03), 0.05, bevel=0.0, ink=INK_TRIM)
+    m.hull(cloth, [on(u, v, o) for u, v in ((-w / 2, 0), (w / 2, 0), (w / 2, -h), (0, -h - 0.1), (-w / 2, -h)) for o in (0.0, 0.04)], ink=INK_TRIM)
+    m.hull(trim, [on(u, v, o) for u, v in ((0, -h * 0.3), (w * 0.24, -h * 0.52), (0, -h * 0.74), (-w * 0.24, -h * 0.52)) for o in (0.04, 0.055)],
+           ink=INK_NONE)
+
+
+def finial(m, x, y, z, mat="hearthgold"):
+    """A gold knob on a short stem: the mark of a building's third level, on a ridge end or a cap."""
+    m.lathe(mat, (x, y, z), [(0.03, 0), (0.03, 0.07), (0.065, 0.11), (0.05, 0.18), (0, 0.21)], n=6, ink=INK_TRIM)
+
+
+def banner_pole(m, x, z, h, facing="z", y=PAD):
+    """A pennant on its own pole, for a building with no wall the camera sees to hang one on."""
+    m.strut("oak_dark", (x, y, z), (x, y + h, z), 0.07, bevel=0.0, ink=INK_TRIM)
+    pennant(m, x, y + h - 0.05, z, facing=facing, h=0.26, w=0.18)

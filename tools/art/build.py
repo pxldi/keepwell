@@ -33,7 +33,9 @@ LEVELS = {"hall": 5, "house": 4, "camp": 3, "farm": 4, "lumber": 4, "quarry": 4,
 BAND = 3
 STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose": "marble", "plaster_rose_shade": "marble_dark",
               "beam": "granite_dark", "darkwood": "granite_dark", "wood": "granite",
-              "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame"}
+              "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame",
+              # The new direction's names: daub turns to field stone, framing and field stone to granite.
+              "daub": "fieldstone", "daub_rose": "marble", "oak_dark": "granite_dark", "fieldstone": "granite", "fieldstone_dark": "granite_dark"}
 # Kinds that draw their own level 4 (a slate roof, a banner) before the band's swaps; the rest reuse level 3.
 OWN_BAND = {"farm", "lumber", "quarry", "library"}
 MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n if kind in OWN_BAND else min(n, BAND)))
@@ -91,11 +93,11 @@ for _map, _first in (("vale", "den"), ("marsh", "reeds")):
         f"{_map}_trees": (lambda m=_map: campaign.trees(m)),
         f"{_map}_clouds": (lambda m=_map, f=_first: campaign.clouds(m, {f})),
     })
-# The pilots of the new direction (docs/ART.md): these come from village.py and take its light
-# planes. Every other model keeps its old look until the direction is approved and it is remade.
-PILOTS = {"hall_1": lambda: village.hall(1), "hall_3": lambda: village.hall(3), "house_1": lambda: village.house(1),
-          "house_2": lambda: village.house(2), "farm_1": lambda: village.farm(1), "farm_2": lambda: village.farm(2),
-          "lumber_1": lambda: village.mine(1), "lumber_3": lambda: village.mine(3)}
+# Kinds remade in the new direction (docs/ART.md): each builder draws every level of its kind, so a
+# building keeps its style as it grows, and its models take the direction's light planes. Every
+# other model keeps its old look until it is remade.
+REMADE = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine}
+PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
 MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
 UNLIT = {f"forest_{k}" for k in terrain.FOREST}

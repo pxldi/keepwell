@@ -7,40 +7,58 @@ import random
 
 from buildings import flame_mark
 from kit import Model
-from parts import (INK_NONE, INK_TRIM, PAD, TAPER, daub_walls, gable_wall, hat_roof, lit_window, pad, plank_door, stack, woodpile)
+from parts import (INK_NONE, INK_TRIM, PAD, TAPER, banner_pole, daub_walls, finial, gable_wall, hat_roof, lit_window, pad, pennant, plank_door,
+                   stack, woodpile)
 
 def house(level):
     """A cottage under a madder-red roof, its door and a lit attic window in the gable end the
     camera sees. Level 1 is daub on a timber frame with a clay chimney pot and a woodpile; level 2
     stands on a fieldstone footing, with one more course on the roof, shutters, a lit window in the
-    long wall and a stone stack."""
+    long wall and a stone stack. Level 3 has a ground floor of stone under a daub upper floor that
+    juts out over it, three courses, a gold finial and a lantern by the door. Level 4 keeps that
+    shape, takes the stone band's colours in build.py and hangs a banner."""
+    tier = min(level, 3)
     m = Model(f"house_{level}")
     pad(m, 2)
-    w, d = (1.28, 0.98) if level == 1 else (1.36, 1.02)
-    foot = 0.0 if level == 1 else 0.2
-    eave = 0.5 if level == 1 else 0.66
-    rise = 0.64 if level == 1 else 0.66
+    w, d = ((1.28, 0.98), (1.36, 1.02), (1.36, 1.02))[tier - 1]
+    foot = (0.0, 0.2, 0.42)[tier - 1]
+    eave = (0.5, 0.66, 0.77)[tier - 1]
+    rise = (0.64, 0.66, 0.64)[tier - 1]
+    jut = 0.05 if tier == 3 else 0.0  # the upper floor's overhang
     over, thick = 0.13, 0.09
     # The door's step lies in front of the +x wall, so the house stands back from that edge.
-    m.offset = (-0.04 if level == 1 else -0.08, 0.0, 0.0)
+    m.offset = ((-0.04, -0.08, -0.08)[tier - 1], 0.0, 0.0)
     if foot:
         # Stone climbs the wall with the level: none, a footing, then the whole ground floor.
         m.block("fieldstone", (0, PAD + foot / 2, 0), (w + 0.07, foot, d + 0.07), top=(0.97, 0.97))
-    daub_walls(m, w, d, PAD + foot, eave - PAD - foot)
-    rw, rd, y0 = w * TAPER + 0.04, d * TAPER + over * 2, eave - 0.05
-    hat_roof(m, "madder", "madder_dark", (0, y0, 0), rw, rd, rise, hip=0.3, gable=0.4, layers=level, thick=thick)
-    gable_wall(m, "daub", rw / 2, y0, d * TAPER / 2 - 0.02, rd, thick, rise, 0.4)
-    lit_window(m, rw / 2 + 0.03, y0 + 0.2, 0, w=0.17, h=0.19, facing="x", shutters="madder_dark" if level > 1 else None)
-    plank_door(m, w / 2 - 0.005, PAD, 0.1, h=0.34 if level == 1 else 0.42, facing="x")
-    if level == 1:
+    daub_walls(m, w + jut, d + jut, PAD + foot, eave - PAD - foot)
+    rw, rd, y0 = (w + jut) * TAPER + 0.04, (d + jut) * TAPER + over * 2, eave - 0.05
+    hat_roof(m, "madder", "madder_dark", (0, y0, 0), rw, rd, rise, hip=0.3, gable=0.4, layers=tier, thick=thick)
+    gable_wall(m, "daub", rw / 2, y0, (d + jut) * TAPER / 2 - 0.02, rd, thick, rise, 0.4)
+    lit_window(m, rw / 2 + 0.03, y0 + 0.2, 0, w=0.17, h=0.19, facing="x", shutters="madder_dark" if tier > 1 else None)
+    door_x = (w + 0.07) / 2 - 0.012 if tier == 3 else w / 2 - 0.005
+    plank_door(m, door_x, PAD, 0.1, h=0.34 if tier == 1 else 0.42, facing="x")
+    side = (d + jut) * 0.97 / 2 + 0.01  # the long wall the camera sees
+    if tier == 1:
         stack(m, -0.2, 0.98, 0, 0.2, 0.34, mat="daub", cap="oak_dark", pot="madder_dark")
         woodpile(m, -0.1, d / 2 + 0.17, y=PAD, length=0.42)
-    else:
-        lit_window(m, -0.2, PAD + foot + 0.19, d * 0.97 / 2 + 0.01, w=0.2, h=0.18, shutters="madder_dark")
+    elif tier == 2:
+        lit_window(m, -0.2, PAD + foot + 0.19, side, w=0.2, h=0.18, shutters="madder_dark")
         stack(m, -0.22, 1.16, 0, 0.27, 0.36)
+    else:
+        lit_window(m, -0.3, PAD + 0.25, (d + 0.07) * 0.985 / 2 + 0.01, w=0.18, h=0.17, frame="fieldstone_dark")
+        lit_window(m, -0.06, PAD + foot + 0.19, side, w=0.2, h=0.17, shutters="madder_dark")
+        stack(m, -0.24, 1.22, 0, 0.3, 0.42)
+        finial(m, rw / 2 - 0.27, y0 + thick + rise + 0.07, 0)
+        # A lantern on a bracket by the door.
+        m.strut("oak_dark", (door_x, PAD + 0.56, -0.26), (door_x + 0.13, PAD + 0.56, -0.26), 0.05, bevel=0.0, ink=INK_TRIM)
+        m.block("lamplight", (door_x + 0.11, PAD + 0.46, -0.26), (0.09, 0.12, 0.09), bevel=0.0, ink=INK_NONE)
+    if tier > 1:
         with m.at(0.3, PAD, d / 2 + 0.2):
             m.lathe("oak", (0, 0, 0), [(0.1, 0), (0.12, 0.12), (0.1, 0.24), (0, 0.24)], n=8, ink=INK_TRIM)
             m.lathe("oak_dark", (0, 0.09, 0), [(0.125, 0), (0.125, 0.06)], n=8, ink=INK_NONE)
+    if level > 3:
+        pennant(m, 0.46, eave - 0.09, (d + jut) * 0.95 / 2 + 0.01, h=0.24, w=0.17)
     m.join()
     return m
 
@@ -65,45 +83,79 @@ def _bench(m, a, r, length, seat=0.11):
 
 def hall(level):
     """The Hearth: the village's fire and the place round it. Spark (1) is a ring of big field
-    stones with split-log seats and a woodpile. Ember (3) is a dressed ring on a broad stone step,
-    with a hearth-gold coping, four gold-capped posts and two stone seats. The ring stays under
-    HEARTH_TOP and the game draws the flame at the empty named flame."""
+    stones with split-log seats and a woodpile. Kindling (2) has a bigger ring on a paved step and
+    a third seat. Ember (3) is a dressed ring on a broad stone step, with a hearth-gold coping,
+    four gold-capped posts and two stone seats. Flame (4) is wider and taller with eight posts and
+    a banner, and build.py turns it to granite. Blaze (5) stands on marble, burns violet in bowls
+    on its posts, has a marble gate on the corner the camera faces and hangs a second banner. The
+    ring stays under HEARTH_TOP and the game draws the flame at the empty named flame."""
     rnd = random.Random(60 + level)
     m = Model(f"hall_{level}")
     pad(m, 3)
     if level < 3:
-        r = 0.62
-        _fire_bed(m, PAD, r - 0.08, 2, 0.065)
-        for i in range(8):
-            a = (i + rnd.uniform(-0.12, 0.12)) / 8 * 2 * math.pi
-            size = rnd.uniform(0.19, 0.23)
-            m.rock("fieldstone" if i % 3 else "fieldstone_dark", (math.cos(a) * r, PAD + size * 0.5, math.sin(a) * r), size,
+        r = 0.62 if level == 1 else 0.7
+        y = PAD
+        if level == 2:
+            m.lathe(["fieldstone_dark"], (0, PAD, 0), [(1.14, 0), (1.11, 0.06), (0.4, 0.06)], n=14)
+            y += 0.06
+        _fire_bed(m, y, r - 0.08, level + 1, 0.065)
+        n = 8 if level == 1 else 10
+        for i in range(n):
+            a = (i + rnd.uniform(-0.12, 0.12)) / n * 2 * math.pi
+            size = rnd.uniform(0.19, 0.23) + 0.03 * (level - 1)
+            m.rock("fieldstone" if i % 3 else "fieldstone_dark", (math.cos(a) * r, y + size * 0.5, math.sin(a) * r), size,
                    squash=(1.2, 0.8, 1.0), seed=rnd.randrange(999), rot=(0, -math.degrees(a), 0), rough=0.14)
-        # Seats on the two far sides, so the fire stays open to the camera.
-        _bench(m, 180, 1.08, 0.8)
-        _bench(m, 270, 1.08, 0.8)
-        woodpile(m, -0.86, 0.92, y=PAD, length=0.4, r=0.075, along="x", rows=(3, 2))
-        bed = PAD
+        # Seats on the far sides, so the fire stays open to the camera.
+        for a in ((180, 270) if level == 1 else (165, 225, 285)):
+            _bench(m, a, 1.08 if level == 1 else 1.2, 0.8 if level == 1 else 0.66)
+        woodpile(m, -0.86, 0.92, y=PAD, length=0.4, r=0.075, along="x", rows=(3, 2) if level == 1 else (3, 2, 1))
+        bed = y
     else:
-        step, r, wall = 0.1, 0.78, 0.3
-        m.lathe(["fieldstone_dark"], (0, PAD, 0), [(1.3, 0), (1.27, step), (0.5, step)], n=16)
+        grand = level > 3
+        step, r, wall = (0.1, 0.78, 0.3) if not grand else (0.12, 0.86, 0.36)
+        floor = "marble_dark" if level == 5 else "fieldstone_dark"
+        m.lathe([floor], (0, PAD, 0), [(1.3, 0), (1.27, step), (0.5, step)], n=16)
         y = PAD + step
         # The ring is one mesh; its twelve blocks differ by colour, not by outline.
         m.lathe(["fieldstone", "fieldstone", "fieldstone_dark"], (0, y, 0),
                 [(r + 0.02, 0), (r, wall), (r - 0.2, wall), (r - 0.2, 0.1)], n=12, turn=15)
         m.lathe(["hearthgold", "hearthgold_dark"], (0, y + wall - 0.04, 0),
                 [(r + 0.05, 0), (r + 0.05, 0.09), (r - 0.07, 0.09), (r - 0.07, 0.04)], n=12)
-        bed = y + 0.08
-        _fire_bed(m, bed, r - 0.2, 3, 0.08)
-        for i in range(4):
-            a = (i + 0.5) / 4 * 2 * math.pi
-            x, z = math.cos(a) * 1.08, math.sin(a) * 1.08
+        bed = y + (0.08 if level < 5 else 0.16)
+        if level == 5:
+            m.lathe(["marble"], (0, y, 0), [(r - 0.2, 0), (r - 0.2, 0.16), (0, 0.16)], n=12, ink=INK_NONE)
+        _fire_bed(m, bed, r - (0.2 if level < 5 else 0.3), 3, 0.08)
+        posts = 8 if grand else 4
+        for i in range(posts):
+            a = (i + 0.5) / posts * 2 * math.pi
+            x, z = math.cos(a) * (r + 0.29), math.sin(a) * (r + 0.29)
             m.block("fieldstone", (x, y + 0.23, z), (0.22, 0.46, 0.22), top=(0.82, 0.82), rot=(0, 45, 0), bevel=0.03)
-            m.lathe("hearthgold", (x, y + 0.46, z), [(0.1, 0), (0.1, 0.05), (0.05, 0.12), (0, 0.12)], n=6, turn=30)
+            if level == 5:
+                # Blaze burns in a gold bowl on every post; the fire glows, so it gets no outline.
+                m.lathe("hearthgold", (x, y + 0.46, z), [(0.06, 0), (0.12, 0.07), (0.09, 0.07), (0, 0.04)], n=6, turn=30)
+                m.rock("blaze", (x, y + 0.53, z), 0.065, squash=(1, 1.1, 1), seed=i, rough=0.1, ink=INK_NONE)
+            else:
+                m.lathe("hearthgold", (x, y + 0.46, z), [(0.1, 0), (0.1, 0.05), (0.05, 0.12), (0, 0.12)], n=6, turn=30)
         for a in (180, 270):
             # A stone seat with an oak top, bowed round the far side of the ring.
-            m.lathe(["fieldstone_dark"], (0, y, 0), [(1.22, 0), (1.22, 0.15), (0.98, 0.15), (0.98, 0)], n=3, turn=a - 22, arc=44)
-            m.lathe(["oak"], (0, y + 0.15, 0), [(1.24, 0), (1.24, 0.05), (0.96, 0.05), (0.96, 0)], n=3, turn=a - 23, arc=46, ink=INK_TRIM)
+            half = 22 if not grand else 26
+            m.lathe(["fieldstone_dark"], (0, y, 0), [(1.22, 0), (1.22, 0.15), (0.98, 0.15), (0.98, 0)], n=3, turn=a - half, arc=half * 2)
+            m.lathe(["oak"], (0, y + 0.15, 0), [(1.24, 0), (1.24, 0.05), (0.96, 0.05), (0.96, 0)], n=3, turn=a - half - 1, arc=half * 2 + 2,
+                    ink=INK_TRIM)
+        if level == 5:
+            # A marble gate on the corner the camera faces, between two posts.
+            a = math.pi / 4
+            cx, cz, tx, tz = math.cos(a) * (r + 0.2), math.sin(a) * (r + 0.2), -math.sin(a), math.cos(a)
+            for side in (-1, 1):
+                m.block("marble", (cx + tx * 0.25 * side, y + 0.25, cz + tz * 0.25 * side), (0.13, 0.5, 0.13), top=(0.9, 0.9), rot=(0, -45, 0), bevel=0.02)
+            m.block("marble", (cx, y + 0.535, cz), (0.15, 0.07, 0.7), rot=(0, -45, 0), bevel=0.02)
+            m.block("hearthgold", (cx, y + 0.545, cz), (0.17, 0.09, 0.12), rot=(0, -45, 0), bevel=0.0, ink=INK_TRIM)
+        # Inside the stone band one banner more per level, hung on the ring where the camera sees it.
+        for i in range(level - 3):
+            if i == 0:
+                pennant(m, 0, y + wall - 0.03, r + 0.05, h=0.2, w=0.18)
+            else:
+                pennant(m, r + 0.05, y + wall - 0.03, 0, facing="x", h=0.2, w=0.18)
     m.join()
     flame_mark(m, bed + 0.12)
     return m
@@ -119,13 +171,17 @@ def farm(level):
     """The dew catcher: a silk web strung from a timber frame under a thatch hood down to two stakes,
     over a stone basin of glowing dew. The web leans towards the camera, because anything hung
     straight under a roof is hidden from above. Level 2 is taller, with stone feet under the posts,
-    a second ring in the web, one more course of thatch and a wider basin."""
+    a second ring in the web, one more course of thatch and a wider basin. Level 3 is taller again
+    on stone piers, with a third course, a gold finial, a fuller web and a cask of dew. Level 4
+    keeps that shape, takes the stone band's colours in build.py and hangs a banner."""
+    tier = min(level, 3)
     m = Model(f"farm_{level}")
     pad(m, 2)
-    big = level > 1
-    post, span = (0.74, 0.56) if not big else (0.9, 0.6)
-    br = 0.44 if not big else 0.5
-    rim = 0.2 if not big else 0.24
+    big = tier > 1
+    post, span = ((0.74, 0.56), (0.9, 0.6), (1.07, 0.6))[tier - 1]
+    br = (0.44, 0.5, 0.53)[tier - 1]
+    rim = (0.2, 0.24, 0.27)[tier - 1]
+    pier = (0.0, 0.18, 0.4)[tier - 1]
     back, front, bz = -0.34, 0.6, 0.14  # the frame's line, the stakes' line and the basin's middle
     # The basin: one turned mesh of stone blocks, and the dew in it.
     if big:
@@ -136,13 +192,15 @@ def farm(level):
     # The frame: two posts that lean in, and a beam across their heads.
     for side in (-1, 1):
         if big:
-            m.block("fieldstone", (side * span, PAD + 0.09, back), (0.24, 0.18, 0.24), top=(0.85, 0.85), bevel=0.03)
+            m.block("fieldstone", (side * span, PAD + pier / 2, back), (0.24, pier, 0.24), top=(0.85, 0.85), bevel=0.03)
         m.strut("oak_dark", (side * span, PAD, back), (side * (span - 0.07), PAD + post, back), 0.12, bevel=0.0)
         m.strut("oak_dark", (side * (span + 0.02), PAD, front), (side * (span + 0.02), PAD + 0.26, front - 0.03), 0.1, bevel=0.0, ink=INK_TRIM)
     m.strut("oak_dark", (-span + 0.02, PAD + post - 0.05, back), (span - 0.02, PAD + post - 0.05, back), 0.1, bevel=0.0, ink=INK_TRIM)
     # The hood: the village's roof in thatch, hipped at both ends like a straw hat.
     hat_roof(m, "straw", "straw_dark", (0, PAD + post - 0.03, back - 0.03), span * 2 + 0.34, 0.62, 0.4 if not big else 0.42, hip=0.3, gable=0.0,
-             layers=level, thick=0.08, skirt=(0.12, 0.06))
+             layers=tier, thick=0.08, skirt=(0.12, 0.06))
+    if tier == 3:
+        finial(m, 0, PAD + post + 0.5, back - 0.03)
 
     def on(s, t):
         """A point on the web: s along the frame, t from the beam (0) down to the stakes (1)."""
@@ -154,7 +212,7 @@ def farm(level):
     ends = [(-reach, 1.0), (-reach + 0.1, 0.0), (0.0, 0.0), (reach - 0.1, 0.0), (reach, 1.0), (0.0, 1.0)]
     for e in ends:
         m.strut("silk", on(*hub), on(*e), 0.036, bevel=0.0, ink=INK_NONE)
-    for t in ((0.3, 0.58, 0.86) if big else (0.42, 0.8)):
+    for t in ((0.42, 0.8), (0.3, 0.58, 0.86), (0.24, 0.46, 0.68, 0.9))[tier - 1]:
         ring = [(hub[0] + (s_ - hub[0]) * t, hub[1] + (v - hub[1]) * t) for s_, v in ends]
         for a, b in zip(ring, ring[1:] + ring[:1]):
             m.strut("silk", on(*a), on(*b), 0.03, bevel=0.0, ink=INK_NONE)
@@ -163,14 +221,18 @@ def farm(level):
         x, y, z = on(s_, v)
         _drop(m, x, y - r * 0.6, z, r)
 
-    bead(hub[0], hub[1], 0.09 if big else 0.08)
+    bead(hub[0], hub[1], (0.08, 0.09, 0.1)[tier - 1])
     for i in ((0, 1, 3, 4) if big else (0, 4)):
         bead(hub[0] + (ends[i][0] - hub[0]) * 0.8, hub[1] + (ends[i][1] - hub[1]) * 0.8, 0.065)
-    # A pail of dew by the basin; level 2 keeps two.
+    # A pail of dew by the basin; level 2 keeps two, and level 3 a cask in place of the second.
     for k in range(2 if big else 1):
-        with m.at(0.64 - 1.28 * k, PAD, 0.1):
-            m.lathe("oak", (0, 0, 0), [(0.085, 0), (0.105, 0.16), (0.08, 0.16), (0.08, 0.12)], n=8, ink=INK_TRIM)
-            m.lathe("dew", (0, 0.13, 0), [(0.08, 0), (0, 0)], n=8)
+        cask = 1.5 if tier == 3 and k else 1.0
+        with m.at(0.66 - 1.32 * k, PAD, 0.1 + 0.4 * (cask - 1)):
+            m.lathe("oak", (0, 0, 0), [(0.085 * cask, 0), (0.105 * cask, 0.16 * cask), (0.08 * cask, 0.16 * cask), (0.08 * cask, 0.12 * cask)], n=8,
+                    ink=INK_TRIM)
+            m.lathe("dew", (0, 0.13 * cask, 0), [(0.08 * cask, 0), (0, 0)], n=8)
+    if level > 3:
+        pennant(m, span + 0.04, PAD + post - 0.14, back + 0.16, facing="x", h=0.26, w=0.17)
     m.join()
     return m
 
@@ -231,24 +293,28 @@ CROWN = [(-0.42, -0.3), (-0.3, -0.02), (0.2, 0.0), (0.52, -0.2), (0.56, -0.5), (
 def mine(level):
     """The gold mine (lumber in code): a timbered mouth in a grey crag with seams of gold in the
     rock, rails out of the dark, a cart heaped with gold and a pile of nuggets beside it. Level 1 is
-    two beds of rock and a bare frame of posts under a log lintel. Level 3 stands a bed higher, and
-    its mouth is a timbered porch on stone feet under a straw roof, with more seams, a bigger cart
-    and cast ingots."""
+    two beds of rock and a bare frame of posts under a log lintel. Level 2 has a taller crown, a
+    third seam and stone feet under the posts. Level 3 stands a bed higher, and its mouth is a
+    timbered porch on stone feet under a straw roof, with more seams, a bigger cart and cast
+    ingots. Level 4 keeps that shape, takes the stone band's colours in build.py and hangs a banner."""
     m = Model(f"lumber_{level}")
     pad(m, 2, mat="dirt", edge="dirt_dark")
     big = level >= 3
     mx, face = -0.16, 0.2  # the mouth's middle and the rock face it opens in
-    base = 0.7 if not big else 0.84
+    base = (0.7, 0.78, 0.84, 0.84)[level - 1]
     beds = [_bed(m, "crag_dark", CRAG, PAD, base, shrink=0.86)]
     if big:
         beds.append(_bed(m, "crag", SHELF, base - 0.06, 1.22, shrink=0.84, lean=(0.0, -0.03)))
         beds.append(_bed(m, "crag", [(x * 0.85 + 0.02, z * 0.85 - 0.06) for x, z in CROWN], 1.16, 1.54, shrink=0.6, lean=(0.02, -0.04), tilt=0.5,
                          turf="grass_dark"))
     else:
-        beds.append(_bed(m, "crag", CROWN, base - 0.06, 1.16, shrink=0.62, lean=(0.02, -0.04), tilt=0.5, turf="grass_dark"))
+        beds.append(_bed(m, "crag", CROWN, base - 0.06, 1.16 if level == 1 else 1.36, shrink=0.62 if level == 1 else 0.56, lean=(0.02, -0.04), tilt=0.5,
+                         turf="grass_dark"))
     _seam(m, beds[0], 2, [(0.12, 0.22), (0.4, 0.42), (0.62, 0.5), (0.88, 0.8)], 0.075, 70)
     _seam(m, beds[0], 3, [(0.15, 0.6), (0.5, 0.42), (0.85, 0.3)], 0.065, 74)
     _seam(m, beds[1], 2, [(0.15, 0.3), (0.5, 0.5), (0.85, 0.56)], 0.07, 78)
+    if level == 2:
+        _seam(m, beds[1], 3, [(0.2, 0.25), (0.55, 0.45), (0.85, 0.5)], 0.06, 82)
     if big:
         _seam(m, beds[1], 3, [(0.2, 0.3), (0.55, 0.55), (0.85, 0.7)], 0.065, 82)
         _seam(m, beds[2], 2, [(0.15, 0.25), (0.5, 0.45), (0.85, 0.5)], 0.065, 86)
@@ -259,7 +325,7 @@ def mine(level):
     m.block("black", (mx, PAD + mh / 2 + 0.03, (face - 0.09 + front - 0.04) / 2), (0.62, mh + 0.06, front - 0.04 - face + 0.09), top=(0.84, 1.0), bevel=0.0,
             ink=INK_NONE)
     for side in (-1, 1):
-        if big:
+        if level > 1:
             # Stone climbs with the level here too: the posts stand on dressed feet.
             m.block("fieldstone", (mx + side * 0.36, PAD + 0.08, front), (0.24, 0.16, 0.22), top=(0.85, 0.85), bevel=0.03)
         m.strut("oak_dark", (mx + side * 0.36, PAD, front), (mx + side * 0.31, PAD + post, front), 0.14, bevel=0.0)
@@ -274,6 +340,8 @@ def mine(level):
         m.hull("straw", [(mx + sx * (w / 2 + 0.02), y + dy, z) for sx in (-1, 1) for z, y in ((z0, y0 + 0.02), ((z0 + z1) / 2, (y0 + y1) / 2 + 0.02))
                          for dy in (0, t + 0.03)])
         m.log((mx - w / 2 - 0.04, y0 + t + 0.03, z0 + 0.03), (mx + w / 2 + 0.04, y0 + t + 0.03, z0 + 0.03), 0.055, bark="straw_dark", cut="straw_dark")
+    if level > 3:
+        banner_pole(m, 0.66, 0.2, 0.72)
     # A lantern under the lintel: the mine is lit from inside the dark.
     m.block("oak_dark", (mx, PAD + post - 0.05, front), (0.12, 0.05, 0.12), top=(0.5, 0.5), bevel=0.0, ink=INK_TRIM)
     m.block("lamplight", (mx, PAD + post - 0.14, front), (0.1, 0.12, 0.1), bevel=0.0, ink=INK_NONE)
