@@ -46,6 +46,9 @@ class OnboardingTest {
         assertEquals(before.store + kept.amount, s.store)
 
         s = Onboarding.next(s)
+        assertEquals(Tour.Sky, s.tour)
+        assertEquals("the sky step waits for Yes or Not now", Tour.Sky, act(s).tour)
+        s = Onboarding.next(s)
         assertEquals(Tour.Build, s.tour)
         assertEquals(Kind.Camp, Onboarding.nextBuild(s))
         val campSpot = Village.freeSpot(s, Kind.Camp)!!
@@ -104,7 +107,8 @@ class OnboardingTest {
     }
 
     @Test fun skippingTheBuildRequiresBothCampAndWorkshop() {
-        val onlyShop = Onboarding.start().copy(tour = Tour.Keep, buildings = Onboarding.start().buildings + Building(9, Kind.Barracks, 1, 4, 4))
+        // The step before Build, wherever the tour puts it.
+        val onlyShop = Onboarding.start().copy(tour = Tour.entries[Tour.Build.ordinal - 1], buildings = Onboarding.start().buildings + Building(9, Kind.Barracks, 1, 4, 4))
         assertEquals(Tour.Build, Onboarding.next(onlyShop).tour)
         val both = onlyShop.copy(buildings = onlyShop.buildings + Building(10, Kind.Camp, 1, 8, 4))
         assertEquals(Tour.Fight, Onboarding.next(both).tour)
@@ -210,6 +214,11 @@ class OnboardingTest {
         val s = Actions.saveHabit(Onboarding.start().copy(tour = Tour.Keep), walk)
         assertNull(Nudges.observe(s, day, evening).nudge.day)
         assertNotNull(Nudges.observe(s.copy(tour = Tour.Done), day, evening).nudge.day)
+    }
+
+    @Test fun theSkyStepIsSaved() {
+        val s = Onboarding.start().copy(tour = Tour.Sky)
+        assertEquals(Tour.Sky, Save.decode(Save.encode(s)).tour)
     }
 
     @Test fun theStepIsSavedAndAnOldSaveNeverShowsTheTour() {

@@ -37,8 +37,9 @@ import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.rowCard
 
 /**
- * The settings, opened from the Hearth's badge: the way to the screen lock, the sound levels, the
- * save as a file (out and back in), a new start with the tour, the credits and the version.
+ * The settings, opened from the Hearth's badge: the way to the screen lock, the local sky, the
+ * sound levels, the save as a file (out and back in), a new start with the tour, the credits and
+ * the version.
  */
 @Composable
 fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: () -> Unit = {}) {
@@ -56,6 +57,10 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
         }
         SectionLabel("Your day")
         DayStartsRow(Rhythms.starts(vm.state), vm::setDayStarts)
+        vm.sky?.let {
+            SectionLabel("Sky")
+            SkySetting(it)
+        }
         SectionLabel("Sound")
         Row(Modifier.fillMaxWidth().rowCard().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
