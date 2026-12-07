@@ -639,7 +639,7 @@ object Village {
             val next = k.counts.indexOfFirst { it > count(s, k) }
             if (next < 0) "You have all of them" else "More at ${hearthTitle(next + 1)}"
         }
-        else -> busy(s)
+        else -> busy(s) ?: Deeds.blocked(s)
     }
 
     fun blockedUpgrade(s: GameState, b: Building): String? {
@@ -651,12 +651,12 @@ object Village {
             Goals.blockedHearth(s, b.level + 1)?.let { return it }
             // A cost bigger than the store holds could never be saved for, so it names the storage to build.
             Storage.tooBig(s, b.kind.levels[b.level].cost)?.let { return it }
-            return busy(s)
+            return busy(s) ?: Deeds.blocked(s)
         }
         Goals.goalOf(b.kind)?.let { return Goals.blockedUpgrade(s, b, it) }
         if (b.level >= maxLevel(s, b.kind)) return "Upgrade the hearth first"
         Storage.tooBig(s, b.kind.levels[b.level].cost)?.let { return it }
-        return busy(s)
+        return busy(s) ?: Deeds.blocked(s)
     }
 
     /**

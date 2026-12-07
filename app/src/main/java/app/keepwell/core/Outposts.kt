@@ -35,14 +35,14 @@ object Outposts {
         t.tribute.isEmpty -> "It pays no tribute to build on"
         Village.hearth(s) < HEARTH -> "Outposts open at ${Village.hearthTitle(HEARTH)}"
         !s.store.covers(cost(t)) -> "Needs ${cost(t).describe()}"
-        else -> null
+        else -> Deeds.blocked(s)
     }
 
     /** Builds [id] up at once: an outpost needs no builders, as walls need none. */
     fun build(s: GameState, id: String): GameState? {
         val t = Campaign.target(id) ?: return null
         if (blocked(s, t) != null) return null
-        return s.copy(store = s.store - cost(t), outposts = s.outposts + id)
+        return Deeds.spend(s.copy(store = s.store - cost(t), outposts = s.outposts + id))
     }
 
     /** The extra tribute the outposts pay each active day: each one's tribute once more. */

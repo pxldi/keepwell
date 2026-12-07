@@ -275,11 +275,16 @@ private fun HabitLine(
             RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || met || closed) KwColors.InkFaint else KwColors.Ink)
             // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
             if (n > 0) Column(
-                Modifier.kwPop(cheer, delay = KwMotion.Stamp + KwMotion.Count).clearAndSetSemantics { contentDescription = "brings ${pay.describe()}" },
+                Modifier.kwPop(cheer, delay = KwMotion.Stamp + KwMotion.Count).clearAndSetSemantics { contentDescription = "brings a deed and ${pay.describe()}" },
                 horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                // The count starts with the stamp and from 1, so it never reads "+0".
-                for ((r, k) in pay.parts) Amount(r.icon, "+${countUp(k, cheer, from = minOf(1, k))}")
+                // The deed leads: it is what a kept habit lets the village do today. The harvest share is the small print.
+                Amount(KwIcon.Seal, "+1", large = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // The count starts with the stamp and from 1, so it never reads "+0".
+                    for ((r, k) in pay.parts) Amount(r.icon, "+${countUp(k, cheer, from = minOf(1, k))}", iconSize = 14.dp)
+                }
             }
         }
         // Inside the kept row, left of its amount, so it covers no other row.
@@ -338,6 +343,7 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val pay = Rules.harvestShare(vm.state, h, vm.today)
                 if (!pay.isEmpty) {
+                    Amount(KwIcon.Seal, "+1", Modifier.clearAndSetSemantics { contentDescription = "brings a deed" }, large = true)
                     for ((r, k) in pay.parts) Amount(r.icon, "+$k", Modifier.clearAndSetSemantics { contentDescription = "brings $k ${r.label}" })
                     Amount(KwIcon.Embers, "+${Rules.TIMED_EMBERS}", Modifier.clearAndSetSemantics { contentDescription = "and ${Rules.TIMED_EMBERS} embers for keeping it in its window" })
                 }
