@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
 import app.keepwell.core.Construction
+import app.keepwell.core.Defence
 import app.keepwell.core.Showcase
 import app.keepwell.core.GameState
 import app.keepwell.core.Goal
@@ -62,7 +63,6 @@ import app.keepwell.core.Growth
 import app.keepwell.core.Feast
 import app.keepwell.core.Festivals
 import app.keepwell.core.Incursions
-import app.keepwell.core.Nudges
 import app.keepwell.core.Traps
 import app.keepwell.core.Keepsakes
 import app.keepwell.core.Piles
@@ -350,20 +350,12 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             Profile(vm, Modifier, onSound = { overlays.sound = true })
             // Events stack under the profile as trays, each a tap away from what it offers. The
             // storage bars sit beside them, so the copy stays short.
-            if (vm.raiders) {
-                Spacer(Modifier.height(10.dp))
-                EventTray(
-                    KwIcon.Battle, "Raiders", "Up to ${Nudges.most(Village.hearth(s))} iron",
-                    expanded = true, onToggle = vm::fightRaiders,
-                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Fight the raiders at the fog edge" },
-                )
-            }
             vm.outpostRaid?.let { t ->
                 Spacer(Modifier.height(10.dp))
                 EventTray(
                     KwIcon.Battle, "Outpost", t.name.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it },
                     expanded = true, onToggle = vm::defendOutpost,
-                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Drive the raiders from the outpost at ${t.name}" },
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Defend the outpost at ${t.name}" },
                 )
             }
             vm.suggestion?.let { g ->
@@ -479,8 +471,9 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         // The tag says today's defence still pays, in the word the map's Defend button uses.
+                        // No tag while the defence waits for a tower, since the map would only refuse it.
                         // When today's defence is done, show a subtle badge if a weekly blight camp waits.
-                        val defend = s.defendedOn != vm.today
+                        val defend = s.defendedOn != vm.today && Defence.blocked(s) == null
                         val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
                         CornerTile(
                             "Battle", KwIcon.Battle, TileTone.Battle, onBattle,

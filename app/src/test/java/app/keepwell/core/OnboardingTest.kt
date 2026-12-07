@@ -1,7 +1,6 @@
 package app.keepwell.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -208,12 +207,6 @@ class OnboardingTest {
             val r = b.run()
             assertTrue("seed $seed from $x,$z: $r", r.stars > 0)
         }
-    }
-
-    @Test fun noRaidersGatherDuringTheTour() {
-        val s = Actions.saveHabit(Onboarding.start().copy(tour = Tour.Keep), walk)
-        assertNull(Nudges.observe(s, day, evening).nudge.day)
-        assertNotNull(Nudges.observe(s.copy(tour = Tour.Done), day, evening).nudge.day)
     }
 
     @Test fun theSkyStepIsSaved() {

@@ -133,8 +133,6 @@ data class GameState(
     val goals: Map<Goal, GoalDays> = emptyMap(),
     /** When the morning bell of a kept routine last rang, in epoch milliseconds. Builders work faster for an hour after. */
     val bellAt: Long? = null,
-    /** Raiders gathered at the fog edge because nothing was done by noon. */
-    val nudge: Nudge = Nudge(),
     /** The night watch of the last kept bedtime habit, and its free wisp for the next defence. */
     val watch: Watch = Watch(),
     /** The last day a defence was held; it pays once a day. */
@@ -537,7 +535,11 @@ object Actions {
      */
     fun settleDefence(
         before: GameState, day: LocalDate, held: Boolean, sprung: Set<Int> = emptySet(), standing: Float = 1f, whole: Boolean = true,
-    ): GameState = Defence.settle(Traps.spend(NightWatch.spend(before), sprung), day, Outcome(held, standing, whole))
+    ): GameState {
+        // A defence without a tower is refused before the wisp or a trap is spent.
+        if (Defence.blocked(before) != null) return before
+        return Defence.settle(Traps.spend(NightWatch.spend(before), sprung), day, Outcome(held, standing, whole))
+    }
 
     /** After the daily defence [b], held or not. */
     fun settleDefence(before: GameState, day: LocalDate, b: Battle): GameState {

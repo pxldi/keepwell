@@ -91,7 +91,6 @@
 
         <receiver android:name=".focus.FocusDoneReceiver" android:exported="false" />
         <receiver android:name=".remind.ReminderReceiver" android:exported="false" />
-        <receiver android:name=".remind.NudgeReceiver" android:exported="false" />
         <receiver android:name=".remind.KeptReceiver" android:exported="false" />
         <receiver android:name=".remind.ReminderResyncReceiver" android:exported="false">
             <intent-filter>

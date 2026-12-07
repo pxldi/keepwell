@@ -179,7 +179,7 @@ object Rhythms {
         val today = day == date
         val left = if (today) s.habits.filter { Homes.day(it, day, at) == HabitDay.Open } else emptyList()
         val open = buildList {
-            if (today && s.defendedOn != day) add(Open.Defence)
+            if (today && s.defendedOn != day && Defence.blocked(s) == null) add(Open.Defence)
             if (!s.pile.isEmpty) add(Open.Piles)
         }
         return Evening(day, kept, left, due, built(s, day), open, line(kept.size, due, left.size))

@@ -174,7 +174,7 @@ class VillageTest {
     }
 
     @Test fun aDefenceSpendsNobody() {
-        val s = start.copy(army = mapOf(Troop.Warden to 5))
+        val s = start.copy(army = mapOf(Troop.Warden to 5), buildings = start.buildings + Building(50, Kind.Tower, 1, 10, 10))
         assertEquals(s.army, Actions.settleDefence(s, day, held = false).army)
         assertEquals(s.army, Actions.settleDefence(s, day, held = true).army)
     }
@@ -210,11 +210,12 @@ class VillageTest {
     }
 
     @Test fun aDefencePaysOnceADayAndBreaksNothing() {
-        val s = Actions.settleDefence(start, day, held = true)
-        assertEquals(start.buildings, s.buildings)
+        val towered = start.copy(buildings = start.buildings + Building(50, Kind.Tower, 1, 10, 10))
+        val s = Actions.settleDefence(towered, day, held = true)
+        assertEquals(towered.buildings, s.buildings)
         assertEquals(1, s.banners)
         assertEquals(s, Actions.settleDefence(s, day, held = true))
-        assertEquals(start, Actions.settleDefence(start, day, held = false))
+        assertEquals(towered, Actions.settleDefence(towered, day, held = false))
     }
 
     @Test fun freeSpotsLeaveGrassBetweenBuildings() {

@@ -183,7 +183,6 @@ class GoalsTest {
         val top = sleep.copy(buildings = sleep.buildings.map { if (it.kind == Kind.BellTower) it.copy(level = 5) else it })
         assertEquals(13, towerDamage(top))
         assertEquals("the daily defence uses it", 11, Campaign.defence(sleep, seed = 1).structures.first { it.site.label == Kind.Tower.label }.site.damage)
-        assertEquals("and so do the raiders at the edge", 11, Nudges.battle(sleep, seed = 1).structures.first { it.site.label == Kind.Tower.label }.site.damage)
         assertEquals("buildings that do not shoot stay at 0", 0, Campaign.villageSites(top).first { it.label == Kind.BellTower.label }.damage)
     }
 
@@ -196,7 +195,6 @@ class GoalsTest {
         assertEquals(115, wispHp(sleep))
         val top = sleep.copy(buildings = sleep.buildings.map { if (it.kind == Kind.BellTower) it.copy(level = 5) else it })
         assertEquals(137, wispHp(top))
-        assertEquals("the raiders at the edge meet the same wisp", 115, Nudges.battle(sleep, seed = 1).fighters.single { it.side == Side.Defend && it.kind == UnitKind.Wisp }.maxHp)
     }
 
     @Test fun aKeptSleepHabitNoLongerSpeedsBuilders() {

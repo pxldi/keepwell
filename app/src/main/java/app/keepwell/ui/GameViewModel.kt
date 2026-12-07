@@ -31,7 +31,6 @@ import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Chronicle
 import app.keepwell.core.Growth
-import app.keepwell.core.Nudges
 import app.keepwell.core.Offer
 import app.keepwell.core.Onboarding
 import app.keepwell.core.Outposts
@@ -112,11 +111,8 @@ data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>?
     val tiles: List<Pair<Int, Int>> get() = if (start == null || end == null) emptyList() else Walls.line(start, end)
 }
 
-/**
- * A battle on screen. [target] is null for a defence; [nudge] marks the raiders at the fog edge and
- * [outpost] the place whose outpost is defended.
- */
-class Fight(val battle: Battle, val target: Target?, val nudge: Boolean = false, val outpost: Target? = null) {
+/** A battle on screen. [target] is null for a defence; [outpost] is the place whose outpost is defended. */
+class Fight(val battle: Battle, val target: Target?, val outpost: Target? = null) {
     var result by mutableStateOf<BattleResult?>(null)
     /** What the battle paid, set when it is settled: the store and the piles together. */
     var paid by mutableStateOf(Stock())
@@ -169,9 +165,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the village yield, and the owner hears what came in.
      */
     private fun update(after: GameState) {
-        // Raiders gather if this is the first thing done after noon, so the state before the action is the one looked at.
-        val seen = Nudges.observe(state, today, LocalTime.now()).nudge
-        val advanced = Onboarding.advance(if (seen != state.nudge) after.copy(nudge = seen) else after)
+        val advanced = Onboarding.advance(after)
         // A system the owner meets for the first time gets one line, once.
         val hint = Hints.due(advanced, today)
         val hinted = if (hint != null) Hints.seen(advanced, hint) else advanced
@@ -261,28 +255,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         viewModelScope.launch {
             while (true) {
                 timeOfDay = LocalTime.now()
-                observeNudge()
                 delay(15_000)
             }
         }
-    }
-
-    private fun observeNudge() {
-        if (!loaded) return
-        val waited = raiders
-        val next = Nudges.observe(state, today, LocalTime.now())
-        if (next != state) update(next)
-        if (!waited && raiders) Audio.play(Sfx.RaidersHorn)
-    }
-
-    /** True while raiders wait at the fog edge for the owner to choose. */
-    override val raiders: Boolean get() = Nudges.waiting(state, today)
-
-    override fun fightRaiders() {
-        if (fight != null || !raiders) return
-        tick()
-        fight = Fight(Nudges.battle(state, seed = System.nanoTime()), null, nudge = true)
-        Audio.play(Sfx.RaidersHorn)
     }
 
     /** The outpost raiders try to take back today, or null. */
@@ -880,6 +855,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun defend() {
         if (fight != null) return
         tick()
+        Defence.blocked(state)?.let { fail(it); return }
         val b = Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay())
         fight = Fight(b, null)
         Audio.play(Sfx.RaidersHorn)
@@ -903,7 +879,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             update(
                 when {
                     f.outpost != null -> Outposts.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
-                    f.nudge -> Nudges.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
                     else -> Actions.settleDefence(before, today, f.battle)
                 },
             )
@@ -978,7 +953,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         noteFocusWork()
         tick()
         takeKept()
-        observeNudge()
         resumeFocus()
         keepBuilding()
         ScreenTime.publish(app, state, today)
@@ -1126,7 +1100,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /**
      * Throws the village away for [next]: a new game, an imported save or a showcase. It is set
-     * straight, not through update(), whose new-day line and raiders belong to a day played here.
+     * straight, not through update(), whose new-day line belongs to a day played here.
      */
     private fun replaceVillage(new: GameState) {
         // When the owner's day starts belongs to the owner, not the village, so it stays.

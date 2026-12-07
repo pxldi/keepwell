@@ -169,8 +169,7 @@ class Battle(
     val traps: List<Trap> = emptyList(),
     /**
      * The sides of the field the raiders come from, 0 to 3, all at once with every wave split
-     * between them. Empty: each wave comes from one side the seed picks, as for the raiders at the
-     * fog edge and at an outpost.
+     * between them. Empty: each wave comes from one side the seed picks, as at an outpost.
      */
     val edges: List<Int> = emptyList(),
     /** How much stronger every raider is than its level makes it ([Defence.strength]). */

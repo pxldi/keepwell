@@ -436,19 +436,6 @@ object Campaign {
             passed = b.kind in Storage.KINDS || b.kind == Kind.Stoneworks || b.kind == Kind.Loft,
         )
     } + s.walls.map { w -> Site(Models.wall(w.level), w.x + 0.5f, w.z + 0.5f, 1, Walls.LEVELS[w.level - 1].hp, label = "Wall", wall = true) }
-
-    /** Every troop in the camps in a ring round the hall, for the raiders at the fog edge ([Nudges]). The daily defence uses none. */
-    fun villagePosts(s: GameState): List<Post> {
-        val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }
-        val cx = hall?.cx ?: (Village.SIZE / 2f)
-        val cz = hall?.cz ?: (Village.SIZE / 2f)
-        val units = Troop.entries.flatMap { t -> List(Village.ready(s, t)) { t } }
-        return units.mapIndexed { i, t ->
-            val ring = 2.6f + (i / 12) * 0.8f
-            val a = (i % 12) / 12f * 2 * Math.PI.toFloat() + (i / 12) * 0.26f
-            Post(t.unit, cx + kotlin.math.cos(a) * ring, cz + kotlin.math.sin(a) * ring, Village.troopLevel(s, t), t)
-        }
-    }
 }
 
 /** Model file names, shared by the scene and the battle. */

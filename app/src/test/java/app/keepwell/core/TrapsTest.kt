@@ -91,7 +91,8 @@ class TrapsTest {
     }
 
     @Test fun aDefenceSpringsTrapsAndOneTapRearmsThemAll() {
-        var s = village(3)
+        // A defence needs a tower ([Defence.blocked]).
+        var s = village(3).let { it.copy(buildings = it.buildings + Building(50, Kind.Tower, 1, 6, 6)) }
         repeat(2) { val (x, z) = freeTile(s); s = Traps.place(s, TrapKind.Spike, x, z)!! }
         val after = Actions.settleDefence(s, LocalDate.of(2026, 12, 7), held = true, sprung = setOf(1))
         assertEquals(listOf(true, false), after.traps.map { it.armed })
