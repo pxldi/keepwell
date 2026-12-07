@@ -192,10 +192,10 @@ enum class Kind(
         "Patrol post", 2, listOf(0, 0, 1, 1, 1), listOf(0, 0, 1, 2, 3),
         listOf(
             Level(Stock(food = 300), 220, patrol = 2, minutes = 120),
-            Level(Stock(food = 520, iron = 20), 280, patrol = 3, minutes = 300),
-            Level(Stock(food = 760, iron = 40), 340, patrol = 4, minutes = 600),
+            Level(Stock(food = 520, iron = 20), 280, patrol = 2, minutes = 300),
+            Level(Stock(food = 760, iron = 40), 340, patrol = 3, minutes = 600),
         ),
-        "Clay brutes walk round it and fight in every defence. They are back after each one, held or lost. Each level adds one.",
+        "Clay brutes walk round it and fight in every defence. They are back after each one, held or lost. Each level makes them stronger.",
     ),
     Forge(
         "Forge", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 2, 2),

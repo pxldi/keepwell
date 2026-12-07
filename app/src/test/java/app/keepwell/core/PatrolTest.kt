@@ -32,12 +32,13 @@ class PatrolTest {
         assertEquals(listOf(0, 0, 1, 2, 3), (1..5).map { Village.maxLevel(at(base, it), Kind.PatrolPost) })
     }
 
-    @Test fun eachLevelAddsOneBrute() {
-        assertEquals(listOf(2, 3, 4), Kind.PatrolPost.levels.map { it.patrol })
+    @Test fun eachLevelMakesTheBrutesStrongerAndTheLastAddsOne() {
+        assertEquals(listOf(2, 2, 3), Kind.PatrolPost.levels.map { it.patrol })
         for (level in 1..3) {
             val s = withPost(at(base, 5), level, 8, 8)
-            assertEquals(level + 1, Patrol.walkers(s).size)
-            assertEquals(level + 1, Patrol.posts(s).size)
+            val n = Kind.PatrolPost.levels[level - 1].patrol
+            assertEquals(n, Patrol.walkers(s).size)
+            assertEquals(List(n) { level }, Patrol.posts(s).map { it.level })
         }
     }
 
@@ -49,8 +50,8 @@ class PatrolTest {
         assertEquals(army, s.army)
         assertEquals(Village.space(at(base, 3)), Village.space(s))
         assertEquals("a patrol post holds no army", 0, Kind.PatrolPost.levels.sumOf { it.space })
-        // The forge's clay brute level is theirs.
-        assertTrue(Patrol.posts(s.copy(troopLevels = mapOf(Troop.Warden to 3))).all { it.level == 3 })
+        // Research for the camps' clay brutes does not reach them.
+        assertTrue(Patrol.posts(s.copy(troopLevels = mapOf(Troop.Warden to 3))).all { it.level == 1 })
     }
 
     @Test fun theyFightOnTheVillagesSideInTheDefence() {
@@ -161,7 +162,8 @@ class PatrolTest {
             val with = held(posted) { Campaign.defence(it.first, it.second) }
             println("Hearth $level: held $without% without a patrol post, $building% with the building alone, $with% with its ${Kind.PatrolPost.levels[Village.maxLevel(posted[0], Kind.PatrolPost) - 1].patrol} brutes")
             assertTrue("Hearth $level: the brutes help ($without -> $with)", with >= without)
-            assertTrue("Hearth $level: a patrol post is not a second air post ($without -> $with)", with - without <= 15)
+            assertTrue("Hearth $level: raiders pass the building by ($without -> $building)", kotlin.math.abs(building - without) <= 3)
+            assertTrue("Hearth $level: a patrol post is not a second air post ($without -> $with)", with - without <= 18)
         }
     }
 

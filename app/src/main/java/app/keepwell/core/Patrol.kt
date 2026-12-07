@@ -5,8 +5,8 @@ import kotlin.math.hypot
 
 /**
  * The patrol post's clay brutes. They are the building's own, so the camps lose nothing to them:
- * how many there are comes from the post's level ([Level.patrol]) and how strong from the forge's
- * clay brute level. Nothing about them is saved, so a brute that falls in a defence is back for the
+ * how many there are and how strong both come from the post's level ([Level.patrol]), never from
+ * the forge, so research for the camps does not make them stronger. Nothing about them is saved, so a brute that falls in a defence is back for the
  * next one, held or lost. In the village they walk a round on the free tiles next to the post; in
  * a defence they start from the same round and fight raiders that come near it ([Battle]).
  */
@@ -106,14 +106,16 @@ object Patrol {
     fun pose(w: Walker, t: Float): Camps.Pose = pose(w.route, w.i, w.n, t)
 
     /**
-     * The brutes in a defence, where their round has them as it starts. They fight at the forge's
-     * clay brute level, and the training yard makes them tougher as it does every troop.
+     * The brutes in a defence, where their round has them as it starts. They fight at the post's
+     * level, and the training yard makes them tougher as it does every troop. At the forge's level
+     * three brutes at Flame held 95 defences in 100 where the village alone held 70, so the
+     * post keeps its own, lower level (PatrolTest).
      */
     fun posts(s: GameState): List<Post> {
-        val level = Village.troopLevel(s, TROOP)
+        val levels = s.buildings.associate { it.id to it.level }
         return walkers(s).map { w ->
             val p = pose(w, 0f)
-            Post(TROOP.unit, p.x, p.z, level, TROOP)
+            Post(TROOP.unit, p.x, p.z, levels[w.post] ?: 1, TROOP)
         }
     }
 
