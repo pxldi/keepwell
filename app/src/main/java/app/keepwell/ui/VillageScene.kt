@@ -38,6 +38,13 @@ import app.keepwell.core.Villagers
 import app.keepwell.stage.VillagerLook
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.hypot
+import kotlin.math.cos
+import kotlin.math.sin
+import app.keepwell.core.Cairn
+import app.keepwell.core.Cairns
+import app.keepwell.core.Habit
+import app.keepwell.core.Quits
+import app.keepwell.stage.Item
 import androidx.compose.runtime.produceState
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -131,6 +138,12 @@ fun VillageScene(
     selectedKeepsake: Pair<Int, Int>? = null,
     /** A keepsake is being placed, so the tile grid shows where it can stand. */
     keepsaking: Boolean = false,
+    /** The quit habit whose cairn is selected, by id. */
+    selectedCairn: String? = null,
+    /** A sheet covers the village, so a cairn's moment waits until it closes. */
+    covered: Boolean = false,
+    /** A cairn reached a mark and its moment is about to play. */
+    onCairnMark: (Cairn) -> Unit = {},
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     /** A held finger, as [IsoStage] reports it, for dragging things about. */
     onHold: ((Ground?) -> Unit)? = null,
@@ -160,8 +173,8 @@ fun VillageScene(
             value = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
         }
     }
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced = forced)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced, selectedCairn) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced = forced, selectedCairn = selectedCairn)
     }
     val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
     val roster = remember(s, minute) { Villagers.of(s, minute, MAX_WALKERS) }
@@ -205,6 +218,7 @@ fun VillageScene(
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
             BuildPuffs(cam, size, s)
+            CairnMoments(cam, size, s, covered, onCairnMark)
             if (placing == null) for (k in s.keepsakes) {
                 val lifted = carried?.keepsake == k
                 if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed && !lifted) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
@@ -255,6 +269,8 @@ fun villageScene(
     zone: ZoneId = ZoneId.systemDefault(),
     /** A time of day or a weather the debug tools force. */
     forced: ForcedSky? = null,
+    /** The quit habit whose cairn is selected, by id; its footprint shows. */
+    selectedCairn: String? = null,
 ): Scene {
     // A forced time of day moves the clock for the lamps too, so the evening shows its dark lamps.
     // It is the middle of that part of a day with the fixed times, whatever the owner's sky says.
@@ -286,6 +302,13 @@ fun villageScene(
     selectedKeepsake?.let { (x, z) ->
         Keepsakes.at(s, x, z)?.let { k -> g.footprint("keepsakeframe", k.x!!, k.z!!, k.kind.size, SelectFrame) }
     }
+    val day = Rhythms.day(s, clock.toLocalDate(), clock.toLocalTime())
+    for (c in s.cairns) {
+        if (c == carried?.cairn) continue
+        val h = s.habits.firstOrNull { it.id == c.habit && it.quit } ?: continue
+        cairn(g, c, h, Quits.held(h, day))
+    }
+    selectedCairn?.let { id -> Cairns.of(s, id)?.let { g.footprint("cairnframe", it.x, it.z, Cairns.SIZE, SelectFrame) } }
     val posts = s.walls.associate { (it.x to it.z) to Models.wall(it.level) }
     wallPieces(g, "wall", posts)
     if (wallDraft.isNotEmpty()) {
@@ -302,6 +325,7 @@ fun villageScene(
     }
     carried?.let { c ->
         val model = c.trap?.let { if (it.armed) it.kind.model else it.kind.sprungModel } ?: c.keepsake?.kind?.model
+            ?: c.cairn?.let { "rocks_b" }
         if (model != null) g.model("carried", model, c.x + c.size / 2f, 0.02f, c.z + c.size / 2f)
         g.footprint("carriedframe", c.x, c.z, c.size, if (carryFits) GhostOk else GhostBad)
     }
@@ -320,7 +344,10 @@ fun villageScene(
     val map = if (app.keepwell.core.Campaign.opened(s, 2)) 2 else 1
     val board = CampaignMap.board(map)
     val preload = listOf("${board.name}_ground", "${board.name}_trees", "${board.name}_clouds", "lm_ring", "lm_siege", "lm_den", "tent", "tent_b", "rot_imp", "bog_slinger")
-    val lamps = Homes.lamps(s, clock.toLocalDate(), clock.toLocalTime(), Rhythms.starts(s)).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() }
+    val lamps = Homes.lamps(s, clock.toLocalDate(), clock.toLocalTime(), Rhythms.starts(s)).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() } +
+        Homes.quitLamps(s, clock.toLocalDate(), clock.toLocalTime(), Rhythms.starts(s))
+            .filterKeys { id -> s.cairns.any { it.habit == id && it != carried?.cairn } }
+            .entries.associate { (id, lamp) -> "q:$id" to lamp.name.lowercase() }
     val daylight = Daylight(light.sun, weather?.name?.lowercase(), light.warm, light.arc, light.phase.name.lowercase())
     // Falling rain and snow need frames; clear weather leaves the idle village at its low rate.
     val fps = if (weather in FALLING) CALM_FPS else null
@@ -482,6 +509,79 @@ fun pickKeepsake(s: GameState, g: Ground): Pair<Int, Int>? {
     return null
 }
 
+/** The quit habit whose cairn the owner tapped, by id, walking back along the view ray as [pickAt] does. */
+fun pickCairn(s: GameState, g: Ground): String? {
+    var t = 0.75f
+    while (t >= 0f) {
+        Cairns.at(s, kotlin.math.floor(g.x + t).toInt(), kotlin.math.floor(g.z + t).toInt())?.let { return it.habit }
+        t -= 0.25f
+    }
+    return null
+}
+
+/**
+ * A quit habit's cairn, built from the game's rocks, standing stone and flower models until it has
+ * a model of its own (the art pass): a ring of pebbles, a stone on the pile for each kept day up to
+ * [PILE], and a piece more at each mark ([Quits.MARKS]): bigger ring stones at 7 days, a standing
+ * stone at 14, flowers at 30 and a great stone at 90. A new stone or piece drops in with Godot's
+ * bounce, which is the mark's moment in the world. [candles] are the urges held today, up to three.
+ */
+private fun cairn(g: SceneBuilder, c: Cairn, h: Habit, candles: Int) {
+    val key = "q:${h.id}"
+    // A tiny box under the ground that only gives the lamp a corner (godot/lamps.gd). It sits back and
+    // to the right of the pile as the camera sees it, so the lantern does not stand in front of the stones.
+    g.box(key, 0.02f, 0.002f, 0.02f, c.cx + LAMP_X, -0.05f, c.cz + LAMP_Z, 0xFF5A4A30.toInt())
+    val stage = Quits.stage(h)
+    val ring = if (stage >= 3) 0.5f else 0.34f
+    for (i in 0 until 7) {
+        val a = i * (2 * Math.PI / 7) + 0.3
+        stone(g, "$key:r$i", c.cx + cos(a).toFloat() * 0.78f, 0f, c.cz + sin(a).toFloat() * 0.78f, ring, i)
+    }
+    for ((i, p) in PILE_SPOTS.take(minOf(Quits.days(h), PILE)).withIndex()) {
+        stone(g, "$key:s$i", c.cx + p[0], p[1], c.cz + p[2], p[3], i + 3, drop = true)
+    }
+    if (stage >= 4) {
+        val big = stage >= 6
+        g.items += Item("$key:stone", listOf(c.cx - 0.45f, 0f, c.cz - 0.6f), m = if (big) "standingstone_3" else "standingstone_1", r = 20f, s = List(3) { if (big) 0.62f else 0.5f }, d = true)
+    }
+    if (stage >= 5) for (i in 0 until 5) {
+        val a = i * (2 * Math.PI / 5) + 0.9
+        g.items += Item("$key:f$i", listOf(c.cx + cos(a).toFloat() * 0.62f, 0f, c.cz + sin(a).toFloat() * 0.62f), m = "tuft_flower", r = i * 71f, d = true)
+    }
+    for (i in 0 until minOf(candles, Quits.URGE_CAP)) {
+        val x = c.cx + 0.55f - i * 0.22f
+        val z = c.cz + 0.45f + i * 0.22f
+        g.box("$key:c$i", 0.07f, 0.16f, 0.07f, x, 0.08f, z, 0xFFF3E6C4.toInt())
+        g.box("$key:cf$i", 0.045f, 0.07f, 0.045f, x, 0.2f, z, 0xFFFFB54A.toInt())
+    }
+}
+
+/** One stone of a cairn, the two rock models taking turns so the pile does not repeat. */
+private fun stone(g: SceneBuilder, key: String, x: Float, y: Float, z: Float, size: Float, i: Int, drop: Boolean = false) {
+    g.items += Item(key, listOf(x, y, z), m = if (i % 2 == 0) "rocks" else "rocks_b", r = i * 67f, s = List(3) { size }, d = drop)
+}
+
+/** Stones on a cairn's pile, one per kept day: the most it shows. */
+private const val PILE = 10
+
+/** Where the lamp of a cairn's habit stands from its middle: back and to the right as the camera sees it. */
+private const val LAMP_X = 0.4f
+private const val LAMP_Z = -0.9f
+
+/** Where each stone of the pile sits, as x, y and z from the cairn's middle and its size: a ring of five, then three, then two on top. */
+private val PILE_SPOTS: List<FloatArray> = buildList {
+    for (i in 0 until 5) {
+        val a = i * (2 * Math.PI / 5)
+        add(floatArrayOf(cos(a).toFloat() * 0.3f, 0f, sin(a).toFloat() * 0.3f, 0.6f))
+    }
+    for (i in 0 until 3) {
+        val a = i * (2 * Math.PI / 3) + 0.5
+        add(floatArrayOf(cos(a).toFloat() * 0.17f, 0.22f, sin(a).toFloat() * 0.17f, 0.52f))
+    }
+    add(floatArrayOf(0.02f, 0.42f, -0.02f, 0.46f))
+    add(floatArrayOf(0f, 0.6f, 0f, 0.4f))
+}
+
 /** The wall tile the owner tapped. Walls are low, so the view ray is walked back only a little. */
 fun pickWall(s: GameState, g: Ground): Pair<Int, Int>? {
     var t = 0.5f
@@ -563,7 +663,7 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
             .background(KwColors.GlassDeep)
             .border(1.dp, KwColors.GoldHi.copy(alpha = 0.7f), RoundedCornerShape(50))
             .clickable(onClickLabel = "Collect") { haptics.performHapticFeedback(HapticFeedbackType.Confirm); onCollect() }
-            .semantics { contentDescription = "$amount ${r.label} waiting. Tap to collect." }
+            .semantics { contentDescription = "$amount ${r.label} in the pile. Tap to collect." }
             .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -633,6 +733,65 @@ private fun BuildPuffs(cam: IsoCam, size: IntSize, s: GameState) {
             cam.screen(b.cx, 0.05f, b.cz, size)
         }
         BurstAt(puff.second * 17 + 5, CheerColors.Gold, BurstStyle.Sparks, count = 7, reach = 30.dp) { cam.over(b, size) }
+    }
+}
+
+/**
+ * The moments of the cairns: gold sparks and petals and a firm knock when a quit habit reaches a
+ * mark ([Quits.MARKS]), and a few ember sparks and a light tap when an urge is held to the end. They
+ * take the place of a notice. The owner confirms and holds urges in sheets that cover the village,
+ * so a moment waits while [covered] is true; a mark then calls [onMark] to bring its cairn into view.
+ */
+@Composable
+private fun CairnMoments(cam: IsoCam, size: IntSize, s: GameState, covered: Boolean, onMark: (Cairn) -> Unit) {
+    val haptics = rememberKwHaptics()
+    val reduced = kwReducedMotion()
+    // Habit id and true for a mark or false for an urge held, waiting for the village to show.
+    val waiting = remember { mutableStateListOf<Pair<String, Boolean>>() }
+    // The same, with a running number for the key, while its burst plays.
+    val playing = remember { mutableStateListOf<Triple<String, Boolean, Int>>() }
+    val day = Rhythms.day(s, java.time.LocalDate.now(), java.time.LocalTime.now())
+    val now = s.habits.filter { it.quit }.associate { it.id to (Quits.stage(it) to Quits.held(it, day)) }
+    var seen by remember { mutableStateOf(now) }
+    var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(now) {
+        val before = seen
+        seen = now
+        for ((id, v) in now) {
+            val was = before[id] ?: continue
+            if (v.first > was.first) waiting += id to true
+            else if (v.second > was.second) waiting += id to false
+        }
+    }
+    LaunchedEffect(covered, waiting.size) {
+        if (covered || waiting.isEmpty()) return@LaunchedEffect
+        val due = waiting.toList()
+        waiting.clear()
+        val mark = due.firstOrNull { it.second }?.let { Cairns.of(s, it.first) }
+        if (mark != null) {
+            onMark(mark)
+            // The camera glides first, so the burst plays where the owner looks.
+            delay(KwMotion.Travel.toLong())
+            haptics.firm()
+        } else haptics.light()
+        if (!reduced) for ((id, m) in due) playing += Triple(id, m, n++)
+    }
+    if (size.width == 0) return
+    for (m in playing.toList()) {
+        val c = Cairns.of(s, m.first)
+        if (c == null) { playing.remove(m); continue }
+        key(m.third) {
+            if (m.second) {
+                BurstAt(m.third * 13 + 7, CheerColors.Gold, BurstStyle.Sparks, count = 10, reach = 44.dp, ms = KwMotion.Burst + KwMotion.Base, onDone = { playing.remove(m) }) {
+                    cam.screen(c.cx, 0.6f, c.cz, size)
+                }
+                BurstAt(m.third * 13 + 9, CheerColors.Gold, BurstStyle.Petals, count = 8, reach = 36.dp) { cam.screen(c.cx, 0.9f, c.cz, size) }
+            } else {
+                BurstAt(m.third * 13 + 11, CheerColors.Embers, BurstStyle.Sparks, count = 6, reach = 24.dp, onDone = { playing.remove(m) }) {
+                    cam.screen(c.cx + 0.33f, 0.3f, c.cz + 0.67f, size)
+                }
+            }
+        }
     }
 }
 

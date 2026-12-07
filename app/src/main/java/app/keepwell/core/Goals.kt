@@ -157,7 +157,7 @@ object Goals {
 
     /** Why [b], the building of [g], cannot go up a level by hand now, or null. Costs are checked apart. */
     fun blockedUpgrade(s: GameState, b: Building, g: Goal): String? = when {
-        b.level >= cap(s, g) -> "Raise the Hearth or grow its habit"
+        b.level >= cap(s, g) -> "Needs a higher Hearth or a harder habit"
         !timed(s, g) -> "Grows at ${DAYS[b.level]} kept days (${days(s, g)})"
         else -> null
     }
@@ -173,7 +173,7 @@ object Goals {
             val b = building(s, g) ?: continue
             // The early cap, not the Hearth's: a goal never gates the Hearth beyond what harder habits opened.
             val need = minOf(base, BASE_CAP + (s.goals[g]?.raised ?: 0), g.kind.levels.size)
-            if (b.level < need) return "Needs the ${b.kind.label.lowercase()} at level $need"
+            if (b.level < need) return "Needs ${b.kind.label.lowercase()} level $need"
         }
         return null
     }

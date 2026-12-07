@@ -10,9 +10,9 @@ import java.time.LocalTime
 /** What the village holds when a whole routine is kept. The names are part of the save format. */
 @Serializable
 enum class Feast(val label: String, val blurb: String) {
-    Bell("Morning bell", "The bell rings for the routine: builders work faster for an hour."),
-    Market("Market day", "Traders set up by the hearth and leave dew and gold in the piles."),
-    Fire("Festival fire", "The village feasts round the hearth and brews a rally horn for the next battle."),
+    Bell("Morning bell", "Builders work faster for an hour."),
+    Market("Market day", "Adds dew and gold to the piles."),
+    Fire("Festival fire", "Adds a rally horn for the next battle."),
 }
 
 /** The village event of [on], set off by the first routine kept that day. */

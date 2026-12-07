@@ -54,7 +54,7 @@ object Keeper {
         if (!awake(s)) return "The Keeper joins at Kindling"
         if (Village.level(s, Kind.Forge) == 0) return "Build a forge first"
         val cost = nextGearCost(s) ?: return "Keeper gear is at its highest rank"
-        if (s.keeperGear >= maxGear(s)) return "Raise the Hearth first"
+        if (s.keeperGear >= maxGear(s)) return "Upgrade the Hearth first"
         Storage.tooBig(s, cost)?.let { return it }
         if (!s.store.covers(cost)) return "Needs ${cost.iron - s.store.iron} more iron"
         return null

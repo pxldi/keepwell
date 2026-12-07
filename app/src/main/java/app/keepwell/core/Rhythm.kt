@@ -39,7 +39,8 @@ data class Morning(val open: List<Habit>, val line: String)
 /**
  * The evening close of [day]: the habits kept and still [left], what the day's deeds [built], what
  * else is [open] in the village, and one [line] over it all. [left] is empty after midnight, since a
- * keep then counts for the new day.
+ * keep then counts for the new day. [quits] are the quit habits still to confirm; they stay until
+ * the day turns, since a confirm counts for the owner's day ([Quits.confirm]).
  */
 data class Evening(
     val day: LocalDate,
@@ -49,6 +50,7 @@ data class Evening(
     val built: List<String>,
     val open: List<Open>,
     val line: String,
+    val quits: List<Habit> = emptyList(),
 )
 
 /** Something in the village the evening close points to, besides habits. */
@@ -61,7 +63,9 @@ enum class Open { Defence, Piles }
  *
  * The owner's day starts at [Rhythm.starts]. Before it the village still shows the day before, as
  * [Homes.lamps] does, and the morning line has not come yet. The setting changes only what the
- * village shows: a kept habit always counts for the calendar day it was kept on.
+ * village shows: a kept habit always counts for the calendar day it was kept on. The one exception
+ * is a quit habit's evening confirm ([Quits.confirm]), which counts for the owner's day, so "Not
+ * today" said at 01:00 keeps the evening it belongs to.
  */
 object Rhythms {
     /** The hours an owner's day may start at: midnight to 06:00. */
@@ -94,11 +98,12 @@ object Rhythms {
      */
     fun morning(s: GameState, date: LocalDate, at: LocalTime): Morning? {
         if (quiet(s) || at.isBefore(starts(s)) || !at.isBefore(CLOSE_OPENS) || s.rhythm.greeted == date) return null
-        val open = s.habits.filter { Homes.day(it, date, at) == HabitDay.Open }
+        // A quit habit is not something to do, so the line never names it as due.
+        val open = s.habits.filter { !it.quit && Homes.day(it, date, at) == HabitDay.Open }
         if (open.isEmpty()) {
             val today = Rules.forToday(s.habits, date)
             return when {
-                today.isEmpty() -> Morning(open, "No habit is due today. The village rests.")
+                today.isEmpty() -> Morning(open, "No habit is due today.")
                 today.all { date in it.doneOn } -> Morning(open, "Every habit is kept today.")
                 // Only closed windows are left, and the line never dwells on a miss.
                 else -> null
@@ -142,7 +147,7 @@ object Rhythms {
         h.goal?.let { g ->
             val was = Goals.level(s, g)
             val now = Goals.level(after, g)
-            if (now > was) return Gain(0, "raises the ${g.kind.label.lowercase()} to level $now")
+            if (now > was) return Gain(0, "takes the ${g.kind.label.lowercase()} to level $now")
         }
         Festivals.today(after, date)?.takeIf { Festivals.today(s, date) == null }?.let { return Gain(1, "brings the ${it.label.lowercase()}") }
         val earned = Keepsakes.forSale(after, date).filter { (it.kind to it.habit?.id) !in had }
@@ -177,12 +182,13 @@ object Rhythms {
         val due = Rules.forToday(s.habits, day).size
         // After midnight the day can no longer be kept: a keep now counts for the new one.
         val today = day == date
-        val left = if (today) s.habits.filter { Homes.day(it, day, at) == HabitDay.Open } else emptyList()
+        val left = if (today) s.habits.filter { !it.quit && Homes.day(it, day, at) == HabitDay.Open } else emptyList()
+        val quits = s.habits.filter { Quits.open(it, day) }
         val open = buildList {
             if (today && s.defendedOn != day && Defence.blocked(s) == null) add(Open.Defence)
             if (!s.pile.isEmpty) add(Open.Piles)
         }
-        return Evening(day, kept, left, due, built(s, day), open, line(kept.size, due, left.size))
+        return Evening(day, kept, left, due, built(s, day), open, line(kept.size, due, left.size + quits.size), quits)
     }
 
     /** The close's one line, warm whatever the day held. */

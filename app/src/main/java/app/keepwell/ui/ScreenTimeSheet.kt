@@ -108,7 +108,7 @@ private fun ScreenTimeBody(ui: ScreenTimeUi, habits: Int, today: LocalDate, onPi
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) { ui.loadApps() }
     Note(
-        "Pick the apps that eat your time. They stay locked until you keep a habit. Each kept habit banks minutes " +
+        "Pick the apps to lock. They stay locked until you keep a habit. Each kept habit banks minutes " +
             "for today, and a focus session held to the end banks half its minutes. Every day starts locked.",
         Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp),
     )

@@ -6,17 +6,17 @@ import java.time.LocalDate
 /** A one-time explanation, the first time a system shows up. The names are part of the save format. */
 @Serializable
 enum class Hint(val text: String) {
-    Piles("Dew and gold now wait in piles at the dew catchers and gold mines. Tap a pile to collect it. Nothing in a pile is ever lost."),
-    Festival("A whole routine kept brings a village event: the bell in the morning, a market by day, the festival fire in the evening."),
-    Blight("Blight camps stand at the fog edge of the map this week. They pay iron and embers, and new ones come every Monday."),
-    Traps("Raiders set off a trap. Tap the tray or the trap to set every sprung trap again."),
-    Defence("Once a day you can defend the village: open the map and tap Defend. The more still stands, the more it pays."),
+    Piles("Dew and gold now wait in piles at the dew catchers and gold mines. Tap a pile to collect it."),
+    Festival("Keeping a whole routine starts an event: the morning bell, market day or the festival fire."),
+    Blight("Blight camps stand on the map this week, next to the places you have reached. They pay iron and embers, and new ones come every Monday."),
+    Traps("A raider set off a trap. Tap the tray or the trap to set every sprung trap again."),
+    Defence("Once a day you can defend the village: tap Battle, then Defend. The more of it stands, the more it pays."),
     Focus(
         "Builders work ${Village.FOCUS_BUILD_SPEED} times faster and troops train ${Training.FOCUS_SPEED} times faster while you focus. " +
             "Open Today and pick Focus to start a session.",
     ),
     Full("The store is full. The rest waits in piles until you build more storage."),
-    Lock("Settings, behind the Hearth badge, can lock the apps that pull you away until your habits are kept."),
+    Lock("In Settings, behind the Hearth badge, you can lock distracting apps until you keep a habit."),
 }
 
 /**

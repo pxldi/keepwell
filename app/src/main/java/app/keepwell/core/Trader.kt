@@ -17,7 +17,7 @@ data class Trade(val day: LocalDate? = null, val offer: Boolean = false)
  */
 enum class Offer(val label: String, val blurb: String, val cost: Stock) {
     Brute("A clay brute", "One clay brute, ready in camp", Stock(food = 4)),
-    BuildersHour("A builder's hour", "The site nearest to done moves an hour on", Stock(food = 20, timber = 10)),
+    BuildersHour("A builder's hour", "Takes an hour off the build closest to done", Stock(food = 20, timber = 10)),
     Iron("A sack of iron", "5 iron", Stock(timber = 40)),
     Grain("A flask of dew", "20 dew", Stock(timber = 30)),
 }

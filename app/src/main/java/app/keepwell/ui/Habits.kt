@@ -33,7 +33,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.describe
 import app.keepwell.core.Habit
+import app.keepwell.core.Quits
+import app.keepwell.core.Rhythms
 import app.keepwell.core.Routines
+import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.GhostButton
 import app.keepwell.core.ScreenLock
 import app.keepwell.core.Rules
 import app.keepwell.core.Schedule
@@ -143,6 +147,8 @@ fun TodaySheet(
     onTrader: () -> Unit = {},
     onBuild: (() -> Unit)? = null,
     onTrain: (() -> Unit)? = null,
+    /** Opens the urge timer of a quit habit, starting it when none runs. */
+    onUrge: (String) -> Unit = { vm.startUrge(it) },
 ) {
     val s = vm.state
     val today = vm.today
@@ -159,14 +165,14 @@ fun TodaySheet(
         },
     ) {
         when (tab) {
-            0 -> HabitList(vm, onEdit, onTrader)
+            0 -> HabitList(vm, onEdit, onTrader, onUrge)
             else -> FocusPicker(vm, onOpen = onFocus, onBuild = onBuild, onTrain = onTrain)
         }
     }
 }
 
 @Composable
-private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader: () -> Unit) {
+private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader: () -> Unit, onUrge: (String) -> Unit) {
     val today = vm.today
     val at = vm.timeOfDay
     val habits = vm.state.habits
@@ -235,7 +241,10 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
         for (h in habits) {
             if (h in live) continue
             val cue = h.routine?.takeIf { it in cues }
-            if (cue == null) { key(h.id) { Column(row(h)) { HabitLine(vm, h, sheetTop = { top }, cheered = h.id in justKept) } }; continue }
+            if (cue == null) {
+                key(h.id) { Column(row(h)) { if (h.quit) QuitLine(vm, h, onUrge) else HabitLine(vm, h, sheetTop = { top }, cheered = h.id in justKept) } }
+                continue
+            }
             if (!shown.add(cue)) continue
             val members = Routines.of(vm.state, cue)
             val kept = members.count { today in it.doneOn }
@@ -412,7 +421,7 @@ private fun HabitLine(
     Box {
         TapRow(
             onClick = { if (!done) { if (!closed) kw.light(); vm.checkHabit(h.id) } },
-            clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
+            clickLabel = if (done) "${h.name} is kept today" else "Keep ${h.name}",
             faded = done || met || closed, vertical = 6.dp,
             sound = if (closed) null else Sfx.Tap,
             modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
@@ -445,6 +454,59 @@ private fun HabitLine(
         if (streak != null) KwToast("$streak days in a row", KwIcon.Flame, cheer, Modifier.align(Alignment.CenterEnd).offset(x = (-72).dp))
     }
     Spacer(Modifier.height(6.dp))
+}
+
+/**
+ * A quit habit in the Today list: its days without, and Urge, which starts the timer that shows what
+ * to do instead. In the evening it asks for the day ("Not today"); "I slipped" is there all day and
+ * takes nothing away. It shows the owner's day, so after midnight it still asks for the evening before.
+ */
+@Composable
+fun QuitLine(vm: GameUi, h: Habit, onUrge: (String) -> Unit, modifier: Modifier = Modifier) {
+    val at = vm.timeOfDay
+    val day = Rhythms.day(vm.state, vm.today, at)
+    val kw = rememberKwHaptics()
+    val done = day in h.doneOn
+    val slipped = day in h.slipped
+    val evening = Quits.blockedConfirm(vm.state, at) == null
+    val n = Quits.days(h)
+    val urge = vm.urgeSecondsLeft?.takeIf { vm.state.urge?.habit == h.id }
+    Column(modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        // The row itself takes no tap: its buttons act, and a long press on it opens the editor.
+        TapRow(
+            onClick = null,
+            faded = done || slipped, vertical = 6.dp,
+            modifier = Modifier.coachTarget("habit:${h.id}"),
+        ) {
+            WaxSeal(if (done) SealState.Kept else if (slipped) SealState.Missed else SealState.Open)
+            RowText(h.name, quitMeta(n, done, slipped, evening), Modifier.weight(1f), titleColor = if (done || slipped) KwColors.InkFaint else KwColors.Ink)
+            KwButton(
+                if (urge != null) "%d:%02d".format(urge / 60, urge % 60) else "Urge", { onUrge(h.id) },
+                Modifier.semantics { role = Role.Button }, tone = ButtonTone.Gold, size = ButtonSize.Small,
+            )
+        }
+        if (!done && !slipped) Row(
+            Modifier.fillMaxWidth().padding(start = 48.dp, top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (evening) KwButton(
+                "Not today", { kw.light(); vm.confirmQuit(h.id) },
+                Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Gold, size = ButtonSize.Small,
+            ) else Spacer(Modifier.weight(1f))
+            GhostButton("I slipped", { vm.slipQuit(h.id) }, Modifier.semantics { role = Role.Button }, color = KwColors.InkMuted)
+        }
+    }
+}
+
+/** "23 days without · Confirm from 18:00", and the like, for a quit habit's row. */
+fun quitMeta(n: Int, done: Boolean, slipped: Boolean, evening: Boolean): String {
+    val days = "$n ${if (n == 1) "day" else "days"} without"
+    return when {
+        done -> "$days · Kept today"
+        slipped -> "$days · Not kept today"
+        evening -> "$days · How did today go?"
+        else -> "$days · Confirm from ${clockText(Rhythms.CLOSE_OPENS)}"
+    }
 }
 
 /** Food and timber grow, so they shed petals; iron and embers throw sparks. */
@@ -519,7 +581,7 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 KwIconImage(KwIcon.Trader, 28.dp)
-                Note("The trader stands by the Hearth until ${clockText(w.closes.plusMinutes(Trader.STAYS.toLong()))}", Modifier.weight(1f), small = true)
+                Note("The trader is by the Hearth until ${clockText(w.closes.plusMinutes(Trader.STAYS.toLong()))}", Modifier.weight(1f), small = true)
                 KwIconImage(KwIcon.Forward, 22.dp)
             }
         }

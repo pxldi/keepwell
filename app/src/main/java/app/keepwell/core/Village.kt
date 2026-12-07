@@ -110,7 +110,7 @@ enum class Kind(
             // Blaze, the second content drop (docs/CONTENT.md).
             Level(Stock(timber = 780, iron = 70, embers = 65), 1300, activeDays = 72, minutes = 960, holds = Stock(food = 320, timber = 320, iron = 100, embers = 150)),
         ),
-        "The heart of the village. Each level opens new buildings and holds a little more of everything.",
+        "Each level opens new buildings and holds more of every resource.",
     ),
     House(
         "House", 2, listOf(1, 2, 3, 4, 4), listOf(1, 2, 3, 4, 4),
@@ -120,7 +120,7 @@ enum class Kind(
             Level(Stock(embers = 100), 200, minutes = 180),
             Level(Stock(embers = 150), 240, minutes = 300),
         ),
-        "Home to a builder. Each new house brings one more; each level makes every builder a little faster.",
+        "Each house gives one builder. Each level makes every builder faster.",
     ),
     Camp(
         "Army camp", 3, listOf(1, 2, 3, 4, 4), listOf(1, 2, 3, 3, 3),
@@ -139,7 +139,7 @@ enum class Kind(
             Level(Stock(timber = 400), 160, yields = Stock(food = 30), minutes = 150),
             Level(Stock(timber = 620), 190, yields = Stock(food = 42), minutes = 480),
         ),
-        "Catches dew in silk nets for the harvest",
+        "Adds dew to each day's harvest.",
     ),
     Lumber(
         "Gold mine", 2, listOf(2, 3, 5, 5, 5), listOf(1, 2, 3, 3, 4),
@@ -149,7 +149,7 @@ enum class Kind(
             Level(Stock(food = 400), 160, yields = Stock(timber = 45), minutes = 150),
             Level(Stock(food = 620), 190, yields = Stock(timber = 62), minutes = 480),
         ),
-        "Mines gold for the harvest",
+        "Adds gold to each day's harvest.",
     ),
     Barracks(
         "Workshop", 2, listOf(1, 1, 1, 1, 1), listOf(1, 2, 3, 3, 3),
@@ -173,7 +173,7 @@ enum class Kind(
     Mortar(
         "Ember mortar", 2, listOf(0, 0, 0, 0, 1), listOf(0, 0, 0, 0, 1),
         listOf(Level(Stock(timber = 360, iron = 40), 400, damage = 26, splash = 1.2f, minutes = 720)),
-        "Lobs embers far over the walls. Each one burns every raider on foot where it lands, but it cannot hit close by.",
+        "Fires embers a long way. Each hits every raider on foot where it lands, but not close by.",
     ),
     AirPost(
         "Air post", 1, listOf(0, 1, 1, 2, 2), listOf(0, 1, 2, 3, 3),
@@ -182,7 +182,7 @@ enum class Kind(
             Level(Stock(timber = 340), 210, damage = 22, minutes = 120),
             Level(Stock(timber = 540), 270, damage = 28, minutes = 240),
         ),
-        "A great crossbow aimed at the sky. It shoots only fliers, but further and faster than a tower.",
+        "A big crossbow. It shoots only fliers, further and faster than a tower.",
     ),
     Forge(
         "Forge", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 2, 2),
@@ -190,12 +190,12 @@ enum class Kind(
             Level(Stock(food = 200), 180, minutes = 90, holds = Stock(iron = 30)),
             Level(Stock(food = 400), 220, minutes = 180, holds = Stock(iron = 60)),
         ),
-        "Turns iron into stronger troops and holds more iron.",
+        "Opens troop research, paid in iron. It holds iron too.",
     ),
     Watermill(
         "Watermill", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 1, 1, 1),
         listOf(Level(Stock(food = 180, iron = 20), 160, minutes = 120)),
-        "Dew catchers yield half again as much dew.",
+        "Dew catchers make 50% more dew.",
     ),
     Shrine(
         "Ember shrine", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 3, 3),
@@ -212,12 +212,12 @@ enum class Kind(
             Level(Stock(food = 240, iron = 10), 200, minutes = 90),
             Level(Stock(food = 620, iron = 45), 260, minutes = 480),
         ),
-        "Raises the heavy troops: moss colossi, and stone rams at level 2.",
+        "Trains moss colossi, and stone rams at level 2.",
     ),
     Loft(
         "Lantern loft", 2, listOf(0, 0, 0, 1, 1), listOf(0, 0, 0, 1, 1),
         listOf(Level(Stock(food = 580, iron = 65), 200, minutes = 240)),
-        "Lights the lantern wisps, fliers that mend the troops round them.",
+        "Trains lantern wisps, fliers that heal troops near them.",
     ),
     Granary(
         "Dew basin", 2, listOf(1, 1, 1, 2, 2), listOf(1, 2, 3, 4, 4),
@@ -227,7 +227,7 @@ enum class Kind(
             Level(Stock(timber = 260), 220, minutes = 150, holds = Stock(food = 500)),
             Level(Stock(timber = 420), 260, minutes = 360, holds = Stock(food = 750)),
         ),
-        "Holds more dew",
+        "Holds more dew.",
     ),
     TimberYard(
         "Gold vault", 2, listOf(1, 1, 1, 2, 2), listOf(1, 2, 3, 4, 4),
@@ -237,7 +237,7 @@ enum class Kind(
             Level(Stock(food = 260), 220, minutes = 150, holds = Stock(timber = 500)),
             Level(Stock(food = 420), 260, minutes = 360, holds = Stock(timber = 750)),
         ),
-        "Holds more gold",
+        "Holds more gold.",
     ),
     EmberChest(
         "Ember chest", 1, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 3, 4),
@@ -255,22 +255,22 @@ enum class Kind(
     BellTower(
         "Bell tower", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 160), Level(Stock(embers = 36), 200), Level(Stock(embers = 90), 240), Level(Stock(embers = 150), 280), Level(Stock(embers = 230), 320)),
-        "Owns the watch. Grows as you keep your sleep habit, and your towers hit harder when raiders come.",
+        "Grows with your sleep habit. Towers hit harder in a defence.",
     ),
     TrainingYard(
         "Training yard", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 150), Level(Stock(embers = 36), 190), Level(Stock(embers = 90), 230), Level(Stock(embers = 150), 270), Level(Stock(embers = 230), 310)),
-        "Owns troop strength. Grows as you exercise, and your troops get tougher.",
+        "Grows with your exercise habit. Troops get more health.",
     ),
     Scriptorium(
         "Scriptorium", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 140), Level(Stock(embers = 36), 170), Level(Stock(embers = 90), 200), Level(Stock(embers = 150), 230), Level(Stock(embers = 230), 260)),
-        "Owns forge research. Grows as you study, and the forge's research costs less.",
+        "Grows with your study habit. Forge research costs less.",
     ),
     StandingStone(
         "Standing stone", 1, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 200), Level(Stock(embers = 36), 260), Level(Stock(embers = 90), 320), Level(Stock(embers = 150), 380), Level(Stock(embers = 230), 440)),
-        "Owns the harvest. Stands for any other goal, and everything yields a little more.",
+        "Grows with a habit of any other goal. Harvest and tribute are bigger.",
     ),
 }
 
@@ -393,7 +393,7 @@ object Walls {
     fun blockedUpgrade(s: GameState, walls: List<Wall>): String? = when {
         walls.isEmpty() -> "No wall there"
         walls.any { it.level >= LEVELS.size } -> "Highest level"
-        walls.any { it.level >= maxLevel(s) } -> "Raise the Hearth first"
+        walls.any { it.level >= maxLevel(s) } -> "Upgrade the Hearth first"
         else -> null
     }
 
@@ -651,7 +651,7 @@ object Village {
             return busy(s) ?: Deeds.blocked(s)
         }
         Goals.goalOf(b.kind)?.let { return Goals.blockedUpgrade(s, b, it) }
-        if (b.level >= maxLevel(s, b.kind)) return "Raise the Hearth first"
+        if (b.level >= maxLevel(s, b.kind)) return "Upgrade the Hearth first"
         Storage.tooBig(s, b.kind.levels[b.level].cost)?.let { return it }
         return busy(s) ?: Deeds.blocked(s)
     }
@@ -671,7 +671,8 @@ object Village {
                 val kx = k.x ?: return@none false
                 val kz = k.z ?: return@none false
                 x < kx + k.kind.size && kx < x + size && z < kz + k.kind.size && kz < z + size
-            }
+            } &&
+            s.cairns.none { c -> x < c.x + Cairns.SIZE && c.x < x + size && z < c.z + Cairns.SIZE && c.z < z + size }
     }
 
     /** True when a [size] square at ([x], [z]) has [GAP] free tiles round it, the village edge aside. */

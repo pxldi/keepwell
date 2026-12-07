@@ -242,7 +242,7 @@ Radii from `KwRadius`: 8 dp chips, 10 dp input wells, 11 dp small buttons, 12 dp
 `ParchmentSheet` has an oak header (`SheetHeader`) with the title, an optional note at the left and the red close button at the right, then a parchment body. The X closes a sheet. A back arrow takes its place only on a page pushed inside a sheet: the editor opened from Today, and the app picker opened from screen time. The Focus screen wears the same oak bar, floating in a bronze rim, with an X. Its optional oak foot holds `SheetTabs` (Today: Habits, Focus; Build: Buildings, Walls, Keepsakes; Army: Troops, Forge, Shrine) or the sheet's buttons in a `SheetFoot`. A tab reads its name first ("Habits") with its state under it as a small muted note ("1/4 kept"). A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage chips stay in view.
 
 ### Buttons
-`KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Raise · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete; on parchment it takes ink muted. `CornerTile` is the square Battle and Build tile.
+`KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Upgrade · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete; on parchment it takes ink muted. `CornerTile` is the square Battle and Build tile.
 
 A button that cannot act now is `KwButton(enabled = false, reason = ...)`. It wears the Off enamel and shows the reason as a second line at caption size ("Needs 12 more embers"). A tap on it shakes it sideways for 320 ms, plays the error sound and the reject haptic, and shows the reason as a blocked notice. The reasons come from the same functions the actions check (`Village.blockedBuild`, `blockedUpgrade`, `Deeds.blocked`, `Walls.blockedUpgrade`, `shortfall`), so the button and the refusal say the same thing. A Small button has no room for the second line: its row keeps the reason, and the tap still gives the notice. A reason longer than about 28 characters also shows in full above the button.
 
@@ -263,23 +263,32 @@ A row card has a leading slot (wax seal, medal, thumbnail, icon), a title over a
 ### Timed Habit
 A timed habit whose window is open leads the Today list on a live card: a timer medal, the name, "Open 06:45 to 07:15 · 27 min left", its reward and the embers it brings, an ember Keep it now button, and a line that opens the trader while his cart is here. A closed window fades its row.
 
+### Quit Habit
+The editor of a new habit starts with Do / Quit. A quit habit has a name ("Smoking"), the line "When the urge comes, I" with the owner's habits to pick from or a well for a new one, and a reminder. It has no days, window, goal or routine. Opened again after its replacement was deleted, the editor says so and asks for a new one.
+
+In Today its row shows the seal, the name and "23 days without · How did today go?", and a small gold Urge button. From 18:00 the row adds "Not today" (gold) and a muted "I slipped". Before 18:00 the day is open, never missed. The Evening sheet lists each open quit habit under "How did today go?" with the same two buttons, until the day turns at "My day starts at". A confirm says "24 days without", never the name. A slip shows no notice; the row keeps showing the days kept.
+
+Urge opens a sheet with ten minutes counting down, an ember bar, "An urge peaks and then passes, often within ten minutes.", the replacement with its own Keep it, and the urges held today. Stop ends it at no cost. Closing the sheet leaves the timer running. Held to the end, a candle lights at the cairn with a few ember sparks and no notice.
+
+Its place in the village is a cairn on two tiles, built from the game's rocks, standing stone and flower models until the art pass makes it a model of its own: a ring of seven pebbles, a stone on the pile for each kept day up to ten, bigger ring stones at 7 days, a standing stone at 14, flowers at 30 and a great stone at 90. A mark drops its new piece in with gold sparks and a firm haptic. The habit's lantern stands behind the pile: waiting until the evening confirm, lit when kept, dark after a slip. On a kept day its villager stands watch beside it. A tap opens its sheet (days without, the stage, the next mark, Move and Urge); a long press lifts it like a keepsake.
+
 ### Event Trays
 Dark smoke tablets under the profile, each with a gold icon disc, a title and one short line ("Trader · A sack of iron", "Outpost · Hill fort", "Ready for more · Stretch"). The copy stays short because the storage chips sit beside them. A tap opens what the tray offers.
 
 ### The Day's Rhythm
-Once the owner's day has started ("My day starts at" in the settings, 04:00 by default), a dark smoke tablet over the foot row says which habits are due and what keeping one brings today, such as a goal building's next level ("Read raises the scriptorium to level 2."). A tap, a keep or a spent deed puts it away for the day. From 18:00 an Evening tray ("2/3 kept") opens a short sheet: what the day's deeds started, the habits kept and still open, and the defence (once a tower stands) or piles that wait. It shows once an evening and never opens by itself. `core/Rhythm.kt` decides both; the setting changes what the village shows, never which day a keep counts for.
+Once the owner's day has started ("My day starts at" in the settings, 04:00 by default), a dark smoke tablet over the foot row says which habits are due and what keeping one brings today, such as a goal building's next level ("Read raises the scriptorium to level 2."). A tap, a keep or a spent deed puts it away for the day. From 18:00 an Evening tray ("2/3 kept") opens a short sheet: what the day's deeds started, the habits kept and still open, the quit habits to confirm, and the defence (once a tower stands) or piles that wait. It shows once an evening and never opens by itself. `core/Rhythm.kt` decides both; the setting changes what the village shows, never which day a keep counts for.
 
 ### Goal Buildings
 Each goal building owns one part of the game, and keeping its goal makes that part stronger. It only adds: without the building, or on a missed day, the part works as it always did.
 
 | Building | Goal | Owns | Its line on the sheet |
 | --- | --- | --- | --- |
-| Bell tower | Sleep and waking | the night defence: the village's towers, air posts and mortar, and the night watch's wisp | "Owns the watch. Towers hit harder when raiders come, and the night wisp is tougher." |
-| Training yard | Exercise | troop strength: health of the village's troops | "Owns troop strength. Your troops have more health." |
-| Scriptorium | Study and reading | forge research: what the forge asks for a troop level | "Owns forge research. Forge research costs less." |
-| Standing stone | Any other goal | the harvest: every yield and tribute | "Owns the harvest. Every harvest and tribute grows." |
+| Bell tower | Sleep and waking | the night defence: the village's towers, air posts and mortar, and the night watch's wisp | "Towers hit harder in a defence, and the night wisp is tougher." |
+| Training yard | Exercise | troop strength: health of the village's troops | "Your troops have more health." |
+| Scriptorium | Study and reading | forge research: what the forge asks for a troop level | "Forge research costs less." |
+| Standing stone | Any other goal | the harvest: every yield and tribute | "Every harvest and tribute is bigger." |
 
-The lines are words only, as docs/VOICE.md asks of a sheet; the sizes by level live in `core/Goals.kt` and docs/CONTENT.md. The four share one sheet: the building in a brass medal with its level coin, its goal as the title and its line under it, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept with what that level brings ("Towers hit harder still."), the cap until a harder version is taken, and the Hearth's need. The Build sheet's goal cards say the same in a few words ("Owns the watch: towers hit harder").
+The lines are words only, as docs/VOICE.md asks of a sheet; the sizes by level live in `core/Goals.kt` and docs/CONTENT.md. The four share one sheet: the building in a brass medal with its level coin, its goal as the title and its line under it, the last seven days of its goal as wax seals, progress to the next level as a labelled bar in embers or in days kept with what that level brings ("Towers hit harder still."), the cap until a harder version is taken, and the Hearth's need. The Build sheet's goal cards say the same in a few words ("Towers hit harder").
 
 ### Placement
 The Build sheet lists buildings in a two-column grid of cards, grouped by role: homes and food, defence, army and magic, and goals. Each card leads with the building's icon on a parchment stage, with the build time on the stage and the count built of allowed in its corner, then the name, a line on what it does and the cost as chips that turn red where the store is short. A kind that is not open yet greys its icon, shows a lock and says which Hearth level opens it. Within a group, what can be built comes first. The Walls tab shows the wall as one wide card and the traps as a pair.
@@ -300,7 +309,7 @@ A full screen with the troop list (Train) and a Forge tab (level, health, Resear
 
 ### First-run tour
 A new game opens on the welcome (mockup `welcome-coc`): the Hearth's flame in its medallion, the
-wordmark, one line, a grid of first habits and the ember "Light the hearth". After it, each step is
+wordmark, one line, a grid of first habits and the ember "Start". After it, each step is
 a `CoachMark` on dark oak in the middle of the village, or at the top while a sheet is open, and a
 `CoachPointer` rings the real control to use. Nothing is blocked: the player does every step with
 the game's own controls. The tour has no Skip and no End, as in Clash of Clans: a new player

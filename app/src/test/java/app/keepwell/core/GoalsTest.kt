@@ -88,7 +88,7 @@ class GoalsTest {
         val hall = s.buildings.first { it.kind == Kind.Hall }
         s = Actions.upgrade(s, hall.id, 0L)!!.let { Actions.finishAll(it, 0L) }
         assertEquals("level 1 is enough for Hearth 2", 2, Village.hearth(s))
-        assertEquals("Needs the scriptorium at level 2", Village.blockedUpgrade(s, s.buildings.first { it.kind == Kind.Hall }))
+        assertEquals("Needs scriptorium level 2", Village.blockedUpgrade(s, s.buildings.first { it.kind == Kind.Hall }))
         s = keep(s, "read", Goals.DAYS[1])
         assertNull(Village.blockedUpgrade(s, s.buildings.first { it.kind == Kind.Hall }))
     }
@@ -107,7 +107,7 @@ class GoalsTest {
         val s = base.copy(buildings = base.buildings.map { if (it.kind == Kind.Hall) hall else it })
         assertNull("declining the harder habit does not block Flame", Goals.blockedHearth(s, 4))
         val raised = s.copy(goals = s.goals + (Goal.Study to s.goals.getValue(Goal.Study).copy(raised = 1)))
-        assertEquals("Needs the scriptorium at level 3", Goals.blockedHearth(raised, 4))
+        assertEquals("Needs scriptorium level 3", Goals.blockedHearth(raised, 4))
     }
 
     @Test fun goalBuildingsKeepGrowingWithTheHearth() {

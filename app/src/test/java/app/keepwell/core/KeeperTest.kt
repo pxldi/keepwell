@@ -137,7 +137,7 @@ class KeeperTest {
         val tempered = Keeper.temper(ready)!!
         assertEquals(1, tempered.keeperGear)
         assertEquals(5, tempered.store.iron)
-        assertEquals("Raise the Hearth first", Keeper.blockedTemper(tempered.copy(store = tempered.store + Stock(iron = 50))))
+        assertEquals("Upgrade the Hearth first", Keeper.blockedTemper(tempered.copy(store = tempered.store + Stock(iron = 50))))
         assertNull(Keeper.temper(tempered.copy(store = tempered.store + Stock(iron = 50))))
 
         // Highest rank reached.

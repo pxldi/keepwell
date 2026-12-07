@@ -22,7 +22,12 @@ import app.keepwell.core.Evening
 import app.keepwell.core.Habit
 import app.keepwell.core.Morning
 import app.keepwell.core.Open
+import app.keepwell.core.Quits
 import app.keepwell.core.Rhythms
+import androidx.compose.foundation.layout.Arrangement
+import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.ButtonTone
+import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.EventTray
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwButton
@@ -63,7 +68,7 @@ fun EveningTray(e: Evening, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     EventTray(
         KwIcon.Day, "Evening", if (e.due == 0) "A day of rest" else "${e.kept.size}/${e.due} kept",
         expanded = true, onToggle = onOpen,
-        modifier = modifier.semantics { role = Role.Button; contentDescription = "Open the evening close" },
+        modifier = modifier.semantics { role = Role.Button; contentDescription = "Open the evening summary" },
     )
 }
 
@@ -79,6 +84,10 @@ fun EveningSheet(
     onToday: () -> Unit = {},
     onBattle: () -> Unit = {},
     onCollect: () -> Unit = {},
+    /** "Not today" on a quit habit ([app.keepwell.core.Quits.confirm]). */
+    onNotToday: (String) -> Unit = {},
+    /** "I slipped" on a quit habit ([app.keepwell.core.Quits.slip]). */
+    onSlip: (String) -> Unit = {},
 ) {
     // The last close shown stays drawn while the sheet slides away.
     var shown by remember { mutableStateOf(evening) }
@@ -104,6 +113,26 @@ fun EveningSheet(
                 RowText(h.name, null, Modifier.weight(1f))
             }
         }
+        if (e.quits.isNotEmpty()) {
+            SectionLabel("How did today go?")
+            for (h in e.quits) {
+                TapRow(null, Modifier.padding(top = 3.dp)) {
+                    WaxSeal(SealState.Open, size = 30.dp)
+                    val n = Quits.days(h)
+                    RowText(h.name, "$n ${if (n == 1) "day" else "days"} without", Modifier.weight(1f))
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KwButton(
+                        "Not today", { onNotToday(h.id) }, Modifier.weight(1f).semantics { role = Role.Button },
+                        tone = ButtonTone.Gold, size = ButtonSize.Small,
+                    )
+                    GhostButton("I slipped", { onSlip(h.id) }, Modifier.semantics { role = Role.Button }, color = KwColors.InkMuted)
+                }
+            }
+        }
         if (e.left.isNotEmpty()) {
             SectionLabel("Still open")
             for (h in e.left) TapRow(onToday, Modifier.padding(vertical = 3.dp), clickLabel = "Open today") {
@@ -120,7 +149,7 @@ fun EveningSheet(
                 }
                 Open.Piles -> TapRow(onCollect, Modifier.padding(vertical = 3.dp), clickLabel = "Collect the piles") {
                     Medal(KwIcon.Food)
-                    RowText("Piles to collect", "Tap to bring them in", Modifier.weight(1f))
+                    RowText("Piles to collect", "Tap to collect them", Modifier.weight(1f))
                 }
             }
         }

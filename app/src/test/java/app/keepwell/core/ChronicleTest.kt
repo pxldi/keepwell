@@ -41,9 +41,9 @@ class ChronicleTest {
         val byId = w.habits.associateBy { it.habit.id }
         assertEquals(5 to 7, byId.getValue("read").let { it.kept to it.asked })
         assertEquals(3 to 3, byId.getValue("gym").let { it.kept to it.asked })
-        assertTrue("every day it asked for" in byId.getValue("gym").line)
-        assertTrue("scriptorium" in byId.getValue("read").line)
-        assertTrue("rested" in byId.getValue("walk").line)
+        assertTrue("every day it was due" in byId.getValue("gym").line)
+        assertTrue("on 5 of 7 days" in byId.getValue("read").line)
+        assertTrue("not kept this week" in byId.getValue("walk").line)
         // Read was kept on the five days before Monday in a row.
         assertEquals("read" to 5, w.longest!!.let { it.first.id to it.second })
     }

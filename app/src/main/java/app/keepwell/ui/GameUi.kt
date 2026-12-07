@@ -37,6 +37,29 @@ interface GameUi {
     /** Puts the habits [ids] names in that order in the Today list. */
     fun sortHabits(ids: List<String>) {}
 
+    // Quit habits ([app.keepwell.core.Quits]).
+    /**
+     * Adds or edits the quit habit [quit]. A [replacementName] that is not blank is made on the spot
+     * as a normal habit, and becomes what the owner does instead when the urge comes.
+     */
+    fun saveQuit(quit: Habit, replacementName: String?) = saveHabit(quit)
+    /** "Not today": the owner confirms the quit habit [id] was kept on their day. Evening only. */
+    fun confirmQuit(id: String) {}
+    /** "I slipped": the owner's day of the quit habit [id] is not kept. Nothing is taken away. */
+    fun slipQuit(id: String) {}
+    /** Starts the urge timer of the quit habit [id]. */
+    fun startUrge(id: String) {}
+    /** Stops the urge timer before its end. It costs nothing. */
+    fun stopUrge() {}
+    /** Seconds left on the urge timer, or null when none runs. */
+    val urgeSecondsLeft: Int? get() = null
+    /** The quit habit whose cairn was tapped in the village, by habit id. */
+    var selectedCairn: String?
+        get() = null
+        set(_) {}
+    /** Picks up the cairn of the quit habit [habitId] to move it. */
+    fun liftCairn(habitId: String) {}
+
     // A harder version of a habit, after three good weeks.
     val suggestion: Suggestion?
     var growing: String?

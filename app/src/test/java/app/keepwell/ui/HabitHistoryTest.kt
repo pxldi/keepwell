@@ -17,13 +17,13 @@ class HabitHistoryTest {
         assertEquals(1, historyWeeks(h, today))
         assertEquals("only Sunday counts in its first week", 1, weekGoal(h, today.minusDays(6)))
         val text = momentumText(h, today)
-        assertTrue(text, text.startsWith("New today. Momentum counts the days kept before today, so it starts tomorrow."))
+        assertTrue(text, text.startsWith("New today. From tomorrow, each day kept makes its harvest bigger"))
     }
 
     @Test fun aYoungHabitCountsTheDaysSinceItBegan() {
         val h = Habit("read", "Read", doneOn = setOf(today.minusDays(3), today.minusDays(1), today), since = today.minusDays(3))
         assertEquals(
-            "Momentum 2: kept 2 of the 3 days since it began, so its share of the harvest is 4% bigger. Today's keep counts from tomorrow.",
+            "Momentum 2: kept 2 of the 3 days since it began. Its harvest is 4% bigger. Today's keep counts from tomorrow.",
             momentumText(h, today),
         )
         val weekly = h.copy(schedule = Schedule.TimesPerWeek(3), doneOn = setOf(today.minusDays(2)))
@@ -34,7 +34,7 @@ class HabitHistoryTest {
         val h = Habit("read", "Read", doneOn = (1L..14L).map { today.minusDays(it) }.toSet(), since = today.minusDays(100))
         assertEquals(8, historyWeeks(h, today))
         assertEquals(7, weekGoal(h, today.minusDays(6)))
-        assertTrue(momentumText(h, today).startsWith("Momentum 10: kept 14 of the 14 days it asked for in the last 14"))
+        assertTrue(momentumText(h, today).startsWith("Momentum 10: kept 14 of the 14 days due in the last 14"))
         assertEquals("no start day shows the whole history", 8, historyWeeks(h.copy(since = null), today))
     }
 }
