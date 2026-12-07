@@ -67,6 +67,7 @@ import app.keepwell.ui.EditorSheet
 import app.keepwell.ui.FocusScreen
 import app.keepwell.ui.GameViewModel
 import app.keepwell.ui.ChronicleSheet
+import app.keepwell.ui.EveningSheet
 import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.kit.FlightLayer
@@ -303,6 +304,13 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             AppPickerSheet(vm.screen, vm.today, overlays.apps, onClose = { overlays.apps = false })
             GrowthSheet(vm, overlays.growth, onEdit = { overlays.editing = it }, onClose = { overlays.growth = false })
             ChronicleSheet(vm.chronicle, onClose = vm::closeChronicle)
+            EveningSheet(
+                vm.evening, overlays.evening,
+                onClose = { overlays.evening = false; vm.closeEvening() },
+                onToday = { overlays.evening = false; vm.closeEvening(); overlays.todayTab = 0; overlays.today = true },
+                onBattle = { overlays.evening = false; vm.closeEvening(); map() },
+                onCollect = vm::collect,
+            )
             WallSheet(vm, lastWall, vm.selectedWall != null, onClose = { vm.selectedWall = null })
             TrapSheet(vm, lastTrap, vm.selectedTrap != null, onClose = { vm.selectedTrap = null })
             KeepsakeSheet(vm, lastKeepsake, vm.selectedKeepsake != null, onClose = { vm.selectedKeepsake = null })
