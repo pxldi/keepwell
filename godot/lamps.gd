@@ -69,6 +69,8 @@ func _lamp() -> Node3D:
 	h.name = "halo"
 	var q := QuadMesh.new()
 	q.size = Vector2(1.8, 1.8)
+	# Rows for glow.gdshader to bend towards the camera; an odd count puts one through the middle.
+	q.subdivide_depth = 7
 	h.mesh = q
 	h.position = Vector3(0, 0.45 * SCALE * 1.32, 0)
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
