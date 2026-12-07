@@ -346,8 +346,8 @@ private fun ColumnScope.Forge(vm: GameUi) {
                 }
             }
             if (level < Village.LEVEL_MULT.size) {
-                val gate = Village.researchGate(s, t, level)
-                KwButton("Research", { if (Actions.blockedResearch(s, t) == null) kw.firm(); vm.research(t) }, enabled = gate == null, reason = gate, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+                val why = Village.researchGate(s, t, level) ?: shortfall(s.store, Village.research(t, level))
+                KwButton("Research", { kw.firm(); vm.research(t) }, enabled = why == null, reason = why, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
             }
         }
         Spacer(Modifier.height(6.dp))

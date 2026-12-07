@@ -337,7 +337,7 @@ fun StorePopover(s: GameState, r: Res, notchFromEnd: Dp, modifier: Modifier = Mo
         if (Storage.full(s, r)) append(", store full")
         if (pile > 0) append(". $pile more in piles; tap a pile to collect it")
         append(". Held by ")
-        append(holders.joinToString(", ") { h -> "${holderName(h.kind, h.count)} ${h.amount}" })
+        append(holders.joinToString(", ") { h -> "${holderName(h.kind, h.count)}, room for ${h.amount}" })
     }
     KwPopover(notchFromEnd, modifier.clearAndSetSemantics { contentDescription = said }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -356,7 +356,11 @@ fun StorePopover(s: GameState, r: Res, notchFromEnd: Dp, modifier: Modifier = Mo
                 style = Kw.type.bodySmall.copy(color = KwColors.InkMuted),
             )
         }
-        BasicText("Held by", Modifier.padding(top = 10.dp, bottom = 2.dp), style = Kw.type.label.copy(color = KwColors.Label))
+        // The amounts are each building's room, not what it holds now, so the column says so.
+        Row(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
+            BasicText("Held by", Modifier.weight(1f), style = Kw.type.label.copy(color = KwColors.Label))
+            BasicText("Room", style = Kw.type.label.copy(color = KwColors.Label))
+        }
         for (h in holders) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KwIconImage(h.kind.icon, 24.dp)
             BasicText(
@@ -418,11 +422,17 @@ fun Mist(top: Dp = 190.dp, bottom: Dp = 260.dp) {
 
 // Costs and amounts.
 
-/** "Needs 20 more timber and 5 more iron", or null when [store] covers [cost]. */
+/**
+ * "Needs 20 more gold" for one short resource, "Needs more dew, gold and iron" for several, or
+ * null when [store] covers [cost]. Several amounts made the line too long for a button or a
+ * notice, and the cost beside the button already shows them in red.
+ */
 fun shortfall(store: Stock, cost: Stock): String? {
     val missing = cost.parts.filter { (r, n) -> store[r] < n }
     if (missing.isEmpty()) return null
-    return "Needs " + missing.joinToString(" and ") { (r, n) -> "${n - store[r]} more ${r.label}" }
+    missing.singleOrNull()?.let { (r, n) -> return "Needs ${n - store[r]} more ${r.label}" }
+    val names = missing.map { it.first.label }
+    return "Needs more " + names.dropLast(1).joinToString(", ") + " and " + names.last()
 }
 
 /** A cost as icons and numbers. Amounts the store cannot cover show in red. */

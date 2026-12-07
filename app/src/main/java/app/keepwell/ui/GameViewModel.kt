@@ -279,7 +279,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val next = Outposts.build(state, id)
         if (next == null) { fail(Campaign.target(id)?.let { Outposts.blocked(state, it) }); return }
         update(next)
-        say("Outpost built", KwIcon.Campaign)
     }
 
     /** The trader's cart and anything else the village shows that is not a building. */
