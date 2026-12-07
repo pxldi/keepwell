@@ -149,6 +149,8 @@ const CALM_FPS := 30
 const REST_FPS := 20
 const REST_AFTER := 3.0
 var scene_fps := 0
+## The scene is a battle (stage/Scene.kt battle): battle.gd moves the towers only then.
+var in_battle := false
 var still := 0.0
 var last_camera := PackedFloat32Array()
 ## When the scene now waiting for its models was first seen, in msec, for the log of each swap.
@@ -366,7 +368,7 @@ func apply_scene(s: Dictionary) -> void:
 	var bank: Node3D = null
 	# In a battle a building that falls comes down into its rubble, and a wall tile that breaks
 	# sinks, instead of vanishing (battle.gd).
-	var fight := int(s.get("fps", 0)) > 0
+	var fight: bool = s.get("battle", false) == true
 	for it in s.get("items", []):
 		var key := str(it["k"])
 		seen[key] = true
@@ -447,6 +449,7 @@ func apply_scene(s: Dictionary) -> void:
 	_block(s.get("forest"))
 	_ground(str(s.get("ground", "meadow")))
 	scene_fps = int(s.get("fps", 0))
+	in_battle = s.get("battle", false) == true
 	_preload(s.get("preload", []))
 	if OS.is_debug_build():
 		var wrong := _verify(s)

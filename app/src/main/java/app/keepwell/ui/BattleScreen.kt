@@ -429,7 +429,7 @@ internal fun battleScene(b: Battle, razed: Map<Int, Boolean>, sprung: Map<Int, B
     for ((i, t) in b.traps.withIndex()) g.model("trap:$i", if (sprung[i] == true) t.kind.sprungModel else t.kind.model, t.x + 0.5f, 0f, t.z + 0.5f)
     val actors = b.fighters.take(count).map { Actor(it.id, Models.unit(it.kind)) }
     val woods = if (b.ring > 0) Forest(b.field - 2 * b.ring, b.field) else null
-    return Scene(g.items, actors, woods, ground = ground?.key, fps = Scene.BATTLE_FPS)
+    return Scene(g.items, actors, woods, ground = ground?.key, fps = Scene.BATTLE_FPS, battle = true)
 }
 
 /**

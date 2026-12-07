@@ -48,6 +48,7 @@ func _ready() -> void:
 			path = args[i + 1]
 	fixture = JSON.parse_string(FileAccess.get_file_as_string(path))
 	fake = Fake.new()
+	fixture["battle"] = true
 	fake.at = fixture
 	fake.cam = PackedFloat32Array(fixture.get("camera", []))
 	fake.pose = PackedFloat32Array(fixture.get("poses", []))

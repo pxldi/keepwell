@@ -8,7 +8,7 @@ extends Node3D
 ##
 ## The towers' moving parts are empties in their models, named pivot_<part> (tools/art/defence.py):
 ## the tower's archer and the arrow on its string, the air post's crossbow, the mortar's mount,
-## barrel and banner. They move only in a battle (main.scene_fps > 0), so the village stays still.
+## barrel and banner. They move only in a battle (main.in_battle), so the village stays still.
 
 ## Shot kinds (stage/Fx.kt ShotKind).
 const TOWER_ARROW := 1
@@ -57,6 +57,9 @@ var scorches := []
 var flashes := []
 ## Buildings coming down, and traps snapping, with their clocks.
 var falling := []
+## Towers whose model went this frame, and the three pools of marks, kept so a frame allocates nothing.
+var gone := []
+var marks := []
 var snaps := []
 
 var heads := {}
@@ -102,6 +105,7 @@ func _ready() -> void:
 		rings.append(_mark(ring_mesh, false))
 		scorches.append(_mark(disc_mesh, false))
 		flashes.append(_mark(null, true))
+	marks = [rings, scorches, flashes]
 
 
 ## Plays the effect at [o] in [f] (fx.gd hands over SHOT, AIM, STRIKE and TRAP).
@@ -131,14 +135,19 @@ func scan() -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	clock += delta
-	if main.scene_fps > 0:
-		for id in towers.keys():
+	if main.in_battle:
+		for id in towers:
 			if not _pose(towers[id], delta):
+				gone.append(id)
+		# Erased after the loop, as a dictionary may not change while it is walked.
+		if not gone.is_empty():
+			for id in gone:
 				towers.erase(id)
+			gone.clear()
 	for s in shots:
 		if s.on:
 			_fly(s, delta)
-	for list in [rings, scorches, flashes]:
+	for list in marks:
 		for m in list:
 			if m.on:
 				_fade(m, delta)
@@ -269,7 +278,8 @@ func _muzzle(t: Dictionary) -> Vector3:
 ## while it flies, to land [time] seconds from now. [move] lets a shell's landing kick the camera.
 func _launch(who: int, kind: int, from: Vector3, to: Vector3, time: float, target: int, move: bool) -> void:
 	var start := from + Vector3(0, 1.4, 0)
-	var t = _tower(who) if kind in [TOWER_ARROW, SHELL, BOLT] else null
+	var from_tower := kind == TOWER_ARROW or kind == SHELL or kind == BOLT
+	var t = _tower(who) if from_tower else null
 	if t != null:
 		# The shot leaves a barrel already turned to where it lands.
 		var aim := _aim_at(t, to)
@@ -278,7 +288,7 @@ func _launch(who: int, kind: int, from: Vector3, to: Vector3, time: float, targe
 		t.since = 0.0
 		_pose(t, 0.0)
 		start = _muzzle(t)
-	elif kind not in [TOWER_ARROW, SHELL, BOLT]:
+	elif not from_tower:
 		var a = main.actors.get(who)
 		if a != null:
 			var n: Node3D = a.node

@@ -68,6 +68,7 @@ func _ready() -> void:
 	s.erase("poses")
 	s.erase("camera")
 	fake = Fake.new()
+	s["battle"] = true
 	fake.at = s
 	_script()
 	var actors := []
@@ -202,7 +203,33 @@ func _script() -> void:
 		_fx([5, 0, 18.5, 0, 10.5, 1.2])
 		_fx([6, 0, 0, 0.25, 0, 0.08])
 		_swap("trap:0", "trap_fire_sprung"))
-	end = 470
+
+	# Paths the moments above do not take: a shot from a building without moving parts (the hall,
+	# as an enemy tower in an attack), fighter shots of every kind, one with no shooter and no
+	# target, a wicker archer's release, and a shell, a Keeper's blow and a fire jar with motion off.
+	var archer := 3010
+	var slinger := 3011
+	var foe := 3012
+	_actor(archer, "wicker_archer", 16.0, 7.0, 135.0)
+	_actor(slinger, "wicker_slinger", 16.6, 6.4, 135.0)
+	_actor(foe, "rot_imp", 18.0, 9.0, -45.0)
+	cast[archer].blows = [500, 533]
+	for id in [archer, slinger, foe]:
+		cast[id].from = 480
+		cast[id].to = 560
+	var edge := []
+	for n in range(484, 560, 3):
+		edge.append(n)
+	_moment("edge", 480, 560, [17.0, 8.0, 45, 35, 2.4, 40, 0, 0, 1, 1], edge)
+	_shot(486, 0, Vector2(15.5, 15.5), 1, Vector2(18.0, 9.0), foe, FLIGHT)
+	_shot(500, archer, Vector2(16.0, 7.0), 4, Vector2(18.0, 9.0), foe, FLIGHT)
+	_shot(506, slinger, Vector2(16.6, 6.4), 5, Vector2(18.0, 9.0), foe, FLIGHT)
+	_shot(512, -1, Vector2(19.5, 10.0), 6, Vector2(16.0, 7.0), -1, FLIGHT)
+	_shot(518, -1, Vector2(20.0, 11.0), 7, Vector2(16.6, 6.4), -1, FLIGHT)
+	_at(530, func(): _fx([7, -1, 19.0, 0, 6.0, 2, 17.5, 7.5, MORTAR_FLIGHT, -1]))
+	_at(540, func(): _fx([9, foe, 18.0, 0, 9.0, 1.0, 1.0]))
+	_at(545, func(): _fx([10, 1, 10.5, 0, 18.5, 1.5, 1]))
+	end = 560
 
 
 func _moment(name: String, start: int, stop: int, cam: Array, saves: Array) -> void:
