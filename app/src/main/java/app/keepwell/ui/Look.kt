@@ -212,8 +212,8 @@ fun storeFraction(s: GameState, r: Res): Float = Storage.fill(s, r).coerceAtLeas
 /**
  * The storage chips in the HUD's top right, for the resources [keys] lists ([BarsOn]): timber, food
  * and iron as large chips, embers as a small one under them ([Hud]). Chips slide in and out as
- * sheets open. A chip that comes back counts up from what it last showed, so what was earned while
- * it was hidden flies in then.
+ * sheets open. A chip that comes back counts up from what it last showed, with no flight: what was
+ * earned while it was hidden already flew where it was earned.
  *
  * A resource shown for the first time ([Hud.fresh]) gets a gold rim and a popover for
  * [Hud.FRESH_MS]; then [onSeen] records it, so the moment plays once.

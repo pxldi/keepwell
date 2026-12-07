@@ -1,6 +1,7 @@
 package app.keepwell.ui
 
 import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.LocalFlights
 import app.keepwell.core.aOrAn
 import app.keepwell.core.Stock
 import app.keepwell.core.Spells
@@ -209,6 +210,7 @@ fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolea
 private fun TroopRow(vm: GameUi, t: Troop) {
     val s = vm.state
     val kw = rememberKwHaptics()
+    val flights = LocalFlights.current
     val trainBlock = Actions.blockedTrain(s, t)
     val locked = Village.level(s, t.building) < t.level
     val queued = Training.queued(s, t)
@@ -227,7 +229,7 @@ private fun TroopRow(vm: GameUi, t: Troop) {
         }
         if (locked) LockBadge(null, size = 30.dp)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (queued > 0) StepButton(false, { vm.untrain(t) }, Modifier.semantics { role = Role.Button; contentDescription = "Take ${aOrAn(t.label)} off the queue" }, size = 26.dp)
+            if (queued > 0) StepButton(false, { flights?.refund(); vm.untrain(t) }, Modifier.semantics { role = Role.Button; contentDescription = "Take ${aOrAn(t.label)} off the queue" }, size = 26.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 BasicText("${s.army[t] ?: 0}", style = Kw.type.titleLarge.copy(color = KwColors.Ink))
                 if (queued > 0) BasicText("+$queued", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
@@ -288,6 +290,7 @@ private fun KeeperRow(vm: GameUi) {
 private fun ColumnScope.Shrine(vm: GameUi) {
     val s = vm.state
     val kw = rememberKwHaptics()
+    val flights = LocalFlights.current
     val shrine = Village.level(s, Kind.Shrine)
     val q = Training.queue(s, Kind.Shrine)
     SectionLabel(if (shrine == 0) "No ember shrine yet" else "Ember shrine level $shrine · holds ${Spells.capacity(s)}")
@@ -313,7 +316,7 @@ private fun ColumnScope.Shrine(vm: GameUi) {
                 // A spell the shrine is too low for still says so; a full shrine is said once above.
                 if (block != null && (full == null || shrine < sp.shrine)) Warning(block, Modifier.padding(top = 2.dp))
             }
-            if (brewing > 0) StepButton(false, { vm.unbrew(sp) }, Modifier.semantics { role = Role.Button; contentDescription = "Stop brewing ${aOrAn(sp.label.lowercase())}" }, size = 26.dp)
+            if (brewing > 0) StepButton(false, { flights?.refund(); vm.unbrew(sp) }, Modifier.semantics { role = Role.Button; contentDescription = "Stop brewing ${aOrAn(sp.label.lowercase())}" }, size = 26.dp)
             KwButton("Brew", { kw.light(); vm.brew(sp) }, enabled = block == null, reason = block, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
         }
         Spacer(Modifier.height(6.dp))

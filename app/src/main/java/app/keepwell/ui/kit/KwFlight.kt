@@ -71,6 +71,18 @@ class Flights {
         launch(icon, Offset(from.x + origin.x, top), count, fade = true)
     }
 
+    private var refundUntil = 0L
+
+    /**
+     * Marks the next second's rise in the store as a refund: what a cancel gives back was spent,
+     * not earned, so the storage chips count up without a flight.
+     */
+    fun refund() {
+        refundUntil = System.nanoTime() + 1_000_000_000L
+    }
+
+    internal val refunding: Boolean get() = System.nanoTime() < refundUntil
+
     /** Where the thing named [name] by [flightTarget] last stood, in root coordinates, or null. */
     fun target(name: String): Offset? = targets[name]
 
