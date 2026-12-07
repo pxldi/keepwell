@@ -6,9 +6,11 @@
 The recordings stay outside the repo; only the outputs and CREDITS.md are committed. The script
 only cuts, fades, converts to mono or stereo Ogg Vorbis and sets the level with a fixed gain, so
 the recordings keep their dynamics. An ambience loop crossfades its own tail into its head, so it
-loops without a seam. A sound with "layers" mixes a second recording over the first, each cut and
-faded the same way, before the level is set. CREDITS.md is written from the same table, so every
-file is credited, with one row per recording.
+loops without a seam. A sound with "layers" mixes more recordings over the first, each cut and
+faded the same way, before the level is set. "fx" is an ffmpeg filter chain run on one recording
+after its cut (pitch, EQ), and "post" one run on the whole sound after the layers (compression,
+echo). CREDITS.md is written from the same table, so every file is credited, with one row per
+recording, and it names the effects each file went through.
 
 --only builds just the named sounds and needs only their recordings; every other output stays as
 it is. Without it every sound is built, which needs every recording.
@@ -25,7 +27,6 @@ OUT = ROOT / "app/src/main/assets/sfx"
 
 BSB = "Joseph Sardin (BigSoundBank)"
 CC0 = "CC0 1.0"
-CCBY = "CC BY 4.0"
 
 
 def bsb(num, slug):
@@ -34,6 +35,37 @@ def bsb(num, slug):
 
 def fs(user, sid, licence=CC0):
     return dict(author=f"{user} (Freesound)", licence=licence, url=f"https://freesound.org/people/{user}/sounds/{sid}/")
+
+
+def pitch(r):
+    """Plays the recording r times faster, so its pitch moves by the same ratio."""
+    return f"aresample=44100,asetrate={round(44100 * r)},aresample=44100"
+
+
+def low(gain, f=90):
+    """A low shelf, for weight under a thump or a boom."""
+    return f"bass=g={gain}:f={f}:w=0.7"
+
+
+def hp(f):
+    return f"highpass=f={f}"
+
+
+def lp(f):
+    return f"lowpass=f={f}"
+
+
+# Heavy hits keep their peaks in check, so ten of them at once do not stack into a clip.
+SQUEEZE = "acompressor=threshold=-20dB:ratio=3:attack=4:release=160"
+
+
+def echo(tail, delays, decays):
+    """A short slapback off the village's walls; the pad makes room for it after the sound ends."""
+    return f"apad=pad_dur={tail},aecho=0.9:0.8:{delays}:{decays}"
+
+
+# What each filter is called in CREDITS.md.
+EFFECTS = {"asetrate": "pitch", "bass": "EQ", "highpass": "EQ", "lowpass": "EQ", "acompressor": "compression", "aecho": "echo"}
 
 
 # name: source file, title, origin, cut (start, length or None), fades (in, out), level.
@@ -72,7 +104,7 @@ SOUNDS = {
     "spell_heal": dict(src="spell_heal", title="Chimes \"Dream\" #1", **bsb("2079", "chimes-dream-1"), fade=(0, 0.6), level=("peak", -15)),
     "spell_web": dict(src="spell_web", title="Spider web - stick - 3", **fs("Sadiquecat", 801807), cut=(3.65, 0.9), fade=(0.01, 0.3), level=("peak", -13)),
     "raiders_horn": dict(src="raiders_horn", title="Horn #5", **bsb("2524", "horn-5"), fade=(0, 1.0), level=("peak", -6)),
-    "victory": dict(src="victory", title="fanfare1.flac", **fs("n2p5", 49477, CCBY), fade=(0, 0.8), level=("peak", -4)),
+    "victory": dict(src="victory_trumpet", title="Real Trumpet Fanfare 1", **fs("qubodup", 855457), fade=(0, 1.0), fx=hp(120), level=("peak", -4)),
     "defeat": dict(src="defeat", title="Tibetan bowl struck #3", **bsb("2554", "tibetan-bowl-struck-3"), cut=(0, 6.0), fade=(0, 3.0), level=("peak", -7)),
     "levelup_bell": dict(src="levelup_bell", title="Bell 1 O'clock", **bsb("3446", "bell-1-o-clock"), fade=(0, 2.0), level=("peak", -5)),
     "trader_bell": dict(src="trader_bell", title="Small Bell #1", **bsb("0292", "small-bell-1"), fade=(0, 1.5), level=("peak", -10)),
@@ -82,7 +114,9 @@ SOUNDS = {
     "focus_end": dict(src="focus_end", title="Tibetan bowl struck #2", **bsb("2553", "tibetan-bowl-struck-2"), cut=(0, 8.0), fade=(0, 4.0), level=("peak", -8)),
     # No sling recording was found; a lasso's last turn and its throw are used for the whirl and release.
     "sling_throw": dict(src="sling_throw", title="Lasso rope being spun, spinning through air then throw", **fs("zapsplat.com", 719638), cut=(0.85, 1.15), fade=(0.06, 0.15), level=("peak", -12)),
-    "shield_block": dict(src="shield_block", title="Shield block-01", **fs("DinisNakamura", 812518, CCBY), fade=(0, 0.3), level=("peak", -13)),
+    # A blade on a shield with a wooden knock under it, for a shield of bark.
+    "shield_block": dict(src="shield_hit", title="heavy sword against sword or shield", **fs("marchelonia", 588278), cut=(3.36, 0.6), fade=(0.002, 0.3), level=("peak", -13),
+                         layers=[dict(src="club_wood", title="Wood Hitting wood.wav", **fs("worthahep88", 319213), cut=(2.03, 0.3), fade=(0.002, 0.15), at=0.0, mix=-5)]),
     "wings": dict(src="wings", title="Flight bird #3", **bsb("2893", "flight-bird-3"), cut=(0.16, 1.0), fade=(0.01, 0.3), level=("peak", -13)),
     "gallop": dict(src="gallop", title="Horse Gallop", **bsb("0611", "horse-gallop"), cut=(0.03, 1.05), fade=(0.005, 0.25), level=("peak", -11)),
     "axe_chop": dict(src="axe_chop", title="chopping wood_medium [459]", **fs("ElSchorscho", 847818), cut=(1.3, 0.9), fade=(0.005, 0.2), level=("peak", -10)),
@@ -92,10 +126,52 @@ SOUNDS = {
     "trap_spike": dict(src="trap_spike", title="Rat swatter #1", **bsb("1235", "rat-swatter-1"), cut=(0.22, 0.5), fade=(0.005, 0.2), level=("peak", -11),
                        layers=[dict(src="trap_spike_clack", title="Trap", **bsb("1234", "trap"), cut=(0.33, 0.55), fade=(0.005, 0.25), at=0.04, mix=-3)]),
     "fire_jar": dict(src="fire_jar", title="Breaking pot short", **fs("anna_bliss", 810043), cut=(0.68, 1.3), fade=(0.005, 0.6), level=("peak", -12),
-                     layers=[dict(src="fire_jar_flame", title="flame burst ignite bbq barbecue.flac", **fs("kyles", 637533), fade=(0.02, 0.4), at=0.08, mix=-3)]),
+                     # The low roar of a big fire gives the burst its body.
+                     layers=[dict(src="fire_jar_flame", title="flame burst ignite bbq barbecue.flac", **fs("kyles", 637533), fade=(0.02, 0.4), at=0.08, mix=-3),
+                             dict(src="hearth_roar", title="Big Branching Fire #1", **bsb("0987", "big-branching-fire-1"), cut=(3.3, 0.9), fade=(0.08, 0.5), fx=f"{pitch(0.8)},{low(5)}", at=0.06, mix=-6)]),
     "festival": dict(src="festival", title="yay.wav", **fs("dr_skitz", 353923), cut=(0, 3.3), fade=(0.02, 1.0), level=("peak", -10),
                      layers=[dict(src="festival_drum", title="mid low-tom tension hit sequence fx 12 inch Sonor Force 3007 Maple Rack.wav", **fs("CVLTIV8R", 809543), cut=(0.55, 2.8), fade=(0.005, 0.8), at=0.1, mix=-5)]),
     "pile_collect": dict(src="pile_collect", title="Shuffling Through Gold Coins on a Soft Surface.wav", **fs("The_Frisbee_of_Peace", 575584), cut=(3.28, 0.7), fade=(0.03, 0.25), level=("peak", -13)),
+    # Battle moments, in layers: a launch, a flight where one fits, and an impact with a tail.
+    # The mortar: a deep tube thump with the ring of the barrel, a falling whistle, then a heavy boom
+    # with dirt raining down and a short echo. Two booms, so a barrage does not repeat itself.
+    "mortar_launch": dict(src="mortar_launch", title="120mm Mortar Shell Shot 2", **fs("qubodup", 854478), cut=(0, 1.6), fade=(0.003, 0.6), fx=f"{hp(30)},{low(4, 80)}", post=SQUEEZE, level=("peak", -7),
+                          layers=[dict(src="mortar_ring", title="ANI Big Pipe Hit", **fs("ani_music", 244983), fade=(0, 0.4), fx=f"{pitch(0.62)},{lp(3000)}", at=0.0, mix=-9)]),
+    "mortar_whistle": dict(src="mortar_whistle", title="FX swanee whistle down.wav", **fs("v0idation", 497093), cut=(0.3, 0.5), fade=(0.06, 0.12), fx=f"{pitch(0.8)},{hp(400)},{lp(6000)}", level=("peak", -16)),
+    "mortar_boom": dict(src="mortar_boom", title="Explosion_Debris_Short_Stereo.wav", **fs("Nox_Sound", 560510), cut=(0, 1.9), fade=(0.002, 0.8), fx=low(5, 70), post=f"{echo(0.5, '150|330', '0.22|0.12')},{SQUEEZE}", level=("peak", -5),
+                        layers=[dict(src="mortar", title="Explosion #2", **bsb("1808", "explosion-2"), at=0.0, mix=-4),
+                                dict(src="mortar_dirt", title="Gravel Stone Dirt Debris Falling Small 1 12", **fs("Sheyvan", 569745), cut=(1.0, 1.6), fade=(0.05, 0.6), fx=hp(200), at=0.2, mix=-10)]),
+    "mortar_boom_2": dict(src="mortar_boom", title="Explosion_Debris_Short_Stereo.wav", **fs("Nox_Sound", 560510), cut=(7.95, 3.0), fade=(0.002, 1.2), fx=low(5, 70), post=f"{echo(0.5, '170|360', '0.2|0.1')},{SQUEEZE}", level=("peak", -5),
+                          layers=[dict(src="mortar", title="Explosion #2", **bsb("1808", "explosion-2"), fx=pitch(0.9), at=0.0, mix=-5),
+                                  dict(src="mortar_dirt", title="Gravel Stone Dirt Debris Falling Small 1 12", **fs("Sheyvan", 569745), cut=(1.4, 1.6), fade=(0.05, 0.6), fx=hp(200), at=0.25, mix=-10)]),
+    # The archer tower: a short creak of the drawn bow, the twang of the string, a whoosh past, and a
+    # thunk in a body or a spark off armour.
+    "bow_loose": dict(src="bow_creak", title="Bow Drawn", **fs("Paveroux", 490556), cut=(1.52, 0.14), fade=(0.02, 0.03), fx=hp(150), level=("peak", -11),
+                      layers=[dict(src="bow_twang", title="Longbow Release 2.wav", **fs("saturdaysoundguy", 394179), cut=(0.08, None), fade=(0.002, 0.08), at=0.1, mix=12),
+                              dict(src="arrow_shot", title="Archery", **bsb("0549", "archery"), cut=(0.6, 0.38), fade=(0.005, 0.1), at=0.1, mix=8)]),
+    "arrow_whoosh": dict(src="arrow_whoosh", title="S27-05 Five arrows whoosh by.wav", **fs("craigsmith", 675821), cut=(0.27, 0.45), fade=(0.05, 0.12), fx=hp(250), level=("peak", -16)),
+    "arrow_thunk": dict(src="arrow_thunk", title="ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01.wav", **fs("JoeDinesSound", 534956), cut=(0.08, 0.45), fade=(0.002, 0.15), level=("peak", -12),
+                        layers=[dict(src="punch_7", title="Punch #7", **bsb("2462", "punch-7"), cut=(0, 0.25), fade=(0.002, 0.1), at=0.0, mix=-8)]),
+    "arrow_spark": dict(src="sword_hit", title="Sword_Clash (7).wav", **fs("JohnBuhr", 326868), cut=(0, 0.35), fade=(0.001, 0.2), fx=f"{pitch(1.35)},{hp(1500)}", level=("peak", -15),
+                        layers=[dict(src="arrow_thunk", title="ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01.wav", **fs("JoeDinesSound", 534956), cut=(0.08, 0.2), fade=(0.002, 0.08), at=0.0, mix=-6)]),
+    # The air post's bolt thrower: a crossbow with a lower crossbow under it, and a heavy bolt landing.
+    "bolt_shot": dict(src="bolt", title="Crossbow Firing and Hitting Target", **fs("Ali_6868", 384919), cut=(0, 0.45), fade=(0.002, 0.15), fx=low(3), level=("peak", -10),
+                      layers=[dict(src="tower_shot", title="Crossbow Shot.wav", **fs("spookymodem", 249810), cut=(0.5, 0.6), fade=(0.005, 0.2), fx=pitch(0.8), at=0.0, mix=-5)]),
+    "bolt_hit": dict(src="bolt", title="Crossbow Firing and Hitting Target", **fs("Ali_6868", 384919), cut=(0.66, 0.5), fade=(0.002, 0.2), level=("peak", -11),
+                     layers=[dict(src="punch_6", title="Punch #6", **bsb("2461", "punch-6"), cut=(0.03, 0.3), fade=(0.002, 0.12), fx=pitch(0.85), at=0.0, mix=-6)]),
+    # Troop blows by what strikes: an edge, a club or fist of clay and stone, or claws.
+    "blade_hit": dict(src="blade_cut", title="Sword That Cuts", **bsb("0127", "sword-that-cuts"), cut=(0.08, 0.5), fade=(0.003, 0.2), level=("peak", -11),
+                      layers=[dict(src="blade_sword", title="Sword Hit", **fs("qubodup", 442769), cut=(0, 0.4), fade=(0.002, 0.2), fx=hp(800), at=0.0, mix=-7)]),
+    "club_hit": dict(src="punch_6", title="Punch #6", **bsb("2461", "punch-6"), cut=(0.03, 0.45), fade=(0.002, 0.2), fx=f"{pitch(0.85)},{low(4)}", level=("peak", -10),
+                     layers=[dict(src="club_wood", title="Wood Hitting wood.wav", **fs("worthahep88", 319213), cut=(1.22, 0.3), fade=(0.002, 0.15), at=0.0, mix=-4)]),
+    "claw_hit": dict(src="claw_scratch", title="Clawing or Scratching at wood", **fs("Wigglesworth", 830466), cut=(3.3, 0.32), fade=(0.01, 0.12), fx=hp(300), level=("peak", -12),
+                     layers=[dict(src="punch_7", title="Punch #7", **bsb("2462", "punch-7"), cut=(0, 0.25), fade=(0.002, 0.1), fx=pitch(1.15), at=0.04, mix=-3)]),
+    "unit_fall_2": dict(src="fall_2", title="Body Fall #2", **bsb("2453", "body-fall-2"), cut=(0.1, 0.9), fade=(0.005, 0.3), level=("peak", -12)),
+    "unit_fall_heavy": dict(src="fall_5", title="Body fall #5", **bsb("2456", "body-fall-5"), cut=(0.72, 0.75), fade=(0.005, 0.3), fx=f"{pitch(0.85)},{low(4)}", level=("peak", -10)),
+    # A building comes down: a wooden structure caving in, stones after it, and a low thud as it lands.
+    "collapse_big": dict(src="collapse_wood", title="R29-04-Crashing Collapse of Wood Building.wav", **fs("craigsmith", 487142), cut=(0, 2.8), fade=(0.005, 1.2), fx=low(4), post=SQUEEZE, level=("peak", -6),
+                         layers=[dict(src="res_stone", title="Fall of Stone", **bsb("1022", "fall-of-stone"), cut=(11.6, 3.0), fade=(0.01, 1.2), at=0.15, mix=-6),
+                                 dict(src="fall_5", title="Body fall #5", **bsb("2456", "body-fall-5"), cut=(0.75, 0.4), fade=(0.005, 0.2), fx=pitch(0.7), at=0.0, mix=-2)]),
     "amb_day": dict(src="amb_day", title="Countryside", **bsb("0097", "countryside"), cut=(10.0, None), loop=(45.0, 3.0), level=("rms", -30)),
     "amb_wind": dict(src="amb_wind", title="Wind in Tall Grass", **bsb("0908", "wind-in-tall-grass"), cut=(5.0, None), loop=(40.0, 4.0), level=("rms", -32)),
     "amb_forge": dict(src="amb_forge", title="Anvil #1", **bsb("3589", "anvil-1"), cut=(2.0, None), loop=(24.0, 2.0), level=("rms", -34)),
@@ -150,16 +226,20 @@ def shaped(src, s, tmp):
             chain.append(f"afade=t=in:d={fi}")
         if fo > 0:
             chain.append(f"afade=t=out:st={max(0.0, end - start - fo):.3f}:d={fo}")
+        if s.get("fx"):
+            chain.append(s["fx"])
         graph = f"[0:a]{','.join(chain)}[out]"
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-filter_complex", graph, "-map", "[out]",
          "-ac", ch, "-ar", "44100", "-c:a", "pcm_f32le", str(tmp)])
 
 
 def measure(path, kind):
-    err = subprocess.run(["ffmpeg", "-nostdin", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
-                         capture_output=True, text=True).stderr
-    key = "max_volume" if kind == "peak" else "mean_volume"
-    return float(re.search(key + r": (-?[\d.]+) dB", err).group(1))
+    """The peak or the RMS level in dBFS. astats reads the float samples as they are, so a peak
+    over 0 dBFS after EQ or layering is measured right; volumedetect stops at 0."""
+    err = subprocess.run(["ffmpeg", "-nostdin", "-i", str(path), "-af", "astats=measure_perchannel=none:measure_overall=Peak_level+RMS_level",
+                          "-f", "null", "-"], capture_output=True, text=True).stderr
+    key = "Peak level dB" if kind == "peak" else "RMS level dB"
+    return float(re.search(key + r": (-?[\d.]+)", err).group(1))
 
 
 def layered(raw, name, s, tmp, tmpdir):
@@ -196,6 +276,10 @@ def main():
         tmp = tmpdir / f"{name}.wav"
         shaped(src, s, tmp)
         layered(raw, name, s, tmp, tmpdir)
+        if s.get("post"):
+            done = tmpdir / f"{name}.post.wav"
+            run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(tmp), "-af", s["post"], "-c:a", "pcm_f32le", str(done)])
+            done.replace(tmp)
         kind, target = s["level"]
         gain = target - measure(tmp, kind)
         # A loop levelled by its average must not clip on its loudest crackle.
@@ -212,26 +296,35 @@ def main():
     print(json.dumps(dict(total_kb=sum(r["bytes"] for r in report.values()) // 1024)))
 
 
+def effects(s):
+    """The effects a sound went through, beyond the cut, the fades and the level, for CREDITS.md."""
+    chains = " ".join([s.get("fx", ""), s.get("post", "")] + [p.get("fx", "") for p in s.get("layers", [])])
+    named = {v for k, v in EFFECTS.items() if k + "=" in chains}
+    if s.get("layers"):
+        named.add("layered")
+    return ", ".join(sorted(named)) or "none"
+
+
 def write_credits():
     lines = [
         "# Sound credits",
         "",
-        "Every file in this folder is a recording, cut, faded, levelled and converted to Ogg Vorbis by",
-        "`tools/audio/build_sfx.py`. No file is synthesized. Files marked *modified* are CC BY works",
-        "changed in that way; the CC0 files were changed the same way and need no mark.",
+        "Every file in this folder is made from CC0 recordings by `tools/audio/build_sfx.py`: cut, faded,",
+        "levelled and converted to Ogg Vorbis. No file is synthesized. The Effects column names what",
+        "else a file went through: layering with other recordings, pitch, EQ, compression or echo.",
         "",
         "The music is not in this repository. It is licensed from ELV Games: Music by pegonthetrack & ELVGames.",
         "",
-        "| File | Title | Author | Source | Licence |",
-        "|---|---|---|---|---|",
+        "| File | Title | Author | Source | Licence | Effects |",
+        "|---|---|---|---|---|---|",
     ]
     for name, s in SOUNDS.items():
+        fx = effects(s)
         for part in [s] + s.get("layers", []):
-            lic = part["licence"] + (", modified" if part["licence"] != CC0 else "")
             title = part["title"].replace("|", "/")
-            lines.append(f"| {name}.ogg | {title} | {part['author']} | {part['url']} | {lic} |")
+            lines.append(f"| {name}.ogg | {title} | {part['author']} | {part['url']} | {part['licence']} | {fx} |")
     for name, s in DERIVED.items():
-        lines.append(f"| {name}.ogg | {s['title']} | {s['author']} | {s['url']} | {s['licence']} |")
+        lines.append(f"| {name}.ogg | {s['title']} | {s['author']} | {s['url']} | {s['licence']} | pitch |")
     (OUT / "CREDITS.md").write_text("\n".join(lines) + "\n")
 
 
