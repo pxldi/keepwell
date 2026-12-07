@@ -33,6 +33,12 @@ object Festivals {
         else -> Feast.Fire
     }
 
+    /** How long the builders work faster after the morning bell rings. */
+    const val BELL_HOUR = 3_600_000L
+
+    /** How much faster builders work in the hour after the morning bell. */
+    const val BELL_SPEED = 1.5f
+
     /** Food and timber a market leaves, growing with the Hearth. */
     fun market(s: GameState): Stock = Village.hearth(s).let { Stock(food = 15 * it, timber = 15 * it) }
 

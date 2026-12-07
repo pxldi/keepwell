@@ -886,8 +886,6 @@ private fun effect(s: GameState, b: Building): String? {
     }
 }
 
-private fun percent(f: Float) = "${(f * 100 + 0.5f).toInt()}%"
-
 private fun nextEffect(b: Building): String? {
     val n = b.kind.levels[b.level]
     return when {
@@ -929,7 +927,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
             }
         },
     ) {
-        Hero(b.kind, b.level, g.label, goalNow(g, b.level))
+        Hero(b.kind, b.level, g.label, goalNow(g))
         val habits = s.habits.filter { it.goal == g }
         val week = (6 downTo 0).map { vm.today.minusDays(it.toLong()) }
         val kept = week.count { d -> habits.any { d in it.doneOn } }
@@ -960,7 +958,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
                         val need = Goals.DAYS[b.level]
                         LabeledProgressBar((Goals.days(s, g).toFloat() / need).coerceIn(0f, 1f), "${minOf(Goals.days(s, g), need)} of $need days", fill = KwFill.Work)
                     }
-                    Note(goalNext(g, b), Modifier.padding(top = 6.dp), small = true)
+                    Note(goalNext(g), Modifier.padding(top = 6.dp), small = true)
                 }
                 KwIconImage(if (timed) KwIcon.Embers else KwIcon.Day, 34.dp)
             }
@@ -1006,24 +1004,24 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
     }
 }
 
-/** What a goal building does at [level]. */
-private fun goalNow(g: Goal, level: Int): String = when (g) {
-    Goal.Sleep -> "Rings when you keep the habit. Builders work ${times(Goals.BELL_SPEED[level - 1])} as fast for an hour after."
-    Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[level - 1] - 1f)} more health."
-    Goal.Study -> "Its garden adds ${Kind.Scriptorium.levels[level - 1].yields.food} dew to the day's harvest."
-    Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[level - 1])}."
+/**
+ * What a goal building owns and what it does there. In words only, as docs/VOICE.md asks of a sheet:
+ * the sizes by level are in [Goals] and docs/CONTENT.md.
+ */
+internal fun goalNow(g: Goal): String = "Owns ${g.owns.lowercase()}. " + when (g) {
+    Goal.Sleep -> "Towers hit harder when raiders come, and the night wisp is tougher."
+    Goal.Exercise -> "Your troops have more health."
+    Goal.Study -> "Forge research costs less."
+    Goal.Other -> "Every harvest and tribute grows."
 }
 
 /** What the next level of a goal building brings. */
-private fun goalNext(g: Goal, b: Building): String = when (g) {
-    Goal.Sleep -> "After it rings, builders work ${times(Goals.BELL_SPEED[b.level])} as fast."
-    Goal.Exercise -> "Troops get ${percent(Goals.TOUGHNESS[b.level] - 1f)} more health."
-    Goal.Study -> "Its garden yields ${b.kind.levels[b.level].yields.food} dew a day."
-    Goal.Other -> "Yields grow by ${percent(Goals.BOOST[b.level])}."
+internal fun goalNext(g: Goal): String = when (g) {
+    Goal.Sleep -> "Towers hit harder still."
+    Goal.Exercise -> "Troops get tougher still."
+    Goal.Study -> "Research costs less still."
+    Goal.Other -> "The harvest grows more."
 }
-
-/** "2 times" or "2.5 times". */
-private fun times(f: Float) = (if (f % 1f == 0f) "${f.toInt()}" else "$f") + " times"
 
 /** The trader's cart, which comes with the timed habits: one offer a day. */
 @Composable

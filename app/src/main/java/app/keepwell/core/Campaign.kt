@@ -424,12 +424,12 @@ object Campaign {
         )
     }
 
-    /** Your buildings as battle sites. The hall is the one that must stand. */
+    /** Your buildings as battle sites. The hall is the one that must stand. The bell tower's watch makes them hit harder ([Goals.watched]). */
     fun villageSites(s: GameState): List<Site> = s.buildings.map { b ->
         val air = b.kind == Kind.AirPost
         Site(
             model = Models.building(b), x = b.cx, z = b.cz, size = b.kind.size, hp = b.spec.hp,
-            main = b.kind == Kind.Hall, damage = b.spec.damage, label = b.kind.label,
+            main = b.kind == Kind.Hall, damage = Goals.watched(s, b.spec.damage), label = b.kind.label,
             range = when { b.spec.splash > 0f -> MORTAR_RANGE; air -> AIR_RANGE; else -> 5.5f },
             cooldown = when { b.spec.splash > 0f -> MORTAR_COOLDOWN; air -> AIR_COOLDOWN; else -> 1.3f },
             splash = b.spec.splash, blind = if (b.spec.splash > 0f) MORTAR_BLIND else 0f, airOnly = air,
