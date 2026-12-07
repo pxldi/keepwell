@@ -330,7 +330,7 @@ class Battle(
             mainDown = structures.any { it.site.main && !it.alive },
             spent = spent,
             foesFallen = fighters.count { it.side == Side.Attack && !it.alive && !it.ours } +
-                fighters.count { it.side == Side.Defend && !it.alive && it.kind != UnitKind.Keeper },
+                fighters.count { it.side == Side.Defend && !it.alive && !it.ours },
             seconds = time.toInt(),
             cast = cast.toMap(),
         )

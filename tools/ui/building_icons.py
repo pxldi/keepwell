@@ -49,6 +49,7 @@ ICONS = {
     'tower': [('tower_1', 0, 0)],
     'mortar': [('mortar', 0, 0)],
     'airpost': [('airpost_1', 0, 0)],
+    'patrolpost': [('patrolpost_1', 0, 0)],
     'forge': [('forge_1', 0, 0)],
     'watermill': [('watermill', 0, 0)],
     'shrine': [('shrine_1', 0, 0)],

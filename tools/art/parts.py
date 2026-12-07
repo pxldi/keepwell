@@ -310,7 +310,7 @@ ROOFS = {
     "home": ("madder", "madder_dark"),  # the house
     "harvest": ("straw", "straw_dark"),  # dew catcher, gold mine, watermill
     "store": ("bark", "bark_dark"),  # dew basin, gold vault, ember chest
-    "army": ("slate", "slate_dark"),  # army camp, workshop, tower, air post, mortar, outpost
+    "army": ("slate", "slate_dark"),  # army camp, workshop, tower, air post, patrol post, mortar, outpost
     "craft": ("soot", "soot_dark"),  # forge, stoneworks, lantern loft
     "goal": ("verdigris", "verdigris_dark"),  # bell tower, training yard, scriptorium, ember shrine
 }

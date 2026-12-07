@@ -55,6 +55,7 @@ enum class KwIcon(@DrawableRes val res: Int) {
     Menhir(R.drawable.kw_icon_menhir),
     Mortar(R.drawable.kw_icon_mortar),
     Notify(R.drawable.kw_icon_notify),
+    Patrolpost(R.drawable.kw_icon_patrolpost),
     Plus(R.drawable.kw_icon_plus),
     Rallyhorn(R.drawable.kw_icon_rallyhorn),
     Ram(R.drawable.kw_icon_ram),

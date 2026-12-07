@@ -35,6 +35,7 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import app.keepwell.core.Villagers
+import app.keepwell.core.Patrol
 import app.keepwell.stage.VillagerLook
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.hypot
@@ -176,7 +177,8 @@ fun VillageScene(
     val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced, selectedCairn) {
         villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced = forced, selectedCairn = selectedCairn)
     }
-    val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
+    val troopCount = scene.actors.count { it.i < PATROL_ID_BASE }
+    val patrol = remember(s, placing?.moving) { Patrol.walkers(s, skip = placing?.moving) }
     val roster = remember(s, minute) { Villagers.of(s, minute, MAX_WALKERS) }
     // The clock starts at the first frame, so the seconds stay small enough for a Float to step smoothly.
     val clock = remember { longArrayOf(-1L, 0L) }
@@ -203,6 +205,7 @@ fun VillageScene(
             clock[1] = nanos
             val t = seconds()
             for (i in 0 until troopCount) stroll(poses, Camps.pose(s, i, t), i, i, t)
+            posePatrol(patrol, t, poses)
             poseVillagers(s, roster, t, poses, keptAt, spots)
             if (named != null) tick.floatValue = t
         },
@@ -336,7 +339,9 @@ fun villageScene(
     val troops = Camps.troops(s).take(MAX_WALKERS)
     // The villagers have a cap of their own, so a big army never hides the owner's habits.
     val villagers = Villagers.of(s, now, MAX_WALKERS)
+    val patrol = Patrol.walkers(s, skip = placing?.moving)
     val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
+        patrol.indices.map { Actor(PATROL_ID_BASE + it, Models.unit(Patrol.TROOP.unit)) } +
         villagers.mapIndexed { i, v -> Actor(VILLAGER_ID_BASE + i, Models.villager(v.habit.goal, v.woman)) }
     val looks = villagers.mapIndexed { i, v -> VillagerLook(VILLAGER_ID_BASE + i, v.lantern) }
     // The woods stand round the plot even once the Hearth has opened all of it.
@@ -366,6 +371,14 @@ private const val MAX_WALKERS = 18
 
 /** The actor id of the first villager; troops take the ids below it. */
 const val VILLAGER_ID_BASE = 1000
+
+/** The actor id of the first patrol brute ([Patrol]); the camps' troops take the ids below it. */
+const val PATROL_ID_BASE = 900
+
+/** Poses the patrol posts' brutes of [walkers] at [t] seconds, as [villageScene] added them. */
+fun posePatrol(walkers: List<Patrol.Walker>, t: Float, poses: Poses) {
+    for ((i, w) in walkers.withIndex()) stroll(poses, Patrol.pose(w, t), PATROL_ID_BASE + i, w.post * 7 + w.i, t)
+}
 
 /**
  * Poses the villagers of [roster] at [t] seconds as actors from [VILLAGER_ID_BASE], as

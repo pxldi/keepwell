@@ -146,6 +146,7 @@ val Kind.icon: KwIcon
         Kind.Tower -> KwIcon.Tower
         Kind.Mortar -> KwIcon.Mortar
         Kind.AirPost -> KwIcon.Airpost
+        Kind.PatrolPost -> KwIcon.Patrolpost
         Kind.Forge -> KwIcon.Forge
         Kind.Watermill -> KwIcon.Watermill
         Kind.Shrine -> KwIcon.Shrine
