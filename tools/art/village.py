@@ -7,7 +7,7 @@ import random
 
 from buildings import flame_mark
 from kit import Model
-from parts import (INK_NONE, INK_TRIM, PAD, TAPER, banner_pole, cask, cone_roof, daub_walls, finial, gable_wall, hat_roof, ingots, lamp,
+from parts import (INK_NONE, INK_TRIM, PAD, ROOFS, TAPER, banner_pole, cask, cone_roof, daub_walls, finial, gable_wall, hat_roof, ingots, lamp,
                    lit_window, lodge, pad, pennant, plank_door, sack, stack, woodpile)
 
 def house(level):
@@ -33,7 +33,7 @@ def house(level):
         m.block("fieldstone", (0, PAD + foot / 2, 0), (w + 0.07, foot, d + 0.07), top=(0.97, 0.97))
     daub_walls(m, w + jut, d + jut, PAD + foot, eave - PAD - foot)
     rw, rd, y0 = (w + jut) * TAPER + 0.04, (d + jut) * TAPER + over * 2, eave - 0.05
-    hat_roof(m, "madder", "madder_dark", (0, y0, 0), rw, rd, rise, hip=0.3, gable=0.4, layers=tier, thick=thick)
+    hat_roof(m, *ROOFS["home"], (0, y0, 0), rw, rd, rise, hip=0.3, gable=0.4, layers=tier, thick=thick)
     gable_wall(m, "daub", rw / 2, y0, (d + jut) * TAPER / 2 - 0.02, rd, thick, rise, 0.4)
     lit_window(m, rw / 2 + 0.03, y0 + 0.2, 0, w=0.17, h=0.19, facing="x", shutters="madder_dark" if tier > 1 else None)
     door_x = (w + 0.07) / 2 - 0.012 if tier == 3 else w / 2 - 0.005
@@ -197,7 +197,7 @@ def farm(level):
         m.strut("oak_dark", (side * (span + 0.02), PAD, front), (side * (span + 0.02), PAD + 0.26, front - 0.03), 0.1, bevel=0.0, ink=INK_TRIM)
     m.strut("oak_dark", (-span + 0.02, PAD + post - 0.05, back), (span - 0.02, PAD + post - 0.05, back), 0.1, bevel=0.0, ink=INK_TRIM)
     # The hood: the village's roof in thatch, hipped at both ends like a straw hat.
-    hat_roof(m, "straw", "straw_dark", (0, PAD + post - 0.03, back - 0.03), span * 2 + 0.34, 0.62, 0.4 if not big else 0.42, hip=0.3, gable=0.0,
+    hat_roof(m, *ROOFS["harvest"], (0, PAD + post - 0.03, back - 0.03), span * 2 + 0.34, 0.62, 0.4 if not big else 0.42, hip=0.3, gable=0.0,
              layers=tier, thick=0.08, skirt=(0.12, 0.06))
     if tier == 3:
         finial(m, 0, PAD + post + 0.5, back - 0.03)
@@ -336,10 +336,10 @@ def mine(level):
         z0, z1, w, t = 0.08, front + 0.13, 1.0, 0.09
         y1 = PAD + post + 0.1
         y0 = y1 + (z1 - z0) * 0.5
-        m.hull("straw", [(mx + sx * w / 2, y + dy, z) for sx in (-1, 1) for z, y in ((z0, y0), (z1, y1)) for dy in (0, t)])
-        m.hull("straw", [(mx + sx * (w / 2 + 0.02), y + dy, z) for sx in (-1, 1) for z, y in ((z0, y0 + 0.02), ((z0 + z1) / 2, (y0 + y1) / 2 + 0.02))
+        m.hull(ROOFS["harvest"][0], [(mx + sx * w / 2, y + dy, z) for sx in (-1, 1) for z, y in ((z0, y0), (z1, y1)) for dy in (0, t)])
+        m.hull(ROOFS["harvest"][0], [(mx + sx * (w / 2 + 0.02), y + dy, z) for sx in (-1, 1) for z, y in ((z0, y0 + 0.02), ((z0 + z1) / 2, (y0 + y1) / 2 + 0.02))
                          for dy in (0, t + 0.03)])
-        m.log((mx - w / 2 - 0.04, y0 + t + 0.03, z0 + 0.03), (mx + w / 2 + 0.04, y0 + t + 0.03, z0 + 0.03), 0.055, bark="straw_dark", cut="straw_dark")
+        m.log((mx - w / 2 - 0.04, y0 + t + 0.03, z0 + 0.03), (mx + w / 2 + 0.04, y0 + t + 0.03, z0 + 0.03), 0.055, bark=ROOFS["harvest"][1], cut=ROOFS["harvest"][1])
     if level > 3:
         banner_pole(m, 0.66, 0.2, 0.72)
     # A lantern under the lintel: the mine is lit from inside the dark.
@@ -386,7 +386,7 @@ def watermill():
     m = Model("watermill")
     pad(m, 2)
     with m.at(-0.14, 0, -0.22):
-        b = lodge(m, 1.0, 0.8, 0.74, 0.62, "straw", "straw_dark", foot=0.3, layers=2, shutters="straw_dark")
+        b = lodge(m, 1.0, 0.8, 0.74, 0.62, *ROOFS["harvest"], foot=0.3, layers=2, shutters=ROOFS["harvest"][1])
         plank_door(m, b.door_x, PAD, 0.0, h=0.4, facing="x")
         stack(m, -0.24, 1.2, -0.05, 0.24, 0.3)
     # The race: a stone trough with water in it. Water is colour only, like every glow.
@@ -409,7 +409,7 @@ def watermill():
 
 
 def granary(level):
-    """The dew basin (granary in code): a round tank brim-full of glowing dew under a straw cap on
+    """The dew basin (granary in code): a round tank brim-full of glowing dew under a bark brown cap on
     four posts. Level 1 is a stave tub. Level 2 stands it on a stone foot and adds a spout and a
     bowl. Level 3 is a stone tank with a gold rim on stone piers, with a third course and a gold
     finial. Level 4 keeps that shape, takes the stone band's colours in build.py and flies a banner."""
@@ -438,7 +438,7 @@ def granary(level):
         if tier == 3:
             m.block("fieldstone", (x, PAD + 0.24, z), (0.2, 0.48, 0.2), top=(0.85, 0.85), bevel=0.03)
         m.strut("oak_dark", (x, PAD, z), (x * 0.96, eave + 0.04, z * 0.96), 0.1, bevel=0.0, ink=INK_TRIM)
-    cone_roof(m, "straw", "straw_dark", (0, eave, 0), r + 0.2, 0.44, n=8, layers=tier, knob=tier < 3)
+    cone_roof(m, *ROOFS["store"], (0, eave, 0), r + 0.2, 0.44, n=8, layers=tier, knob=tier < 3)
     if tier == 3:
         finial(m, 0, eave + 0.5, 0)
     if tier > 1:
@@ -454,7 +454,7 @@ def granary(level):
 
 
 def timberyard(level):
-    """The gold vault (timberyard in code): a strongroom under straw with a round gold door in the
+    """The gold vault (timberyard in code): a strongroom under bark brown with a round gold door in the
     gable end and a gold disc over it, and bars of gold stacked outside. Level 1 is oak on a low
     stone foot, level 2 stands on stone to the sill, and level 3 is stone throughout with a third
     course and a gold finial. Level 4 keeps that shape, takes the stone band's colours in build.py
@@ -465,7 +465,7 @@ def timberyard(level):
     eave = (0.5, 0.66, 0.77)[tier - 1]
     foot = (0.12, 0.34, 0.0)[tier - 1]
     m.offset = (-0.1, 0.0, -0.08)
-    b = lodge(m, 1.2, 0.94, eave, (0.62, 0.64, 0.64)[tier - 1], "straw", "straw_dark", foot=foot, layers=tier,
+    b = lodge(m, 1.2, 0.94, eave, (0.62, 0.64, 0.64)[tier - 1], *ROOFS["store"], foot=foot, layers=tier,
               wall="oak" if tier < 3 else "fieldstone", posts=tier < 3, attic=False)
     dx = (1.2 + (0.07 if foot else 0.0)) / 2
     dr = (0.19, 0.22, 0.24)[tier - 1]
@@ -490,7 +490,7 @@ def timberyard(level):
 
 def emberchest(level):
     """The ember chest on one tile: an oak chest bound in gold, glowing at its seam, on a stone
-    step under a small straw cap on four posts. Level 2 hangs lanterns from the posts, level 3 has
+    step under a small bark brown cap on four posts. Level 2 hangs lanterns from the posts, level 3 has
     stone posts, a third course and a gold finial. Level 4 keeps that shape, takes the stone band's
     colours in build.py and hangs a banner."""
     tier = min(level, 3)
@@ -513,7 +513,7 @@ def emberchest(level):
             m.strut("oak_dark", (x, y, z), (x * 0.94, eave + 0.03, z * 0.94), 0.085, bevel=0.0, ink=INK_TRIM)
         if tier > 1 and sz > 0:
             lamp(m, x * 0.9, eave - 0.06, z + 0.03, s=0.7)
-    cone_roof(m, "straw", "straw_dark", (0, eave, 0), 0.485, 0.42, n=4, layers=tier, skirt=(0.12, 0.06), knob=tier < 3)
+    cone_roof(m, *ROOFS["store"], (0, eave, 0), 0.485, 0.42, n=4, layers=tier, skirt=(0.12, 0.06), knob=tier < 3)
     if tier == 3:
         finial(m, 0, eave + 0.48, 0)
     if level > 3:
@@ -564,14 +564,14 @@ def library(level):
     pad(m, 2)
     eave = (0.5, 0.66, 0.77)[tier - 1]
     m.offset = (-0.08, 0.0, 0.0)
-    b = lodge(m, 1.3, 0.98, eave, 0.64, "verdigris", "verdigris_dark", layers=tier, wall="fieldstone", posts=False, shutters=None)
+    b = lodge(m, 1.3, 0.98, eave, 0.64, *ROOFS["goal"], layers=tier, wall="fieldstone", posts=False, shutters=None)
     plank_door(m, b.door_x, PAD, 0.1, h=0.4, facing="x")
     for x in (-0.36, 0.0, 0.36):
         lit_window(m, x, PAD + eave * 0.5, b.side + 0.01, w=0.13, h=eave * 0.5, frame="fieldstone_dark")
     if tier > 1:
         with m.at(-0.42, 0, -0.42):
             m.lathe(["fieldstone", "fieldstone_dark"], (0, PAD, 0), [(0.25, 0), (0.22, eave + 0.3)], n=8)
-            cone_roof(m, "verdigris", "verdigris_dark", (0, PAD + eave + 0.27, 0), 0.32, 0.4, n=8, knob=tier < 3)
+            cone_roof(m, *ROOFS["goal"], (0, PAD + eave + 0.27, 0), 0.32, 0.4, n=8, knob=tier < 3)
             if tier == 3:
                 finial(m, 0, PAD + eave + 0.72, 0)
     if level > 3:

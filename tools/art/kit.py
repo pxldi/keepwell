@@ -62,6 +62,8 @@ PALETTE = {
     "straw": "#dfb252", "straw_dark": "#b88937", "madder": "#c9573c", "madder_dark": "#a4432f",
     "fieldstone": "#bdb19c", "fieldstone_dark": "#9a8f7c", "ash": "#4b403b", "hearthgold": "#ecb748",
     "hearthgold_dark": "#c18c2f", "lamplight": "#ffcb66", "crag": "#a39a8c", "crag_dark": "#84796c",
+    # Roofs of the stores (bark) and of the craft buildings (soot); parts.ROOFS gives every role its roof.
+    "bark": "#8a6440", "bark_dark": "#654528", "soot": "#5b5557", "soot_dark": "#403a3e",
     # A door's leaf: oak_dark under its own name, so the stone band, which turns framing to granite, leaves doors wooden.
     "plank": "#5e3d27",
 }

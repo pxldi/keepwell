@@ -4,7 +4,7 @@ mortar and the outpost. They wear slate blue, on the cap or on the trim of one w
 import math
 
 from kit import Model
-from parts import INK_NONE, INK_TRIM, PAD, banner_pole, cone_roof, finial, lamp, lit_window, lodge, pad, pennant, plank_door
+from parts import INK_NONE, INK_TRIM, PAD, ROOFS, banner_pole, cone_roof, finial, lamp, lit_window, lodge, pad, pennant, plank_door
 
 FLAT = math.cos(math.radians(22.5))  # an eight-sided shaft's flat face is this much of its corner radius from the middle
 
@@ -32,7 +32,7 @@ def tower(level):
     m.lathe(look, (0, PAD + floor - 0.02, 0), [(0.23, 0), (0.31, 0.08), (0.31, 0.26), (0, 0.26)], n=8, turn=22.5)
     m.block("lamplight", (0, PAD + floor + 0.15, 0.31 * FLAT), (0.11, 0.1, 0.03), bevel=0.0, ink=INK_NONE)
     m.block("lamplight", (0.31 * FLAT, PAD + floor + 0.15, 0), (0.03, 0.1, 0.11), bevel=0.0, ink=INK_NONE)
-    cone_roof(m, "slate", "slate_dark", (0, PAD + floor + 0.22, 0), 0.345, 0.38, n=8, turn=22.5, skirt=(0.08, 0.04), knob=tier < 3)
+    cone_roof(m, *ROOFS["army"], (0, PAD + floor + 0.22, 0), 0.345, 0.38, n=8, turn=22.5, skirt=(0.08, 0.04), knob=tier < 3)
     if tier == 3:
         finial(m, 0, PAD + floor + 0.64, 0)
     plank_door(m, 0.29 * FLAT, PAD, 0, w=0.16, h=0.3, facing="x", step=False)
@@ -107,7 +107,7 @@ def outpost():
     m = Model("outpost")
     pad(m, 3)
     with m.at(-0.3, 0, -0.3):
-        b = lodge(m, 1.5, 1.04, 0.8, 0.68, "slate", "slate_dark", layers=2, wall="granite", posts=False, shutters="slate_dark")
+        b = lodge(m, 1.5, 1.04, 0.8, 0.68, *ROOFS["army"], layers=2, wall="granite", posts=False, shutters=ROOFS["army"][1])
         plank_door(m, b.door_x, PAD, -0.1, h=0.44, facing="x")
         for x in (-0.44, -0.04):
             lit_window(m, x, PAD + 0.42, b.side, w=0.18, h=0.2, frame="granite_dark", shutters="slate_dark")
@@ -118,7 +118,7 @@ def outpost():
     m.lathe("granite_dark", (lx, PAD + h - 0.02, lz), [(r - 0.04, 0), (r + 0.05, 0.08), (r + 0.05, 0.22), (0, 0.22)], n=8, turn=22.5)
     m.block("lamplight", (lx, PAD + h + 0.12, lz + (r + 0.05) * FLAT), (0.12, 0.1, 0.03), bevel=0.0, ink=INK_NONE)
     m.block("lamplight", (lx + (r + 0.05) * FLAT, PAD + h + 0.12, lz), (0.03, 0.1, 0.12), bevel=0.0, ink=INK_NONE)
-    cone_roof(m, "slate", "slate_dark", (lx, PAD + h + 0.18, lz), r + 0.1, 0.44, n=8, turn=22.5, knob=False)
+    cone_roof(m, *ROOFS["army"], (lx, PAD + h + 0.18, lz), r + 0.1, 0.44, n=8, turn=22.5, knob=False)
     finial(m, lx, PAD + h + 0.66, lz)
     m.strut("oak_dark", (1.1, PAD, -0.5), (1.1, PAD + 0.6, -0.5), 0.08, bevel=0.0)
     lamp(m, 1.1, PAD + 0.74, -0.5)

@@ -1,11 +1,11 @@
-"""The village's army and magic buildings in the new direction (docs/ART.md): the camp, the
-workshop, the stoneworks, the lantern loft, the ember shrine and the forge. They share the moss
-green roof and differ by the one big thing that stands in front of each.
+"""The village's army, craft and magic buildings in the new direction (docs/ART.md): the camp, the
+workshop, the stoneworks, the lantern loft, the ember shrine and the forge. Each wears its role's
+roof (parts.ROOFS) and differs from its neighbours by the one big thing that stands in front of it.
 """
 import math
 
 from kit import Model
-from parts import (INK_NONE, INK_TRIM, PAD, banner_pole, cask, cone_roof, finial, lamp, lit_window, lodge, pad, pennant, plank_door, stack,
+from parts import (INK_NONE, INK_TRIM, PAD, ROOFS, banner_pole, cask, cone_roof, finial, lamp, lit_window, lodge, pad, pennant, plank_door, stack,
                    woodpile)
 
 
@@ -21,7 +21,7 @@ def _fire(m, x, y, z, r):
 
 
 def camp(level):
-    """The army camp, three tiles wide: a cream pavilion under a moss roof in the far corner, and
+    """The army camp, three tiles wide: a cream pavilion under a slate roof in the far corner, and
     an open yard of trodden dirt round a fire, where the troops wander (core/Camps.kt keeps them in
     it). Level 2 puts the pavilion on a stone foot and stands a palisade along the far edges;
     level 3 adds a third course, a gold finial and banners."""
@@ -30,7 +30,7 @@ def camp(level):
     eave = (0.6, 0.76, 0.9)[level - 1]
     foot = (0.0, 0.16, 0.16)[level - 1]
     with m.at(-0.66, 0, -0.7):
-        b = lodge(m, 0.98, 0.86, eave, 0.68, "moss", "moss_dark", foot=foot, stone="fieldstone_dark", layers=level, wall="cloth", attic=False)
+        b = lodge(m, 0.98, 0.86, eave, 0.68, *ROOFS["army"], foot=foot, stone="fieldstone_dark", layers=level, wall="cloth", attic=False)
         # The entrance in the gable end: a dark opening with a flap tied back on each side.
         dx, dh = 0.98 / 2 - 0.01, 0.42
         m.block("black", (dx, PAD + foot + dh / 2, 0), (0.06, dh, 0.3), top=(1.0, 0.7), bevel=0.0, ink=INK_NONE)
@@ -68,15 +68,15 @@ def camp(level):
 
 def barracks(level):
     """The workshop (barracks in code), where the village wakes its troops of clay: a daub house
-    under moss with a clay kiln in front, its mouth glowing amber and its stack taller with every
+    under slate with a clay kiln in front, its mouth glowing amber and its stack taller with every
     level. Level 2 stands on a stone foot, level 3 on a stone ground floor with a gold finial and a
     banner."""
     m = Model(f"barracks_{level}")
     pad(m, 2)
     eave = (0.5, 0.66, 0.77)[level - 1]
     with m.at(-0.14, 0, -0.2):
-        b = lodge(m, 1.1, 0.84, eave, (0.62, 0.64, 0.64)[level - 1], "moss", "moss_dark", foot=(0.0, 0.2, 0.42)[level - 1], layers=level,
-                  shutters="moss_dark" if level > 1 else None)
+        b = lodge(m, 1.1, 0.84, eave, (0.62, 0.64, 0.64)[level - 1], *ROOFS["army"], foot=(0.0, 0.2, 0.42)[level - 1], layers=level,
+                  shutters=ROOFS["army"][1] if level > 1 else None)
         plank_door(m, b.door_x, PAD, -0.04, h=0.36 if level == 1 else 0.42, facing="x")
         if level == 3:
             finial(m, b.ridge - 0.02, b.top + 0.04, 0)
@@ -98,13 +98,13 @@ def barracks(level):
 
 def stoneworks(level):
     """The stoneworks, where moss colossi and stone rams are raised: a mason's shed of field stone
-    under moss at the back, and in front a great turf-topped block on rollers under a timber hoist.
+    under soot at the back, and in front a great turf-topped block on rollers under a timber hoist.
     Level 2 is taller, carves a ram's head with amber eyes into the block and hangs a banner."""
     m = Model(f"stoneworks_{level}")
     pad(m, 2)
     eave = (0.72, 0.84)[level - 1]
     with m.at(-0.16, 0, -0.4):
-        b = lodge(m, 1.04, 0.62, eave, 0.6, "moss", "moss_dark", layers=level, wall="fieldstone", posts=False, attic=False)
+        b = lodge(m, 1.04, 0.62, eave, 0.6, *ROOFS["craft"], layers=level, wall="fieldstone", posts=False, attic=False)
         m.block("black", (1.04 / 2 - 0.01, PAD + 0.2, 0), (0.06, 0.4, 0.26), top=(1.0, 0.7), bevel=0.0, ink=INK_NONE)
     # The block on its rollers.
     bx, bz, bw, bh, bd = -0.12, 0.34, 0.72, 0.42 + 0.06 * level, 0.46
@@ -133,7 +133,7 @@ def stoneworks(level):
 
 
 def loft():
-    """The lantern loft, where the wisps are lit: a round daub tower on a stone foot under a moss
+    """The lantern loft, where the wisps are lit: a round daub tower on a stone foot under a soot
     cone, with an open gallery at the top where lanterns hang glowing, and a lantern post by the door."""
     m = Model("loft")
     pad(m, 2)
@@ -147,7 +147,7 @@ def loft():
         m.strut("oak_dark", (math.cos(a) * r, gy, math.sin(a) * r), (math.cos(a) * r, gy + 0.36, math.sin(a) * r), 0.07, bevel=0.0, ink=INK_TRIM)
         b = math.radians(45 * i)
         m.block("lamplight", (math.cos(b) * r * 0.8, gy + 0.2, math.sin(b) * r * 0.8), (0.1, 0.13, 0.1), bevel=0.0, ink=INK_NONE)
-    cone_roof(m, "moss", "moss_dark", (0, gy + 0.32, 0), r + 0.16, 0.5, n=8, turn=22.5, layers=2, knob=False)
+    cone_roof(m, *ROOFS["craft"], (0, gy + 0.32, 0), r + 0.16, 0.5, n=8, turn=22.5, layers=2, knob=False)
     finial(m, 0, gy + 0.9, 0)
     plank_door(m, (r + 0.055) * flat, PAD, 0, w=0.24, h=0.36, facing="x")
     lit_window(m, 0, PAD + 0.56, r * 0.93 * flat, w=0.1, h=0.16)
@@ -161,7 +161,7 @@ def loft():
 
 def shrine(level):
     """The ember shrine: a gold brazier of hearth fire out in the open on a stepped stone plinth,
-    in front of a small moss canopy over a rune altar, where embers are brewed into spells. The
+    in front of a small verdigris canopy over a rune altar, where embers are brewed into spells. The
     canopy stands at the back corner so the camera always sees the fire. Level 2 hangs lanterns on
     the canopy; level 3 has stone posts, a gold finial and rune stones at the plinth's corners."""
     m = Model(f"shrine_{level}")
@@ -183,7 +183,7 @@ def shrine(level):
         m.block("runestone", (0, y + 0.14, 0), (0.34, 0.28, 0.26), top=(0.85, 0.85), bevel=0.02)
         m.block("rune", (0.0, y + 0.16, 0.125), (0.14, 0.12, 0.03), bevel=0.0, ink=INK_NONE)
         m.block("rune", (0.165, y + 0.16, 0.0), (0.03, 0.12, 0.12), bevel=0.0, ink=INK_NONE)
-        cone_roof(m, "moss", "moss_dark", (0, eave, 0), 0.58, 0.5, n=4, layers=level, knob=level < 3)
+        cone_roof(m, *ROOFS["goal"], (0, eave, 0), 0.58, 0.5, n=4, layers=level, knob=level < 3)
         if level == 3:
             finial(m, 0, eave + 0.56, 0)
     # The brazier, on the corner the camera faces.
@@ -201,14 +201,14 @@ def shrine(level):
 
 
 def forge(level):
-    """The forge: a smithy of field stone under moss whose gable end stands open on the glowing
+    """The forge: a smithy of field stone under soot whose gable end stands open on the glowing
     hearth, with an anvil outside and a big stack burning at its top. Level 2 is taller and has a
     water trough."""
     m = Model(f"forge_{level}")
     pad(m, 2)
     eave = (0.6, 0.78)[level - 1]
     with m.at(-0.14, 0, -0.14):
-        b = lodge(m, 1.14, 0.9, eave, 0.62, "moss", "moss_dark", layers=level, wall="fieldstone", posts=False, attic=False)
+        b = lodge(m, 1.14, 0.9, eave, 0.62, *ROOFS["craft"], layers=level, wall="fieldstone", posts=False, attic=False)
         dx, dh = 1.14 / 2 - 0.01, 0.44 + 0.06 * level
         m.block("black", (dx, PAD + dh / 2, 0), (0.06, dh, 0.56), top=(1.0, 0.8), bevel=0.0, ink=INK_NONE)
         m.block("ember", (dx + 0.01, PAD + 0.09, 0), (0.06, 0.16, 0.3), top=(1.0, 0.7), bevel=0.0, ink=INK_NONE)

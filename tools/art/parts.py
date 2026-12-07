@@ -304,6 +304,18 @@ def roof_side(d, thick, rise, skirt=SKIRT):
     return [(d / 2, 0.0), (d / 2, thick), (d / 2 - skirt[0], thick + skirt[1]), (0.0, thick + rise)]
 
 
+# The roof colour of each role, light and dark (docs/ART.md, Palette), so a building's job reads from
+# its roof. Every builder takes its pair from here; moving a role to another colour is one line.
+ROOFS = {
+    "home": ("madder", "madder_dark"),  # the house
+    "harvest": ("straw", "straw_dark"),  # dew catcher, gold mine, watermill
+    "store": ("bark", "bark_dark"),  # dew basin, gold vault, ember chest
+    "army": ("slate", "slate_dark"),  # army camp, workshop, tower, air post, mortar, outpost
+    "craft": ("soot", "soot_dark"),  # forge, stoneworks, lantern loft
+    "goal": ("verdigris", "verdigris_dark"),  # bell tower, training yard, scriptorium, ember shrine
+}
+
+
 def hat_roof(m, mat, dark, at, w, d, rise, hip=0.3, gable=0.45, layers=1, thick=0.09, yaw=0, ridge=0.055, skirt=SKIRT):
     """The village's roof: a broad, shallow skirt at the eave and a steep crown over it, half-hipped
     at the ends, with a fat ridge roll. at is the middle of the eave's underside; w and d are the

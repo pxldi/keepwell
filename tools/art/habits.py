@@ -5,7 +5,7 @@ about standing where the camera sees it.
 import math
 
 from kit import Model
-from parts import (INK_NONE, INK_TRIM, PAD, banner_pole, cask, cone_roof, daub_walls, finial, hat_roof, lamp, lit_window, lodge, pad, pennant,
+from parts import (INK_NONE, INK_TRIM, PAD, ROOFS, banner_pole, cask, cone_roof, daub_walls, finial, hat_roof, lamp, lit_window, lodge, pad, pennant,
                    plank_door, sack)
 
 
@@ -50,7 +50,7 @@ def bell_tower(level):
     m = Model(f"belltower_{level}")
     pad(m, 2)
     with m.at(-0.36, 0, -0.26):
-        b = lodge(m, 0.8, 0.74, (0.4, 0.48, 0.56)[tier - 1], 0.46, "verdigris", "verdigris_dark", foot=(0.0, 0.14, 0.28)[tier - 1], attic=False)
+        b = lodge(m, 0.8, 0.74, (0.4, 0.48, 0.56)[tier - 1], 0.46, *ROOFS["goal"], foot=(0.0, 0.14, 0.28)[tier - 1], attic=False)
         plank_door(m, -0.06, PAD, 0.74 / 2 + (0.03 if tier > 1 else 0.0), w=0.24, h=0.3, facing="z", step=False)
     # The tower stands on the corner the camera faces, so the bell is never hidden.
     tx, tz, w = 0.38, 0.3, 0.56
@@ -103,7 +103,7 @@ def training_yard(level):
             m.block("fieldstone", (x, PAD + 0.1, back + 0.14), (0.22, 0.2 * (tier - 1) + 0.0, 0.22), top=(0.85, 0.85), bevel=0.03)
         m.strut("oak_dark", (x, PAD, back + 0.14), (x, PAD + post, back + 0.1), 0.11, bevel=0.0)
         m.strut("oak_dark", (x, PAD, back - 0.12), (x, PAD + post, back - 0.1), 0.1, bevel=0.0, ink=INK_TRIM)
-    hat_roof(m, "verdigris", "verdigris_dark", (-0.1, PAD + post - 0.03, back), sx0 * 2 + 0.3, 0.62, 0.42, hip=0.3, gable=0.0, layers=tier, thick=0.08,
+    hat_roof(m, *ROOFS["goal"], (-0.1, PAD + post - 0.03, back), sx0 * 2 + 0.3, 0.62, 0.42, hip=0.3, gable=0.0, layers=tier, thick=0.08,
              skirt=(0.12, 0.06))
     if tier == 3:
         finial(m, -0.1, PAD + post + 0.5, back)
@@ -139,7 +139,7 @@ def scriptorium(level):
     eave = (0.5, 0.66, 0.77)[tier - 1]
     foot = (0.0, 0.2, 0.42)[tier - 1]
     with m.at(-0.1, 0, -0.14):
-        b = lodge(m, 1.28, 0.9, eave, 0.62, "verdigris", "verdigris_dark", foot=foot, layers=tier, shutters="verdigris_dark" if tier > 1 else None)
+        b = lodge(m, 1.28, 0.9, eave, 0.62, *ROOFS["goal"], foot=foot, layers=tier, shutters=ROOFS["goal"][1] if tier > 1 else None)
         plank_door(m, b.door_x, PAD, 0.08, h=0.36 if tier == 1 else 0.42, facing="x")
         side = b.side if tier < 3 else b.foot_side
         for x in (-0.38, -0.04, 0.3):
