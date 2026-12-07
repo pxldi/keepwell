@@ -28,7 +28,7 @@ class GatesTest {
 
     @Test fun nineOfFourteenIsNotEnoughTenIs() {
         val nine = kept(0, 1, 2, 4, 5, 7, 8, 10, 13)
-        assertEquals("Opens after 10 of the last 14 days are kept (9 so far)", Gates.blocked(nine, varn, today))
+        assertEquals("Keep 10 of the last 14 days (9)", Gates.blocked(nine, varn, today))
         assertNull(Gates.blocked(GameState(activeDays = nine.activeDays + today.minusDays(11)), varn, today))
     }
 

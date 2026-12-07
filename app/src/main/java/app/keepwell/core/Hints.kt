@@ -10,12 +10,12 @@ enum class Hint(val text: String) {
     Festival("A whole routine kept brings a village event: the bell in the morning, a market by day, the festival fire in the evening."),
     Blight("Blight camps stand at the fog edge of the map this week. They pay iron and embers, and new ones come every Monday."),
     Traps("Raiders set off a trap. Tap the tray or the trap to set every sprung trap again."),
-    Defence("Once a day the village can hold off raiders: open the map and tap Defend. The more of it still stands, the more it pays."),
+    Defence("Once a day you can call the raiders: open the map and tap Defend. The more still stands, the more it pays."),
     Focus(
         "Builders work ${Village.FOCUS_BUILD_SPEED} times faster and troops train ${Training.FOCUS_SPEED} times faster while you focus. " +
             "Open Today and pick Focus to start a session.",
     ),
-    Full("Part of the store is full. What does not fit waits in the piles. Build or upgrade a dew basin, gold vault, ember chest, or forge to hold more."),
+    Full("The store is full. The rest waits in piles until you build more storage."),
     Lock("Settings, behind the Hearth badge, can lock the apps that pull you away until your habits are kept."),
 }
 

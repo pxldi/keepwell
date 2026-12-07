@@ -70,7 +70,7 @@ class KeepsakesTest {
         val today = monday.plusDays(31)
         val e = Earned(KeepsakeKind.Statue, walk)
         val poor = village(walk).copy(store = Stock(embers = 60), pile = Stock(embers = 100))
-        assertEquals("Needs 40 embers more", Keepsakes.blocked(poor, e, today))
+        assertEquals("Needs 40 more embers", Keepsakes.blocked(poor, e, today))
         assertNull(Keepsakes.buy(poor, e, today))
         val s = Keepsakes.buy(poor.copy(pile = Stock(embers = 150)), e, today)!!
         assertEquals(0, s.store.embers)

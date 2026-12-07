@@ -103,7 +103,7 @@ class BlazeTest {
         val s = blaze()
         val mill = Campaign.target("mill")!!
         assertNull(Outposts.blocked(s, mill))
-        assertEquals("It pays no tribute to build on", Outposts.blocked(s, Campaign.target("den")!!))
+        assertEquals("Pays no tribute", Outposts.blocked(s, Campaign.target("den")!!))
         assertEquals("Take it first", Outposts.blocked(s, Campaign.target("hill")!!))
         val low = s.copy(buildings = s.buildings.map { if (it.kind == Kind.Hall) it.copy(level = 4) else it })
         assertEquals("Outposts open at Hearth 5 · Blaze", Outposts.blocked(low, mill))

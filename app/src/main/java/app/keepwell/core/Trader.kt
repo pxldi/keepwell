@@ -51,8 +51,8 @@ object Trader {
     fun blockedOffer(s: GameState, day: LocalDate, at: LocalTime): String? {
         val o = offer(day)
         return when {
-            !here(s, at) -> "The trader has moved on. He comes with your timed habits."
-            sold(s, day).offer -> "Sold. Another offer tomorrow."
+            !here(s, at) -> "The trader has moved on"
+            sold(s, day).offer -> "Sold. New offer tomorrow"
             o == Offer.Brute && Training.freeSpace(s) < Troop.Warden.space -> "No room in camp"
             o == Offer.BuildersHour && s.sites.isEmpty() -> "Nothing is being built"
             !s.store.covers(o.cost) -> "Not enough for ${o.label.lowercase()}"

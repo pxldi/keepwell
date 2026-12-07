@@ -60,7 +60,7 @@ object Storage {
         val cap = cap(s)
         val r = cost.parts.firstOrNull { (r, n) -> n > cap[r] && s.store[r] < n }?.first ?: return null
         val k = kindOf(r)
-        return "The store holds only ${cap[r]} ${r.label}. " + if (k == null) "Upgrade the hearth or the forge" else "Build or upgrade ${aOrAn(k.label.lowercase())}"
+        return "Holds only ${cap[r]} ${r.label}. " + if (k == null) "Raise the Hearth or the forge" else "Build ${aOrAn(k.label.lowercase())}"
     }
 }
 

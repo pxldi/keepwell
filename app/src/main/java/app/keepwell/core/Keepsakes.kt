@@ -98,7 +98,7 @@ object Keepsakes {
     fun blocked(s: GameState, e: Earned, today: LocalDate): String? = when {
         owns(s, e) -> "Already yours"
         e !in earned(s, today) -> e.kind.milestone
-        embers(s) < e.kind.price -> "Needs ${e.kind.price - embers(s)} embers more"
+        embers(s) < e.kind.price -> "Needs ${e.kind.price - embers(s)} more embers"
         else -> null
     }
 

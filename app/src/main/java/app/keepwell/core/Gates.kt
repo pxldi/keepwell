@@ -14,7 +14,7 @@ data class Gate(val kept: Int, val days: Int) {
 
     /** Why the step is shut on [day], or null when the gate is open. */
     fun blocked(s: GameState, day: LocalDate): String? =
-        if (met(s, day)) null else "Opens after $kept of the last $days days are kept (${count(s, day)} so far)"
+        if (met(s, day)) null else "Keep $kept of the last $days days (${count(s, day)})"
 }
 
 /** Which steps of the climb wait behind a [Gate]. Kept apart from the campaign so other steps can use the same rule. */

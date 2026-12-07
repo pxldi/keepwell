@@ -51,7 +51,7 @@ object Traps {
         val h = Village.hearth(s)
         return when {
             h < k.hearth -> "Opens at ${Village.hearthTitle(k.hearth)}"
-            count(s, k) >= limit(k, h) -> "All ${limit(k, h)} are set. The next Hearth level allows more"
+            count(s, k) >= limit(k, h) -> "All ${limit(k, h)} set for now"
             !s.store.covers(k.cost) -> "Needs ${short(s.store, k.cost).describe()} more"
             else -> null
         }
