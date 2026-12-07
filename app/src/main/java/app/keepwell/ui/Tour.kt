@@ -168,6 +168,10 @@ private class Coach(
 fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: () -> Unit) {
     val s = vm.state
     if (s.tour == Tour.Done || s.tour == Tour.Welcome || vm.fight != null) return
+    if (s.tour == Tour.Sky) {
+        if (screen == TourScreen.Village) SkyStep(vm.sky, kicker(Tour.Sky), onDone = vm::tourNext)
+        return
+    }
     val keep = if (s.tour == Tour.Keep) Onboarding.keep(s, vm.today, vm.timeOfDay) else null
     // Once the habit is kept, the Today sheet closes so the store it went to is in view.
     LaunchedEffect(keep is KeepStage.Kept) { if (keep is KeepStage.Kept) overlays.today = false }
@@ -228,7 +232,7 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
         is KeepStage.Shut -> Coach(
             if (keep.closed) "${keep.habit.name} closed for today" else "${keep.habit.name} opens at ${clockText(keep.opens)}",
             (if (keep.closed) "A timed habit counts only inside its window. Tomorrow is another one. " else "A timed habit counts only inside its window. Keep it then. ") +
-                "For now, on to your first building.",
+                "For now, on to the next step.",
             action = "Next", onAction = vm::tourNext,
         )
         is KeepStage.Kept -> if (o.today) null else Coach(

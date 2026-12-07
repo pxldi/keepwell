@@ -77,7 +77,7 @@ fun FocusScreen(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, o
     }
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
-            VillageScene(vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = Village.SIZE / 2f + 1f, half = 9f, reach = Village.OPEN.last() / 2f))
+            VillageScene(vm.state, Modifier.fillMaxSize(), rememberIsoCam(centre = Village.SIZE / 2f + 1f, half = 9f, reach = Village.OPEN.last() / 2f), sky = vm.sky?.sky)
         }
         Mist(bottom = 360.dp)
         FocusHud(vm, onBack, onBuild, onTrain)
