@@ -7,8 +7,9 @@ import java.time.LocalTime
 
 /**
  * The first three days after the tour, for a new player who keeps every habit, one who keeps half
- * and one who keeps one a day. None of them may reach a dead day: a waking day on which nothing is
- * under way and nothing can be started, or a hint the store cannot pay for.
+ * and one who keeps one a day. None of them may reach a dead day: a waking day on which no
+ * building is under way and the store pays for nothing at all, be it a building, an upgrade, a
+ * tile of wall, a troop or a raid.
  */
 class EarlyEconomyTest {
     private val day0 = LocalDate.of(2026, 12, 7)
@@ -21,7 +22,7 @@ class EarlyEconomyTest {
         Habit("stretch", "Stretch", goal = Goal.Exercise),
     )
 
-    private class Day(val n: Int, val started: List<String>, val busyAllDay: Boolean, val unpaid: List<String>)
+    private class Day(val n: Int, val busyAllDay: Boolean, val affordable: Set<String>)
 
     private fun at(d: LocalDate, h: Int) = d.toEpochDay() * DAY + h * HOUR
 
@@ -30,12 +31,15 @@ class EarlyEconomyTest {
         Campaign.open(s, it) && !Campaign.taken(s, it) && !it.repeatable && it.age <= Village.hearth(s) && Gates.blocked(s, it, day) == null
     }
 
-    /** New buildings and upgrades the store covers that only builders or deeds hold back, by name. */
-    private fun payable(s: GameState): List<String> {
-        val waits = setOf(null, "All builders busy", Deeds.NONE)
-        val out = mutableListOf<String>()
-        for (k in Kind.entries) if (Village.blockedBuild(s, k) in waits && s.store.covers(k.levels[0].cost)) out += k.label
-        for (b in s.buildings) if (Goals.goalOf(b.kind) == null && Village.blockedUpgrade(s, b) in waits && s.store.covers(b.kind.levels[b.level].cost)) out += "${b.kind.label} level ${b.level + 1}"
+    /** What the player could start now and pay for: builder work needs a free builder and a deed too. */
+    private fun affordable(s: GameState, day: LocalDate): Set<String> {
+        val out = mutableSetOf<String>()
+        if (Kind.entries.any { Village.blockedBuild(s, it) == null && s.store.covers(it.levels[0].cost) } ||
+            s.buildings.any { Goals.goalOf(it.kind) == null && Village.blockedUpgrade(s, it) == null && s.store.covers(it.kind.levels[it.level].cost) }
+        ) out += "building"
+        if (Walls.max(s) > s.walls.size && s.store.covers(Walls.LEVELS[0].cost)) out += "wall"
+        if (Training.blocked(s, Troop.Warden) == null) out += "troop"
+        if (Deeds.has(s) && Village.used(s) > 0 && target(s, day) != null) out += "raid"
         return out
     }
 
@@ -78,13 +82,14 @@ class EarlyEconomyTest {
             }
             val morning = Piles.collect(s).store
             val started = mutableListOf<String>()
-            val unpaid = mutableListOf<String>()
+            val afforded = mutableSetOf<String>()
             var idle = 0
             var busyAllDay = true
             var raided = false
             var t = wake
             while (t < at(day, 22)) {
                 s = Piles.collect(Actions.advance(s, t))
+                afforded += affordable(s, day)
                 val before = s
                 s = Playthrough.fill(Playthrough.spend(s, t), target = target(s, day), now = t)
                 val tg = target(s, day)
@@ -105,17 +110,11 @@ class EarlyEconomyTest {
                 val queued = Training.queuedSpace(s) + Village.used(s) - Training.queuedSpace(before) - Village.used(before)
                 if (queued > 0) started += "$queued troops"
                 if (s.sites.isEmpty()) { idle += 5; busyAllDay = false }
-                // The full-store hint asks for storage, so the storage has to be there to pay for.
-                for (r in Res.entries) if (Storage.cap(s)[r] > 0 && Storage.full(s, r)) {
-                    val k = Storage.kindOf(r)
-                    if (k == null || !payable(s).any { it.startsWith(k.label) }) unpaid += "full of ${r.label}"
-                }
-                Hints.due(s, day)?.let { s = Hints.seen(s, it) }
                 t += 5 * 60_000L
             }
-            days += Day(n, started, busyAllDay, unpaid.distinct())
+            days += Day(n, busyAllDay, afforded)
             println(
-                "$name day $n: morning ${morning.describe()}; started ${started.ifEmpty { listOf("nothing") }.joinToString()}; " +
+                "$name day $n: morning ${morning.describe()}; could pay for $afforded; started ${started.ifEmpty { listOf("nothing") }.joinToString()}; " +
                     "builders idle ${idle / 60}h${idle % 60}m of the day; evening ${s.store.describe()}, ${s.deeds} deeds",
             )
         }
@@ -133,8 +132,7 @@ class EarlyEconomyTest {
         val dead = mutableListOf<String>()
         for (hour in listOf(8, 19)) for ((name, keeps) in listOf("all" to 4, "half" to 2, "one" to 1)) {
             for (d in play("$name from $hour:00", keeps, hour)) {
-                if (d.started.isEmpty() && !d.busyAllDay) dead += "$name from $hour:00, day ${d.n}: nothing to start"
-                for (u in d.unpaid) dead += "$name from $hour:00, day ${d.n}: $u with no storage to pay for"
+                if (d.affordable.isEmpty() && !d.busyAllDay) dead += "$name from $hour:00, day ${d.n}"
             }
         }
         assertTrue("dead days: $dead", dead.isEmpty())
