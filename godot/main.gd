@@ -6,6 +6,9 @@ extends Node3D
 const Forest := preload("res://forest.gd")
 const Fire := preload("res://fire.gd")
 const Fx := preload("res://fx.gd")
+const Lamps := preload("res://lamps.gd")
+const Daylight := preload("res://daylight.gd")
+const Villagers := preload("res://villagers.gd")
 
 ## Clip names by the number the app sends in a pose.
 const CLIPS := ["Idle", "Walk", "Attack"]
@@ -103,6 +106,12 @@ var cam: Camera3D
 var forest: Node3D
 ## The battle's one-off effects (fx.gd).
 var fx: Node3D
+## The lamps of the buildings habits live at (lamps.gd), from the scene's "lamps".
+var lamps: Node3D
+## The light of the time of day and the weather (daylight.gd), from the scene's "daylight".
+var daylight: Node3D
+## The villager of each habit (villagers.gd), from the scene's "villagers".
+var villagers: Node3D
 var sky: ShaderMaterial
 var reported := false
 ## Imported materials by what they draw, so every model shares one ink and one material per colour.
@@ -224,6 +233,17 @@ func _stage() -> void:
 	forest.main = self
 	forest.fx = fx
 	add_child(forest)
+	lamps = Lamps.new()
+	lamps.main = self
+	add_child(lamps)
+	daylight = Daylight.new()
+	daylight.main = self
+	daylight.sun = sun
+	daylight.env = env
+	add_child(daylight)
+	villagers = Villagers.new()
+	villagers.main = self
+	add_child(villagers)
 
 
 var warm_queue: Array[String] = []
@@ -399,6 +419,9 @@ func apply_scene(s: Dictionary) -> void:
 			actors.erase(id)
 
 	_backdrop(s)
+	lamps.apply(s.get("lamps", {}))
+	daylight.apply(s.get("daylight", {}))
+	villagers.apply(s.get("villagers", []))
 	_block(s.get("forest"))
 	_ground(str(s.get("ground", "meadow")))
 	scene_fps = int(s.get("fps", 0))

@@ -1,44 +1,86 @@
 package app.keepwell.core
 
 import java.time.LocalDate
+import java.time.LocalTime
+import kotlin.math.absoluteValue
 
-/** How a habit stands on a day, as the village shows it. */
+/** How a habit stands at a moment of a day, as the village shows it. */
 enum class HabitDay {
     /** Kept that day. */
     Kept,
 
-    /** Due that day and not kept yet. */
+    /** Due that day, not kept yet, and still keepable. */
     Open,
 
-    /** Not due that day: a weekly habit whose count is met, or one that rests. */
+    /** Due that day and no longer keepable: its time window has closed. */
+    Missed,
+
+    /** Not due that day: a weekly habit whose count is met. */
     Rest,
+}
+
+/** A home building's lamp. */
+enum class Lamp {
+    /** A habit that lives there was kept today. */
+    Lit,
+
+    /** Its habits are still open and the evening has not come. */
+    Waiting,
+
+    /** Evening, or every habit there is missed, and none of them was kept. */
+    Dark,
 }
 
 /**
  * Which building each habit belongs to, so the village can show the habit where it lives: its
  * villager, its lamp. A habit with a goal lives at that goal's building once the village has it.
- * Any other habit lives at a yard of the resource it is named for (its farm or lumber camp), each
- * habit at a different one while there are enough, and at the Hearth when there is none.
+ * Any other habit lives at a yard of the resource it is named for (its farm or lumber camp), or at
+ * the Hearth when the village has none.
+ *
+ * A habit's yard is picked from its id, so reordering, adding or deleting other habits never moves
+ * it; a new yard may.
  */
 object Homes {
-    /** The id of each habit's home building, by habit id, in the order of [GameState.habits]. */
+    /** From this time a lamp whose habits are all unkept goes dark. */
+    val EVENING: LocalTime = NightWatch.BEDTIME
+
+    /** The id of each habit's home building, by habit id. */
     fun of(s: GameState): Map<String, Int> {
         val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }?.id ?: return emptyMap()
-        val used = mutableMapOf<Kind, Int>()
         return s.habits.associate { h ->
             val goal = h.goal?.let { g -> s.buildings.firstOrNull { it.kind == g.kind } }
             val home = goal ?: Piles.yard(h.yields)?.let { k ->
                 val yards = s.buildings.filter { it.kind == k }.sortedBy { it.id }
-                if (yards.isEmpty()) null else yards[(used.merge(k, 1, Int::plus)!! - 1) % yards.size]
+                yards.getOrNull(h.id.hashCode().absoluteValue % yards.size.coerceAtLeast(1))
             }
             h.id to (home?.id ?: hall)
         }
     }
 
-    /** How [habit] stands on [day]. */
-    fun day(habit: Habit, day: LocalDate): HabitDay = when {
+    /** How [habit] stands on [day] at [at]. */
+    fun day(habit: Habit, day: LocalDate, at: LocalTime): HabitDay = when {
         day in habit.doneOn -> HabitDay.Kept
-        Rules.isDue(habit, day) -> HabitDay.Open
-        else -> HabitDay.Rest
+        !Rules.isDue(habit, day) -> HabitDay.Rest
+        habit.window?.let { at.isAfter(it.closes) } == true -> HabitDay.Missed
+        else -> HabitDay.Open
+    }
+
+    /**
+     * The lamp of every building some habit lives at, by building id, on [day] at [at]. A
+     * building where only resting habits live has no lamp to show and is left out, like a
+     * building no habit lives at.
+     */
+    fun lamps(s: GameState, day: LocalDate, at: LocalTime): Map<Int, Lamp> {
+        val homes = of(s)
+        return s.habits.groupBy { homes.getValue(it.id) }.mapNotNull { (building, habits) ->
+            val days = habits.map { day(it, day, at) }.filter { it != HabitDay.Rest }
+            val lamp = when {
+                days.isEmpty() -> return@mapNotNull null
+                HabitDay.Kept in days -> Lamp.Lit
+                !at.isBefore(EVENING) || days.all { it == HabitDay.Missed } -> Lamp.Dark
+                else -> Lamp.Waiting
+            }
+            building to lamp
+        }.toMap()
     }
 }
