@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
+#include "res://daylight.gdshaderinc"
+
 uniform float open_half = 10.0;
 uniform vec2 centre = vec2(16.0, 16.0);
 uniform vec3 moss : source_color = vec3(0.24, 0.42, 0.2);
@@ -41,6 +43,6 @@ void fragment() {
 	float far = smoothstep(2.0, 9.0, e);
 	vec3 c = mix(moss, deep, far);
 	c *= 0.9 + 0.2 * noise(world.xz * 0.35 + vec2(11.0, 5.0));
-	ALBEDO = c;
+	ALBEDO = daylight_haze(c, 1.0 + 0.06 * e) * day_tint.rgb;
 	ALPHA = mix(0.78, 1.0, far) * a;
 }

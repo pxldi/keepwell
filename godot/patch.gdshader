@@ -7,6 +7,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, specular_disabled;
 
+#include "res://daylight.gdshaderinc"
+
 // The palette of the ground beneath (main.gd GROUND_PALETTES): its grass, bare earth and soil.
 uniform vec3 turf : source_color = vec3(0.298, 0.541, 0.204);
 uniform vec3 bare : source_color = vec3(0.478, 0.322, 0.196);
@@ -73,7 +75,7 @@ void fragment() {
 	a *= 1.0 - 0.35 * smoothstep(-0.7, -1.2, d);
 	// Mottling at a third of a tile, so the worn ground is not one flat colour.
 	c *= 0.93 + 0.14 * noise(world * 3.4 + vec2(5.3, 1.9));
-	ALBEDO = c;
+	ALBEDO = daylight_lit(c);
 	ALPHA = clamp(a * opacity * (0.85 + 0.3 * noise(world * 1.7 + vec2(9.4, 4.2))), 0.0, 1.0);
 	ROUGHNESS = 1.0;
 }

@@ -20,7 +20,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.keepwell.core.Homes
+import app.keepwell.core.DayPhase
 import app.keepwell.core.LocalSky
+import app.keepwell.core.Sun
+import app.keepwell.core.Weather
+import app.keepwell.stage.Daylight
+import java.time.ZoneId
 import app.keepwell.core.Piles
 import androidx.compose.runtime.produceState
 import java.time.LocalDateTime
@@ -127,6 +132,8 @@ fun VillageScene(
     onCollect: (() -> Unit)? = null,
     /** The owner's sky, when they opted in to it. */
     sky: LocalSky? = null,
+    /** A time of day or a weather the debug tools force. */
+    forced: ForcedSky? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
     // The lamps and the light follow the clock, so the scene is built again each minute.
@@ -136,8 +143,8 @@ fun VillageScene(
             value = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
         }
     }
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky, forced = forced)
     }
     val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
     val villagerCount = scene.actors.count { it.i >= VILLAGER_ID_BASE }
@@ -194,7 +201,16 @@ fun villageScene(
     now: LocalDateTime = LocalDateTime.now(),
     /** The owner's sky, when they opted in to it. */
     sky: LocalSky? = null,
+    /** The phone's time zone, which [now] is in, for the sun's times. */
+    zone: ZoneId = ZoneId.systemDefault(),
+    /** A time of day or a weather the debug tools force. */
+    forced: ForcedSky? = null,
 ): Scene {
+    // A forced time of day moves the clock for the lamps too, so the evening shows its dark lamps.
+    // It is the middle of that part of a day with the fixed times, whatever the owner's sky says.
+    val clock = forced?.phase?.let { now.with(Sun.middle(it)) } ?: now
+    val light = if (forced?.phase != null) Sun.light(clock.toLocalTime(), Sun.FIXED) else Sun.light(clock, zone, sky)
+    val weather = forced?.weather ?: sky?.weather
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
     // The buildings stand on soft footprints that do not show the tiles, so the grid shows while
@@ -252,9 +268,20 @@ fun villageScene(
     val map = if (app.keepwell.core.Campaign.opened(s, 2)) 2 else 1
     val board = CampaignMap.board(map)
     val preload = listOf("${board.name}_ground", "${board.name}_trees", "${board.name}_clouds", "lm_ring", "lm_siege", "lm_den", "tent", "tent_b", "rot_imp", "bog_slinger")
-    val lamps = Homes.lamps(s, now.toLocalDate(), now.toLocalTime()).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() }
-    return Scene(g.items, actors, woods, preload = preload, lamps = lamps)
+    val lamps = Homes.lamps(s, clock.toLocalDate(), clock.toLocalTime()).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() }
+    val daylight = Daylight(light.sun, weather?.name?.lowercase(), light.warm, light.arc, light.phase.name.lowercase())
+    // Falling rain and snow need frames; clear weather leaves the idle village at its low rate.
+    val fps = if (weather in FALLING) CALM_FPS else null
+    return Scene(g.items, actors, woods, preload = preload + "lantern", lamps = lamps, daylight = daylight, fps = fps)
 }
+
+/** A time of day or a weather the debug tools force on the village, so each can be seen at any hour. */
+data class ForcedSky(val phase: DayPhase? = null, val weather: Weather? = null)
+
+private val FALLING = setOf(Weather.Rain, Weather.Storm, Weather.Snow)
+
+/** godot/main.gd's CALM_FPS: enough for rain to fall smoothly. */
+private const val CALM_FPS = 30
 
 private const val MAX_WALKERS = 18
 private const val VILLAGER_ID_BASE = 1000

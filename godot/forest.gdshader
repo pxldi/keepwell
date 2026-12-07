@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 
+#include "res://daylight.gdshaderinc"
+
 uniform vec3 ink_colour : source_color = vec3(0.169, 0.133, 0.188);
 uniform vec2 wind = vec2(0.8, 0.45);
 // The plot's centre, and while a wider square is being cleared (forest.gd _clear_to) its half
@@ -57,5 +59,6 @@ void fragment() {
 	c = mix(c, c * mix(vec3(0.9, 0.98, 1.08), vec3(1.1, 1.04, 0.82), tint * 0.5 + 0.5), green * abs(tint) * 0.8);
 	float shade = smoothstep(1.0, 12.0, depth);
 	c *= mix(vec3(1.0), vec3(0.66, 0.74, 0.82), shade);
-	ALBEDO = mix(c, ink_colour, ink);
+	// In fog the woods fade more the deeper they stand.
+	ALBEDO = daylight_haze(mix(c, ink_colour, ink), 1.0 + 0.06 * depth) * day_tint.rgb;
 }

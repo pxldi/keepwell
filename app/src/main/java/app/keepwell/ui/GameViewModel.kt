@@ -1034,6 +1034,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         say("Jumped to ${Village.hearthTitle(age)}")
     }
 
+    /** Not saved: the village follows the clock again after a restart. */
+    override var debugSky by mutableStateOf(ForcedSky())
+
     /** Throws the village away for a hand-laid one, as it should look in a screenshot. */
     override fun debugShowcase(stage: Showcase.Stage) {
         replaceVillage(Showcase.village(stage, today, System.currentTimeMillis()))

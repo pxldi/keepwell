@@ -7,6 +7,8 @@
 shader_type spatial;
 render_mode cull_back, specular_disabled;
 
+#include "res://daylight.gdshaderinc"
+
 uniform vec3 base : source_color = vec3(0.298, 0.541, 0.204);
 uniform vec2 wind = vec2(0.8, 0.45);
 // The sunny and the cool tone, as factors on the base.
@@ -55,6 +57,6 @@ void fragment() {
 	float across = dot(p, vec2(-d.y, d.x));
 	float gust = noise(vec2(along * 0.28, across * 0.09));
 	c = mix(c, c * vec3(1.1, 1.12, 0.94), smoothstep(0.6, 0.85, gust) * 0.5);
-	ALBEDO = c;
+	ALBEDO = daylight_lit(c);
 	ROUGHNESS = 1.0;
 }

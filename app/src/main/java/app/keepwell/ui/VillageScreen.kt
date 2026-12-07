@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.DayPhase
+import app.keepwell.core.Weather
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
 import app.keepwell.core.Construction
@@ -165,6 +167,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 selectedTrap = vm.selectedTrap,
                 selectedKeepsake = vm.selectedKeepsake,
                 keepsaking = vm.placingKeepsake != null,
+                forced = vm.debugSky,
                 onTap = { x, z, g ->
                     when {
                         vm.wallDraft != null -> { kw.light(); vm.aimWall(x, z) }
@@ -530,6 +533,13 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
                 KwButton(if (bare) "Bars" else "No bars", { bare = !bare; systemBars(view, shown = !bare) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
             }
             Spacer(Modifier.height(8.dp))
+            // Each tap moves to the next part of the day or weather, then back to the clock and the sky.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val sky = vm.debugSky
+                KwButton("Time: ${sky.phase?.name ?: "Clock"}", { vm.debugSky = sky.copy(phase = next(DayPhase.entries, sky.phase)) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton("Weather: ${sky.weather?.name ?: "Sky"}", { vm.debugSky = sky.copy(weather = next(Weather.entries, sky.weather)) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+            }
+            Spacer(Modifier.height(8.dp))
             // Hand-laid villages for screenshots; three full labels would not fit on one row.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicText("Showcase:", style = Kw.type.label.copy(color = KwColors.LightCream))
@@ -540,6 +550,9 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
         }
     }
 }
+
+/** The entry after [now] in [all], then null, then the first again. */
+private fun <T> next(all: List<T>, now: T?): T? = if (now == null) all.first() else all.getOrNull(all.indexOf(now) + 1)
 
 /** Shows or hides the status and navigation bars. Hidden, a swipe from an edge brings them back for a moment. */
 private fun systemBars(view: View, shown: Boolean) {
