@@ -6,6 +6,7 @@ import app.keepwell.core.Habit
 import app.keepwell.core.HabitKind
 import app.keepwell.core.Urges
 import app.keepwell.core.Campaign
+import app.keepwell.core.Patrol
 import app.keepwell.core.Showcase
 import app.keepwell.core.Villagers
 import app.keepwell.stage.Poses
@@ -39,10 +40,11 @@ class ShowcaseScenesTest {
             val noon = LocalDate.of(2026, 12, 6).atTime(12, 0)
             val village = villageScene(s, now = noon)
             val walkers = Poses()
-            for (a in village.actors.filter { it.i < VILLAGER_ID_BASE }) {
+            for (a in village.actors.filter { it.i < PATROL_ID_BASE }) {
                 val p = Camps.pose(s, a.i, 4f)
                 walkers.add(a.i, p.x, 0f, p.z, Math.toDegrees(p.facing.toDouble()).toFloat(), clip = if (p.moving) Poses.WALK else Poses.IDLE, time = a.i * 0.61f)
             }
+            posePatrol(Patrol.walkers(s), 4f, walkers)
             poseVillagers(s, Villagers.of(s, noon, village.actors.count { it.i >= VILLAGER_ID_BASE }), 4f, walkers)
             write("${stage.label}.json", village, VillageCam, walkers)
             write("${stage.label}_wide.json", village, WideCam, walkers)

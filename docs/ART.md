@@ -10,7 +10,7 @@ Every model follows the direction described below.
 
 - **Buildings**, at every level and in every variant, are drawn new from the parts under "The new
   direction" in `tools/art/parts.py`: `village.py` (Hearth, house, dew catcher, gold mine,
-  watermill and the stores), `army.py`, `defence.py`, `habits.py` (goal buildings and the
+  watermill and the stores), `army.py`, `defence.py` (with the patrol post), `habits.py` (goal buildings and the
   trader's cart), `keepsakes.py`, `walls.py`, `traps.py` and `sites.py` (raider sites and rubble).
 - **Map landmarks** (`landmarks.py`) keep their builders, so every banner stays where
   `CampaignMap.FLAGS` expects it. Their parts go through `landmarks.Mark`, which draws them in the
@@ -105,7 +105,7 @@ building keeps its roof colour at every level. The builders read the colours fro
 | Homes (`home`) | house | madder red (`madder`, #c9573c) |
 | Harvest (`harvest`) | dew catcher, gold mine, watermill | straw (`straw`, #dfb252), and the glow of what it makes: teal dew, gold ore |
 | Stores (`store`) | dew basin, gold vault, ember chest | bark brown (`bark`, #8a6440), and the glow of what it holds: teal dew, gold, embers |
-| Army and defence (`army`) | army camp, workshop, tower, ember mortar, air post, outpost | slate blue (`slate`, #4f6c9a) |
+| Army and defence (`army`) | army camp, workshop, tower, ember mortar, air post, patrol post, outpost | slate blue (`slate`, #4f6c9a) |
 | Craft and research (`craft`) | forge, stoneworks, lantern loft | soot grey (`soot`, #5b5557) |
 | Goals and spirit (`goal`) | bell tower, training yard, scriptorium, standing stone, ember shrine | verdigris (`verdigris`, #5fa89a) |
 
@@ -331,6 +331,7 @@ shape is what the player reads at phone size.
 | Ember chest | a small bark-brown canopy on four posts over a chest |
 | Tower | the slate-blue cone on a narrow shaft with lit slits |
 | Air post | an open deck on timber legs with a great crossbow tilted at the sky, its bow painted slate blue |
+| Patrol post | a guardhouse under slate beside a timber gate with a slate cap and a lantern hanging in it; its clay brutes walk round it (`core/Patrol.kt`) |
 | Watermill | the wheel and its blue water |
 | Ember mortar | a round stone drum with a slate rim and a fat iron barrel aimed at the sky, embers glowing in its mouth |
 | Outpost | a stone watch house with a round lookout under the tower's slate-blue cap, and moss banners; it stands only on the campaign field |

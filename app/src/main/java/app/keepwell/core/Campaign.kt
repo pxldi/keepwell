@@ -419,7 +419,7 @@ object Campaign {
     fun defence(s: GameState, seed: Long, day: Long = seed): Battle {
         val level = Village.hearth(s)
         return Battle(
-            villageSites(s), NightWatch.posts(s) + Keeper.posts(s), waves = waves(level), seed = seed, field = Village.SIZE,
+            villageSites(s), NightWatch.posts(s) + Keeper.posts(s) + Patrol.posts(s), waves = waves(level), seed = seed, field = Village.SIZE,
             ring = Village.openStart(level), toughness = Goals.toughness(s), traps = Traps.armed(s),
             edges = Defence.edges(level, day), strength = Defence.strength(s.ladder.step),
         )
@@ -434,7 +434,8 @@ object Campaign {
             range = when { b.spec.splash > 0f -> MORTAR_RANGE; air -> AIR_RANGE; else -> 5.5f },
             cooldown = when { b.spec.splash > 0f -> MORTAR_COOLDOWN; air -> AIR_COOLDOWN; else -> 1.3f },
             splash = b.spec.splash, blind = if (b.spec.splash > 0f) MORTAR_BLIND else 0f, airOnly = air,
-            passed = b.kind in Storage.KINDS || b.kind == Kind.Stoneworks || b.kind == Kind.Loft,
+            // Raiders pass the patrol post by too: as a target it held 11 more defences in 100 at Blaze before its brutes did anything (PatrolTest).
+            passed = b.kind in Storage.KINDS || b.kind == Kind.Stoneworks || b.kind == Kind.Loft || b.kind == Kind.PatrolPost,
         )
     } + s.walls.map { w -> Site(Models.wall(w.level), w.x + 0.5f, w.z + 0.5f, 1, Walls.LEVELS[w.level - 1].hp, label = "Wall", wall = true) }
 }
