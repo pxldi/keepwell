@@ -21,52 +21,54 @@ class PatrolTest {
     private fun withPost(s: GameState, level: Int, x: Int, z: Int, id: Int = 90) =
         s.copy(buildings = s.buildings + Building(id, Kind.PatrolPost, level, x, z))
 
-    @Test fun itOpensAtEmberAndOneMayStand() {
-        assertEquals("Opens at ${Village.hearthTitle(3)}", Village.blockedBuild(at(base, 2), Kind.PatrolPost))
-        val ember = at(base, 3)
-        assertNull(Village.blockedBuild(ember, Kind.PatrolPost))
-        val spot = Village.freeSpot(ember, Kind.PatrolPost)!!
-        val built = Actions.build(ember, Kind.PatrolPost, spot.first, spot.second, 0L)!!
-        assertEquals(Kind.PatrolPost.levels[0].cost, ember.store - built.store)
+    @Test fun itOpensAtFlameAndOneMayStand() {
+        assertEquals("Opens at ${Village.hearthTitle(4)}", Village.blockedBuild(at(base, 3), Kind.PatrolPost))
+        val flame = at(base, 4)
+        assertNull(Village.blockedBuild(flame, Kind.PatrolPost))
+        val spot = Village.freeSpot(flame, Kind.PatrolPost)!!
+        val built = Actions.build(flame, Kind.PatrolPost, spot.first, spot.second, 0L)!!
+        assertEquals(Kind.PatrolPost.levels[0].cost, flame.store - built.store)
         assertEquals("All built", Village.blockedBuild(built, Kind.PatrolPost))
-        assertEquals(listOf(0, 0, 1, 2, 3), (1..5).map { Village.maxLevel(at(base, it), Kind.PatrolPost) })
+        assertEquals(listOf(0, 0, 0, 2, 3), (1..5).map { Village.maxLevel(at(base, it), Kind.PatrolPost) })
     }
 
-    @Test fun eachLevelMakesTheBrutesStrongerAndTheLastAddsOne() {
-        assertEquals(listOf(2, 2, 3), Kind.PatrolPost.levels.map { it.patrol })
+    @Test fun aBruteAndAnArcherAtEveryLevelGrowingStronger() {
+        assertEquals(listOf(2, 2, 2), Kind.PatrolPost.levels.map { it.patrol })
         for (level in 1..3) {
             val s = withPost(at(base, 5), level, 8, 8)
-            val n = Kind.PatrolPost.levels[level - 1].patrol
-            assertEquals(n, Patrol.walkers(s).size)
-            assertEquals(List(n) { level }, Patrol.posts(s).map { it.level })
+            assertEquals(listOf(Troop.Warden, Troop.Archer), Patrol.walkers(s).map { it.troop })
+            assertEquals(listOf(UnitKind.Warden, UnitKind.Archer), Patrol.posts(s).map { it.kind })
+            assertEquals(listOf(level, level), Patrol.posts(s).map { it.level })
         }
     }
 
-    @Test fun theBrutesAreThePostsOwnAndTheCampsLoseNone() {
+    @Test fun theTroopsAreThePostsOwnAndTheCampsLoseNone() {
         val army = mapOf(Troop.Warden to 3, Troop.Archer to 2)
-        val s = withPost(at(base, 3), 1, 8, 8).copy(army = army)
+        val s = withPost(at(base, 4), 1, 8, 8).copy(army = army)
         val posts = Patrol.posts(s)
-        assertTrue(posts.all { it.kind == UnitKind.Warden && it.troop == Troop.Warden })
+        assertEquals(listOf(Troop.Warden, Troop.Archer), posts.map { it.troop })
         assertEquals(army, s.army)
-        assertEquals(Village.space(at(base, 3)), Village.space(s))
+        assertEquals(Village.space(at(base, 4)), Village.space(s))
         assertEquals("a patrol post holds no army", 0, Kind.PatrolPost.levels.sumOf { it.space })
-        // Research for the camps' clay brutes does not reach them.
-        assertTrue(Patrol.posts(s.copy(troopLevels = mapOf(Troop.Warden to 3))).all { it.level == 1 })
+        // Research for the camps' brutes and archers does not reach them.
+        assertTrue(Patrol.posts(s.copy(troopLevels = mapOf(Troop.Warden to 3, Troop.Archer to 3))).all { it.level == 1 })
     }
 
     @Test fun theyFightOnTheVillagesSideInTheDefence() {
-        val s = withPost(at(base, 3), 1, 8, 8)
+        val s = withPost(at(base, 4), 1, 8, 8)
         val b = Campaign.defence(s, seed = 5)
-        val patrol = b.fighters.filter { it.side == Side.Defend && it.kind == UnitKind.Warden }
-        assertEquals(2, patrol.size)
+        val patrol = b.fighters.filter { it.side == Side.Defend && it.troop != null }
+        assertEquals(listOf(UnitKind.Warden, UnitKind.Archer), patrol.map { it.kind })
         assertTrue(patrol.all { it.ours })
+        // The archer shoots from range.
+        assertTrue(patrol.last().kind.ranged)
         // Without the post the defence has none.
-        assertEquals(0, Campaign.defence(at(base, 3), seed = 5).fighters.count { it.side == Side.Defend && it.kind == UnitKind.Warden })
+        assertEquals(0, Campaign.defence(at(base, 4), seed = 5).fighters.count { it.side == Side.Defend && it.troop != null })
     }
 
     @Test fun aLostDefenceTakesNoneOfThem() {
-        // A lone level 1 tower against Ember's waves: the Hearth falls.
-        val posted = withPost(at(base, 3), 1, 8, 8)
+        // A lone level 1 tower against Flame's waves: the Hearth falls.
+        val posted = withPost(at(base, 4), 1, 8, 8)
         val s = posted.copy(buildings = posted.buildings + Building(80, Kind.Tower, 1, 20, 20))
         val b = Campaign.defence(s, seed = 9).also { it.run() }
         assertFalse("the test needs a lost defence", b.holding)
@@ -74,12 +76,12 @@ class PatrolTest {
         assertEquals(s.buildings, after.buildings)
         assertEquals(s.army, after.army)
         assertEquals(Patrol.posts(s), Patrol.posts(after))
-        // A brute that fell is not counted as a raider that fell.
+        // A patrol troop that fell is not counted as a raider that fell.
         assertEquals(b.fighters.count { it.side == Side.Attack && !it.alive }, b.result().foesFallen)
     }
 
     @Test fun anOpenPostIsWalkedRoundOnTheTilesNextToIt() {
-        val s = withPost(at(base, 3), 1, 8, 8)
+        val s = withPost(at(base, 4), 1, 8, 8)
         val post = s.buildings.first { it.kind == Kind.PatrolPost }
         val r = Patrol.route(s, post)
         assertTrue(r.loop)
@@ -90,7 +92,7 @@ class PatrolTest {
             val p = Patrol.pose(r, i, 2, t * 0.37f)
             assertTrue("$p is on the ring", (floor(p.x).toInt() to floor(p.z).toInt()) in ring)
         }
-        // Two brutes keep half a round apart.
+        // The two keep half a round apart.
         val a = Patrol.pose(r, 0, 2, 3f)
         val b = Patrol.pose(r, 1, 2, 3f)
         assertTrue(kotlin.math.hypot(a.x - b.x, a.z - b.z) > 2.5f)
@@ -98,7 +100,7 @@ class PatrolTest {
 
     @Test fun aPostHemmedInWalksItsLongestFreeStretchThereAndBack() {
         // Wall along the post's left side and a house below it.
-        var s = withPost(at(base, 3), 1, 8, 8)
+        var s = withPost(at(base, 4), 1, 8, 8)
         s = s.copy(walls = (7..10).map { Wall(7, it) }, buildings = s.buildings + Building(91, Kind.House, 1, 8, 11))
         val post = s.buildings.first { it.kind == Kind.PatrolPost }
         val r = Patrol.route(s, post)
@@ -110,12 +112,12 @@ class PatrolTest {
             assertFalse("$p stands on a blocked tile", (floor(p.x).toInt() to floor(p.z).toInt()) in blocked)
         }
         // A trap does not block the round.
-        val trapped = withPost(at(base, 3), 1, 8, 8).copy(traps = listOf(Trap(7, 7, TrapKind.Spike)))
+        val trapped = withPost(at(base, 4), 1, 8, 8).copy(traps = listOf(Trap(7, 7, TrapKind.Spike)))
         assertTrue(Patrol.route(trapped, trapped.buildings.first { it.kind == Kind.PatrolPost }).loop)
     }
 
-    @Test fun aPostWithNoFreeTileKeepsItsBrutesAtItsFront() {
-        var s = withPost(at(base, 3), 1, 8, 8)
+    @Test fun aPostWithNoFreeTileKeepsItsTroopsAtItsFront() {
+        var s = withPost(at(base, 4), 1, 8, 8)
         s = s.copy(walls = Patrol.ring(s.buildings.first { it.kind == Kind.PatrolPost }).map { (x, z) -> Wall(x, z) })
         val r = Patrol.route(s, s.buildings.first { it.kind == Kind.PatrolPost })
         assertEquals(1, r.points.size)
@@ -124,18 +126,18 @@ class PatrolTest {
         assertTrue(p.x in 8f..10f && p.z in 8f..10f)
     }
 
-    @Test fun aMovedPostShowsNoBrutes() {
-        val s = withPost(at(base, 3), 1, 8, 8, id = 90)
+    @Test fun aMovedPostShowsNoPatrol() {
+        val s = withPost(at(base, 4), 1, 8, 8, id = 90)
         assertEquals(0, Patrol.walkers(s, skip = 90).size)
         assertEquals(2, Patrol.walkers(s).size)
-        // A post still being built has no brutes yet.
-        val site = at(base, 3).copy(sites = listOf(Construction(90, Kind.PatrolPost, 1, 8, 8, 60_000L)))
+        // A post still being built has no troops yet.
+        val site = at(base, 4).copy(sites = listOf(Construction(90, Kind.PatrolPost, 1, 8, 8, 60_000L)))
         assertTrue(Patrol.walkers(site).isEmpty())
     }
 
     /**
      * How much the post makes the daily defence easier, printed for the report: the playthrough's
-     * defended villages at Ember, Flame and Blaze (as DefenceBalanceTest picks them), with the post
+     * defended villages at Flame and Blaze (as DefenceBalanceTest picks them), with the post
      * at its best level where the build sheet first puts it. The playthrough itself never builds one.
      */
     @Test fun thePostHelpsTheDefenceALittle() {
@@ -148,7 +150,7 @@ class PatrolTest {
             if (defended(s)) villages.getOrPut(Village.hearth(s)) { mutableListOf() } += s
             d = d.plusDays(1)
         }
-        for (level in 3..5) {
+        for (level in 4..5) {
             val all = villages[level].orEmpty()
             assertTrue(all.isNotEmpty())
             val v = if (all.size <= 10) all else (0 until 10).map { all[it * (all.size - 1) / 9] }
@@ -160,8 +162,8 @@ class PatrolTest {
                 edges = Defence.edges(level, seed), strength = Defence.strength(p.ladder.step),
             ) }
             val with = held(posted) { Campaign.defence(it.first, it.second) }
-            println("Hearth $level: held $without% without a patrol post, $building% with the building alone, $with% with its ${Kind.PatrolPost.levels[Village.maxLevel(posted[0], Kind.PatrolPost) - 1].patrol} brutes")
-            assertTrue("Hearth $level: the brutes help ($without -> $with)", with >= without)
+            println("Hearth $level: held $without% without a patrol post, $building% with the building alone, $with% with its brute and archer at level ${Village.maxLevel(posted[0], Kind.PatrolPost)}")
+            assertTrue("Hearth $level: the patrol helps ($without -> $with)", with >= without)
             assertTrue("Hearth $level: raiders pass the building by ($without -> $building)", kotlin.math.abs(building - without) <= 3)
             assertTrue("Hearth $level: a patrol post is not a second air post ($without -> $with)", with - without <= 18)
         }
