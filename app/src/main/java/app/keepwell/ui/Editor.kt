@@ -2,7 +2,6 @@ package app.keepwell.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +72,6 @@ import app.keepwell.ui.kit.SheetFoot
 import app.keepwell.ui.kit.kwFrame
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import app.keepwell.core.Window
 
 /** What the editor sheet is working on. */
@@ -236,17 +234,15 @@ private fun rememberNotifyAsk(): () -> Unit {
 /** Off, or a time of day. The reminder only comes on days the habit is still open. */
 @Composable
 private fun ReminderRow(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
-    val context = LocalContext.current
-    val h24 = DateFormat.is24HourFormat(context)
     var picking by remember { mutableStateOf(false) }
     val ask = rememberNotifyAsk()
     TapRow({ picking = true }, clickLabel = "Pick a reminder time") {
         KwIconImage(KwIcon.Notify, 30.dp)
-        RowText("Remind me", at?.let { "At ${format(it, h24)}, on days it is still open" } ?: "No reminder", Modifier.weight(1f))
+        RowText("Remind me", at?.let { "At ${clockText(it)}, on days it is still open" } ?: "No reminder", Modifier.weight(1f))
         KwToggle(at != null, { on -> if (on) picking = true else onChange(null) }, Modifier.semantics { role = Role.Switch; contentDescription = "Reminder" })
     }
     if (picking) {
-        TimeDialog(at ?: LocalTime.of(8, 0), h24, onDismiss = { picking = false }) {
+        TimeDialog(at ?: LocalTime.of(8, 0), onDismiss = { picking = false }) {
             picking = false
             onChange(it)
             ask()
@@ -260,13 +256,12 @@ private fun ReminderRow(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
  */
 @Composable
 private fun ColumnScope.WindowRow(w: Window?, onChange: (Window?) -> Unit) {
-    val h24 = DateFormat.is24HourFormat(LocalContext.current)
     var picking by remember { mutableStateOf(false) }
     TapRow({ picking = true }, clickLabel = "Pick a target time") {
         KwIconImage(KwIcon.Timer, 30.dp)
         RowText(
             "Time window",
-            w?.let { "At ${format(it.at, h24)}, open ${format(it.opens, h24)} to ${format(it.closes, h24)}" } ?: "Any time of day",
+            w?.let { "At ${clockText(it.at)}, open ${clockText(it.opens)} to ${clockText(it.closes)}" } ?: "Any time of day",
             Modifier.weight(1f),
         )
         KwToggle(w != null, { on -> if (on) picking = true else onChange(null) }, Modifier.semantics { role = Role.Switch; contentDescription = "Time window" })
@@ -286,20 +281,21 @@ private fun ColumnScope.WindowRow(w: Window?, onChange: (Window?) -> Unit) {
         Modifier.padding(top = 4.dp, start = 4.dp), small = true,
     )
     if (picking) {
-        TimeDialog(w?.at ?: LocalTime.of(7, 0), h24, onDismiss = { picking = false }) {
+        TimeDialog(w?.at ?: LocalTime.of(7, 0), onDismiss = { picking = false }) {
             picking = false
             onChange((w ?: Window(it)).copy(at = it).fitted())
         }
     }
 }
 
-private fun format(t: LocalTime, h24: Boolean) = t.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a"))
-
-/** Material's clock picker, in parchment and crimson. */
+/**
+ * Material's clock picker, in parchment and crimson. It is always 24-hour, like every time in the
+ * game: a 12-hour dial starts on AM, so an 11 picked for the night set an 11:00 reminder.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(start: LocalTime, h24: Boolean, onDismiss: () -> Unit, onSet: (LocalTime) -> Unit) {
-    val state = rememberTimePickerState(start.hour, start.minute, is24Hour = h24)
+private fun TimeDialog(start: LocalTime, onDismiss: () -> Unit, onSet: (LocalTime) -> Unit) {
+    val state = rememberTimePickerState(start.hour, start.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = KwColors.Parchment,
