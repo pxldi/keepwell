@@ -41,6 +41,13 @@ data class Window(val at: LocalTime, val early: Int = 15, val late: Int = 15) {
     }
 }
 
+/**
+ * What a habit asks: [Do] is a habit kept by doing it; [Quit] is a habit kept by not doing something
+ * ([Quits]). The names are save ids.
+ */
+@Serializable
+enum class HabitKind { Do, Quit }
+
 @Serializable
 data class Habit(
     val id: String,
@@ -75,7 +82,17 @@ data class Habit(
      * first kept day ([Save.decode]); one never kept has none and shows its whole history.
      */
     val since: LocalDate? = null,
-)
+    /** A normal habit, or one the owner is quitting. It is set when the habit is made and never changes. */
+    val kind: HabitKind = HabitKind.Do,
+    /** For a quit habit: the id of the normal habit kept instead when the urge comes ([Quits.replacement]). */
+    val replacement: String? = null,
+    /** For a quit habit: the days the owner said they slipped. Such a day is not kept; nothing else changes. */
+    val slipped: Set<LocalDate> = emptySet(),
+    /** For a quit habit: the urges held to the end on the last day one was. */
+    val urges: Urges = Urges(),
+) {
+    val quit: Boolean get() = kind == HabitKind.Quit
+}
 
 data class FocusResult(val minutesDone: Int, val minutesPlanned: Int) {
     val finished: Boolean get() = minutesDone >= minutesPlanned
@@ -182,6 +199,10 @@ data class GameState(
     val deeds: Int = Deeds.START,
     /** When the owner's day starts, and the morning line and evening close already seen ([Rhythms]). */
     val rhythm: Rhythm = Rhythm(),
+    /** The urge timer of a quit habit while it runs ([Quits.startUrge]). */
+    val urge: Urge? = null,
+    /** Where each quit habit's cairn stands in the village ([Cairns]). */
+    val cairns: List<Cairn> = emptyList(),
 )
 
 /**
@@ -255,7 +276,7 @@ object Rules {
      * habit whose window has closed by [at] stays quiet too: it can no longer be kept today.
      */
     fun shouldRemind(habit: Habit, day: LocalDate, at: LocalTime? = null): Boolean =
-        habit.remindAt != null && day !in habit.doneOn && isDue(habit, day) &&
+        habit.remindAt != null && day !in habit.doneOn && day !in habit.slipped && isDue(habit, day) &&
             (at == null || habit.window == null || !at.isAfter(habit.window.closes))
 
     /**
@@ -351,9 +372,17 @@ object Actions {
      * window is a missed day, for momentum and the comeback bonus alike. A kept habit brings in its
      * share of the day's harvest, [Rules.TIMED_EMBERS] embers besides when kept in its window, and
      * moves every training queue on by [Training.HABIT_MS]. A habit past its weekly count can still
-     * be ticked, for the record and its goal, but pays nothing ([Rules.pays]).
+     * be ticked, for the record and its goal, but pays nothing ([Rules.pays]). A quit habit is kept
+     * only through [Quits.confirm] in the evening, so a tap, a reminder or a copy kept to word a
+     * promise never keeps it.
      */
     fun checkHabit(s: GameState, habitId: String, day: LocalDate, at: LocalTime? = null, now: Long? = null): GameState {
+        if (s.habits.firstOrNull { it.id == habitId }?.quit != false) return s
+        return keep(s, habitId, day, at, now)
+    }
+
+    /** Keeps [habitId] on [day]: [checkHabit] for a normal habit, [Quits.confirm] for a quit habit. */
+    internal fun keep(s: GameState, habitId: String, day: LocalDate, at: LocalTime?, now: Long?): GameState {
         val habit = s.habits.firstOrNull { it.id == habitId } ?: return s
         if (day in habit.doneOn || !Rules.canCheck(habit, at)) return s
         val due = Rules.isDue(habit, day)
@@ -549,16 +578,47 @@ object Actions {
 
     // Editing. None of these touch the village: a deleted habit keeps everything it already earned.
 
-    /** Adds or edits a habit. A new habit starts its history on [day]. A new goal puts its building in the village at once. */
+    /**
+     * Adds or edits a habit. A new habit starts its history on [day]. A new goal puts its building in
+     * the village at once, and a new quit habit its cairn ([Cairns]).
+     */
     fun saveHabit(s: GameState, habit: Habit, day: LocalDate? = null): GameState {
         val old = s.habits.firstOrNull { it.id == habit.id }
-            ?: return Goals.settle(s, s.copy(habits = s.habits + habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null, routine = Routines.clean(habit.routine), since = habit.since ?: day)))
-        // The editor never carries history: the days already done stay with the habit.
-        val kept = habit.copy(name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn, smallestVersion = null, routine = Routines.clean(habit.routine), since = old.since)
-        return Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it }))
+        if (old == null) {
+            val made = Quits.shape(s, habit.copy(name = habit.name.trim(), window = habit.window?.fitted(), smallestVersion = null, routine = Routines.clean(habit.routine), since = habit.since ?: day))
+            return Cairns.settle(Goals.settle(s, s.copy(habits = s.habits + made)))
+        }
+        // The editor never carries history: the days already done, slipped and held stay with the habit, and so does its kind.
+        val kept = Quits.shape(
+            s,
+            habit.copy(
+                name = habit.name.trim(), doneOn = old.doneOn, window = habit.window?.fitted(), grown = old.grown, askedOn = old.askedOn,
+                smallestVersion = null, routine = Routines.clean(habit.routine), since = old.since,
+                kind = old.kind, slipped = old.slipped, urges = old.urges,
+            ),
+        )
+        return Cairns.settle(Goals.settle(s, s.copy(habits = s.habits.map { if (it.id == habit.id) kept else it })))
     }
 
-    fun deleteHabit(s: GameState, id: String): GameState = Goals.settle(s, s.copy(habits = s.habits.filterNot { it.id == id }))
+    /**
+     * Adds or edits the quit habit [quit] and, when [replacement] is given, first adds that normal
+     * habit, made on the spot, as what the owner does instead when the urge comes.
+     */
+    fun saveQuit(s: GameState, quit: Habit, replacement: Habit?, day: LocalDate? = null): GameState {
+        if (replacement == null || replacement.name.isBlank() || replacement.quit) return saveHabit(s, quit, day)
+        val made = saveHabit(s, replacement, day)
+        return saveHabit(made, quit.copy(replacement = replacement.id), day)
+    }
+
+    /**
+     * Deletes a habit. A quit habit's cairn goes with it, and a quit habit whose replacement it was
+     * keeps working and asks for a new one the next time its editor opens.
+     */
+    fun deleteHabit(s: GameState, id: String): GameState {
+        val left = s.habits.filterNot { it.id == id }.map { if (it.replacement == id) it.copy(replacement = null) else it }
+        val urge = s.urge?.takeIf { u -> left.any { it.id == u.habit } }
+        return Cairns.settle(Goals.settle(s, s.copy(habits = left, urge = urge)))
+    }
 
     /**
      * Puts the habits [ids] names in that order, in the places they held in the list. The others
