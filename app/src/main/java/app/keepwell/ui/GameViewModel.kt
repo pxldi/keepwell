@@ -336,13 +336,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (troopsReady || spellsReady) Audio.playLater(Sfx.TroopTrained, 850)
         if (keeperUp) Audio.playLater(Sfx.Victory, 1100)
         val name = clip(habit.name)
+        // The first keep of a day makes it a kept day, which pays its embers ([Actions.markActive]).
+        val dayEmbers = if (today !in before.activeDays) listOf(NoticeAmount(KwIcon.Embers, Rules.DAY_EMBERS, "embers for the day")) else emptyList()
         val cue = habit.routine
         if (cue != null && !Routines.complete(before, cue, today) && Routines.complete(state, cue, today)) {
             Audio.playLater(Cues.star(3), 700)
             val feast = Festivals.today(state, today)?.takeIf { Festivals.today(before, today) == null }
             feast?.let { Audio.playLater(Cues.feast(it), 1300); Audio.playLater(Sfx.Festival, 2100) }
             // The festival gets its own fanfare, so the notice names only the routine.
-            earn("${clip(cue)} kept", listOf(deed()) + gains(reward) + NoticeAmount(KwIcon.Embers, Routines.bonus(state, cue), "embers for the routine"), KwIcon.Seal)
+            earn("${clip(cue)} kept", listOf(deed()) + gains(reward) + dayEmbers + NoticeAmount(KwIcon.Embers, Routines.bonus(state, cue), "embers for the routine"), KwIcon.Seal)
             return
         }
         if (!Rules.isDue(habit, today)) {
@@ -352,7 +354,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val timed = if (w != null) listOf(NoticeAmount(KwIcon.Embers, Rules.TIMED_EMBERS, "embers for its window")) else emptyList()
         earn(
             if (grown != null) "${grown.kind.label} level ${grown.level}" else "$name kept",
-            listOf(deed()) + gains(reward) + timed,
+            listOf(deed()) + gains(reward) + timed + dayEmbers,
             KwIcon.Seal,
         )
     }

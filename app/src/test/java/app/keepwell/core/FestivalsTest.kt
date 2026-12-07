@@ -58,7 +58,7 @@ class FestivalsTest {
     @Test fun aFestivalFireWithoutAShrineGivesEmbers() {
         val s = keepRoutine(village(), LocalTime.of(20, 0))
         assertEquals(Feast.Fire, Festivals.today(s, day))
-        assertEquals(2 * Routines.EMBERS_PER_HABIT + Festivals.FIRE_EMBERS, s.store.embers)
+        assertEquals(Rules.DAY_EMBERS + 2 * Routines.EMBERS_PER_HABIT + Festivals.FIRE_EMBERS, s.store.embers)
     }
 
     @Test fun oneEventADay() {

@@ -172,7 +172,7 @@ private fun ColumnScope.Buildings(vm: GameUi, next: Kind?, onClose: () -> Unit) 
         CardGrid(kinds) { k, m -> KindCard(vm, k, onClose, modifier = m.coachTarget("row:${k.name}")) }
     }
     Note(
-        "Embers come from focus sessions, timed habits kept in their window, whole routines and blight camps. Everything else comes from habits, buildings, attacks and defences.",
+        "Embers come from each kept day, focus sessions, timed habits kept in their window, whole routines and blight camps. Everything else comes from habits, buildings, attacks and defences.",
         Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), small = true,
     )
 }
