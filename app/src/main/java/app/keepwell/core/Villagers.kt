@@ -68,11 +68,12 @@ object Villagers {
 
     /**
      * The villagers of [s] at [now], at most [max] of them. Past [max] the oldest habits keep theirs,
-     * so a new habit never takes a villager from an old one. Before [Homes.DAY_TURNS] they show the
-     * day before as it ended, as the lamps do; a habit that was still open then was missed.
+     * so a new habit never takes a villager from an old one. Before the owner's day starts
+     * ([Rhythms.starts]) they show the day before as it ended, as the lamps do; a habit that was
+     * still open then was missed.
      */
     fun of(s: GameState, now: LocalDateTime, max: Int): List<Villager> {
-        val early = now.toLocalTime().isBefore(Homes.DAY_TURNS)
+        val early = now.toLocalTime().isBefore(Rhythms.starts(s))
         val day = if (early) now.toLocalDate().minusDays(1) else now.toLocalDate()
         val at = if (early) LocalTime.MAX else now.toLocalTime()
         val homes = Homes.of(s)

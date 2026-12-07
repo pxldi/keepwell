@@ -120,8 +120,11 @@ class VillagersTest {
         val s = village(keptYesterday, openYesterday)
         val night = Villagers.of(s, monday.plusDays(1).atTime(2, 30), 18)
         assertEquals(listOf(HabitDay.Kept, HabitDay.Missed), night.map { it.day })
-        val morning = Villagers.of(s, monday.plusDays(1).atTime(Homes.DAY_TURNS), 18)
+        val morning = Villagers.of(s, monday.plusDays(1).atTime(Rhythms.starts(s)), 18)
         assertEquals(listOf(HabitDay.Open, HabitDay.Open), morning.map { it.day })
+        // An owner whose day starts at midnight sees the new day at once, as the lamps do.
+        val midnight = s.copy(rhythm = s.rhythm.copy(starts = LocalTime.MIDNIGHT))
+        assertEquals(listOf(HabitDay.Open, HabitDay.Open), Villagers.of(midnight, monday.plusDays(1).atTime(2, 30), 18).map { it.day })
     }
 
     @Test fun inANewVillageEveryHabitLivesAtTheHearthWithItsOwnSpot() {

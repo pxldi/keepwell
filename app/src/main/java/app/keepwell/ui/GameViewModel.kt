@@ -50,6 +50,9 @@ import app.keepwell.core.Prop
 import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Routines
+import app.keepwell.core.Rhythms
+import app.keepwell.core.Morning
+import app.keepwell.core.Evening
 import app.keepwell.core.Piles
 import app.keepwell.core.Rules
 import app.keepwell.core.Save
@@ -170,7 +173,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val advanced = Onboarding.advance(if (seen != state.nudge) after.copy(nudge = seen) else after)
         // A system the owner meets for the first time gets one line, once.
         val hint = Hints.due(advanced, today)
-        val next = if (hint != null) Hints.seen(advanced, hint) else advanced
+        val hinted = if (hint != null) Hints.seen(advanced, hint) else advanced
+        // The day's first change notes the village as it began, and a keep or a deed puts the morning line away.
+        val at = LocalTime.now()
+        val begun = Rhythms.begin(state, hinted, today, at)
+        val next = if (Rhythms.acted(state, begun)) Rhythms.greet(begun, today, at) else begun
         // An owner who already uses the lock needs no word about it; the hint still counts as seen.
         if (hint != null && !(hint == Hint.Lock && screen.plan.wanted.on)) hintMessage = hint.text
         // A reorder changes no alarm, so only a habit added, edited or deleted sets them again.
@@ -371,6 +378,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     }
 
     override val chronicle: Week? get() = if (loaded) Chronicle.due(state, today) else null
+
+    // The day's rhythm. Read with timeOfDay, so the line and the close come and go as the clock moves.
+    override val morning: Morning? get() = if (loaded) Rhythms.morning(state, today, timeOfDay) else null
+
+    override fun greet() = update(Rhythms.greet(state, today, LocalTime.now()))
+
+    override val evening: Evening? get() = if (loaded) Rhythms.evening(state, today, timeOfDay) else null
+
+    override fun closeEvening() = update(Rhythms.close(state, today, LocalTime.now()))
+
+    override fun setDayStarts(t: LocalTime) = update(Rhythms.setStarts(state, t))
 
     override fun closeChronicle() {
         update(Chronicle.close(state, today))
@@ -1102,7 +1120,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * Throws the village away for [next]: a new game, an imported save or a showcase. It is set
      * straight, not through update(), whose new-day line and raiders belong to a day played here.
      */
-    private fun replaceVillage(next: GameState) {
+    private fun replaceVillage(new: GameState) {
+        // When the owner's day starts belongs to the owner, not the village, so it stays.
+        val next = Rhythms.setStarts(new, Rhythms.starts(state))
         focusJob?.cancel()
         Focus.stop(app)
         fight = null
