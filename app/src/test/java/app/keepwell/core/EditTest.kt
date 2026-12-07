@@ -27,4 +27,13 @@ class EditTest {
         assertEquals(emptyList<Habit>(), s.habits)
         assertEquals(Stock(timber = 50, embers = 30), s.store)
     }
+
+    @Test fun sortingHabitsReordersTheList() {
+        val three = base.copy(habits = listOf(read, Habit("run", "Run"), Habit("tea", "Tea")))
+        assertEquals(listOf("tea", "read", "run"), Actions.sortHabits(three, listOf("tea", "read", "run")).habits.map { it.id })
+        assertEquals("habits left out keep their places", listOf("tea", "run", "read"), Actions.sortHabits(three, listOf("tea", "read")).habits.map { it.id })
+        assertEquals("an unknown habit changes nothing", three, Actions.sortHabits(three, listOf("walk", "read")))
+        assertEquals("a habit named twice changes nothing", three, Actions.sortHabits(three, listOf("read", "read", "run")))
+        assertEquals("history moves with the habit", setOf(day), Actions.sortHabits(three, listOf("run", "tea", "read")).habits.last().doneOn)
+    }
 }

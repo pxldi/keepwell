@@ -47,6 +47,22 @@ class TrapsTest {
         assertTrue(Traps.remove(s, x, z).traps.isEmpty())
     }
 
+    @Test fun aTrapMovesForNothingAndStaysAsItWas() {
+        val s0 = village(2)
+        val (x, z) = freeTile(s0)
+        val set = Traps.place(s0, TrapKind.Spike, x, z)!!
+        val sprung = set.copy(traps = set.traps.map { it.copy(armed = false) })
+        val (tx, tz) = freeTile(sprung)
+        val moved = Traps.move(sprung, x, z, tx, tz)!!
+        assertEquals(sprung.store, moved.store)
+        assertNull(Traps.at(moved, x, z))
+        assertEquals(Trap(tx, tz, TrapKind.Spike, armed = false), Traps.at(moved, tx, tz))
+        assertEquals("onto its own tile is fine", sprung.traps, Traps.move(sprung, x, z, x, z)!!.traps)
+        val hall = moved.buildings.first { it.kind == Kind.Hall }
+        assertNull("not onto a building", Traps.move(moved, tx, tz, hall.x, hall.z))
+        assertNull("no trap there", Traps.move(moved, x, z, tx, tz))
+    }
+
     @Test fun aRaiderOnASpikePitTakesTheBlowAndThePitIsSprung() {
         val trap = Trap(10, 10, TrapKind.Spike)
         val b = Battle(listOf(Site("hut", 2f, 2f, 1, 100_000, main = true)), emptyList(), waves = listOf(Wave(0f, listOf(UnitKind.Guard))), field = 16, traps = listOf(trap))

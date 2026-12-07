@@ -109,14 +109,20 @@ fun VillageScene(
     /** A keepsake is being placed, so the tile grid shows where it can stand. */
     keepsaking: Boolean = false,
     onTap: ((Int, Int, Ground) -> Unit)? = null,
+    /** A held finger, as [IsoStage] reports it, for dragging things about. */
+    onHold: ((Ground?) -> Unit)? = null,
+    onGrab: ((Ground, Boolean) -> Boolean)? = null,
+    /** A trap or keepsake under a finger, drawn as a ghost where it hovers. */
+    carried: Carried? = null,
+    carryFits: Boolean = true,
     /** The last collect, which flies its numbers up from the yards once. */
     collected: Collect? = null,
     /** Tapping a pile's bubble collects; null shows no bubbles (the tour, screenshots of other things). */
     onCollect: (() -> Unit)? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking)
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits)
     }
     val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
     val villagerCount = scene.actors.count { it.i >= VILLAGER_ID_BASE }
@@ -128,11 +134,14 @@ fun VillageScene(
             for (i in 0 until villagerCount) stroll(poses, Camps.villagerPose(s, i, t), VILLAGER_ID_BASE + i, i, t)
         },
         onTap = onTap,
+        onHold = onHold,
+        onGrab = onGrab,
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
             BuildPuffs(cam, size, s)
             if (placing == null) for (k in s.keepsakes) {
-                if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
+                val lifted = carried?.keepsake == k
+                if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed && !lifted) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
             }
             if (onCollect != null && placing == null) {
                 for (b in s.buildings) {
@@ -164,12 +173,14 @@ fun villageScene(
     trapping: Boolean = false,
     selectedKeepsake: Pair<Int, Int>? = null,
     keepsaking: Boolean = false,
+    carried: Carried? = null,
+    carryFits: Boolean = true,
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
     // The buildings stand on soft footprints that do not show the tiles, so the grid shows while
     // something is being placed or moved, as Clash of Clans does it.
-    if (placing != null || walling || trapping || keepsaking) grid(g, Village.hearth(s))
+    if (placing != null || walling || trapping || keepsaking || carried != null) grid(g, Village.hearth(s))
     for (b in s.buildings) {
         if (placing?.moving == b.id) continue
         Models.building(b).let { g.model("b:${b.id}", it, b.cx, 0f, b.cz, drop = true, fire = Models.fire(it)) }
@@ -179,9 +190,10 @@ fun villageScene(
         site(g, c)
     }
     for (p in props) g.model("prop:${p.model}:${p.x}:${p.z}", p.model, p.x, 0f, p.z, rotY = p.turn)
-    for (t in s.traps) g.model("trap:${t.x}:${t.z}", if (t.armed) t.kind.model else t.kind.sprungModel, t.x + 0.5f, 0f, t.z + 0.5f)
+    for (t in s.traps) if (t != carried?.trap) g.model("trap:${t.x}:${t.z}", if (t.armed) t.kind.model else t.kind.sprungModel, t.x + 0.5f, 0f, t.z + 0.5f)
     selectedTrap?.let { (x, z) -> g.footprint("trapframe", x, z, 1, SelectFrame) }
     for (k in s.keepsakes) {
+        if (k == carried?.keepsake) continue
         val x = k.x ?: continue
         val z = k.z ?: continue
         g.model("keepsake:$x:$z", k.kind.model, x + k.kind.size / 2f, 0f, z + k.kind.size / 2f, drop = true)
@@ -202,6 +214,11 @@ fun villageScene(
         val ghost = Building(p.moving ?: s.nextId, p.kind, 1, p.x, p.z)
         Models.building(ghost).let { g.model("ghost", it, ghost.cx, 0.02f, ghost.cz, fire = Models.fire(it)) }
         g.footprint("ghostframe", p.x, p.z, p.kind.size, if (placeFits) GhostOk else GhostBad)
+    }
+    carried?.let { c ->
+        val model = c.trap?.let { if (it.armed) it.kind.model else it.kind.sprungModel } ?: c.keepsake?.kind?.model
+        if (model != null) g.model("carried", model, c.x + c.size / 2f, 0.02f, c.z + c.size / 2f)
+        g.footprint("carriedframe", c.x, c.z, c.size, if (carryFits) GhostOk else GhostBad)
     }
     selected?.let { id ->
         s.buildings.firstOrNull { it.id == id }?.let { g.footprint("selframe", it.x, it.z, it.kind.size, SelectFrame) }

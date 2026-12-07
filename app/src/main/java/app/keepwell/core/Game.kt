@@ -555,6 +555,19 @@ object Actions {
     }
 
     fun deleteHabit(s: GameState, id: String): GameState = Goals.settle(s, s.copy(habits = s.habits.filterNot { it.id == id }))
+
+    /**
+     * Puts the habits [ids] names in that order, in the places they held in the list. The others
+     * keep their places: the Today list leaves out the habits whose window is open, so the owner
+     * sorts only the ones shown. The list's order is the Today list's order.
+     */
+    fun sortHabits(s: GameState, ids: List<String>): GameState {
+        val byId = s.habits.associateBy { it.id }
+        val named = ids.toSet()
+        if (named.size != ids.size || named.any { it !in byId }) return s
+        val next = ids.map(byId::getValue).iterator()
+        return s.copy(habits = s.habits.map { if (it.id in named) next.next() else it })
+    }
 }
 
 /** Where a new village starts. */

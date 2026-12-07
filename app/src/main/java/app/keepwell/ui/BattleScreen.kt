@@ -120,6 +120,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.ui.layout.boundsInRoot
@@ -182,6 +190,11 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val holdAt = remember { arrayOfNulls<Ground>(1) }
     // Asking whether to end the attack while troops are still on the field; the fight waits meanwhile.
     var ending by remember { mutableStateOf(false) }
+    // A troop or spell dragged out of the tray, and the finger's place in this screen's coordinates.
+    var carry by remember { mutableStateOf<Any?>(null) }
+    var carryAt by remember { mutableStateOf<Offset?>(null) }
+    val screen = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    var trayTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
 
     // Troops sent in never come back, so ending with some still fighting asks first.
     fun end() {
@@ -246,11 +259,35 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
         }
     }
 
+    /** The ground under [at], a point in this screen's coordinates, or null over the tray. */
+    fun fieldAt(at: Offset): Ground? {
+        val c = screen[0] ?: return null
+        return if (at.y >= trayTop) null else cam.ground(at, c.size)
+    }
+
+    /** A finger dragging [item] out of the tray: it follows the finger and lands where it lifts, unless that is the tray. */
+    fun carried(item: Any, root: Offset?, lifted: Boolean) {
+        val at = root?.let { r -> screen[0]?.let { it.windowToLocal(r) } }
+        if (!lifted) {
+            if (carry == null) kw.light()
+            carry = item
+            carryAt = at
+            return
+        }
+        carry = null
+        carryAt = null
+        val g = at?.let(::fieldAt) ?: return
+        when (item) {
+            is Troop -> { pick = item; spell = null; send(g, streaming = false) }
+            is Spell -> { spell = item; send(g, streaming = false) }
+        }
+    }
+
     // The structures, as they stand, and every fighter that has been on the field.
     val razedNow = razed.toMap()
     val sprungNow = sprung.toMap()
     val scene = remember(razedNow, sprungNow, count) { battleScene(b, razedNow, sprungNow, count, defence, (f.target ?: f.outpost)?.ground) }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { screen[0] = it }) {
         IsoStage(
             cam, scene, Modifier.fillMaxSize(),
             onFrame = { nanos, poses ->
@@ -329,7 +366,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 }
             },
             fx = fx.out,
-            overlay = { size -> Overlay(b, cam, size, tracks, flashes, ripples, holdAt[0], wallTime[0], blockedFlashAt[0], tick, started, ::alpha) },
+            overlay = { size -> Overlay(b, cam, size, tracks, flashes, ripples, holdAt[0] ?: carryAt?.let(::fieldAt), wallTime[0], blockedFlashAt[0], tick, started, ::alpha) },
         )
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -342,12 +379,26 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
             if (f.result == null) {
                 if (defence) DefenceBar(b, tick, fast, onFast = { fast = !fast }, onLeave = { b.retreat() })
                 else if (ending) EndConfirm(b, onKeep = { ending = false }, onEnd = { ending = false; b.retreat() })
-                else DeployBar(
-                    b, tick, pick, started, fast, onPick = { pick = it; spell = null }, onFast = { fast = !fast },
-                    onEnd = { if (started) end() else vm.closeFight() },
-                    spell = spell, onSpell = { spell = if (spell == it) null else it; if (spell != null) hint = "Tap the field to cast the ${it.label.lowercase()}" },
-                )
+                else Box(Modifier.onGloballyPositioned { c -> screen[0]?.let { trayTop = it.localPositionOf(c, Offset.Zero).y } }) {
+                    DeployBar(
+                        b, tick, pick, started, fast, onPick = { pick = it; spell = null }, onFast = { fast = !fast },
+                        onEnd = { if (started) end() else vm.closeFight() },
+                        spell = spell, onSpell = { spell = if (spell == it) null else it; if (spell != null) hint = "Tap the field to cast the ${it.label.lowercase()}" },
+                        onCarry = ::carried,
+                    )
+                }
             }
+        }
+        // What is dragged rides a little above the finger, so the finger does not hide it.
+        val dragged = carry
+        val at = carryAt
+        if (dragged != null && at != null) {
+            val icon = (dragged as? Troop)?.icon ?: (dragged as? Spell)?.icon
+            if (icon != null) KwIconImage(
+                icon, 52.dp,
+                Modifier.offset { IntOffset((at.x - 26.dp.toPx()).roundToInt(), (at.y - 96.dp.toPx()).roundToInt()) }
+                    .graphicsLayer { alpha = if (fieldAt(at) == null) 0.5f else 1f },
+            )
         }
         AnimatedVisibility(f.result != null, enter = fadeIn(tween(400)) + scaleIn(initialScale = 0.92f), exit = fadeOut()) {
             ResultCard(vm, f, back)
@@ -616,6 +667,8 @@ internal fun DeployBar(
     onEnd: () -> Unit,
     spell: Spell? = null,
     onSpell: (Spell) -> Unit = {},
+    /** A troop or spell dragged out of the bar: where the finger is in window coordinates, then its lift. */
+    onCarry: ((Any, Offset?, Boolean) -> Unit)? = null,
 ) {
     @Suppress("UNUSED_EXPRESSION") tick
     val troops = Troop.entries.filter { (b.reserve[it] ?: 0) > 0 || b.fighters.any { f -> f.troop == it } }
@@ -629,7 +682,7 @@ internal fun DeployBar(
         named = false
     }
     Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!started) Tip("Pick a troop and tap the grass to send one in. Hold your finger down to keep them coming where it goes.", Modifier.padding(bottom = 8.dp))
+        if (!started) Tip("Pick a troop and tap the grass, or drag it onto the grass, to send one in. Hold your finger down to keep them coming.", Modifier.padding(bottom = 8.dp))
         AnimatedVisibility(named && name != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(400))) {
             FramedPanel(Modifier.padding(bottom = 6.dp), style = PanelStyle.Wood, contentPadding = 6.dp) {
                 BasicText(name.orEmpty(), Modifier.padding(horizontal = 6.dp), style = Kw.type.bodySmall.copy(color = KwColors.LightCream))
@@ -650,14 +703,20 @@ internal fun DeployBar(
                 ) {
                     for (t in troops) {
                         val left = b.reserve[t] ?: 0
-                        PickTile(t.icon, left, pick == t, tile, t.plural.capitalised(), "Send ${t.plural}", if (left > 0) Sfx.Tab else Sfx.Error) {
+                        PickTile(
+                            t.icon, left, pick == t, tile, t.plural.capitalised(), "Send ${t.plural}", if (left > 0) Sfx.Tab else Sfx.Error,
+                            onCarry = if (left > 0 && onCarry != null) { at, lifted -> onCarry(t, at, lifted) } else null,
+                        ) {
                             if (left > 0) onPick(t)
                         }
                     }
                     if (split) Box(Modifier.width(2.dp).height(tile * 0.7f).background(KwColors.RowLine, RoundedCornerShape(1.dp)))
                     for (sp in spells) {
                         val left = b.spells[sp] ?: 0
-                        PickTile(sp.icon, left, spell == sp, tile, sp.label, "Cast ${sp.label.lowercase()}", if (left > 0) Sfx.Tab else Sfx.Error) {
+                        PickTile(
+                            sp.icon, left, spell == sp, tile, sp.label, "Cast ${sp.label.lowercase()}", if (left > 0) Sfx.Tab else Sfx.Error,
+                            onCarry = if (left > 0 && onCarry != null) { at, lifted -> onCarry(sp, at, lifted) } else null,
+                        ) {
                             if (left > 0) onSpell(sp)
                         }
                     }
@@ -738,9 +797,21 @@ private fun Modifier.fadedEdges(scroll: ScrollState): Modifier =
  * sits raised in a gold ring; an empty one is greyed. [label] is what a screen reader says.
  */
 @Composable
-private fun PickTile(icon: KwIcon, left: Int, on: Boolean, size: Dp, label: String, action: String, sound: Sfx, onClick: () -> Unit) {
+private fun PickTile(
+    icon: KwIcon,
+    left: Int,
+    on: Boolean,
+    size: Dp,
+    label: String,
+    action: String,
+    sound: Sfx,
+    onCarry: ((Offset?, Boolean) -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val lift = if (on) 4.dp else 0.dp
     val view = remember { BringIntoViewRequester() }
+    val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val carryNow by rememberUpdatedState(onCarry)
     // The picked tile scrolls into view, as after a troop runs out and the next one is picked.
     if (on) LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -753,7 +824,30 @@ private fun PickTile(icon: KwIcon, left: Int, on: Boolean, size: Dp, label: Stri
                 contentDescription = "$label, $left left"
                 selected = on
             }
-            .kwClickable(role = Role.RadioButton, onClickLabel = action, depth = 0.92f, sound = sound, onClick = onClick),
+            .kwClickable(role = Role.RadioButton, onClickLabel = action, depth = 0.92f, sound = sound, onClick = onClick)
+            .onGloballyPositioned { coords[0] = it }
+            .pointerInput(onCarry != null) {
+                if (onCarry == null) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    // The bar's row scrolls sideways, so only a finger that leaves upward drags the tile out.
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (!c.pressed || c.isConsumed) return@awaitEachGesture
+                        val d = c.position - down.position
+                        if (-d.y > viewConfiguration.touchSlop && -d.y > abs(d.x)) { c.consume(); break }
+                        if (d.getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+                    }
+                    fun window(p: Offset) = coords[0]?.localToWindow(p)
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                        if (c == null) { carryNow?.invoke(null, true); return@awaitEachGesture }
+                        c.consume()
+                        carryNow?.invoke(window(c.position), !c.pressed)
+                        if (!c.pressed) return@awaitEachGesture
+                    }
+                }
+            },
     ) {
         Box(
             Modifier.align(Alignment.BottomStart).padding(bottom = 2.dp).offset(y = -lift).size(size)

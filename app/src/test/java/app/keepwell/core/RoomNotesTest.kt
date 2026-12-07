@@ -51,7 +51,7 @@ class RoomNotesTest {
 
     @Test fun aFullShrineAtItsBestGivesNoAdvice() {
         val s = village(5, Building(30, Kind.Shrine, 3, 20, 20)).copy(spells = mapOf(Spell.Rally to Spells.CAPACITY[3]))
-        assertEquals("The shrine is full", Spells.blocked(s, Spell.Rally))
+        assertEquals("Shrine full", Spells.blocked(s, Spell.Rally))
         assertEquals("The shrine is full.", Spells.fullNote(s))
         val low = s.copy(buildings = s.buildings.map { if (it.kind == Kind.Shrine) it.copy(level = 2) else it }, spells = mapOf(Spell.Rally to Spells.CAPACITY[2]))
         assertEquals("The shrine is full. Upgrade it to hold more.", Spells.fullNote(low))

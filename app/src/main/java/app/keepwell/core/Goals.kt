@@ -125,8 +125,8 @@ object Goals {
 
     /** Why [b], the building of [g], cannot go up a level by hand now, or null. Costs are checked apart. */
     fun blockedUpgrade(s: GameState, b: Building, g: Goal): String? = when {
-        b.level >= cap(s, g) -> "Upgrade the Hearth, or take a harder version of its habit, to raise it further"
-        !timed(s, g) -> "Levels by itself at ${DAYS[b.level]} days kept (${days(s, g)} so far)"
+        b.level >= cap(s, g) -> "Raise the Hearth or grow its habit"
+        !timed(s, g) -> "Grows at ${DAYS[b.level]} kept days (${days(s, g)})"
         else -> null
     }
 

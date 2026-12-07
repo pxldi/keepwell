@@ -70,7 +70,7 @@ class KeepsakesTest {
         val today = monday.plusDays(31)
         val e = Earned(KeepsakeKind.Statue, walk)
         val poor = village(walk).copy(store = Stock(embers = 60), pile = Stock(embers = 100))
-        assertEquals("Needs 40 embers more", Keepsakes.blocked(poor, e, today))
+        assertEquals("Needs 40 more embers", Keepsakes.blocked(poor, e, today))
         assertNull(Keepsakes.buy(poor, e, today))
         val s = Keepsakes.buy(poor.copy(pile = Stock(embers = 150)), e, today)!!
         assertEquals(0, s.store.embers)
@@ -103,6 +103,19 @@ class KeepsakesTest {
         assertEquals(listOf(k), Keepsakes.stored(away))
         assertTrue(Village.fits(away, 2, x, z))
         assertNotNull("placed again for nothing", Keepsakes.place(away, k, x, z))
+    }
+
+    @Test fun aKeepsakeMovesByAnyOfItsTiles() {
+        val s0 = village().copy(keepsakes = listOf(Keepsake(KeepsakeKind.Fountain)))
+        val (x, z) = freeTile(s0, 2)
+        val placed = Keepsakes.place(s0, s0.keepsakes[0], x, z)!!
+        val (tx, tz) = freeTile(placed, 2)
+        val moved = Keepsakes.move(placed, x + 1, z + 1, tx, tz)!!
+        assertEquals(tx to tz, moved.keepsakes[0].x to moved.keepsakes[0].z)
+        assertEquals("onto its own tiles is fine", placed, Keepsakes.move(placed, x, z, x, z))
+        val hall = moved.buildings.first { it.kind == Kind.Hall }
+        assertNull("not onto a building", Keepsakes.move(moved, tx, tz, hall.x, hall.z))
+        assertNull("nothing there", Keepsakes.move(placed, hall.x, hall.z, x, z))
     }
 
     @Test fun keepsakesTakeNoPartInADefence() {

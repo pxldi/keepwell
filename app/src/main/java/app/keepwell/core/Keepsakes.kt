@@ -98,7 +98,7 @@ object Keepsakes {
     fun blocked(s: GameState, e: Earned, today: LocalDate): String? = when {
         owns(s, e) -> "Already yours"
         e !in earned(s, today) -> e.kind.milestone
-        embers(s) < e.kind.price -> "Needs ${e.kind.price - embers(s)} embers more"
+        embers(s) < e.kind.price -> "Needs ${e.kind.price - embers(s)} more embers"
         else -> null
     }
 
@@ -137,6 +137,14 @@ object Keepsakes {
         val i = s.keepsakes.indexOf(k).takeIf { it >= 0 } ?: return null
         if (k.placed || !fits(s, k, x, z)) return null
         return s.copy(keepsakes = s.keepsakes.toMutableList().also { it[i] = k.copy(x = x, z = z) })
+    }
+
+    /** Moves the keepsake on ([x], [z]) so its corner is on ([toX], [toZ]). Null when nothing is there or it does not fit. */
+    fun move(s: GameState, x: Int, z: Int, toX: Int, toZ: Int): GameState? {
+        val k = at(s, x, z) ?: return null
+        if (!fits(s, k, toX, toZ)) return null
+        val i = s.keepsakes.indexOf(k)
+        return s.copy(keepsakes = s.keepsakes.toMutableList().also { it[i] = k.copy(x = toX, z = toZ) })
     }
 
     /** Puts the keepsake on ([x], [z]) away. It stays the owner's and can be placed again for nothing. */

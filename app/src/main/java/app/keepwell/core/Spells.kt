@@ -38,7 +38,7 @@ object Spells {
     fun blocked(s: GameState, spell: Spell): String? = when {
         Village.level(s, Kind.Shrine) == 0 -> "Build an ember shrine first"
         Village.level(s, Kind.Shrine) < spell.shrine -> "Needs ember shrine level ${spell.shrine}"
-        full(s) -> "The shrine is full"
+        full(s) -> "Shrine full"
         s.store.embers < spell.cost -> "Needs ${spell.cost - s.store.embers} more embers"
         else -> null
     }

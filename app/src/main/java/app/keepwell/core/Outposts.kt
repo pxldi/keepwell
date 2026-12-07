@@ -32,7 +32,7 @@ object Outposts {
     fun blocked(s: GameState, t: Target): String? = when {
         t.id in s.outposts -> "Already an outpost"
         !Campaign.taken(s, t) -> "Take it first"
-        t.tribute.isEmpty -> "It pays no tribute to build on"
+        t.tribute.isEmpty -> "Pays no tribute"
         Village.hearth(s) < HEARTH -> "Outposts open at ${Village.hearthTitle(HEARTH)}"
         !s.store.covers(cost(t)) -> "Needs ${cost(t).describe()}"
         else -> Deeds.blocked(s)
