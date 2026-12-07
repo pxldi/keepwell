@@ -71,7 +71,7 @@ object Keepsakes {
 
     /** Every keepsake the milestones reached so far allow, bought or not. Statues come one per habit. */
     fun earned(s: GameState, today: LocalDate): List<Earned> = buildList {
-        for (h in s.habits) if (bestRun(h) >= STATUE_RUN) add(Earned(KeepsakeKind.Statue, h))
+        for (h in s.habits) if (!h.quit && bestRun(h) >= STATUE_RUN) add(Earned(KeepsakeKind.Statue, h))
         if (fullWeek(s, today)) add(Earned(KeepsakeKind.Fountain))
         if (s.focusHeld >= BANNER_SESSIONS) add(Earned(KeepsakeKind.Banner))
         if (routineDays(s) >= ARCH_DAYS) add(Earned(KeepsakeKind.Arch))
@@ -85,7 +85,7 @@ object Keepsakes {
 
     /** How far the owner is along [kind]'s milestone, as done and needed, or null for one that is all or nothing. */
     fun progress(s: GameState, kind: KeepsakeKind): Pair<Int, Int>? = when (kind) {
-        KeepsakeKind.Statue -> minOf(s.habits.maxOfOrNull { bestRun(it) } ?: 0, STATUE_RUN) to STATUE_RUN
+        KeepsakeKind.Statue -> minOf(s.habits.filter { !it.quit }.maxOfOrNull { bestRun(it) } ?: 0, STATUE_RUN) to STATUE_RUN
         KeepsakeKind.Fountain -> null
         KeepsakeKind.Banner -> minOf(s.focusHeld, BANNER_SESSIONS) to BANNER_SESSIONS
         KeepsakeKind.Arch -> minOf(routineDays(s), ARCH_DAYS) to ARCH_DAYS

@@ -65,7 +65,8 @@ data class Snapshot(val day: LocalDate?, val kept: Set<String>, val habits: List
     companion object {
         fun of(habits: List<Habit>, day: LocalDate) = Snapshot(
             day, habits.filter { day in it.doneOn }.map { it.id }.toSet(),
-            habits.map { Entry(it.id, it.name, day !in it.doneOn && Rules.isDue(it, day)) },
+            // The lock shows over other apps, so a quit habit is never named or listed there.
+            habits.filter { !it.quit }.map { Entry(it.id, it.name, day !in it.doneOn && Rules.isDue(it, day)) },
         )
     }
 }
@@ -180,7 +181,7 @@ object ScreenLock {
     fun kept(habits: List<Habit>, day: LocalDate): Int = habits.count { day in it.doneOn }
 
     /** Habits still open on [day]: due and not kept yet. */
-    fun open(habits: List<Habit>, day: LocalDate): List<Habit> = habits.filter { day !in it.doneOn && Rules.isDue(it, day) }
+    fun open(habits: List<Habit>, day: LocalDate): List<Habit> = habits.filter { !it.quit && day !in it.doneOn && Rules.isDue(it, day) }
 
     /**
      * The plan after the owner asks for [wanted] on [day] at [at] (epoch milliseconds). Whatever

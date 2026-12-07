@@ -69,7 +69,8 @@ object Chronicle {
             }
             HabitWeek(h, kept, asked, line(h, kept, asked))
         }
-        val longest = s.habits.map { h -> h to run(h, monday.minusDays(1)) }.filter { it.second >= 2 }.maxByOrNull { it.second }
+        // A quit habit counts its days in all, never a run ([Quits]).
+        val longest = s.habits.filter { !it.quit }.map { h -> h to run(h, monday.minusDays(1)) }.filter { it.second >= 2 }.maxByOrNull { it.second }
         val l = s.ledger
         val built = s.buildings.mapNotNull { b ->
             val was = l.levels[b.id]
@@ -98,6 +99,7 @@ object Chronicle {
     fun line(h: Habit, kept: Int, asked: Int): String {
         val share = if (kept >= asked) "every day it asked for" else "on $kept of $asked days"
         return when {
+            h.quit -> if (kept == 0) "${h.name}: a hard week. Every evening is a new start." else "${h.name}: $kept ${if (kept == 1) "day" else "days"} without this week."
             kept == 0 -> "${h.name} rested this week. One day is enough to start again."
             h.goal == Goal.Sleep -> "You kept ${h.name.lowercase()} $share, and the bell rang for it."
             h.goal == Goal.Exercise -> "You kept ${h.name.lowercase()} $share. The training yard heard every one."
