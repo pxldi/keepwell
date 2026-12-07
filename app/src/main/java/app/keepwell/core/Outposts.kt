@@ -13,8 +13,8 @@ data class Retake(val day: LocalDate? = null, val held: Boolean = false)
 /**
  * Outposts, from Drop 2 in docs/CONTENT.md. From Blaze on, a place that is yours and pays tribute
  * can be built up into an outpost, which pays its tribute twice. Every few days raiders try to take
- * one back. Like the raiders at the fog edge they take nothing: the owner may fight them for a
- * reward, and if nobody does they leave at midnight. An outpost is never lost.
+ * one back. They take nothing: the owner may defend it for a reward, and if nobody does they
+ * leave at midnight. An outpost is never lost.
  */
 object Outposts {
     const val MODEL = "outpost"

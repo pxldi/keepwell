@@ -177,7 +177,7 @@ Each tone has one role. A screen picks the tone by the role, never by what looks
 | Crimson | #d9564a to #7a1c1e | the one main action of a sheet, card or screen | Attack, Upgrade, Raise, Save habit, Add habit, Yes, Build up an outpost, Keep fighting, Keep going, Done, Back to the village, Open Keepwell, and the close button |
 | Gold | #f6d67a to #b07a1c | a secondary action beside the main one, or a small action in a row | Move, Done (placing walls), Buy, Brew, Research, Temper, Grant, Build and Train under Focus, and the Build tile |
 | Ember | #ffa94a to #c9501a | the live thing: a focus session or a timed habit whose window is open | Start, Back to the session, Keep it now, Light the hearth, the coach's action |
-| Blue | #5b98e0 to #1f437b | defending the village or an outpost | Defend, Drive off the raiders |
+| Blue | #5b98e0 to #1f437b | defending the village or an outpost | Defend |
 | Off | #d8c9a8 to #a8946c | any button that cannot act now; `KwButton(enabled = false)` paints it | |
 
 - A way out that gives something up is a `GhostButton`, never a filled button: Not now, End it, Leave early, Delete, Take down. A destructive action is never crimson.
@@ -214,7 +214,7 @@ Grenze Gotisch never carries anything a player must read quickly. Section labels
 - There is no tab bar. The village HUD follows a base builder's layout:
   - Top left: the profile badge (the Hearth's flame in a bronze medallion, its level on a gold coin, the Hearth's name on a crimson banner). Event trays stack under it.
   - Top right: storage chips for the currencies this screen can spend. Food and timber are large chips with a thin storage line; embers and iron sit in a small row under them. The village shows food, timber and embers, plus iron once there is some, and iron's first showing gets a "New: iron" popover once. The trader shows food, timber and iron. A goal building shows embers alone. The Battle sheet shows food, timber and iron. The Today sheet and the editor show none.
-  - Bottom corners: the Battle tile (crimson, with an orange pip while today's defence still pays) and the Build tile (gold).
+  - Bottom corners: the Battle tile (crimson, with an orange "Defend" pip while today's defence still pays; no pip before the first tower stands) and the Build tile (gold).
   - Between them: the Today chip (a wax seal per habit).
   - Above that row: the Army chip and the builders chip.
 - Today, Battle, Build, the trader, the building, site, wall and goal sheets, the growth sheet and the editor slide up over the village. Army and the campaign map are full screens. A running focus session has its own screen.
@@ -264,10 +264,10 @@ A row card has a leading slot (wax seal, medal, thumbnail, icon), a title over a
 A timed habit whose window is open leads the Today list on a live card: a timer medal, the name, "Open 06:45 to 07:15 · 27 min left", its reward and the embers it brings, an ember Keep it now button, and a line that opens the trader while his cart is here. A closed window fades its row.
 
 ### Event Trays
-Dark smoke tablets under the profile, each with a gold icon disc, a title and one short line ("Trader · A sack of iron", "Raiders · Up to 8 iron", "Ready for more · Stretch"). The copy stays short because the storage chips sit beside them. A tap opens what the tray offers.
+Dark smoke tablets under the profile, each with a gold icon disc, a title and one short line ("Trader · A sack of iron", "Outpost · Hill fort", "Ready for more · Stretch"). The copy stays short because the storage chips sit beside them. A tap opens what the tray offers.
 
 ### The Day's Rhythm
-Once the owner's day has started ("My day starts at" in the settings, 04:00 by default), a dark smoke tablet over the foot row says which habits are due and what keeping one brings today, such as a goal building's next level ("Read raises the scriptorium to level 2."). A tap, a keep or a spent deed puts it away for the day. From 18:00 an Evening tray ("2/3 kept") opens a short sheet: what the day's deeds started, the habits kept and still open, and the defence or piles that wait. It shows once an evening and never opens by itself. `core/Rhythm.kt` decides both; the setting changes what the village shows, never which day a keep counts for.
+Once the owner's day has started ("My day starts at" in the settings, 04:00 by default), a dark smoke tablet over the foot row says which habits are due and what keeping one brings today, such as a goal building's next level ("Read raises the scriptorium to level 2."). A tap, a keep or a spent deed puts it away for the day. From 18:00 an Evening tray ("2/3 kept") opens a short sheet: what the day's deeds started, the habits kept and still open, and the defence (once a tower stands) or piles that wait. It shows once an evening and never opens by itself. `core/Rhythm.kt` decides both; the setting changes what the village shows, never which day a keep counts for.
 
 ### Goal Buildings
 Each goal building owns one part of the game, and keeping its goal makes that part stronger. It only adds: without the building, or on a missed day, the part works as it always did.

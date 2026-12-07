@@ -22,9 +22,11 @@ class HintsTest {
         if (s.tour != Tour.Done) assertNull(Hints.due(s, day))
     }
 
-    @Test fun theDefenceWaitsForTheSecondDay() {
-        val s = Start.village().copy(tour = Tour.Done, activeDays = setOf(day))
+    @Test fun theDefenceWaitsForTheSecondDayAndATower() {
+        val bare = Start.village().copy(tour = Tour.Done, activeDays = setOf(day))
+        val s = bare.copy(buildings = bare.buildings + Building(50, Kind.Tower, 1, 10, 10))
         assertNull(Hints.due(s, day))
+        assertNull("no tower, no word about a defence", Hints.due(bare.copy(activeDays = setOf(day, day.plusDays(1))), day))
         val next = s.copy(activeDays = setOf(day, day.plusDays(1)))
         assertEquals(Hint.Defence, Hints.due(next, day))
         assertNull(Hints.due(next.copy(defendedOn = day), day))

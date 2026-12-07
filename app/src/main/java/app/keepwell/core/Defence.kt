@@ -51,6 +51,15 @@ object Defence {
 
     fun strength(step: Int): Float = 1f + STEP_STRENGTH * step.coerceIn(0, TOP)
 
+    /**
+     * The buildings that make a defence possible: they shoot raiders on foot. An air post shoots
+     * only fliers, and every wave opens with raiders on foot, so it does not count.
+     */
+    val SHOOTERS = setOf(Kind.Tower, Kind.Mortar)
+
+    /** Why the daily defence is not offered, or null. It waits for a finished tower; a site does not count. */
+    fun blocked(s: GameState): String? = if (s.buildings.none { it.kind in SHOOTERS }) "Build a tower first" else null
+
     /** How a finished (or called off) defence came out. A defence called off has not been held. */
     fun outcome(b: Battle): Outcome {
         val counted = b.structures.filter { it.site.hp > 0 && !it.site.wall }

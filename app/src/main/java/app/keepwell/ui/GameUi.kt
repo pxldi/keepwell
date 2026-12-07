@@ -145,9 +145,6 @@ interface GameUi {
     fun temperKeeper() {}
     fun attack(t: Target)
     fun defend()
-    /** True while raiders wait at the fog edge for the owner to choose. */
-    val raiders: Boolean
-    fun fightRaiders()
     /** The taken place whose outpost raiders try to take back today, or null. */
     val outpostRaid: Target?
     fun defendOutpost()

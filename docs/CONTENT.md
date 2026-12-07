@@ -131,8 +131,7 @@ below keep the names of the time they were written in.
    day; the standing stone adds 5, 8 or 12 % to every daily yield.
 
    Changed 2026-12-07: each goal building owns one part of the game and only adds to it. The bell
-   tower owns the watch: in the daily defence and against the raiders at the fog edge the village's
-   towers, air posts and mortar hit 5, 10, 15, 20 or 25 % harder by its level (whole percents,
+   tower owns the watch: in the daily defence the village's towers, air posts and mortar hit 5, 10, 15, 20 or 25 % harder by its level (whole percents,
    rounded to the nearest), and the night watch's free wisp has as much more health. It no longer
    speeds builders; the morning bell of a kept routine still does, 1.5 times for an hour. The night
    watch itself still comes with a bedtime habit, whatever its goal. The sheet says all this in
@@ -187,19 +186,17 @@ below keep the names of the time they were written in.
    One level 1 tower and no walls hold at most 9 % from Hearth 2 on, and a village with nothing
    that fights never holds. Holding pays 1 + the Hearth level in iron and 10 food per level, once
    a day; it pays little because a walled village holds most days.
-8. **Nudges.** If nothing is done by noon, raiders gather at the fog edge. The owner chooses
-   whether to fight them, and they leave at midnight if nobody does. Holding them pays a little
-   iron. This keeps the rule that the owner starts every fight.
+8. **Nudges.** Removed 2026-12-07. Raiders used to gather at the fog edge at noon on a day with
+   nothing kept, with a tray, a map row, a noon notification and a small fight of their own. The
+   owner found a defence beside the daily defence odd, so there is one daily defence and no
+   other village fight. The morning line of the day's rhythm (`core/Rhythm.kt`) does the nudging.
+   The playthrough never fought them, so the approved pacing did not move. An old save's `nudge`
+   is ignored on load, and the app cancels the old noon alarm and deletes the "Nudges" channel.
 
-   Built (`core/Nudges.kt`, `NudgesTest`), waiting for review. "Nothing done" means no habit kept
-   that day, and an owner with no habits is never nudged. The raiders are one wave, 5 to 7 units by
-   Hearth level, standing inside the fog edge as props. They take nothing. Keeping a habit after
-   noon does not send them away; only a fight does. The fight is optional and ignoring them costs
-   nothing. Holding them pays iron in proportion to the share of buildings left standing, up to
-   1 + the Hearth level (2, 3, 4) and at least 1, once a day, so a well-built defence pays more.
-   They are fought with the troops in camp, unlike the daily defence.
-   The amounts are provisional. A noon notification on its own "Nudges" channel says they are there; it reads the
-   save when it fires and stays quiet once a habit is kept.
+   Since the same change the daily defence waits for a tower: without a finished Tower or ember
+   mortar (`Defence.SHOOTERS`) it is refused with "Build a tower first", nothing is spent and
+   nothing is lost. An air post alone does not count, since it shoots only fliers. The Battle
+   tile's "Defend" pip, the evening close's defence row and the defence hint wait for it too.
 
 Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
 trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
@@ -238,7 +235,7 @@ goes into the many small upgrades.
 - New timed event: **night watch**. A bedtime habit ("in bed by 23:00") brings wisps that guard the
   village, and the next defence starts with a free wisp. (Done. A timed habit whose target time is
   20:00 or later is a bedtime habit. Kept in its window, it sets three wisps round the Hearth until
-  7:00 and leaves one free wisp for the next fight at home, the noon raiders included. The wisp
+  7:00 and leaves one free wisp for the next defence at home. The wisp
   fights at the forge's wisp level and is used up whether the fight is held or lost.)
 
 ### Drop 2: Blaze (Hearth 5)

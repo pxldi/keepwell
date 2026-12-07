@@ -59,7 +59,6 @@ sealed interface FightStage {
  * Rule changes the tour needs, all only while it runs:
  * - Its first army camp and workshop are built in [QUICK_MS] instead of 10 minutes, and its troops
  *   train in [Training.QUICK_MS] each.
- * - Raiders do not gather at noon ([Nudges.observe]).
  */
 object Onboarding {
     val STARTERS = listOf(

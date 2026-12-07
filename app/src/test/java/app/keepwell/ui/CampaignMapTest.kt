@@ -1,8 +1,10 @@
 package app.keepwell.ui
 
 import androidx.compose.ui.unit.IntSize
+import app.keepwell.core.Building
 import app.keepwell.core.Campaign
 import app.keepwell.core.GameState
+import app.keepwell.core.Kind
 import java.io.File
 import java.time.LocalDate
 import kotlin.math.hypot
@@ -47,11 +49,12 @@ class CampaignMapTest {
         }
     }
 
-    @Test fun theCampFollowsTheDefenceAndTheRaiders() {
+    @Test fun theCampFollowsTheDefence() {
         val today = LocalDate.of(2026, 12, 6)
-        assertEquals(Siege.Camp, Siege.of(GameState(), today, raiders = false))
-        assertEquals(Siege.Raid, Siege.of(GameState(defendedOn = today), today, raiders = true))
-        assertEquals(Siege.Ash, Siege.of(GameState(defendedOn = today), today, raiders = false))
+        val towered = GameState(buildings = listOf(Building(1, Kind.Tower, 1, 4, 4)))
+        assertEquals("no tower, no defence on offer", Siege.Waiting, Siege.of(GameState(), today))
+        assertEquals(Siege.Camp, Siege.of(towered, today))
+        assertEquals(Siege.Ash, Siege.of(towered.copy(defendedOn = today), today))
     }
 
     @Test fun aMapPreloadsEveryModelItCanComeToShow() {

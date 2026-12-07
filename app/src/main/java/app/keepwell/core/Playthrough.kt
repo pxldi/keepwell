@@ -109,9 +109,12 @@ object Playthrough {
             log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}% with $ready at ${s.troopLevels}")
             s = Actions.settleRaid(s, target.id, r)
         }
-        val b = Campaign.defence(s, seed = day.toEpochDay())
-        b.run()
-        s = Actions.settleDefence(s, day, b)
+        // The defence is offered only once a tower stands ([Defence.blocked]).
+        if (Defence.blocked(s) == null) {
+            val b = Campaign.defence(s, seed = day.toEpochDay())
+            b.run()
+            s = Actions.settleDefence(s, day, b)
+        }
         // Raiders at an outpost are met with whatever stayed in camp; a lost fight costs nothing.
         Outposts.underAttack(s, day)?.let { t ->
             val r = Outposts.battle(s, t, seed = day.toEpochDay()).run()

@@ -71,7 +71,7 @@ class RhythmTest {
         val s = village(Habit("a", "Cook"))
         assertTrue(Rhythms.acted(s, Actions.checkHabit(s, "a", tuesday, nine)))
         assertTrue(Rhythms.acted(s, Deeds.spend(s)))
-        assertFalse(Rhythms.acted(s, s.copy(nudge = Nudge(tuesday))))
+        assertFalse(Rhythms.acted(s, s.copy(defendedOn = tuesday)))
         assertFalse(Rhythms.acted(s, Rhythms.setStarts(s, at(2))))
     }
 
@@ -181,7 +181,9 @@ class RhythmTest {
     }
 
     @Test fun theEveningPointsToTheDefenceAndThePiles() {
-        val s = village(Habit("a", "Cook")).copy(pile = Stock(food = 5))
+        val bare = village(Habit("a", "Cook")).copy(pile = Stock(food = 5))
+        assertEquals("no tower, no defence to point to", listOf(Open.Piles), Rhythms.evening(bare, monday, at(19))!!.open)
+        val s = bare.copy(buildings = bare.buildings + Building(50, Kind.Tower, 1, 10, 10))
         assertEquals(listOf(Open.Defence, Open.Piles), Rhythms.evening(s, monday, at(19))!!.open)
         assertEquals(listOf(Open.Piles), Rhythms.evening(s.copy(defendedOn = monday), monday, at(19))!!.open)
         assertEquals("after midnight the defence belongs to the new day", listOf(Open.Piles), Rhythms.evening(s, tuesday, at(1))!!.open)
