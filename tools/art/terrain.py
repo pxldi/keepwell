@@ -180,13 +180,20 @@ FOREST = ("oak", "fir", "birch", "bush")
 FOREST_HEIGHT = {"oak": 1.22, "fir": 1.42, "birch": 1.27, "bush": 0.42}
 
 
+# The woods' shader cuts a crown's leafy edge out of the mesh a little inside its outline
+# (godot/forest.gdshader FRAY), so the heaps and tiers are built this much larger than they show.
+LEAF_GROW = 1.2
+
+
 def _puff(m, mat, at, r, n, rnd, squash=0.9, low=True):
     """One heap of leaves: a rough ball of three rings. Each point also carries the plain ball's
     normal (dome), which the build writes over the mesh's own, so the light rounds the heap however
-    few sides it has. low=False sinks its foot into the ground, for a bush."""
+    few sides it has, and the shader knows how far out from the heap's middle a pixel lies. It gets
+    no ink: the shader cuts and draws its edge. low=False sinks its foot into the ground, for a bush."""
     bm = bmesh.new()
     dome = bm.verts.layers.float_vector.new("dome")
     x, y, z = at
+    r *= LEAF_GROW
 
     def vert(el, a, out):
         c, s = math.cos(math.radians(el)), math.sin(math.radians(el))
@@ -208,28 +215,43 @@ def _puff(m, mat, at, r, n, rnd, squash=0.9, low=True):
     bm.faces.new(rings[-1])
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) == 4])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    m._add("puff", bm, mat, smooth_angle=180)
+    m._add("puff", bm, mat, smooth_angle=180, ink=0.0)
 
 
 def _boughs(m, mat, y, r, h, n, rnd):
-    """One tier of a fir: a cone whose rim goes in and out and up and down, so its edge is ragged.
-    Its points carry a plain cone's normal (dome, as _puff), so the light rounds the tier."""
+    """One tier of a fir: a cone on a short skirt that turns in under it. Its dome normals (as
+    _puff) are a cone's on the slope and turn down over the skirt, so the tier is shaded under its
+    edge and the shader cuts its outline in the skirt, as bough tips, and never at the mesh's edge.
+    Each side has its own tip point, because a cone's tip has no one normal, and a ring half way
+    up keeps that break in the light to the tip."""
     bm = bmesh.new()
     dome = bm.verts.layers.float_vector.new("dome")
-    tip = bm.verts.new(g2b(0, y + h, 0))
-    tip[dome] = g2b(0, 1, 0)
+    r *= LEAF_GROW
     turn = rnd.uniform(0, 2 * math.pi)
-    rim = []
+
+    def ring(out, yy, el):
+        c, s = math.cos(math.radians(el)), math.sin(math.radians(el))
+        vs = []
+        for i in range(n):
+            a = turn + 2 * math.pi * i / n
+            k = out * rnd.uniform(0.94, 1.06)
+            vs.append(bm.verts.new(g2b(math.cos(a) * k, yy, math.sin(a) * k)))
+            vs[-1][dome] = g2b(math.cos(a) * c, s, math.sin(a) * c)
+        return vs
+
+    lip = 0.22 * r
+    mid, rim, foot = ring(r * 0.5, y + lip + (h - lip) * 0.5, 40), ring(r, y + lip, 8), ring(r * 0.86, y, -50)
     for i in range(n):
-        a = turn + 2 * math.pi * i / n
-        out = r * (1.0 if i % 2 == 0 else 0.66) * rnd.uniform(0.92, 1.08)
-        rim.append(bm.verts.new(g2b(math.cos(a) * out, y + (0.0 if i % 2 == 0 else h * 0.14), math.sin(a) * out)))
-        rim[-1][dome] = g2b(math.cos(a) * 0.86, 0.5, math.sin(a) * 0.86)
-    for i in range(n):
-        bm.faces.new((tip, rim[(i + 1) % n], rim[i]))
-    bm.faces.new(rim)
+        tip = bm.verts.new(g2b(0, y + h, 0))
+        a = turn + 2 * math.pi * (i + 0.5) / n
+        tip[dome] = g2b(math.cos(a) * 0.77, 0.64, math.sin(a) * 0.77)
+        bm.faces.new((tip, mid[(i + 1) % n], mid[i]))
+        for upper, lower in ((mid, rim), (rim, foot)):
+            bm.faces.new((upper[i], upper[(i + 1) % n], lower[(i + 1) % n], lower[i]))
+    bm.faces.new(foot)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) == 4])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    m._add("boughs", bm, mat, smooth_angle=180)
+    m._add("boughs", bm, mat, smooth_angle=180, ink=0.0)
 
 
 def forest(kind):
@@ -247,9 +269,9 @@ def forest(kind):
                   rnd.uniform(0.25, 0.3), 7, rnd)
     elif kind == "fir":
         m.lathe("trunk", (0, 0, 0), [(0.065, 0), (0.05, 0.3)], n=5)
-        # Three ragged tiers, each narrower, so the fir stands tall and dark over the round trees.
-        for i, (y, r, h) in enumerate(((0.16, 0.44, 0.56), (0.5, 0.35, 0.5), (0.82, 0.25, 0.6))):
-            _boughs(m, "pine_dark" if i % 2 == 0 else "pine", y, r, h, 12, rnd)
+        # Three tiers, each narrower, so the fir stands tall and dark over the round trees.
+        for i, (y, r, h) in enumerate(((0.16, 0.42, 0.56), (0.5, 0.34, 0.5), (0.82, 0.25, 0.6))):
+            _boughs(m, "pine_dark" if i % 2 == 0 else "pine", y, r, h, 8, rnd)
     elif kind == "birch":
         m.lathe("birch", (0, 0, 0), [(0.055, 0), (0.04, 0.94)], n=5)
         # Two dark bands on the pale bark, the birch's mark, drawn without a rim so they stay bands.
