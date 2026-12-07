@@ -382,7 +382,7 @@ object Actions {
     fun build(s: GameState, kind: Kind, x: Int, z: Int, now: Long): GameState? {
         val cost = kind.levels[0].cost
         if (Village.blockedBuild(s, kind) != null || !s.store.covers(cost) || !Village.fits(s, kind.size, x, z)) return null
-        val quick = Onboarding.active(s) && (kind == Kind.Camp || kind == Kind.Barracks)
+        val quick = Onboarding.active(s) && kind == Onboarding.BUILD
         val duration = if (quick) Onboarding.QUICK_MS else kind.levels[0].minutes * 60_000L
         val site = Construction(s.nextId, kind, 1, x, z, duration, length = if (quick) Onboarding.QUICK_MS else null)
         return begin(Deeds.spend(s.copy(store = s.store - cost, nextId = s.nextId + 1)), site, now)

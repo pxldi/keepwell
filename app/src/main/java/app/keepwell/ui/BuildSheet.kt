@@ -30,7 +30,6 @@ import app.keepwell.core.Goals
 import app.keepwell.core.Kind
 import app.keepwell.core.Onboarding
 import app.keepwell.core.Stock
-import app.keepwell.core.Tour
 import app.keepwell.core.TrapKind
 import app.keepwell.core.KeepsakeKind
 import app.keepwell.core.Keepsakes
@@ -209,8 +208,8 @@ private fun KindCard(vm: GameUi, k: Kind, onClose: () -> Unit, modifier: Modifie
         cost = k.levels[0].cost.takeIf { !goal && !locked && !full }, store = s.store,
         time = when {
             goal || locked || full -> null
-            // The tour's first workshop goes up in seconds ([Onboarding.quick]).
-            s.tour == Tour.Build && k == Onboarding.BUILD -> shortTime(Onboarding.QUICK_MS)
+            // The tour's tower goes up in seconds ([Onboarding.quick]).
+            Onboarding.active(s) && k == Onboarding.BUILD -> shortTime(Onboarding.QUICK_MS)
             else -> buildTime(k.levels[0].minutes)
         },
         count = when {

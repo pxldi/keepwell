@@ -21,8 +21,9 @@ enum class Hint(val text: String) {
 
 /**
  * Roadmap F5: the first time a pile, a village event, a blight camp or a sprung trap appears, the
- * owner reads one line about it, once. The tour covers the start; these cover what comes later,
- * including what the tour leaves out: the daily defence, focus sessions, storage caps and the lock.
+ * owner reads one line about it, once. The tour covers the start, the first defence included; these
+ * cover what comes later: focus sessions, storage caps and the lock, and the daily defence for a
+ * village whose tour had no tower to defend with.
  */
 object Hints {
     private fun shows(h: Hint, s: GameState, day: LocalDate): Boolean = when (h) {
@@ -30,8 +31,8 @@ object Hints {
         Hint.Festival -> Festivals.today(s, day) != null
         Hint.Blight -> Incursions.of(s, day).isNotEmpty()
         Hint.Traps -> Traps.sprung(s).isNotEmpty()
-        // The day after the tour, so its first fight is not followed at once by another, and only
-        // once a tower makes the defence possible.
+        // The day after the tour, and only once a tower makes the defence possible. A tour that
+        // fought its defence marks this hint seen ([Onboarding.defended]).
         Hint.Defence -> s.activeDays.size >= 2 && s.defendedOn == null && Defence.blocked(s) == null
         Hint.Focus -> s.sites.isNotEmpty()
         Hint.Full -> Res.entries.any { Storage.cap(s)[it] > 0 && Storage.full(s, it) }

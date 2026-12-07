@@ -149,6 +149,8 @@ object Save {
         if (version < HABITS_ONLY) state = JsonObject(state - "tasks")
         // A file from before the HUD's "new" moments: its owner already knows every resource.
         if ("seen" !in state) state = JsonObject(state + ("seen" to JsonArray(Res.entries.map { JsonPrimitive(it.name) })))
+        // A tour step that was taken out of the tour resumes at the step that stands in its place.
+        state["tour"]?.jsonPrimitive?.content?.let { Tour.RENAMED[it] }?.let { state = JsonObject(state + ("tour" to JsonPrimitive(it))) }
         var s = json.decodeFromJsonElement(GameState.serializer(), state)
         if (version < 4) {
             val d = shift(version)

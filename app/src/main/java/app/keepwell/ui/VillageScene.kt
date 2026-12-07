@@ -146,6 +146,11 @@ fun VillageScene(
     sky: LocalSky? = null,
     /** A time of day or a weather the debug tools force. */
     forced: ForcedSky? = null,
+    /**
+     * Seconds a habit's villager waits at its door after the keep before it walks out, so the
+     * tour's camera arrives at the home building first.
+     */
+    walkLead: Float = 0f,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
     // The lamps and the light follow the clock, so the scene is built again each minute.
@@ -170,7 +175,7 @@ fun VillageScene(
         val now = seconds()
         for (v in roster) {
             val before = seen.put(v.habit.id, v.day)
-            if (v.day == HabitDay.Kept && before != null && before != HabitDay.Kept && clock[0] >= 0) keptAt[v.habit.id] = now
+            if (v.day == HabitDay.Kept && before != null && before != HabitDay.Kept && clock[0] >= 0) keptAt[v.habit.id] = now + walkLead
             if (v.day != HabitDay.Kept) keptAt.remove(v.habit.id)
         }
     }

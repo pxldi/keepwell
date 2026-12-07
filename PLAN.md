@@ -86,14 +86,16 @@ The owner can start a defence at any time. Raiders come in three waves from a ta
 - **No easier version:** the game never offers to shrink a habit that slips (owner's decision, 2026-12-06). Growth only suggests harder versions.
 
 ### First run (`core/Onboarding.kt`)
-A new game starts a short tour that teaches by doing: welcome and a first habit picked from five
-starters (the real editor, a goal preset), keeping it for today, a first workshop, two clay brutes
-trained and the Wolf den taken, then a word on the Hearth's next level and tomorrow. Every step can
-be skipped. The step is saved, so a restart resumes it; a save from before the tour never shows it.
-While the tour runs, and only then, the rules bend three ways: the village starts with two clay
-brutes instead of four (leaving the tour before its fight gives the two back), the first workshop
-is built in 15 seconds, and raiders do not gather at noon. Debug builds start the same way; the
-debug menu has Replay tour (a new village) and Samples (three habits).
+A new game starts a short tour that teaches the habit loop by doing: welcome and a first habit
+picked from five starters (the real editor, a goal preset), keeping it once and seeing its villager
+walk out and its home's lamp lit, spending the deed it gave on a tower, a first defence, the local
+sky's opt-in, and a farewell at the habit's home. It has no Skip. The step is saved, so a restart
+resumes it; a save from before the tour never shows it, and a save from a step that was taken out
+resumes at the tower. While the tour runs, and only then, the rules bend: its tower is built in 10
+seconds, troops train in seconds, the morning line, the evening close and the one-time hints wait
+for its end, and its defence is a small fixed wave that pays nothing and leaves the ladder and the
+day's defence alone. Settings has Replay the tour (a new village); debug builds also have Samples
+(three habits).
 
 ### The Keeper (`core/Keeper.kt`)
 The village's hero. His level comes from consistency, not from resources: a steady day is one on which every daily habit was kept (weekly habits never break a day), and every 7 steady days add a level, with no top. A missed day takes nothing away. From Kindling he joins every attack with the first troop sent in, and stands by the Hearth in every defence. He is never spent. Every 8 seconds he rallies the allies within 3 tiles: they heal an eighth of their health and move a third faster for 3 seconds. He gains 8% health and damage per level. The Army sheet shows his level and the steady days to the next.

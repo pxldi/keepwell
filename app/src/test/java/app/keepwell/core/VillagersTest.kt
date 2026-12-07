@@ -100,6 +100,17 @@ class VillagersTest {
         assertEquals(Villagers.pose(s, v, 50f), Villagers.pose(s, v, 50f, keptAt = 30f))
     }
 
+    @Test fun aWalkOutStillToComeWaitsAtTheDoor() {
+        // The tour sets the walk a second ahead, so the camera reaches the home first.
+        val kept = Habit("k", "Read", yields = Res.Food, goal = Goal.Study, doneOn = setOf(monday))
+        val s = village(kept)
+        val v = Villagers.of(s, noon, 18).single()
+        val waiting = Villagers.pose(s, v, 29f, keptAt = 30f)
+        assertEquals(Villagers.door(v), waiting.x to waiting.z)
+        assertEquals(Villagers.Act.Stand, waiting.act)
+        assertEquals(Villagers.Act.Walk, Villagers.pose(s, v, 30.5f, keptAt = 30f).act)
+    }
+
     @Test fun aRestingHabitStrollsAndNeverSits() {
         val weekly = Habit("w", "Swim", schedule = Schedule.TimesPerWeek(1), yields = Res.Food, doneOn = setOf(monday))
         val s = village(weekly)
