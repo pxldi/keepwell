@@ -253,7 +253,7 @@ private fun KeeperRow(vm: GameUi) {
             Modifier.size(56.dp).alpha(if (awake) 1f else 0.6f)
                 .kwFrame(Corners(12.dp), CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.SelectedHi, 1f to Color(0xFFE8CF9C))), rings = listOf(Ring(1.dp, KwColors.RowLine))),
             contentAlignment = Alignment.Center,
-        ) { KwIconImage(KwIcon.Crown, 40.dp, dull = !awake) }
+        ) { KwIconImage(KwIcon.Keeper, 40.dp, dull = !awake) }
         Column(Modifier.weight(1f)) {
             RowText(
                 if (awake) "The Keeper · level $level" + if (s.keeperGear > 0) " · Iron gear rank ${s.keeperGear}" else "" else "The Keeper",

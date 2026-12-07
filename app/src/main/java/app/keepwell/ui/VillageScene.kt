@@ -337,7 +337,7 @@ fun villageScene(
     // The villagers have a cap of their own, so a big army never hides the owner's habits.
     val villagers = Villagers.of(s, now, MAX_WALKERS)
     val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
-        villagers.mapIndexed { i, v -> Actor(VILLAGER_ID_BASE + i, Models.villager(v.habit.goal)) }
+        villagers.mapIndexed { i, v -> Actor(VILLAGER_ID_BASE + i, Models.villager(v.habit.goal, v.woman)) }
     val looks = villagers.mapIndexed { i, v -> VillagerLook(VILLAGER_ID_BASE + i, v.lantern) }
     // The woods stand round the plot even once the Hearth has opened all of it.
     val woods = Forest(Village.open(Village.hearth(s)), Village.SIZE)

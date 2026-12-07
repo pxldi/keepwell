@@ -79,8 +79,10 @@ class Vale:
     # The raider camp that besieges the Hearth while a defence is open (ui/CampaignScene.kt), east
     # of home and clear of its roads, the imp camp and the fog-edge camps.
     SIEGE = (5.0, 29.0)
-    COLOURS = {"g1": "#76a04f", "g2": "#5f8b45", "g3": "#93b263", "road": "#c9a167", "road_edge": "#8f6b3c",
-               "bed": "#55705a", "rock": "#8f8a80", "cliff": "#a39a88", "snow": "#f1f2f4", "sand": "#d3bf90",
+    # The village's greens, warm stone and dirt (docs/ART.md, Palette): the meadow is the village's
+    # turf a step lighter for the distance, the rock is crag and the roads are trodden dirt.
+    COLOURS = {"g1": "#5c9a3c", "g2": "#4c8a34", "g3": "#79ab48", "road": "#c39a66", "road_edge": "#8a6440",
+               "bed": "#3e6670", "rock": "#84796c", "cliff": "#a39a8c", "snow": "#f2ece0", "sand": "#d8c091",
                "haze": "#b9c6d6"}
     HOME_FLAT = 7
     WATER_COLOUR = "river"
@@ -130,8 +132,8 @@ class Marsh(Vale):
     ]
     BRIDGE = ((-0.6, 0.6), (-1.4, -6.6))
     SIEGE = (5.0, 28.5)
-    COLOURS = {"g1": "#6f8a4f", "g2": "#56713f", "g3": "#8c9a5a", "road": "#a8875a", "road_edge": "#6b5236",
-               "bed": "#3f5a52", "rock": "#7c7a6c", "cliff": "#857f6c", "snow": "#e9ecef", "sand": "#a9a45a",
+    COLOURS = {"g1": "#5d8540", "g2": "#4b7136", "g3": "#7a9050", "road": "#a8875a", "road_edge": "#654528",
+               "bed": "#2f5352", "rock": "#776d61", "cliff": "#948a7b", "snow": "#ece6da", "sand": "#a39c5c",
                "haze": "#b4b8c8"}
     HOME_FLAT = 3
     WATER_COLOUR = "mere"
@@ -200,18 +202,25 @@ def road_dist(mp, p):
     return min(line_dist(p, r) for r in mp.ROADS)
 
 
+def step(e, x, soft=0.03):
+    """0 below e and 1 above it, with only a sliver between: the land is laid in flat tones with
+    clean edges, as the models are cel shaded (docs/ART.md, The campaign maps)."""
+    return smooth(e - soft, e + soft, x)
+
+
 def colour(mp, x, z, y, slope):
-    """The land's colour without the roads, which the game draws over it (godot/terrain.gdshader)."""
+    """The land's colour without the roads, which the game draws over it (godot/terrain.gdshader):
+    three flat greens in patches, then bare rock on the steep slopes and the heights, snow on the
+    peaks, a rim of sand (reeds in the marsh) round the water and its bed."""
     C = {k: kit.linear(v) for k, v in mp.COLOURS.items()}
     v = n2(x, z, 0.16, 4.0) + n2(x, z, 0.6, 2.0) * 0.15
-    c = mix(C["g2"], C["g1"], smooth(-0.35, 0.05, v))
-    c = mix(c, C["g3"], smooth(0.2, 0.5, v))
-    c = mix(c, C["cliff"], smooth(0.55, 0.9, slope))
-    c = mix(c, C["rock"], smooth(5.0, 7.0, y))
-    c = mix(c, C["snow"], smooth(9.0, 10.5, y))
-    # A rim of sand (reeds in the marsh) round the water, then its bed.
-    c = mix(c, C["sand"], smooth(WATER + 0.35, WATER + 0.12, y))
-    c = mix(c, C["bed"], smooth(WATER + 0.05, WATER - 0.15, y))
+    c = mix(C["g2"], C["g1"], step(-0.15, v))
+    c = mix(c, C["g3"], step(0.32, v))
+    c = mix(c, C["cliff"], step(0.7, slope, 0.06))
+    c = mix(c, C["rock"], step(6.0, y + n2(x, z, 0.5, 6.0) * 0.6, 0.08))
+    c = mix(c, C["snow"], step(9.6, y + n2(x, z, 0.5, 8.0) * 0.5, 0.08))
+    c = mix(c, C["sand"], step(-(WATER + 0.25), -y, 0.02))
+    c = mix(c, C["bed"], step(-(WATER - 0.05), -y, 0.03))
     return hazed(mp, c, z)
 
 
@@ -544,9 +553,15 @@ def clouds(name, always_open):
 
 
 def puff():
-    """The one puff every cloud is drawn from."""
+    """The one puff every cloud is drawn from: a heap of four round lumps, so a bank of them has the
+    lumpy outline of the woods' crowns instead of a row of balls. It stays inside the unit ball,
+    which godot/mapcloud.gdshader and main.gd take the puff to be, and keeps smooth normals, so the
+    shader's soft bands run over each lump."""
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    for (x, y, z), r in (((0.0, -0.12, 0.0), 0.82), ((0.5, 0.0, 0.12), 0.48), ((-0.48, 0.02, -0.08), 0.5),
+                         ((0.05, 0.38, -0.05), 0.55)):
+        lump = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r)["verts"]
+        bmesh.ops.translate(bm, vec=g2b(x, y, z), verts=lump)
     for f in bm.faces:
         f.smooth = True
     me = bpy.data.meshes.new("cloud_puff")

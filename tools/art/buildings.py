@@ -826,51 +826,38 @@ def _toward(facing, tilt):
 
 
 def lantern():
-    """A square bronze lantern with the hearth's flame inside: the app icon, and a prop for the
-    Hearth. From the bottom: base plate, bottom collar, the glass box, top collar, a lipped pyramid
-    roof, a knob and the hanging ring. Four corner posts and one thin bar per face run from collar to
-    collar and sink into both, and every metal part is fused into one solid, which the build checks.
-    A corner post faces the camera, so two faces show equally and the roof reads from its corner."""
+    """A square bronze lantern with the hearth's flame inside: the app icon, and the lamp the game
+    stands by a habit's home (godot/lamps.gd). It is drawn in the village's shapes (docs/ART.md): a
+    broad foot and four corner posts of dark iron that narrow to the top, chamfered brass collars,
+    and a bronze hat roof, a shallow skirt under a steep crown, with a gold knob and ring. There are
+    no bars across the
+    glass, as nothing thinner than twice the ink is drawn. Every metal part is fused into one solid,
+    which the build checks. A corner post faces the camera, so two faces show equally and the roof
+    reads from its corner. The flame's three tongues stay the model's only glowing surfaces, in
+    order outer to inner, as lamps.gd finds them."""
     m = Model("lantern")
-    F = 0  # game angle of a face normal; the camera looks from 45, at the corner post
-    half, post, bar = 0.2, 0.065, 0.026  # glass half-width, post and bar thickness
-    yb, y0, y1 = 0.05, 0.13, 0.72  # top of the base plate, bottom and top of the glass
-    collar = 0.085
-
-    def polar(deg, r):
-        a = math.radians(deg)
-        return r * math.cos(a), r * math.sin(a)
-
-    sq = (0, -F, 0)  # turns a box so its faces point at F + 90k
+    half, post = 0.2, 0.085  # glass half-width and corner post thickness
+    yb, y0, y1 = 0.07, 0.13, 0.72  # top of the foot, bottom and top of the glass
+    collar = 0.08
     metal = [
-        m.box("bronze_dark", (0, yb / 2, 0), (2 * half + 0.13, yb, 2 * half + 0.13), rot=sq, bevel=0.015),
-        m.box("brass", (0, y0 - collar / 2 + 0.005, 0), (2 * half + 0.1, collar, 2 * half + 0.1), rot=sq, bevel=0.02),
-        m.box("brass", (0, y1 + collar / 2 - 0.005, 0), (2 * half + 0.1, collar, 2 * half + 0.1), rot=sq, bevel=0.02),
+        m.block("ash", (0, yb / 2, 0), (2 * half + 0.18, yb, 2 * half + 0.18), top=(0.92, 0.92), bevel=0.025),
+        m.block("brass", (0, y0 - collar / 2 + 0.01, 0), (2 * half + 0.11, collar, 2 * half + 0.11), bevel=0.025),
+        m.block("brass", (0, y1 + collar / 2 - 0.01, 0), (2 * half + 0.11, collar, 2 * half + 0.11), bevel=0.025),
     ]
-    sink = post  # how far each post and bar runs into each collar
-    h = y1 - y0 + 2 * sink
-    for k in range(4):
-        x, z = polar(F + 45 + 90 * k, half * math.sqrt(2))
-        metal.append(m.box("smoke_dark", (x, (y0 + y1) / 2, z), (post, h, post), rot=sq, bevel=0.012))
-        x, z = polar(F + 90 * k, half)
-        metal.append(m.box("smoke_dark", (x, (y0 + y1) / 2, z), (bar, h, bar), rot=sq, bevel=0.008))
-    ytop = y1 + collar - 0.005
-    metal.append(m.box("bronze_dark", (0, ytop + 0.015, 0), (2 * half + 0.1, 0.035, 2 * half + 0.1), rot=sq, bevel=0.012))
-    roof_h = 0.3
-    metal.append(m.cone("bronze_dark", (0, ytop + 0.025, 0), (half + 0.0) * math.sqrt(2), roof_h, n=4, rot=(0, -(F + 45), 0)))
-    # Brass ribs down the four hips, so the pyramid reads as one from the front.
-    rc = half * math.sqrt(2)
-    for k in range(4):
-        x, z = polar(F + 45 + 90 * k, rc)
-        # The ends stop short of the corner and the apex: four struts meeting in one point
-        # leave the exact boolean with a degenerate case it drops geometry on.
-        lo, hi = 0.04, 0.86
-        metal.append(m.strut("brass", (x * (1 - lo), ytop + 0.025 + roof_h * lo, z * (1 - lo)),
-                             (x * (1 - hi), ytop + 0.025 + roof_h * hi, z * (1 - hi)), 0.032))
-    yk = ytop + 0.025 + roof_h - 0.01
-    metal.append(m.ball("brass", (0, yk, 0), 0.05, detail=2))
-    ring_r, tube = 0.068, 0.028
-    metal.append(m.ring("brass", (0, yk + 0.05 + ring_r + tube - 0.035, 0), ring_r, tube, rot=(0, 45, 0)))
+    sink = 0.05  # how far each post runs into each collar
+    for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        h = y1 - y0 + 2 * sink
+        metal.append(m.block("ash", (sx * half, (y0 + y1) / 2, sz * half), (post, h, post), top=(0.82, 0.82), bevel=0.02))
+    # The hat roof: a skirt that runs out over the collar, and a steep crown on it.
+    ye = y1 + collar - 0.02
+    eave, mid, skirt, crown = half + 0.1, half - 0.02, 0.08, 0.3
+    metal.append(m.hull("bronze_dark", [(sx * w, y, sz * w) for sx in (1, -1) for sz in (1, -1)
+                                        for w, y in ((eave, ye), (eave - 0.02, ye + 0.04), (mid, ye + skirt))], bevel=0.015))
+    metal.append(m.hull("bronze", [(sx * mid, ye + skirt - 0.01, sz * mid) for sx in (1, -1) for sz in (1, -1)] + [(0, ye + skirt + crown, 0)]))
+    yk = ye + skirt + crown - 0.02
+    metal.append(m.rock("hearthgold", (0, yk, 0), 0.06, squash=(1, 1, 1), seed=2, rough=0.0))
+    ring_r, tube = 0.07, 0.032
+    metal.append(m.ring("hearthgold", (0, yk + 0.04 + ring_r, 0), ring_r, tube, n=8, m_tube=6, rot=(0, 45, 0)))
     frame = m.fuse(metal, "frame")
     n = islands(frame)
     print(f"lantern frame islands: {n}")
@@ -878,15 +865,14 @@ def lantern():
         sys.exit(f"lantern frame falls into {n} pieces; every metal part must overlap the next")
 
     # Dark panes on the two back faces, so the flame is the brightest thing inside.
-    for k in (2, 3):
-        a = F + 90 * k
-        x, z = polar(a, half - 0.01)
+    for a in (180, 270):
+        x, z = half * math.cos(math.radians(a)) * 0.95, half * math.sin(math.radians(a)) * 0.95
         m.box("leather_dark", (x, (y0 + y1) / 2, z), (2 * half - 0.02, y1 - y0, 0.015), rot=(0, -(a + 90), 0), bevel=0.0)
     # A dark floor inside the glass, so the bottom collar shows only as a ledge round the posts.
-    m.box("leather_dark", (0, y0 + 0.01, 0), (2 * half - 0.01, 0.012, 2 * half - 0.01), rot=sq, bevel=0.0)
+    m.box("leather_dark", (0, y0 + 0.02, 0), (2 * half - 0.01, 0.012, 2 * half - 0.01), bevel=0.0)
     # The flame stands in the middle of the box, where it can be widest. Looking down, the top
     # collar's front corner hides its very tip, which leaves the three tongues showing.
-    lantern_flame(m, y0 + 0.01, 0.54, y1 - y0 - 0.12)
+    lantern_flame(m, y0 + 0.02, 0.54, y1 - y0 - 0.12)
     m.join()
     return m
 
