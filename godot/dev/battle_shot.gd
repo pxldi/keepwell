@@ -11,7 +11,7 @@ const STRIDE := 10
 ## ui/BattleFx.kt: a shot's flight, a fall's two puffs.
 const FLIGHT := 0.3
 const MORTAR_FLIGHT := 0.7
-const FALL := 0.3
+const FALL := 0.25
 const BREAK := 1.0
 ## ui/BattleScreen.kt: the Attack clip's blow and the seconds round it.
 const STRIKE := 0.55
@@ -104,39 +104,56 @@ func _process(_delta: float) -> void:
 # --- The moments -------------------------------------------------------------------------------
 
 func _script() -> void:
-	# The mortar (s:1 at 13,13) turns to a wolf on the field, fires, and the shell lands on it.
+	# The mortar, moved out to open ground by the wall (21,5.5), turns to a wolf on the field, fires,
+	# and the shell lands on it. The camera looks along the shot, so the arc stands up the screen.
+	var mx := 21.0
+	var mz := 5.5
+	_move("s:1", mx, mz)
 	var w := 3001
-	_actor(w, "fog_wolf", 15.8, 8.6, -35.0)
-	_moment("mortar", 0, 80, [14.3, 10.6, -34, 35, 3.0, 40, 0, 0, 1, 1], [2, 10, 18, 20, 21, 22, 24, 27, 31, 35, 39, 41, 42, 44, 47, 51, 56, 64, 72, 79])
+	_actor(w, "fog_wolf", 18.6, 3.1, 45.0)
+	_moment("mortar", 0, 80, [19.8, 4.5, 45, 35, 2.4, 40, 0, 0, 1, 1], [2, 10, 18, 20, 21, 22, 24, 27, 31, 35, 39, 41, 42, 44, 47, 51, 56, 64, 72, 79])
 	_at(2, func(): _fx([8, 1, 0, 1, 0, w]))
-	_shot(20, 1, Vector2(13, 13), 2, Vector2(15.8, 8.6), w, MORTAR_FLIGHT)
-	_kill(20 + _frames(MORTAR_FLIGHT), w, Vector2(13, 13), 0.3)
+	_shot(20, 1, Vector2(mx, mz), 2, Vector2(18.6, 3.1), w, MORTAR_FLIGHT)
+	_kill(20 + _frames(MORTAR_FLIGHT), w, Vector2(18.6, 3.1), 0.3)
 
-	# A tower (s:3 at 13.5,17.5) and the air post (s:2 at 17.5,17.5) shoot at a wolf and bats.
+	# A tower (s:3 at 13.5,17.5) looses three arrows at two wolves coming up the lane below it.
 	var v := 3002
-	var bats := 3003
-	_actor(v, "fog_wolf", 15.0, 20.0, -150.0)
-	_actor(bats, "bat_swarm", 17.0, 20.6, -170.0)
-	_moment("volley", 90, 160, [15.4, 19.0, 45, 35, 2.2, 40, 0, 0, 1, 1], [90, 98, 104, 108, 110, 111, 113, 115, 117, 119, 120, 122, 125, 128, 132, 136, 139, 141, 145, 150])
-	_at(92, func(): _fx([8, 3, 0, 1, 0, v]); _fx([8, 2, 0, 1, 0, bats]))
-	_shot(110, 3, Vector2(13.5, 17.5), 1, Vector2(15.0, 20.0), v, FLIGHT)
+	var v2 := 3003
+	_actor(v, "fog_wolf", 14.9, 19.1, -135.0)
+	_actor(v2, "fog_wolf", 15.3, 19.9, -140.0)
+	_moment("volley", 90, 160, [14.0, 18.4, 45, 35, 2.0, 40, 0, 0, 1, 1], [90, 98, 104, 108, 110, 111, 113, 115, 117, 119, 121, 124, 126, 128, 132, 136, 139, 141, 145, 150])
+	_at(92, func(): _fx([8, 3, 0, 1, 0, v]))
+	_shot(110, 3, Vector2(13.5, 17.5), 1, Vector2(14.9, 19.1), v, FLIGHT)
 	_hurt(110 + _frames(FLIGHT), v, Vector2(13.5, 17.5))
-	_shot(113, 2, Vector2(17.5, 17.5), 3, Vector2(17.0, 20.6), bats, FLIGHT)
-	_hurt(113 + _frames(FLIGHT), bats, Vector2(17.5, 17.5))
-	_shot(136, 3, Vector2(13.5, 17.5), 1, Vector2(15.0, 20.0), v, FLIGHT)
+	_at(122, func(): _fx([8, 3, 0, 1, 0, v2]))
+	_shot(124, 3, Vector2(13.5, 17.5), 1, Vector2(15.3, 19.9), v2, FLIGHT)
+	_hurt(124 + _frames(FLIGHT), v2, Vector2(13.5, 17.5))
+	_at(130, func(): _fx([8, 3, 0, 1, 0, v]))
+	_shot(136, 3, Vector2(13.5, 17.5), 1, Vector2(14.9, 19.1), v, FLIGHT)
 	_kill(136 + _frames(FLIGHT), v, Vector2(13.5, 17.5), 0.3)
+
+	# The air post (s:2 at 17.5,17.5) throws a bolt at bats.
+	var bats := 3008
+	_actor(bats, "bat_swarm", 18.9, 18.9, -135.0)
+	_moment("bolt", 430, 470, [18.2, 18.2, 45, 35, 2.0, 40, 0, 0, 1, 1], [430, 438, 444, 446, 447, 449, 451, 453, 455, 458, 462])
+	_at(432, func(): _fx([8, 2, 0, 1, 0, bats]))
+	_shot(446, 2, Vector2(17.5, 17.5), 3, Vector2(18.9, 18.9), bats, FLIGHT)
+	_hurt(446 + _frames(FLIGHT), bats, Vector2(17.5, 17.5))
 
 	# A clay brute and a mire troll trade blows, a second apart.
 	var brute := 3004
 	var troll := 3005
-	_actor(brute, "clay_brute", 19.4, 7.4, 90.0)
-	_actor(troll, "mire_troll", 20.3, 7.4, -90.0)
+	_actor(brute, "clay_brute", 16.3, 7.5, 90.0)
+	_actor(troll, "mire_troll", 17.2, 7.5, -90.0)
 	cast[brute].blows = [182, 212, 242]
+	for id in [brute, troll]:
+		cast[id].from = 165
+		cast[id].to = 245
 	cast[troll].blows = [197, 227]
 	var melee := []
 	for n in range(176, 236, 2):
 		melee.append(n)
-	_moment("melee", 170, 240, [19.85, 7.6, 45, 35, 1.3, 40, 0, 0, 1, 1], melee)
+	_moment("melee", 170, 240, [16.75, 7.6, 45, 35, 1.8, 40, 0, 0, 1, 1], melee)
 	for b in cast[brute].blows:
 		_blow(b, brute, troll, 1.0, false)
 	for b in cast[troll].blows:
@@ -145,17 +162,20 @@ func _script() -> void:
 	# The Keeper (raised health bar: the red bar is where ui/BattleScreen.kt draws it) strikes a wolf.
 	var keeper := 1000
 	var prey := 3006
-	_actor(keeper, "keeper", 8.0, 16.4, 90.0)
-	_actor(prey, "fog_wolf", 8.75, 16.4, -90.0)
+	_actor(keeper, "keeper", 19.4, 7.4, 90.0)
+	_actor(prey, "fog_wolf", 20.15, 7.4, -90.0)
 	cast[keeper].blows = [268]
+	for id in [keeper, prey]:
+		cast[id].from = 245
+		cast[id].to = 295
 	var k := []
 	for n in range(252, 290, 2):
 		k.append(n)
-	_moment("keeper", 250, 290, [8.4, 16.6, 45, 35, 1.2, 40, 0, 0, 1, 1], k)
+	_moment("keeper", 250, 290, [19.8, 7.3, 45, 35, 1.6, 40, 0, 0, 1, 1], k)
 	_blow(268, keeper, prey, 1.0, true)
 	cast[prey].died = 268
-	_at(268 + _frames(FALL), func(): _fx([5, prey, 8.75, 0, 16.4, 0.41]))
-	_at(268 + _frames(BREAK), func(): _fx([5, prey, 8.75, 0, 16.4, 0.65]))
+	_at(268 + _frames(FALL), func(): _fx([5, prey, 20.15, 0, 7.4, 0.41]))
+	_at(268 + _frames(BREAK), func(): _fx([5, prey, 20.15, 0, 7.4, 0.65]))
 	_at(250, _bar.bind(keeper, 1.05))
 	_at(289, _bar.bind(keeper, -1.0))
 
@@ -182,7 +202,7 @@ func _script() -> void:
 		_fx([5, 0, 18.5, 0, 10.5, 1.2])
 		_fx([6, 0, 0, 0.25, 0, 0.08])
 		_swap("trap:0", "trap_fire_sprung"))
-	end = 420
+	end = 470
 
 
 func _moment(name: String, start: int, stop: int, cam: Array, saves: Array) -> void:
@@ -190,8 +210,14 @@ func _moment(name: String, start: int, stop: int, cam: Array, saves: Array) -> v
 	end = maxi(end, stop)
 
 
+func _move(key: String, x: float, z: float) -> void:
+	for it in fake.at["items"]:
+		if it["k"] == key:
+			it["p"] = [x, 0.0, z]
+
+
 func _actor(id: int, m: String, x: float, z: float, yaw: float) -> void:
-	cast[id] = {"m": m, "x": x, "z": z, "yaw": yaw, "blows": [], "died": -1}
+	cast[id] = {"m": m, "x": x, "z": z, "yaw": yaw, "blows": [], "died": -1, "from": 0, "to": 100000}
 
 
 func _at(f: int, c: Callable) -> void:
@@ -240,6 +266,9 @@ func _pose(f: int) -> void:
 	var t := f / FPS
 	for id in cast:
 		var a: Dictionary = cast[id]
+		if f < a.from or f > a.to:
+			p.append_array([id, a.x, 0, a.z, a.yaw, 0, 0, 0, 0])
+			continue
 		if a.died >= 0 and f >= a.died:
 			var since: float = (f - a.died) / FPS
 			var k := clampf(since / FALL, 0.0, 1.0)
