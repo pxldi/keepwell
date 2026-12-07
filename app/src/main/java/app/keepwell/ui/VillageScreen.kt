@@ -994,24 +994,21 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
     }
 }
 
-/** What a goal building does at [level]. */
-private fun goalNow(g: Goal, level: Int): String = when (g) {
-    Goal.Sleep -> "Rings when you keep the habit. Builders work ${times(Goals.BELL_SPEED[level - 1])} as fast for an hour after."
+/** What a goal building owns and what it does there at [level]. */
+internal fun goalNow(g: Goal, level: Int): String = "Owns ${g.owns.lowercase()}. " + when (g) {
+    Goal.Sleep -> "Your towers hit ${Goals.WATCH[level - 1]}% harder when raiders come."
     Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[level - 1] - 1f)} more health."
-    Goal.Study -> "Its garden adds ${Kind.Scriptorium.levels[level - 1].yields.food} dew to the day's harvest."
+    Goal.Study -> "Research costs ${Goals.LEARNING[level - 1]}% less."
     Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[level - 1])}."
 }
 
 /** What the next level of a goal building brings. */
-private fun goalNext(g: Goal, b: Building): String = when (g) {
-    Goal.Sleep -> "After it rings, builders work ${times(Goals.BELL_SPEED[b.level])} as fast."
+internal fun goalNext(g: Goal, b: Building): String = when (g) {
+    Goal.Sleep -> "Towers hit ${Goals.WATCH[b.level]}% harder."
     Goal.Exercise -> "Troops get ${percent(Goals.TOUGHNESS[b.level] - 1f)} more health."
-    Goal.Study -> "Its garden yields ${b.kind.levels[b.level].yields.food} dew a day."
+    Goal.Study -> "Research costs ${Goals.LEARNING[b.level]}% less."
     Goal.Other -> "Yields grow by ${percent(Goals.BOOST[b.level])}."
 }
-
-/** "2 times" or "2.5 times". */
-private fun times(f: Float) = (if (f % 1f == 0f) "${f.toInt()}" else "$f") + " times"
 
 /** The trader's cart, which comes with the timed habits: one offer a day. */
 @Composable

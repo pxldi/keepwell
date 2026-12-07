@@ -151,7 +151,7 @@ object Playthrough {
         val key = next?.mix?.maxByOrNull { it.value }?.key
         val researchIron = key?.let { t ->
             val level = Village.troopLevel(s, t)
-            if (Village.researchGate(s, t, level) == null) Village.research(t, level).iron else 0
+            if (Village.researchGate(s, t, level) == null) Village.research(s, t, level).iron else 0
         } ?: 0
         val campIron = if (next != null && Village.space(s) < fullRoom(next.age)) Kind.Camp.levels.maxOf { it.cost.iron } else 0
         // The raid camp of the campaign the next place is on: the imp camp, then the bog camp.

@@ -131,7 +131,7 @@ data class GameState(
     val trade: Trade = Trade(),
     /** Days kept per goal, which level its building. It outlives the goal's habits. */
     val goals: Map<Goal, GoalDays> = emptyMap(),
-    /** When the bell tower last rang, in epoch milliseconds. Builders work faster for an hour after. */
+    /** When the morning bell of a kept routine last rang, in epoch milliseconds. Builders work faster for an hour after. */
     val bellAt: Long? = null,
     /** Raiders gathered at the fog edge because nothing was done by noon. */
     val nudge: Nudge = Nudge(),
@@ -361,7 +361,7 @@ object Actions {
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val paid = Piles.receive(markActive(s, day), reward).copy(habits = habits)
         val kept = if (due) Deeds.gain(Training.hurry(if (now != null) Training.advance(paid, now) else paid, Training.HABIT_MS)) else paid
-        return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day, now), habit, day), day), habitId, day, at, now)
+        return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day), habit, day), day), habitId, day, at, now)
     }
 
     /** A second start while one runs is ignored, so a double tap cannot reset the clock. */
@@ -413,12 +413,12 @@ object Actions {
         if (s.sites.isEmpty() || now <= s.clock) return s
         val f = s.focus
         val focused = if (f == null) 0L else (minOf(now, f.endsAt) - maxOf(s.clock, f.startedAt)).coerceAtLeast(0L)
-        // The bell's hour adds its speed only where no focus session runs: the faster of the two counts.
+        // The morning bell's hour ([Festivals.BELL_SPEED]) counts only where no focus session runs: the faster of the two counts.
         val bell = s.bellAt
-        val rung = if (bell == null) 0L else (minOf(now, bell + Goals.BELL_HOUR) - maxOf(s.clock, bell)).coerceAtLeast(0L)
+        val rung = if (bell == null) 0L else (minOf(now, bell + Festivals.BELL_HOUR) - maxOf(s.clock, bell)).coerceAtLeast(0L)
         val both = if (bell == null || f == null) 0L
-        else (minOf(now, bell + Goals.BELL_HOUR, f.endsAt) - maxOf(s.clock, bell, f.startedAt)).coerceAtLeast(0L)
-        val work = ((now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1) + ((rung - both) * (maxOf(Goals.bellSpeed(s), Goals.BELL_SPEED.first()) - 1f)).toLong()) *
+        else (minOf(now, bell + Festivals.BELL_HOUR, f.endsAt) - maxOf(s.clock, bell, f.startedAt)).coerceAtLeast(0L)
+        val work = ((now - s.clock) + focused * (Village.FOCUS_BUILD_SPEED - 1) + ((rung - both) * (Festivals.BELL_SPEED - 1f)).toLong()) *
             Village.buildPercent(s) / 100
         val (done, going) = s.sites.map { it.copy(left = it.left - work) }.partition { it.left <= 0 }
         var next = s.copy(sites = going, clock = now)
@@ -492,7 +492,7 @@ object Actions {
         val now = Village.troopLevel(s, t)
         return when {
             Village.researchGate(s, t, now) != null -> Village.researchGate(s, t, now)
-            !s.store.covers(Village.research(t, now)) -> "Needs ${Village.research(t, now).describe()}"
+            !s.store.covers(Village.research(s, t, now)) -> "Needs ${Village.research(s, t, now).describe()}"
             else -> null
         }
     }
@@ -500,7 +500,7 @@ object Actions {
     fun research(s: GameState, t: Troop): GameState? {
         if (blockedResearch(s, t) != null) return null
         val now = Village.troopLevel(s, t)
-        return s.copy(store = s.store - Village.research(t, now), troopLevels = s.troopLevels + (t to now + 1))
+        return s.copy(store = s.store - Village.research(s, t, now), troopLevels = s.troopLevels + (t to now + 1))
     }
 
     /**

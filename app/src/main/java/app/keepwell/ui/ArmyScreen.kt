@@ -345,11 +345,11 @@ private fun ColumnScope.Forge(vm: GameUi) {
                 when {
                     level >= Village.LEVEL_MULT.size -> Note("Highest level reached", small = true)
                     gate != null -> Warning(gate)
-                    else -> CostRow(Village.research(t, level), s.store, Modifier.padding(top = 2.dp), iconSize = 15.dp)
+                    else -> CostRow(Village.research(s, t, level), s.store, Modifier.padding(top = 2.dp), iconSize = 15.dp)
                 }
             }
             if (level < Village.LEVEL_MULT.size) {
-                val why = Village.researchGate(s, t, level) ?: shortfall(s.store, Village.research(t, level))
+                val why = Village.researchGate(s, t, level) ?: shortfall(s.store, Village.research(s, t, level))
                 KwButton("Research", { kw.firm(); vm.research(t) }, enabled = why == null, reason = why, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
             }
         }
