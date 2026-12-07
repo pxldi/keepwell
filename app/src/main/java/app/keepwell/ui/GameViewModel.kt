@@ -363,7 +363,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         }
         // The Today list flares the habit's flame on the same runs.
         if (state.habits.firstOrNull { it.id == habit.id }?.let { Streaks.milestone(it, today) } != null) Audio.playLater(Sfx.Streak, 700)
-        if (state.bellAt != before.bellAt) Audio.playLater(Sfx.BellTower, 900)
+        // The bell tower rings for a kept sleep habit as it sets the watch, and the morning bell rings for a routine.
+        val watchSet = habit.goal == Goal.Sleep && Goals.building(state, Goal.Sleep) != null
+        if (state.bellAt != before.bellAt || watchSet) Audio.playLater(Sfx.BellTower, 900)
         if (state.watch != before.watch) Audio.playLater(Sfx.Wisps, 900)
     }
 
