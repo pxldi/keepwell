@@ -60,7 +60,7 @@ import app.keepwell.core.Campaign
 import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
 import app.keepwell.audio.Audio
-import app.keepwell.audio.BattleSounds
+import app.keepwell.audio.BattleSfx
 import app.keepwell.audio.Ear
 import app.keepwell.audio.Cues
 import app.keepwell.audio.Sfx
@@ -199,7 +199,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     var trayTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     // Every shot, blow and fall, heard from where the camera looks.
     val sounds = remember {
-        BattleSounds(b, landsAt = fx::fallsAt) { v, x, z -> Audio.play(v, Ear.hear(screen[0]?.size?.let(cam::fitted) ?: cam.view, x, z)) }
+        BattleSfx(b, landsAt = fx::fallsAt) { v, x, z -> Audio.play(v, Ear.hear(screen[0]?.size?.let(cam::fitted) ?: cam.view, x, z)) }
     }
 
     // Troops sent in never come back, so ending with some still fighting asks first.

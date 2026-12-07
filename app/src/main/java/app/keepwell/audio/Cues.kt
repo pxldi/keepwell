@@ -36,7 +36,7 @@ object Cues {
 
     /**
      * The first sound of one battle event, or null for one that stays quiet. For a shot it is the
-     * launch; BattleSounds adds the flight and the impact.
+     * launch; BattleSfx adds the flight and the impact.
      */
     fun battle(e: BattleEvent): Sfx? = when (e) {
         is BattleEvent.Shot -> when {
@@ -49,7 +49,7 @@ object Cues {
         is BattleEvent.Blow -> when (val k = e.by) {
             // A mortar's landing: the shot already boomed.
             null -> null
-            else -> if (e.wall && k.rams) Sfx.RamWall else if (k in BLADES) Sfx.BladeHit else if (k in BattleSounds.CLAWS) Sfx.ClawHit else Sfx.ClubHit
+            else -> if (e.wall && k.rams) Sfx.RamWall else if (k in BLADES) Sfx.BladeHit else if (k in BattleSfx.CLAWS) Sfx.ClawHit else Sfx.ClubHit
         }
         is BattleEvent.Heal -> Sfx.SpellHeal
         is BattleEvent.Fell -> Sfx.UnitFall

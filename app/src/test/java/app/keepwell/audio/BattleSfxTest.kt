@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class BattleSoundsTest {
+class BattleSfxTest {
     private val tower = Site("tower", 2f, 2f, 1, 100, damage = 5)
     private val mortar = Site("mortar", 6f, 2f, 2, 100, damage = 5, splash = 1.5f)
     private val airPost = Site("air", 10f, 2f, 1, 100, damage = 5, airOnly = true)
@@ -25,7 +25,7 @@ class BattleSoundsTest {
     private fun run(events: List<BattleEvent>, from: Float = 0f, to: Float = 3f): List<Played> {
         val out = ArrayList<Played>()
         var now = from
-        val s = BattleSounds(battle, Random(7), landsAt = { from }) { v, x, z -> out += Played(v, x, z, now) }
+        val s = BattleSfx(battle, Random(7), landsAt = { from }) { v, x, z -> out += Played(v, x, z, now) }
         s.heard(events, from)
         while (now <= to) { s.frame(now); now += 0.01f }
         return out
@@ -47,7 +47,7 @@ class BattleSoundsTest {
 
     @Test fun nothingPlaysBeforeItsMoment() {
         val out = ArrayList<Voice>()
-        val s = BattleSounds(battle, Random(1)) { v, _, _ -> out += v }
+        val s = BattleSfx(battle, Random(1)) { v, _, _ -> out += v }
         s.heard(listOf(BattleEvent.Shot(2f, 2f, 1.6f, 5f, 5f, tower = true)), 4f)
         s.frame(4f)
         assertEquals(listOf(Sfx.BowLoose), out.map { it.sfx })
@@ -90,7 +90,7 @@ class BattleSoundsTest {
         val knight = battle.fighters.first { it.kind == UnitKind.Knight }
         val played = run(listOf(BattleEvent.Fell(knight.id, knight.side)), from = 2f)
         assertEquals(Sfx.UnitFallHeavy, played.single().voice.sfx)
-        assertEquals(2f + BattleSounds.LAND_S, played.single().at, 0.011f)
+        assertEquals(2f + BattleSfx.LAND_S, played.single().at, 0.011f)
     }
 
     @Test fun volleysVaryByAFewPercent() {

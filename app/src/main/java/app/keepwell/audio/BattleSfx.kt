@@ -15,8 +15,12 @@ import kotlin.random.Random
  * lands with the hit on screen at double speed too and waits through a hit stop: call [frame]
  * every frame with the battle time on screen. [play] voices one sound at a point on the field.
  * [landsAt] is when a fallen fighter is seen to hit the ground (BattleFx.fallsAt).
+ *
+ * [heard] takes a tick's events and schedules all of it. A caller that already knows when a shot
+ * leaves and lands, such as the scene's own shot hooks, can call [launch], [flight] and [impact]
+ * itself instead.
  */
-class BattleSounds(
+class BattleSfx(
     private val b: Battle,
     private val random: Random = Random.Default,
     private val landsAt: (Int) -> Float = { b.time },
