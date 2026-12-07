@@ -95,6 +95,12 @@ for _map, _first in (("vale", "den"), ("marsh", "reeds")):
         f"{_map}_trees": (lambda m=_map: campaign.trees(m)),
         f"{_map}_clouds": (lambda m=_map, f=_first: campaign.clouds(m, {f})),
     })
+# Raider sites and rubble were drawn before the grass margin; they are narrowed to fit it in the
+# build. Village buildings are drawn to fit and fail the check instead.
+FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "stonetower", "mill", "fordtower",
+       "keep", "chapel", "castle", "nest", "rubble_1", "rubble_2", "rubble_3"}
+
+
 # Kinds remade in the new direction (docs/ART.md): each builder draws every level of its kind, so a
 # building keeps its style as it grows, and its models take the direction's light planes. Every
 # other model keeps its old look until it is remade.
@@ -105,6 +111,7 @@ REMADE.update({"camp": army.camp, "barracks": army.barracks, "stoneworks": army.
 PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
 PILOTS.update({"watermill": village.watermill, "loft": army.loft, "mortar": defence.mortar, "outpost": defence.outpost})
 PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("keepsake_", "trader_cart") + tuple(GOALS))})
+PILOTS.update({name: MODELS[name] for name in FIT})
 PILOTS.update({name: MODELS[name] for name in ("trap_spike", "trap_spike_sprung", "trap_fire", "trap_fire_sprung")})
 MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
@@ -281,12 +288,6 @@ def main(argv):
             print("built", look)
     if broken:
         raise SystemExit("models break docs/ART.md:\n  " + "\n  ".join(broken))
-
-
-# Raider sites and rubble were drawn before the grass margin; they are narrowed to fit it in the
-# build. Village buildings are drawn to fit and fail the check instead.
-FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "stonetower", "mill", "fordtower",
-       "keep", "chapel", "castle", "nest", "rubble_1", "rubble_2", "rubble_3"}
 
 
 def fit(name):
