@@ -11,7 +11,7 @@ const Daylight := preload("res://daylight.gd")
 const Villagers := preload("res://villagers.gd")
 
 ## Clip names by the number the app sends in a pose.
-const CLIPS := ["Idle", "Walk", "Attack"]
+const CLIPS := ["Idle", "Walk", "Attack", "Sit"]
 ## Floats per actor in a pose array: id, x, y, z, yaw, tilt, visible, clip, time.
 const POSE := 9
 
@@ -643,6 +643,8 @@ func _loaded(s: Dictionary) -> bool:
 		names.append(str(a["m"]))
 	if s.get("forest") is Dictionary:
 		names.append_array(Forest.KINDS)
+	if not s.get("lamps", {}).is_empty():
+		names.append("lantern")
 	for model in names:
 		if scenes.has(model):
 			continue

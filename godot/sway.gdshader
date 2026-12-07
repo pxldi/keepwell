@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 
 #include "res://ground.gdshaderinc"
+#include "res://daylight.gdshaderinc"
 
 uniform bool ink = false;
 uniform vec3 ink_colour : source_color = vec3(0.169, 0.133, 0.188);
@@ -54,5 +55,5 @@ void vertex() {
 void fragment() {
 	vec3 c = encode(COLOR.rgb);
 	c = mix(ground_regrade(c), dead_colour * (ground_luma(c) / LEAF_LUMA), withered);
-	ALBEDO = ink ? ink_colour : c;
+	ALBEDO = daylight(ink ? ink_colour : c);
 }
