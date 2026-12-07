@@ -8,8 +8,8 @@ model breaks them.
 
 The models are being remade in one direction, described below. So far these follow it: the Hearth
 at levels 1 and 3 (`hall_1`, `hall_3`), the house at levels 1 and 2, the dew catcher at levels 1
-and 2 (`farm_1`, `farm_2`), and the woods' trees (`forest_oak`, `forest_fir`, `forest_birch`,
-`forest_bush`). They are built in `tools/art/village.py` and `tools/art/terrain.py` from the parts
+and 2 (`farm_1`, `farm_2`), the gold mine at levels 1 and 3 (`lumber_1`, `lumber_3`), and the
+woods' trees (`forest_oak`, `forest_fir`, `forest_birch`, `forest_bush`). They are built in `tools/art/village.py` and `tools/art/terrain.py` from the parts
 under "The new direction" in `tools/art/parts.py`. Every other model still has the older look:
 thinner roofs, upright walls, the older light bands and one ink width. `build.py` lists the
 remade buildings in `PILOTS`. Before and after pictures are in `docs/screenshots/art-direction/`.
@@ -72,6 +72,7 @@ brightest things in it (`kit.PALETTE`, "The village palette of the new direction
 | Wall | `daub`, `daub_rose` for a variant | #f0dfba, #eccbb0 |
 | Timber | `oak_dark` posts, `oak` logs and tubs, `oak_pale` cut ends and door frames | #5e3d27, #9c6b40, #cfa672 |
 | Stone | `fieldstone`, `fieldstone_dark` | #bdb19c, #9a8f7c |
+| Living rock | `crag`, `crag_dark` | #a39a8c, #84796c |
 | Burnt wood and soot | `ash` | #4b403b |
 | Window and lamp glow | `lamplight` | #ffcb66 |
 | Ink | `ink` | #2b2230 |
@@ -128,6 +129,9 @@ building, bigger and better built.
 - The Hearth has no roof, so its ring grows instead: rough stones round a fire bed with two log
   benches at level 1, a wider double ring at 2, a dressed ring on a step with a thin gold coping,
   four gold-capped posts and two stone seats at 3.
+- The gold mine is a rock, so the rock grows instead of a wall: two beds of crag and a bare frame
+  of two posts under a log lintel at level 1; three beds, a timbered porch on stone feet under a
+  straw roof, more seams of gold, a bigger cart and cast ingots at 3. Its foot stays the same.
 - Level 4 and up keep the level 3 shape and height and change material in bands of three
   (docs/CONTENT.md). `build.py` makes them from the level 3 model with a swap table: in the stone
   band (4 to 6) timber and plaster become stone and stone becomes blue-grey granite. Signature
@@ -139,7 +143,8 @@ building, bigger and better built.
 ## Ink
 
 The ink is one colour, #2b2230, drawn as a hull round each part. Its weight says how much a part
-matters (`ink=` on every part in `tools/art/kit.py`):
+matters (`ink=` on every part in `tools/art/kit.py`). The leaves of the woods' trees are the one
+exception: they have no hull, and their shader draws their edge (see Trees).
 
 | Weight | Width on a building | Used for |
 |---|---|---|
@@ -181,8 +186,9 @@ The woods at the village edge are four models (`forest_oak`, `forest_fir`, `fore
 each turned and sized at random.
 
 - A crown is a few rough heaps of leaves, each a ball of six to eight sides; a fir is three
-  ragged tiers of boughs. An oak is 406 triangles with its ink, a fir 122, a birch 276, a bush
-  115, each fewer than the model it replaces.
+  tiers, each a cone on a short skirt. An oak is 200 triangles, a fir 140, a birch 150 and a
+  bush 53, each fewer than the model it replaces. The meshes are built 1.2 times the size they
+  show (`terrain.LEAF_GROW`), because the shader cuts their edge away.
 - The models carry no baked light, because a turned tree would carry its light round with it.
   `godot/forest.gdshader` lights them from the same sun. Every heap carries the normals of a
   plain ball (`kit.round_normals`), so the light rounds it however few sides it has.
@@ -192,12 +198,18 @@ each turned and sized at random.
   right. The shader lays the picture over each tree flat to the screen and cuts the light into
   four flat tones. A clump's own light counts for more than the heap's, so the tones follow the
   clumps. Each clump shifts its tone a little. There are no dark lines between clumps.
-- **The leafy edge.** Toward a heap's rim the shader draws its clumps smaller, and the crown's
-  dark inside shows between them. So the eye follows round leaves along the edge, and the ink
-  outline behind them reads as shade.
-- The picture costs one texture read a pixel. The shader discards nothing, and the shadow pass
-  does not read the picture.
-- The picture shows only on leaves. A trunk takes the sun's light in three tones.
+- **The leafy edge.** Leaves have no ink hull. Toward a heap's rim the shader keeps only pixels
+  that lie deep enough in a clump, and throws the rest away, so a crown's outline is its
+  outermost clumps: round and lumpy, in one piece. The cut is complete a little inside the
+  mesh's own edge, so no straight side of the mesh shows. A thin deep green line, the leaf's own
+  colour darkened, runs just inside the outline and fades inwards. A fir's tier is cut the same
+  way down its sides and along its skirt, whose normals turn down, so each tier is also shaded
+  under its edge.
+- A trunk keeps its ink hull and takes the sun's light in three tones. The picture shows only on
+  leaves.
+- The picture costs one texture read a pixel. Throwing pixels away costs the woods their early
+  depth write on a phone. Without the hulls a crown has about half the triangles. The shadow
+  pass neither reads the picture nor cuts: a crown's shadow is the whole heap.
 
 ## The grid
 
@@ -260,7 +272,7 @@ A row for a building not yet remade describes its older model.
 | House | the madder red hat roof over a lit gable window; the door is on the gable end |
 | Army camp | the cream pavilion with moss stripes, and the fire pit in a yard of trodden dirt |
 | Dew catcher (`farm`) | a silk web strung from a thatched hood down to a stone basin of glowing teal dew |
-| Gold mine (`lumber`) | a timbered mouth in a grey rock with gold ore glowing in it and on a cart |
+| Gold mine (`lumber`) | a timbered mouth in a grey crag with seams of gold in the rock, rails out of the dark and a cart heaped with gold |
 | Quarry | grey cut blocks and the rock face |
 | Library | the violet roof |
 | Workshop | clay orange walls and the amber kiln |
