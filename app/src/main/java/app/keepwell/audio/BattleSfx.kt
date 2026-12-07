@@ -67,7 +67,12 @@ class BattleSfx(
         val midX = (shot.fromX + shot.toX) / 2f
         val midZ = (shot.fromZ + shot.toZ) / 2f
         when {
-            shot.mortar -> at(maxOf(now + 0.05f, land - WHISTLE_S), Voice(Sfx.MortarWhistle), shot.toX, shot.toZ)
+            shot.mortar -> {
+                // A flight shorter than the whistle plays it faster, so it still ends near the boom.
+                val start = maxOf(now + 0.05f, land - WHISTLE_S)
+                val rate = (WHISTLE_S / maxOf(land - start, 0.01f)).coerceIn(1f, 2f)
+                at(start, Voice(Sfx.MortarWhistle, rate), shot.toX, shot.toZ)
+            }
             shot.tower && air(shot) -> at(now + 0.03f, Voice(Sfx.ArrowWhoosh, 0.8f, 0.9f), midX, midZ)
             shot.tower || shot.by == UnitKind.Archer -> at(now + 0.03f, Voice(Sfx.ArrowWhoosh, 1f, if (shot.tower) 1f else 0.7f), midX, midZ)
         }
@@ -157,7 +162,7 @@ class BattleSfx(
         /** Battle seconds a shot is in the air when the caller does not say: BattleFx.FLIGHT today. */
         const val FLIGHT = 0.3f
 
-        /** Length of mortar_whistle.ogg: it starts this long before the shell lands, or just after the launch. */
+        /** Length of mortar_whistle.ogg: it starts this long before the shell lands, or just after the launch and faster. */
         const val WHISTLE_S = 0.6f
 
         /** A fall is heard a moment into it, as the body meets the ground (the poof in BattleFx). */

@@ -13,7 +13,10 @@ It reports three mixes, as integrated loudness (LUFS) and true peak (dBTP, ffmpe
 - the battle alone, 20 seconds of three archer towers, two mortars, an air post, sixteen fighters
   at blows, falls, two traps and two buildings coming down;
 - the same with the defence music under it, if the private music checkout is found;
-- the worst moment: the ten loudest starts the voice caps allow, all at once, in the middle of the screen.
+- the worst moment: the ten loudest starts the voice caps allow, all at once, in the middle of the screen,
+  alone and over the music.
+
+--effects-step and --music-step set the two volume sliders (0 to 10); the defaults are the app's.
 """
 import argparse
 import math
@@ -143,7 +146,8 @@ def defence(sfx, seconds, rng):
         while t < seconds:
             m.play("MortarLaunch", t, gain=near())
             g = near()
-            m.play("MortarWhistle", t + 0.05, gain=g)
+            # BattleSfx speeds the whistle up to fit a flight shorter than it.
+            m.play("MortarWhistle", t + 0.05, rate=min(2.0, 0.6 / (flight - 0.05)), gain=g)
             m.play(rng.choice(["MortarBoom", "MortarBoom2"]), t + flight, gain=g)
             t += 4
     t = rng.uniform(0, 0.9)
@@ -208,10 +212,14 @@ def write(path, x):
 
 
 def main():
+    global EFFECTS_STEP, MUSIC_STEP
     ap = argparse.ArgumentParser()
     ap.add_argument("--music", default=str(ROOT.parent / "keepwell-audio"), help="the private keepwell-audio checkout")
     ap.add_argument("--out", default=str(ROOT / "build/sfx"), help="folder for the mixed WAVs")
+    ap.add_argument("--effects-step", type=int, default=EFFECTS_STEP)
+    ap.add_argument("--music-step", type=int, default=MUSIC_STEP)
     args = ap.parse_args()
+    EFFECTS_STEP, MUSIC_STEP = args.effects_step, args.music_step
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     sfx, trim, gain = catalog()
@@ -222,6 +230,7 @@ def main():
     i, tp = loudness(out / "battle.wav")
     print(f"battle alone      {i:6.1f} LUFS  {tp:5.1f} dBTP   ({m.started} starts, {m.dropped} dropped by gap or voices)")
     track = pathlib.Path(args.music) / "music" / f"{TRACK}.ogg"
+    music = None
     if track.is_file():
         # A stretch from the middle of the track, past its opening.
         music = decode(track, 2)[40 * RATE:(40 + seconds) * RATE] * (MUSIC_STEP / STEPS) ** 2 * 10 ** ((gain + trim) / 20)
@@ -238,6 +247,11 @@ def main():
     write(out / "worst.wav", w.buf[:RATE * 3])
     wi, wtp = loudness(out / "worst.wav")
     print(f"ten at once       {wi:6.1f} LUFS  {wtp:5.1f} dBTP   ({', '.join(picks)})")
+    if music is not None:
+        both = w.buf[:RATE * 3, None] + music[:RATE * 3]
+        write(out / "worst_music.wav", both)
+        wmi, wmtp = loudness(out / "worst_music.wav")
+        print(f"ten and music     {wmi:6.1f} LUFS  {wmtp:5.1f} dBTP   (effects step {EFFECTS_STEP}, music step {MUSIC_STEP})")
 
 
 if __name__ == "__main__":

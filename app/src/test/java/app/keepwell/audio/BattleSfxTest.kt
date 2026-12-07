@@ -43,6 +43,9 @@ class BattleSfxTest {
         assertEquals(1f + BattleFx.FLIGHT, played[2].at, 0.011f)
         assertEquals(9f, played[2].x)
         assertTrue(played[1].at > played[0].at && played[1].at < played[2].at)
+        // The whistle is sped up to end close to the boom, never more than a few frames after it.
+        val whistleEnds = played[1].at + BattleSfx.WHISTLE_S / played[1].voice.rate
+        assertTrue("whistle ends at $whistleEnds", whistleEnds <= played[2].at + 0.06f)
     }
 
     @Test fun aShotFliesAsLongAsTheSceneShowsIt() {
