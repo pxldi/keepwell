@@ -52,6 +52,18 @@ interface GameUi {
     val chronicle: Week?
     fun closeChronicle()
 
+    // The day's rhythm ([app.keepwell.core.Rhythms]).
+    /** The morning line while it waits to be read, or null. */
+    val morning: app.keepwell.core.Morning? get() = null
+    /** Puts the morning line away for the day. */
+    fun greet() {}
+    /** The evening close while the owner can open it, or null. */
+    val evening: app.keepwell.core.Evening? get() = null
+    /** The owner read the evening close, so it does not show again this evening. */
+    fun closeEvening() {}
+    /** Sets the hour the owner's day starts ("My day starts at"). */
+    fun setDayStarts(t: LocalTime) {}
+
     // The trader.
     fun buyOffer()
 
@@ -133,9 +145,6 @@ interface GameUi {
     fun temperKeeper() {}
     fun attack(t: Target)
     fun defend()
-    /** True while raiders wait at the fog edge for the owner to choose. */
-    val raiders: Boolean
-    fun fightRaiders()
     /** The taken place whose outpost raiders try to take back today, or null. */
     val outpostRaid: Target?
     fun defendOutpost()
@@ -146,6 +155,8 @@ interface GameUi {
     // Focus.
     /** The screen lock ([ScreenTimeUi]), or null where there is none, as in most screenshot tests. */
     val screen: ScreenTimeUi? get() = null
+    /** The owner's local sky ([SkyUi]), or null where there is none, as in screenshot tests. */
+    val sky: SkyUi? get() = null
     var focusPlanned: Int
     val focusSecondsLeft: Int?
     val focusMinutes: Int
@@ -185,4 +196,8 @@ interface GameUi {
     fun debugJump(age: Int)
     /** Replaces the village with a hand-laid one for screenshots ([Showcase]). */
     fun debugShowcase(stage: Showcase.Stage)
+    /** The time of day and the weather the debug tools force on the village; null fields follow the clock and the sky. */
+    var debugSky: ForcedSky
+        get() = ForcedSky()
+        set(_) {}
 }

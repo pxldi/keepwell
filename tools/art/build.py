@@ -21,6 +21,7 @@ import terrain  # noqa: E402
 import traps  # noqa: E402
 import units  # noqa: E402
 import village  # noqa: E402
+import villagers  # noqa: E402
 import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
@@ -64,6 +65,8 @@ MODELS.update({
     "mortar": buildings.mortar, "outpost": buildings.outpost, "loft": buildings.loft,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
+# One villager per habit, by its goal (villagers.py).
+MODELS.update(villagers.MODELS)
 MODELS.update({
     "trap_spike": lambda: traps.spike(False), "trap_spike_sprung": lambda: traps.spike(True),
     "trap_fire": lambda: traps.fire_jar(False), "trap_fire_sprung": lambda: traps.fire_jar(True),
@@ -128,7 +131,7 @@ VARIANTS = {
 ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp", "bog_slinger", "mire_troll",
             "blight_champion", "blight_king", "bog_spider", "bat_swarm",
             "bog_spiderling", "mire_mother", "lantern_wisp", "stone_ram", "keeper", "bark_shield", "wicker_slinger",
-            "rot_sapper", "bog_hurler"}
+            "rot_sapper", "bog_hurler"} | set(villagers.MODELS)
 
 
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.

@@ -9,7 +9,8 @@ import java.time.LocalDate
 /** The daily defence's sides, its new raiders, its ladder and its pay by what stands. */
 class DefenceTest {
     private val day = LocalDate.of(2026, 12, 7)
-    private val start = Start.village()
+    // A defence needs a tower ([Defence.blocked]).
+    private val start = Start.village().let { it.copy(buildings = it.buildings + Building(50, Kind.Tower, 1, 10, 10)) }
 
     @Test fun raidersComeFromTwoSidesThenThreeAndTheSidesChangeByDay() {
         for (level in 1..5) for (d in 0L..30L) {
@@ -98,6 +99,20 @@ class DefenceTest {
         assertEquals(1, Actions.settleDefence(lost, day.plusDays(1), held = false).ladder.step)
         assertEquals("the foot of the ladder", start, Actions.settleDefence(start, day, held = false))
         assertEquals("a win after a loss climbs again", 3, Actions.settleDefence(lost, day, held = true).ladder.step)
+    }
+
+    @Test fun noTowerNoDefence() {
+        val bare = Start.village()
+        fun with(vararg kinds: Kind) = bare.copy(buildings = bare.buildings + kinds.mapIndexed { i, k -> Building(60 + i, k, 1, 4 + 3 * i, 4) })
+        assertEquals("Build a tower first", Defence.blocked(bare))
+        assertEquals("an air post shoots only fliers", "Build a tower first", Defence.blocked(with(Kind.AirPost)))
+        assertEquals(null, Defence.blocked(with(Kind.Tower)))
+        assertEquals(null, Defence.blocked(with(Kind.Mortar)))
+        val site = bare.copy(sites = listOf(Construction(70, Kind.Tower, 1, 10, 10, 60_000L)))
+        assertEquals("a tower still being built does not count", "Build a tower first", Defence.blocked(site))
+        val waiting = bare.copy(watch = Watch(wisp = true), ladder = Ladder(2))
+        assertEquals("refused: nothing is paid, spent or stepped", waiting, Actions.settleDefence(waiting, day, held = true))
+        assertEquals(waiting, Actions.settleDefence(waiting, day, held = false))
     }
 
     @Test fun oldSavesStartAtTheFootOfTheLadder() {

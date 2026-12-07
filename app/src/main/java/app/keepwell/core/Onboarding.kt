@@ -13,6 +13,8 @@ enum class Tour(val title: String) {
     Welcome("Welcome"),
     Habit("First habit"),
     Keep("First keep"),
+    /** The opt-in to the local sky ([LocalSky]); it waits for "Yes" or "Not now" and can sit anywhere in the tour. */
+    Sky("Your sky"),
     Build("First build"),
     Fight("First fight"),
     Farewell("Well kept"),
@@ -49,15 +51,14 @@ sealed interface FightStage {
 }
 
 /**
- * The first-run tour: welcome, a first habit, keeping it, building the army camp and workshop,
- * and a first fight. The step is saved, so a restart resumes it. A step ends by what the player
- * did in the game, so the tour reads the state after each action; only the keep step and the
- * farewell wait for a tap.
+ * The first-run tour: welcome, a first habit, keeping it, the local sky's opt-in, building the
+ * army camp and workshop, and a first fight. The step is saved, so a restart resumes it. A step
+ * ends by what the player did in the game, so the tour reads the state after each action; only the
+ * keep step, the sky and the farewell wait for a tap.
  *
  * Rule changes the tour needs, all only while it runs:
  * - Its first army camp and workshop are built in [QUICK_MS] instead of 10 minutes, and its troops
  *   train in [Training.QUICK_MS] each.
- * - Raiders do not gather at noon ([Nudges.observe]).
  */
 object Onboarding {
     val STARTERS = listOf(

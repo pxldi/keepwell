@@ -424,31 +424,18 @@ object Campaign {
         )
     }
 
-    /** Your buildings as battle sites. The hall is the one that must stand. */
+    /** Your buildings as battle sites. The hall is the one that must stand. The bell tower's watch makes them hit harder ([Goals.watched]). */
     fun villageSites(s: GameState): List<Site> = s.buildings.map { b ->
         val air = b.kind == Kind.AirPost
         Site(
             model = Models.building(b), x = b.cx, z = b.cz, size = b.kind.size, hp = b.spec.hp,
-            main = b.kind == Kind.Hall, damage = b.spec.damage, label = b.kind.label,
+            main = b.kind == Kind.Hall, damage = Goals.watched(s, b.spec.damage), label = b.kind.label,
             range = when { b.spec.splash > 0f -> MORTAR_RANGE; air -> AIR_RANGE; else -> 5.5f },
             cooldown = when { b.spec.splash > 0f -> MORTAR_COOLDOWN; air -> AIR_COOLDOWN; else -> 1.3f },
             splash = b.spec.splash, blind = if (b.spec.splash > 0f) MORTAR_BLIND else 0f, airOnly = air,
             passed = b.kind in Storage.KINDS || b.kind == Kind.Stoneworks || b.kind == Kind.Loft,
         )
     } + s.walls.map { w -> Site(Models.wall(w.level), w.x + 0.5f, w.z + 0.5f, 1, Walls.LEVELS[w.level - 1].hp, label = "Wall", wall = true) }
-
-    /** Every troop in the camps in a ring round the hall, for the raiders at the fog edge ([Nudges]). The daily defence uses none. */
-    fun villagePosts(s: GameState): List<Post> {
-        val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }
-        val cx = hall?.cx ?: (Village.SIZE / 2f)
-        val cz = hall?.cz ?: (Village.SIZE / 2f)
-        val units = Troop.entries.flatMap { t -> List(Village.ready(s, t)) { t } }
-        return units.mapIndexed { i, t ->
-            val ring = 2.6f + (i / 12) * 0.8f
-            val a = (i % 12) / 12f * 2 * Math.PI.toFloat() + (i / 12) * 0.26f
-            Post(t.unit, cx + kotlin.math.cos(a) * ring, cz + kotlin.math.sin(a) * ring, Village.troopLevel(s, t), t)
-        }
-    }
 }
 
 /** Model file names, shared by the scene and the battle. */
@@ -496,6 +483,20 @@ object Models {
 
     /** Every wall model, for the asset test. */
     fun wallModels(): List<String> = (0..Walls.LEVELS.size).map { wall(it) }.flatMap { listOf(it, wallLink(it, true), wallLink(it, false)) }
+
+    /**
+     * The villager of a habit with [goal] (tools/art/villagers.py): the Keeper's body dressed for
+     * the goal. New villager art only has to keep these names.
+     */
+    fun villager(goal: Goal?): String = when (goal) {
+        Goal.Sleep -> "villager_sleeper"
+        Goal.Exercise -> "villager_runner"
+        Goal.Study -> "villager_reader"
+        Goal.Other, null -> "villager"
+    }
+
+    /** Every villager model, for the asset test. */
+    fun villagerModels(): List<String> = (Goal.entries + null).map { villager(it) }.distinct()
 
     fun unit(k: UnitKind): String = when (k) {
         UnitKind.Warden -> "clay_brute"

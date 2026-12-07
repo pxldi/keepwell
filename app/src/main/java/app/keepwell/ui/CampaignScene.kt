@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
 import app.keepwell.core.GameState
 import app.keepwell.core.Kind
@@ -43,16 +44,16 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * How the raider camp outside the Hearth stands (CampaignMap.SIEGE): it besieges the village while
- * today's defence is open, grows under crimson banners while raiders wait at the fog edge, and is
- * a cold campfire once the day is held.
+ * How the raider camp outside the Hearth stands (CampaignMap.SIEGE): a cold campfire while the
+ * defence waits for a tower ([Waiting]), a camp besieging the village while today's defence is
+ * open, and a cold campfire again once the day is held.
  */
 enum class Siege {
-    Ash, Camp, Raid;
+    Ash, Camp, Waiting;
 
     companion object {
-        fun of(s: GameState, today: java.time.LocalDate, raiders: Boolean) = when {
-            raiders -> Raid
+        fun of(s: GameState, today: java.time.LocalDate) = when {
+            Defence.blocked(s) != null -> Waiting
             s.defendedOn != today -> Camp
             else -> Ash
         }
@@ -215,14 +216,11 @@ private val CAMP = listOf(
     CampPiece("bog_slinger", -0.6f, -1.4f, -100f, 2.4f),
 )
 
-/** What stands at the camp's spot in each [Siege]: with raiders waiting, crimson banners, the chief's tent and more raiders. */
+/** What stands at the camp's spot in each [Siege]. Raiders camp there only while today's defence is open. */
 private val SIEGE_CAMP = mapOf(
     Siege.Ash to listOf(CampPiece("lm_siege_ash", 0f, 0f, 0f, 1.9f)),
     Siege.Camp to CAMP,
-    Siege.Raid to listOf(CAMP[0].copy(model = "lm_siege_raid")) + CAMP.drop(1) + listOf(
-        CampPiece("bigtent", -0.2f, -2.9f, -10f, 1.5f), CampPiece("mire_troll", -1.8f, 0.4f, -75f, 2.4f),
-        CampPiece("rot_imp", -0.5f, 1.7f, -50f, 2.4f), CampPiece("bog_slinger", -1.7f, -1.3f, -95f, 2.4f),
-    ),
+    Siege.Waiting to listOf(CampPiece("lm_siege_ash", 0f, 0f, 0f, 1.9f)),
 )
 
 /**

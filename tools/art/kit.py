@@ -25,6 +25,8 @@ PALETTE = {
     # Cloth. The village wears moss and gold; every enemy wears crimson.
     "moss": "#9cc43a", "moss_dark": "#6f9a26", "crimson": "#c0392b", "crimson_dark": "#8e2a20",
     "leather": "#8a5a32", "leather_dark": "#5e3b20", "cloth": "#ece3c8", "hood": "#4d6e2c", "bandit": "#6b5a48",
+    # The sleeper's cloak and nightcap (villagers.py).
+    "nightcloth": "#4a64b4", "nightcloth_dark": "#34488a",
     # Ground and plants.
     "grass": "#6db33f", "grass_dark": "#5a9c34", "grass_light": "#82c44e", "dirt": "#b48a55", "dirt_dark": "#93693c",
     "turf": "#4c8a34", "turf_dark": "#447f30", "plot": "#5c993b", "plot_dark": "#4f8a34",

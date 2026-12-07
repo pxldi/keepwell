@@ -30,10 +30,11 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
   `NoticeHost` at the app root shows them at `NoticeTop`, under the chips.
 - Every fight starts on the campaign map: the village Battle button opens it. The map keeps its
   chrome to the edges: a thin title bar, a chip for an outpost raid, and a card at the foot that
-  is one row with the main button until a tap opens the details. The village's own fights have
-  no chip: a raider camp besieges the Hearth on the map while today's defence is open, grows
-  under crimson banners while raiders wait, and burns out once the day is held. Its compact
-  plaque (a shield, or crossed swords on crimson) and the camp itself open the defence card.
+  is one row with the main button until a tap opens the details. The daily defence has no chip:
+  a raider camp besieges the Hearth on the map while today's defence is open and is a cold
+  campfire before the first tower stands and once the day is held. Its compact "Defence" plaque
+  (a shield, dull while nothing is on offer) and the camp itself open the defence card. Without a
+  tower the card's Defend button is disabled and says "Build a tower first".
 - Locked campaign places are fully hidden: no marker, no name, no lock. `PlaceMarker` has no
   locked state for that reason.
 
@@ -41,6 +42,7 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
 | --- | --- | --- |
 | Village, nothing open | food, timber, iron, embers | habits and buildings pay food, timber and embers; raids pay iron |
 | Today, editor, sound, weekly chronicle | none | they spend nothing; Today pays, but keeps its earlier rule of no bars |
+| Evening close | none | it looks back on the day and spends nothing |
 | Build, Buildings tab | food, timber, iron, embers | the buildings cost all four |
 | Build, Walls tab, and laying a wall | timber, iron | wall tiles |
 | Placing a new building | what it costs | |

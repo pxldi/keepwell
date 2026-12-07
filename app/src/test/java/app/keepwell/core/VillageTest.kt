@@ -174,7 +174,7 @@ class VillageTest {
     }
 
     @Test fun aDefenceSpendsNobody() {
-        val s = start.copy(army = mapOf(Troop.Warden to 5))
+        val s = start.copy(army = mapOf(Troop.Warden to 5), buildings = start.buildings + Building(50, Kind.Tower, 1, 10, 10))
         assertEquals(s.army, Actions.settleDefence(s, day, held = false).army)
         assertEquals(s.army, Actions.settleDefence(s, day, held = true).army)
     }
@@ -210,11 +210,12 @@ class VillageTest {
     }
 
     @Test fun aDefencePaysOnceADayAndBreaksNothing() {
-        val s = Actions.settleDefence(start, day, held = true)
-        assertEquals(start.buildings, s.buildings)
+        val towered = start.copy(buildings = start.buildings + Building(50, Kind.Tower, 1, 10, 10))
+        val s = Actions.settleDefence(towered, day, held = true)
+        assertEquals(towered.buildings, s.buildings)
         assertEquals(1, s.banners)
         assertEquals(s, Actions.settleDefence(s, day, held = true))
-        assertEquals(start, Actions.settleDefence(start, day, held = false))
+        assertEquals(towered, Actions.settleDefence(towered, day, held = false))
     }
 
     @Test fun freeSpotsLeaveGrassBetweenBuildings() {
@@ -254,39 +255,6 @@ class VillageTest {
         assertTrue(Camps.troops(withArmy).isEmpty())
         val withCamp = withArmy.copy(buildings = withArmy.buildings + Building(9, Kind.Camp, 1, o, o))
         assertEquals(List(4) { Troop.Warden }, Camps.troops(withCamp))
-    }
-
-    @Test fun villagersCountAndStrollDeterministically() {
-        assertEquals(1, Camps.villagerCount(start))
-        val withTwoHouses = start.copy(buildings = start.buildings + Building(2, Kind.House, 1, o, o) + Building(3, Kind.House, 1, o + 3, o))
-        assertEquals(3, Camps.villagerCount(withTwoHouses))
-        val crowded = start.copy(buildings = start.buildings + (0 until 6).map { Building(10 + it, Kind.House, 1, o + it * 2, o) })
-        assertEquals(5, Camps.villagerCount(crowded))
-
-        // Hearth-only: calm loop around the Hearth with both walk and rest phases.
-        val hall = start.buildings.single()
-        var walkedSolo = false
-        var restedSolo = false
-        for (step in 0 until 80) {
-            val p = Camps.villagerPose(start, 0, step * 0.25f)
-            assertTrue("stays outside Hearth footprint", kotlin.math.hypot(p.x - hall.cx, p.z - hall.cz) > 2.0f)
-            if (p.moving) walkedSolo = true else restedSolo = true
-        }
-        assertTrue(walkedSolo && restedSolo)
-        assertEquals(Camps.villagerPose(start, 0, 5.5f), Camps.villagerPose(start, 0, 5.5f))
-
-        // With houses and collectors: deterministic walk + rest between buildings.
-        val village = withTwoHouses.copy(
-            buildings = withTwoHouses.buildings + Building(4, Kind.Farm, 1, o, o + 4) + Building(5, Kind.Lumber, 1, o + 4, o + 4),
-        )
-        var walked = false
-        var rested = false
-        for (i in 0 until Camps.villagerCount(village)) for (step in 0 until 80) {
-            val p = Camps.villagerPose(village, i, step * 0.25f)
-            if (p.moving) walked = true else rested = true
-        }
-        assertTrue(walked && rested)
-        assertEquals(Camps.villagerPose(village, 1, 9.25f), Camps.villagerPose(village, 1, 9.25f))
     }
 
     @Test fun troopsWanderInsideTheirCamp() {

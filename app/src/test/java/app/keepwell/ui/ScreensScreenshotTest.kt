@@ -160,7 +160,6 @@ internal class FakeGame(
     override val focusSecondsLeft: Int? = null,
     override val fight: Fight? = null,
     override val suggestion: Suggestion? = null,
-    override val raiders: Boolean = false,
     override val screen: ScreenTimeUi? = null,
     override val focusOutcome: app.keepwell.core.FocusOutcome? = null,
 ) : GameUi {
@@ -175,7 +174,6 @@ internal class FakeGame(
     override fun brew(spell: app.keepwell.core.Spell) {}
     override val chronicle: Week? = null
     override fun closeChronicle() {}
-    override fun fightRaiders() {}
     override val outpostRaid: Target? = null
     override fun defendOutpost() {}
     override fun buildOutpost(id: String) {}
@@ -291,7 +289,8 @@ private val TourWalk = starterHabit("walk", Onboarding.STARTERS[1])
 private val TourHabit: GameState = Onboarding.next(Onboarding.start())
 private val TourKeep: GameState = Onboarding.advance(Actions.saveHabit(TourHabit, TourWalk))
 private val TourKept: GameState = Actions.checkHabit(TourKeep, "walk", Today, Morning)
-private val TourBuild: GameState = Onboarding.next(TourKept)
+// Past the local sky's opt-in, which follows the keep.
+private val TourBuild: GameState = Onboarding.next(Onboarding.next(TourKept))
 private val TourSpot = Village.freeSpot(TourBuild, Onboarding.BUILD)!!
 private val TourSite: GameState = Onboarding.quick(Actions.build(TourBuild, Onboarding.BUILD, TourSpot.first, TourSpot.second, 0L)!!)
     .let { it.copy(sites = it.sites.map { c -> c.copy(left = c.left / 3) }) }
@@ -422,7 +421,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         vm.selected = bell.id
         Village(vm) { SelectionSheet(vm, bell.id, true, {}, {}) }
     },
-    "village_events" to { Village(FakeGame(Kept, suggestion = Stretch, raiders = true)) },
+    "village_events" to { Village(FakeGame(Kept, suggestion = Stretch)) },
     "growth" to {
         val vm = FakeGame(suggestion = Stretch)
         Village(vm, Overlays().apply { growth = true }) { GrowthSheet(vm, true, {}, {}) }
@@ -456,9 +455,9 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "campaign" to { CampaignScreen(FakeGame(), {}, {}) },
     "campaign_open" to { CampaignScreen(FakeGame(), {}, {}, expanded = true) },
-    "campaign_defend" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home, expanded = true) },
-    // The raider camp's crimson plaque above the closed card, as a tap on the camp leaves it.
-    "campaign_siege" to { CampaignScreen(FakeGame(raiders = true), {}, {}, card = MapCard.Home) },
+    "campaign_defend" to { CampaignScreen(FakeGame(), {}, {}, card = MapCard.Home, expanded = true) },
+    // The defence's plaque above the closed card, as a tap on the camp leaves it.
+    "campaign_siege" to { CampaignScreen(FakeGame(), {}, {}, card = MapCard.Home) },
     // Every place of the Blight Lands taken: no place is Next there, and the title points at the Marsh.
     "campaign_done" to { CampaignScreen(FakeGame(Finished), {}, {}, start = "camp") },
     // The cloud between the village, a battle and the map: closed, and thinning over the scene.

@@ -255,28 +255,22 @@ enum class Kind(
     BellTower(
         "Bell tower", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 160), Level(Stock(embers = 36), 200), Level(Stock(embers = 90), 240), Level(Stock(embers = 150), 280), Level(Stock(embers = 230), 320)),
-        "Rings when you keep your sleep habit. Builders work faster for an hour after.",
+        "Owns the watch. Grows as you keep your sleep habit, and your towers hit harder when raiders come.",
     ),
     TrainingYard(
         "Training yard", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 150), Level(Stock(embers = 36), 190), Level(Stock(embers = 90), 230), Level(Stock(embers = 150), 270), Level(Stock(embers = 230), 310)),
-        "Grows as you exercise. Your troops get tougher.",
+        "Owns troop strength. Grows as you exercise, and your troops get tougher.",
     ),
     Scriptorium(
         "Scriptorium", 2, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
-        listOf(
-            Level(Stock(), 140, yields = Stock(food = 4)),
-            Level(Stock(embers = 36), 170, yields = Stock(food = 7)),
-            Level(Stock(embers = 90), 200, yields = Stock(food = 10)),
-            Level(Stock(embers = 150), 230, yields = Stock(food = 13)),
-            Level(Stock(embers = 230), 260, yields = Stock(food = 16)),
-        ),
-        "Grows as you study. Its garden adds dew to the harvest.",
+        listOf(Level(Stock(), 140), Level(Stock(embers = 36), 170), Level(Stock(embers = 90), 200), Level(Stock(embers = 150), 230), Level(Stock(embers = 230), 260)),
+        "Owns forge research. Grows as you study, and the forge's research costs less.",
     ),
     StandingStone(
         "Standing stone", 1, listOf(1, 1, 1, 1, 1), Goals.MAX_LEVEL,
         listOf(Level(Stock(), 200), Level(Stock(embers = 36), 260), Level(Stock(embers = 90), 320), Level(Stock(embers = 150), 380), Level(Stock(embers = 230), 440)),
-        "Stands for any other goal. Everything yields a little more.",
+        "Owns the harvest. Stands for any other goal, and everything yields a little more.",
     ),
 }
 
@@ -560,8 +554,11 @@ object Village {
     /** Hit points and damage for raiders by level. Level 4 raiders guard the Drowned Marsh. */
     val FOE_MULT = listOf(1f, 1.3f, 1.6f, 2.5f)
 
-    /** What the forge asks to take troop [t] from level [now] to the next. */
+    /** What the forge asks to take troop [t] from level [now] to the next, before the scriptorium's share. */
     fun research(t: Troop, now: Int): Stock = t.research[now - 1]
+
+    /** What the forge asks [s] to take troop [t] from level [now] to the next: the cost less what the scriptorium takes off ([Goals.research]). */
+    fun research(s: GameState, t: Troop, now: Int): Stock = Goals.research(s, research(t, now))
 
     /**
      * What stops research of troop [t] beyond level [now] other than its cost, or null. A level 2

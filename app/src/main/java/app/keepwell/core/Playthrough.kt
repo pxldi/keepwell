@@ -109,9 +109,12 @@ object Playthrough {
             log?.add("$day ${target.id}: ${r.stars} stars, ${(r.destroyed * 100).toInt()}% with $ready at ${s.troopLevels}")
             s = Actions.settleRaid(s, target.id, r)
         }
-        val b = Campaign.defence(s, seed = day.toEpochDay())
-        b.run()
-        s = Actions.settleDefence(s, day, b)
+        // The defence is offered only once a tower stands ([Defence.blocked]).
+        if (Defence.blocked(s) == null) {
+            val b = Campaign.defence(s, seed = day.toEpochDay())
+            b.run()
+            s = Actions.settleDefence(s, day, b)
+        }
         // Raiders at an outpost are met with whatever stayed in camp; a lost fight costs nothing.
         Outposts.underAttack(s, day)?.let { t ->
             val r = Outposts.battle(s, t, seed = day.toEpochDay()).run()
@@ -151,7 +154,7 @@ object Playthrough {
         val key = next?.mix?.maxByOrNull { it.value }?.key
         val researchIron = key?.let { t ->
             val level = Village.troopLevel(s, t)
-            if (Village.researchGate(s, t, level) == null) Village.research(t, level).iron else 0
+            if (Village.researchGate(s, t, level) == null) Village.research(s, t, level).iron else 0
         } ?: 0
         val campIron = if (next != null && Village.space(s) < fullRoom(next.age)) Kind.Camp.levels.maxOf { it.cost.iron } else 0
         // The raid camp of the campaign the next place is on: the imp camp, then the bog camp.

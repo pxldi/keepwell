@@ -36,11 +36,23 @@ data class Actor(val i: Int, val m: String)
 data class Forest(val open: Int, val size: Int)
 
 /**
- * The light over a scene: [sun] runs from 0 at night to 1 at noon, and [weather] is a
- * [app.keepwell.core.Weather] name in lower case, or null for none.
+ * The light over a scene ([app.keepwell.core.SunLight]): [sun] runs from 0 at night to 1 by day,
+ * [warm] from 0 to 1 for the low sun of dawn and the golden hour, and [arc] is the sun's way across
+ * the sky, 0 at rising and 1 at setting. [weather] is a [app.keepwell.core.Weather] name in lower
+ * case, or null for none. [phase] is the [app.keepwell.core.DayPhase] by name, for the logs.
  */
 @Serializable
-data class Daylight(val sun: Float = 1f, val weather: String? = null)
+data class Daylight(
+    val sun: Float = 1f,
+    val weather: String? = null,
+    val warm: Float = 0f,
+    val arc: Float = 0.5f,
+    val phase: String? = null,
+)
+
+/** How the villager that is actor [i] is dressed: [lantern] shows the Hearth's lantern it carries (godot/villagers.gd). */
+@Serializable
+data class VillagerLook(val i: Int, val lantern: Boolean = false)
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -62,6 +74,8 @@ data class Scene(
     val lamps: Map<String, String>? = null,
     /** The light of the time of day and the weather (godot/daylight.gd). Without it the village keeps its fixed daylight. */
     val daylight: Daylight? = null,
+    /** How each habit's villager is dressed, by actor id (godot/villagers.gd). */
+    val villagers: List<VillagerLook>? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 
@@ -100,7 +114,7 @@ class SceneBuilder {
 
 /**
  * The poses of a scene's actors for one frame, nine floats each: id, x, y, z, yaw and tilt in
- * degrees, visible (1 or 0), clip ([IDLE], [WALK], [ATTACK] or [NONE]) and the clip's time. An
+ * degrees, visible (1 or 0), clip ([IDLE], [WALK], [ATTACK], [SIT] or [NONE]) and the clip's time. An
  * attack's time is a fraction of its clip, so the swing lands on the tick the blow is dealt; the
  * others are seconds and loop.
  */
@@ -126,5 +140,8 @@ class Poses {
         const val IDLE = 0
         const val WALK = 1
         const val ATTACK = 2
+
+        /** Sitting on the ground, as a villager does at the door of a missed habit. A model without the clip idles. */
+        const val SIT = 3
     }
 }

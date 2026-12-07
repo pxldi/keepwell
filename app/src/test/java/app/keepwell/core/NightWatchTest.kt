@@ -65,7 +65,9 @@ class NightWatchTest {
     }
 
     @Test fun theWispJoinsOneDefenceOnly() {
-        val s = Actions.checkHabit(state(bed), "bed", today, t(23))
+        // A defence needs a tower ([Defence.blocked]).
+        val towered = state(bed).let { it.copy(buildings = it.buildings + Building(50, Kind.Tower, 1, 10, 10)) }
+        val s = Actions.checkHabit(towered, "bed", today, t(23))
         val tomorrow = today.plusDays(1)
         val after = Actions.settleDefence(s, tomorrow, held = false)
         assertFalse("lost or held, the wisp has had its turn", after.watch.wisp)
@@ -73,12 +75,9 @@ class NightWatchTest {
         assertEquals(0, Campaign.defence(after, seed = 1).fighters.count { it.kind == UnitKind.Wisp })
     }
 
-    @Test fun theRaidersAtTheFogEdgeAlsoMeetTheWisp() {
-        val s = Actions.checkHabit(state(bed, Habit("read", "Read")), "bed", today.minusDays(1), t(23))
-        val gathered = Nudges.observe(s, today, t(12))
-        assertEquals(1, Nudges.battle(gathered, seed = 1).fighters.count { it.side == Side.Defend && it.kind == UnitKind.Wisp })
-        assertFalse(Nudges.settle(gathered, today, held = true).watch.wisp)
-        assertFalse(Nudges.settle(gathered, today, held = false).watch.wisp)
+    @Test fun aRefusedDefenceKeepsTheWisp() {
+        val s = Actions.checkHabit(state(bed), "bed", today, t(23))
+        assertTrue("no tower, no defence, and the wisp waits", Actions.settleDefence(s, today.plusDays(1), held = false).watch.wisp)
     }
 
     @Test fun theWatchSurvivesASave() {

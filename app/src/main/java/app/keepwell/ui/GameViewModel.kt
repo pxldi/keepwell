@@ -31,7 +31,6 @@ import app.keepwell.core.Goal
 import app.keepwell.core.Goals
 import app.keepwell.core.Chronicle
 import app.keepwell.core.Growth
-import app.keepwell.core.Nudges
 import app.keepwell.core.Offer
 import app.keepwell.core.Onboarding
 import app.keepwell.core.Outposts
@@ -50,6 +49,9 @@ import app.keepwell.core.Prop
 import app.keepwell.core.Props
 import app.keepwell.core.Res
 import app.keepwell.core.Routines
+import app.keepwell.core.Rhythms
+import app.keepwell.core.Morning
+import app.keepwell.core.Evening
 import app.keepwell.core.Piles
 import app.keepwell.core.Rules
 import app.keepwell.core.Save
@@ -75,6 +77,7 @@ import app.keepwell.focus.Focus
 import app.keepwell.remind.KeptInbox
 import app.keepwell.screen.ScreenTime
 import app.keepwell.screen.ScreenTimeModel
+import app.keepwell.sky.SkyModel
 import app.keepwell.remind.Reminders
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.Notice
@@ -108,11 +111,8 @@ data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>?
     val tiles: List<Pair<Int, Int>> get() = if (start == null || end == null) emptyList() else Walls.line(start, end)
 }
 
-/**
- * A battle on screen. [target] is null for a defence; [nudge] marks the raiders at the fog edge and
- * [outpost] the place whose outpost is defended.
- */
-class Fight(val battle: Battle, val target: Target?, val nudge: Boolean = false, val outpost: Target? = null) {
+/** A battle on screen. [target] is null for a defence; [outpost] is the place whose outpost is defended. */
+class Fight(val battle: Battle, val target: Target?, val outpost: Target? = null) {
     var result by mutableStateOf<BattleResult?>(null)
     /** What the battle paid, set when it is settled: the store and the piles together. */
     var paid by mutableStateOf(Stock())
@@ -165,12 +165,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the village yield, and the owner hears what came in.
      */
     private fun update(after: GameState) {
-        // Raiders gather if this is the first thing done after noon, so the state before the action is the one looked at.
-        val seen = Nudges.observe(state, today, LocalTime.now()).nudge
-        val advanced = Onboarding.advance(if (seen != state.nudge) after.copy(nudge = seen) else after)
+        val advanced = Onboarding.advance(after)
         // A system the owner meets for the first time gets one line, once.
         val hint = Hints.due(advanced, today)
-        val next = if (hint != null) Hints.seen(advanced, hint) else advanced
+        val hinted = if (hint != null) Hints.seen(advanced, hint) else advanced
+        // The day's first change notes the village as it began, and a keep or a deed puts the morning line away.
+        val at = LocalTime.now()
+        val begun = Rhythms.begin(state, hinted, today, at)
+        val next = if (Rhythms.acted(state, begun)) Rhythms.greet(begun, today, at) else begun
         // An owner who already uses the lock needs no word about it; the hint still counts as seen.
         if (hint != null && !(hint == Hint.Lock && screen.plan.wanted.on)) hintMessage = hint.text
         // A reorder changes no alarm, so only a habit added, edited or deleted sets them again.
@@ -224,6 +226,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     /** The screen lock: its settings, permissions and today's minutes in locked apps. */
     override val screen = ScreenTimeModel(app, viewModelScope)
 
+    /** The local sky: its weather is read only while the app is in front ([onAppStart] to [onAppStop]). */
+    override val sky = SkyModel(app, viewModelScope)
+
     override fun onCleared() {
         KeptInbox.stop(app, keptListener)
     }
@@ -250,28 +255,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         viewModelScope.launch {
             while (true) {
                 timeOfDay = LocalTime.now()
-                observeNudge()
                 delay(15_000)
             }
         }
-    }
-
-    private fun observeNudge() {
-        if (!loaded) return
-        val waited = raiders
-        val next = Nudges.observe(state, today, LocalTime.now())
-        if (next != state) update(next)
-        if (!waited && raiders) Audio.play(Sfx.RaidersHorn)
-    }
-
-    /** True while raiders wait at the fog edge for the owner to choose. */
-    override val raiders: Boolean get() = Nudges.waiting(state, today)
-
-    override fun fightRaiders() {
-        if (fight != null || !raiders) return
-        tick()
-        fight = Fight(Nudges.battle(state, seed = System.nanoTime()), null, nudge = true)
-        Audio.play(Sfx.RaidersHorn)
     }
 
     /** The outpost raiders try to take back today, or null. */
@@ -352,7 +338,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         }
         // The Today list flares the habit's flame on the same runs.
         if (state.habits.firstOrNull { it.id == habit.id }?.let { Streaks.milestone(it, today) } != null) Audio.playLater(Sfx.Streak, 700)
-        if (state.bellAt != before.bellAt) Audio.playLater(Sfx.BellTower, 900)
+        // The bell tower rings for a kept sleep habit as it sets the watch, and the morning bell rings for a routine.
+        val watchSet = habit.goal == Goal.Sleep && Goals.building(state, Goal.Sleep) != null
+        if (state.bellAt != before.bellAt || watchSet) Audio.playLater(Sfx.BellTower, 900)
         if (state.watch != before.watch) Audio.playLater(Sfx.Wisps, 900)
     }
 
@@ -371,6 +359,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     }
 
     override val chronicle: Week? get() = if (loaded) Chronicle.due(state, today) else null
+
+    // The day's rhythm. Read with timeOfDay, so the line and the close come and go as the clock moves.
+    override val morning: Morning? get() = if (loaded) Rhythms.morning(state, today, timeOfDay) else null
+
+    override fun greet() = update(Rhythms.greet(state, today, LocalTime.now()))
+
+    override val evening: Evening? get() = if (loaded) Rhythms.evening(state, today, timeOfDay) else null
+
+    override fun closeEvening() = update(Rhythms.close(state, today, LocalTime.now()))
+
+    override fun setDayStarts(t: LocalTime) = update(Rhythms.setStarts(state, t))
 
     override fun closeChronicle() {
         update(Chronicle.close(state, today))
@@ -856,6 +855,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun defend() {
         if (fight != null) return
         tick()
+        Defence.blocked(state)?.let { fail(it); return }
         val b = Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay())
         fight = Fight(b, null)
         Audio.play(Sfx.RaidersHorn)
@@ -879,7 +879,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             update(
                 when {
                     f.outpost != null -> Outposts.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
-                    f.nudge -> Nudges.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
                     else -> Actions.settleDefence(before, today, f.battle)
                 },
             )
@@ -949,11 +948,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun leaveFocus() = settleFocus(left = true)
 
     fun onAppStart() {
+        sky.start()
         if (!loaded) return
         noteFocusWork()
         tick()
         takeKept()
-        observeNudge()
         resumeFocus()
         keepBuilding()
         ScreenTime.publish(app, state, today)
@@ -965,6 +964,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the session early. With the screen off the phone was only locked, and the session runs on.
      */
     fun onAppStop(screenOn: Boolean) {
+        sky.stop()
         if (loaded && screenOn) settleFocus(left = true)
     }
 
@@ -1034,6 +1034,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         say("Jumped to ${Village.hearthTitle(age)}")
     }
 
+    /** Not saved: the village follows the clock again after a restart. */
+    override var debugSky by mutableStateOf(ForcedSky())
+
     /** Throws the village away for a hand-laid one, as it should look in a screenshot. */
     override fun debugShowcase(stage: Showcase.Stage) {
         replaceVillage(Showcase.village(stage, today, System.currentTimeMillis()))
@@ -1100,9 +1103,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     /**
      * Throws the village away for [next]: a new game, an imported save or a showcase. It is set
-     * straight, not through update(), whose new-day line and raiders belong to a day played here.
+     * straight, not through update(), whose new-day line belongs to a day played here.
      */
-    private fun replaceVillage(next: GameState) {
+    private fun replaceVillage(new: GameState) {
+        // When the owner's day starts belongs to the owner, not the village, so it stays.
+        val next = Rhythms.setStarts(new, Rhythms.starts(state))
         focusJob?.cancel()
         Focus.stop(app)
         fight = null

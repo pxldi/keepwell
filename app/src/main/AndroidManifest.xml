@@ -14,6 +14,10 @@
     <!-- The screen lock: which app is in front and for how long, and its lock screen over that app. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The local sky, only once the owner opts in: a rough location (rounded to about 10 km) and its
+         weather from open-meteo.com. Nothing else is sent. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- The screen lock lists the launchable apps, and keeps the settings, home screen and phone off that list. -->
     <queries>
@@ -87,7 +91,6 @@
 
         <receiver android:name=".focus.FocusDoneReceiver" android:exported="false" />
         <receiver android:name=".remind.ReminderReceiver" android:exported="false" />
-        <receiver android:name=".remind.NudgeReceiver" android:exported="false" />
         <receiver android:name=".remind.KeptReceiver" android:exported="false" />
         <receiver android:name=".remind.ReminderResyncReceiver" android:exported="false">
             <intent-filter>

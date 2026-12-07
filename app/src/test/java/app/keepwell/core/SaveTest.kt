@@ -53,6 +53,15 @@ class SaveTest {
         assertEquals(GameState(banners = 5, seen = Res.entries.toSet()), s)
     }
 
+    @Test fun aSaveFromTheDaysOfTheNoonRaidersLoads() {
+        // The raiders at the fog edge are gone; their saved "nudge" is read past, in any version.
+        for (v in listOf(4, Save.CURRENT)) {
+            val s = Save.decode("""{"version":$v,"state":{"banners":2,"nudge":{"day":"2026-12-04","held":true}}}""")
+            assertEquals(2, s.banners)
+            assertFalse(Save.encode(s).contains("nudge"))
+        }
+    }
+
     @Test fun onlyAFileWithoutSeenKnowsEveryResource() {
         val old = Save.decode("""{"version":7,"state":{"store":{"iron":30}}}""")
         assertEquals(Res.entries.toSet(), old.seen)

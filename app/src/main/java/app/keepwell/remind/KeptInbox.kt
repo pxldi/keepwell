@@ -24,9 +24,6 @@ object KeptInbox {
         prefs(context).edit().putString("${e.habitId}\n${e.day}", "${e.at}\n${e.millis}").commit()
     }
 
-    /** True when something kept on [day] still waits, so the noon nudge stays quiet. */
-    fun has(context: Context, day: LocalDate): Boolean = prefs(context).all.keys.any { it.endsWith("\n$day") }
-
     /** The habits kept on [day] that still wait, without taking them out. */
     fun waiting(context: Context, day: LocalDate): Set<String> =
         prefs(context).all.keys.filter { it.endsWith("\n$day") }.map { it.substringBefore("\n") }.toSet()

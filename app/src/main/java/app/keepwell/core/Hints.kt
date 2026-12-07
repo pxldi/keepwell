@@ -10,7 +10,7 @@ enum class Hint(val text: String) {
     Festival("A whole routine kept brings a village event: the bell in the morning, a market by day, the festival fire in the evening."),
     Blight("Blight camps stand at the fog edge of the map this week. They pay iron and embers, and new ones come every Monday."),
     Traps("Raiders set off a trap. Tap the tray or the trap to set every sprung trap again."),
-    Defence("Once a day you can call the raiders: open the map and tap Defend. The more still stands, the more it pays."),
+    Defence("Once a day you can defend the village: open the map and tap Defend. The more still stands, the more it pays."),
     Focus(
         "Builders work ${Village.FOCUS_BUILD_SPEED} times faster and troops train ${Training.FOCUS_SPEED} times faster while you focus. " +
             "Open Today and pick Focus to start a session.",
@@ -30,8 +30,9 @@ object Hints {
         Hint.Festival -> Festivals.today(s, day) != null
         Hint.Blight -> Incursions.of(s, day).isNotEmpty()
         Hint.Traps -> Traps.sprung(s).isNotEmpty()
-        // The day after the tour, so its first fight is not followed at once by another.
-        Hint.Defence -> s.activeDays.size >= 2 && s.defendedOn == null
+        // The day after the tour, so its first fight is not followed at once by another, and only
+        // once a tower makes the defence possible.
+        Hint.Defence -> s.activeDays.size >= 2 && s.defendedOn == null && Defence.blocked(s) == null
         Hint.Focus -> s.sites.isNotEmpty()
         Hint.Full -> Res.entries.any { Storage.cap(s)[it] > 0 && Storage.full(s, it) }
         Hint.Lock -> s.activeDays.size >= LOCK_DAYS

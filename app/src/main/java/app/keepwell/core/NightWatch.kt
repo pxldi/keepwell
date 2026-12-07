@@ -43,11 +43,16 @@ object NightWatch {
         return on == day || (on == day.minusDays(1) && at.isBefore(DAWN))
     }
 
-    /** The free wisp, hovering by the Hearth, when one is waiting. It fights at the forge's wisp level. */
+    /**
+     * The free wisp, hovering by the Hearth, when one is waiting. It fights at the forge's wisp level,
+     * and the bell tower's watch ([Goals.watch]) makes it as much tougher as it makes the towers hit
+     * harder. Without a bell tower it is as strong as it always was.
+     */
     fun posts(s: GameState): List<Post> {
         if (!s.watch.wisp) return emptyList()
         val hall = s.buildings.firstOrNull { it.kind == Kind.Hall } ?: return emptyList()
-        return listOf(Post(UnitKind.Wisp, hall.cx, hall.cz + hall.kind.size / 2f + 0.8f, Village.troopLevel(s, Troop.Wisp), Troop.Wisp))
+        val boost = 1f + Goals.watch(s) / 100f
+        return listOf(Post(UnitKind.Wisp, hall.cx, hall.cz + hall.kind.size / 2f + 0.8f, Village.troopLevel(s, Troop.Wisp), Troop.Wisp, boost))
     }
 
     /** A defence was fought, held or not: the free wisp has had its turn. */

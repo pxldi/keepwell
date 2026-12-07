@@ -627,11 +627,11 @@ internal fun TopBar(f: Fight, b: Battle, tick: Int, defence: Boolean) {
     FramedPanel(Modifier.padding(16.dp).fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                BasicText(f.target?.name ?: "Defend the village", style = Kw.type.title.copy(color = KwColors.LightWarm), maxLines = 1)
+                BasicText(f.target?.name ?: f.outpost?.let { "Defence · ${it.name}" } ?: "Defence", style = Kw.type.title.copy(color = KwColors.LightWarm), maxLines = 1)
                 val left = (b.limit - b.time).toInt().coerceAtLeast(0)
                 val clock = "${left / 60}:${(left % 60).toString().padStart(2, '0')}"
                 BasicText(
-                    if (defence) "Hold the hall · $clock" else "${(r.destroyed * 100).toInt()}% destroyed · $clock",
+                    if (defence) (if (f.outpost != null) "Hold the outpost" else "Hold the Hearth") + " · $clock" else "${(r.destroyed * 100).toInt()}% destroyed · $clock",
                     style = Kw.type.bodySmall.copy(color = KwColors.Soft),
                 )
             }
@@ -879,7 +879,7 @@ internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit,
         Tip(
             if (b.time < 3f) Campaign.scoutLine(b.waves, b.edges.size.coerceAtLeast(1)) +
                 // Only the daily defence comes from set sides, and no troop fights in it.
-                (if (b.edges.isEmpty()) " Your troops and towers hold the hall." else " Towers, walls and traps hold the hall.") + " Nothing here stays broken."
+                (if (b.edges.isEmpty()) " Your troops hold the outpost." else " Towers, walls and traps hold the Hearth.") + " Nothing here stays broken."
             else if (raiders == 1) "1 raider on the field" else "$raiders raiders on the field",
             Modifier.padding(bottom = 12.dp),
         )
@@ -917,9 +917,7 @@ internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
     return when {
         f.outpost != null && f.held -> "${f.outpost.name} is safe" to listOf("The more of it stood, the more they left behind.")
         f.outpost != null -> "${f.outpost.name} is still yours" to listOf("Try again today, or let them leave at midnight.")
-        f.nudge && f.held -> "The raiders are gone" to listOf("The more of the village stood, the more iron they left.")
-        f.nudge -> "They wait at the fog edge" to listOf("Try again, or let them leave at midnight.", REPAIRED)
-        f.stopped -> "Nothing was paid" to listOfNotNull("Hold the hall to the end for today's reward.", fell(f), REPAIRED)
+        f.stopped -> "Nothing was paid" to listOfNotNull("Hold the Hearth to the end for today's spoils.", fell(f), REPAIRED)
         !f.held -> "Raiders came from more than one side" to
             listOfNotNull("Spread towers round the village, set air posts and traps, then try again.", fell(f), REPAIRED)
         f.firstToday -> (stood + if (o.whole) " · the Hearth untouched" else "") to listOf(
@@ -969,8 +967,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 Modifier.onGloballyPositioned { emblemAt = it.boundsInRoot().center }.kwStamp(cheer, from = 1.35f),
             )
             val title = when {
-                t == null && f.outpost != null -> if (f.held) "The outpost held" else if (f.stopped) "Called off" else "The raiders hold on"
-                t == null -> if (f.held) "The hall held" else if (f.stopped) "Called off" else "The hall fell"
+                t == null -> if (f.held) "Defence held" else if (f.stopped) "Called off" else "Defence lost"
                 r.stars > 0 && t.repeatable -> "Raided"
                 r.stars > 0 -> "Victory"
                 else -> "Driven back"

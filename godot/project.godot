@@ -20,3 +20,18 @@ window/handheld/orientation=1
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+day_tint={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+day_haze={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+day_glow={
+"type": "float",
+"value": 0.0
+}

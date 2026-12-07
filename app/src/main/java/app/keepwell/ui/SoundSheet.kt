@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.BuildConfig
 import app.keepwell.audio.Audio
 import app.keepwell.audio.AudioSettings
+import app.keepwell.core.Rhythms
 import app.keepwell.core.Village
 import app.keepwell.ui.kit.Chevron
 import app.keepwell.ui.kit.Kw
@@ -36,8 +37,9 @@ import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.rowCard
 
 /**
- * The settings, opened from the Hearth's badge: the way to the screen lock, the sound levels, the
- * save as a file (out and back in), a new start with the tour, the credits and the version.
+ * The settings, opened from the Hearth's badge: the way to the screen lock, the local sky, the
+ * sound levels, the save as a file (out and back in), a new start with the tour, the credits and
+ * the version.
  */
 @Composable
 fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: () -> Unit = {}) {
@@ -52,6 +54,12 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
             Medal(KwIcon.Lock, 40.dp)
             RowText("Screen time", "Lock distracting apps until habits are kept", Modifier.weight(1f))
             Chevron()
+        }
+        SectionLabel("Your day")
+        DayStartsRow(Rhythms.starts(vm.state), vm::setDayStarts)
+        vm.sky?.let {
+            SectionLabel("Sky")
+            SkySetting(it)
         }
         SectionLabel("Sound")
         Row(Modifier.fillMaxWidth().rowCard().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

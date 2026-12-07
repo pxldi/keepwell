@@ -50,9 +50,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.DayPhase
+import app.keepwell.core.Weather
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
 import app.keepwell.core.Construction
+import app.keepwell.core.Defence
 import app.keepwell.core.Showcase
 import app.keepwell.core.GameState
 import app.keepwell.core.Goal
@@ -62,7 +65,6 @@ import app.keepwell.core.Growth
 import app.keepwell.core.Feast
 import app.keepwell.core.Festivals
 import app.keepwell.core.Incursions
-import app.keepwell.core.Nudges
 import app.keepwell.core.Traps
 import app.keepwell.core.Keepsakes
 import app.keepwell.core.Piles
@@ -129,6 +131,7 @@ class Overlays {
     var sound by mutableStateOf(false)
     var screen by mutableStateOf(false)
     var apps by mutableStateOf(false)
+    var evening by mutableStateOf(false)
 }
 
 @Composable
@@ -165,6 +168,8 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 selectedTrap = vm.selectedTrap,
                 selectedKeepsake = vm.selectedKeepsake,
                 keepsaking = vm.placingKeepsake != null,
+                forced = vm.debugSky,
+                sky = vm.sky?.sky,
                 onTap = { x, z, g ->
                     when {
                         vm.wallDraft != null -> { kw.light(); vm.aimWall(x, z) }
@@ -310,6 +315,7 @@ private fun hudKeys(vm: GameUi, o: Overlays): List<Res> {
     // The sheets are listed from the one drawn on top down.
     return when {
         vm.chronicle != null -> BarsOn.Chronicle.bars(s)
+        o.evening -> BarsOn.Evening.bars(s)
         o.editing != null -> BarsOn.Editor.bars(s)
         o.growth -> BarsOn.Growth.bars(s)
         o.sound -> BarsOn.Sound.bars(s)
@@ -347,20 +353,12 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
             Profile(vm, Modifier, onSound = { overlays.sound = true })
             // Events stack under the profile as trays, each a tap away from what it offers. The
             // storage bars sit beside them, so the copy stays short.
-            if (vm.raiders) {
-                Spacer(Modifier.height(10.dp))
-                EventTray(
-                    KwIcon.Battle, "Raiders", "Up to ${Nudges.most(Village.hearth(s))} iron",
-                    expanded = true, onToggle = vm::fightRaiders,
-                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Fight the raiders at the fog edge" },
-                )
-            }
             vm.outpostRaid?.let { t ->
                 Spacer(Modifier.height(10.dp))
                 EventTray(
                     KwIcon.Battle, "Outpost", t.name.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it },
                     expanded = true, onToggle = vm::defendOutpost,
-                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Drive the raiders from the outpost at ${t.name}" },
+                    modifier = Modifier.semantics { role = Role.Button; contentDescription = "Defend the outpost at ${t.name}" },
                 )
             }
             vm.suggestion?.let { g ->
@@ -399,6 +397,10 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     modifier = Modifier.semantics { role = Role.Button; contentDescription = "Re-arm ${sprung.size} sprung traps" },
                 )
             }
+            vm.evening?.let { e ->
+                Spacer(Modifier.height(10.dp))
+                EveningTray(e, onOpen = { overlays.evening = true })
+            }
             traderUntil(s, vm.timeOfDay)?.let { until ->
                 Spacer(Modifier.height(10.dp))
                 // Always open: a tap goes to the trader, so the tray never hides what it says.
@@ -433,6 +435,11 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 Foot.Keepsake -> KeepsakeBar(vm)
                 Foot.Place -> PlacementBar(vm)
                 Foot.Tiles -> {
+                    // The line keeps each open habit on a copy of the village, so it is worked out once per change.
+                    val morning = remember(vm.state, vm.today, vm.timeOfDay) { vm.morning }
+                    morning?.let { m ->
+                        MorningLine(m, onTap = vm::greet, Modifier.align(Alignment.CenterHorizontally).padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                    }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         // Counted in camp places, as the army sheet counts them, so a shield counts twice.
                         val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
@@ -467,8 +474,9 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         // The tag says today's defence still pays, in the word the map's Defend button uses.
+                        // No tag while the defence waits for a tower, since the map would only refuse it.
                         // When today's defence is done, show a subtle badge if a weekly blight camp waits.
-                        val defend = s.defendedOn != vm.today
+                        val defend = s.defendedOn != vm.today && Defence.blocked(s) == null
                         val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
                         CornerTile(
                             "Battle", KwIcon.Battle, TileTone.Battle, onBattle,
@@ -503,7 +511,7 @@ private enum class Foot { Tiles, Place, Wall, Trap, Keepsake }
 /** The Hearth's medallion and name. A tap opens the settings; debug builds hide shortcuts behind a long press. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
+internal fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
     val age = Village.hearth(vm.state)
     var tools by remember { mutableStateOf(false) }
     var bare by remember { mutableStateOf(false) }
@@ -530,6 +538,13 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
                 KwButton(if (bare) "Bars" else "No bars", { bare = !bare; systemBars(view, shown = !bare) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
             }
             Spacer(Modifier.height(8.dp))
+            // Each tap moves to the next part of the day or weather, then back to the clock and the sky.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val sky = vm.debugSky
+                KwButton("Time: ${sky.phase?.name ?: "Clock"}", { vm.debugSky = sky.copy(phase = next(DayPhase.entries, sky.phase)) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton("Weather: ${sky.weather?.name ?: "Sky"}", { vm.debugSky = sky.copy(weather = next(Weather.entries, sky.weather)) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+            }
+            Spacer(Modifier.height(8.dp))
             // Hand-laid villages for screenshots; three full labels would not fit on one row.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicText("Showcase:", style = Kw.type.label.copy(color = KwColors.LightCream))
@@ -540,6 +555,9 @@ private fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
         }
     }
 }
+
+/** The entry after [now] in [all], then null, then the first again. */
+private fun <T> next(all: List<T>, now: T?): T? = if (now == null) all.first() else all.getOrNull(all.indexOf(now) + 1)
 
 /** Shows or hides the status and navigation bars. Hidden, a swipe from an edge brings them back for a moment. */
 private fun systemBars(view: View, shown: Boolean) {
@@ -874,8 +892,6 @@ private fun effect(s: GameState, b: Building): String? {
     }
 }
 
-private fun percent(f: Float) = "${(f * 100 + 0.5f).toInt()}%"
-
 private fun nextEffect(b: Building): String? {
     val n = b.kind.levels[b.level]
     return when {
@@ -917,7 +933,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
             }
         },
     ) {
-        Hero(b.kind, b.level, g.label, goalNow(g, b.level))
+        Hero(b.kind, b.level, g.label, goalNow(g))
         val habits = s.habits.filter { it.goal == g }
         val week = (6 downTo 0).map { vm.today.minusDays(it.toLong()) }
         val kept = week.count { d -> habits.any { d in it.doneOn } }
@@ -948,7 +964,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
                         val need = Goals.DAYS[b.level]
                         LabeledProgressBar((Goals.days(s, g).toFloat() / need).coerceIn(0f, 1f), "${minOf(Goals.days(s, g), need)} of $need days", fill = KwFill.Work)
                     }
-                    Note(goalNext(g, b), Modifier.padding(top = 6.dp), small = true)
+                    Note(goalNext(g), Modifier.padding(top = 6.dp), small = true)
                 }
                 KwIconImage(if (timed) KwIcon.Embers else KwIcon.Day, 34.dp)
             }
@@ -994,24 +1010,24 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
     }
 }
 
-/** What a goal building does at [level]. */
-private fun goalNow(g: Goal, level: Int): String = when (g) {
-    Goal.Sleep -> "Rings when you keep the habit. Builders work ${times(Goals.BELL_SPEED[level - 1])} as fast for an hour after."
-    Goal.Exercise -> "Your troops have ${percent(Goals.TOUGHNESS[level - 1] - 1f)} more health."
-    Goal.Study -> "Its garden adds ${Kind.Scriptorium.levels[level - 1].yields.food} dew to the day's harvest."
-    Goal.Other -> "Everything the village yields grows by ${percent(Goals.BOOST[level - 1])}."
+/**
+ * What a goal building owns and what it does there. In words only, as docs/VOICE.md asks of a sheet:
+ * the sizes by level are in [Goals] and docs/CONTENT.md.
+ */
+internal fun goalNow(g: Goal): String = "Owns ${g.owns.lowercase()}. " + when (g) {
+    Goal.Sleep -> "Towers hit harder when raiders come, and the night wisp is tougher."
+    Goal.Exercise -> "Your troops have more health."
+    Goal.Study -> "Forge research costs less."
+    Goal.Other -> "Every harvest and tribute grows."
 }
 
 /** What the next level of a goal building brings. */
-private fun goalNext(g: Goal, b: Building): String = when (g) {
-    Goal.Sleep -> "After it rings, builders work ${times(Goals.BELL_SPEED[b.level])} as fast."
-    Goal.Exercise -> "Troops get ${percent(Goals.TOUGHNESS[b.level] - 1f)} more health."
-    Goal.Study -> "Its garden yields ${b.kind.levels[b.level].yields.food} dew a day."
-    Goal.Other -> "Yields grow by ${percent(Goals.BOOST[b.level])}."
+internal fun goalNext(g: Goal): String = when (g) {
+    Goal.Sleep -> "Towers hit harder still."
+    Goal.Exercise -> "Troops get tougher still."
+    Goal.Study -> "Research costs less still."
+    Goal.Other -> "The harvest grows more."
 }
-
-/** "2 times" or "2.5 times". */
-private fun times(f: Float) = (if (f % 1f == 0f) "${f.toInt()}" else "$f") + " times"
 
 /** The trader's cart, which comes with the timed habits: one offer a day. */
 @Composable

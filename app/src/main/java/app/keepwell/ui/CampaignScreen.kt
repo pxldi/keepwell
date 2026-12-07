@@ -54,7 +54,6 @@ import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.KwButton
-import app.keepwell.core.Nudges
 import app.keepwell.audio.Sfx
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
@@ -120,7 +119,7 @@ fun CampaignScreen(
             shown = MapCard.Place
         }
     }
-    val siege = Siege.of(s, vm.today, vm.raiders)
+    val siege = Siege.of(s, vm.today)
     val focus = if (shown == MapCard.Home) CampaignMap.SIEGE else target.id
 
     Box(Modifier.fillMaxSize()) {
@@ -131,8 +130,8 @@ fun CampaignScreen(
 
 /**
  * A thin title bar, a chip for an outpost under attack, and the card for the place or the
- * defence, all kept to the edges so the map shows between them. The defence and the raiders have
- * no chip: the raider camp on the map opens their card.
+ * defence, all kept to the edges so the map shows between them. The defence has no chip: the
+ * raider camp on the map opens its card.
  */
 @Composable
 fun CampaignChrome(
@@ -222,7 +221,7 @@ fun CampaignChrome(
             }
             when (card) {
                 MapCard.Place -> PlaceCard(vm, target, open, onOpen, onArmy)
-                MapCard.Home -> HomeCard(vm, open, onOpen, onArmy)
+                MapCard.Home -> HomeCard(vm, open, onOpen)
             }
         }
     }
@@ -367,8 +366,8 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
         ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
         if (taken && !t.tribute.isEmpty && Village.hearth(s) >= Outposts.HEARTH) {
             if (vm.outpostRaid == t) {
-                KwButton("Drive off the raiders", { vm.defendOutpost() }, Modifier.padding(top = 12.dp).fillMaxWidth(), tone = ButtonTone.Blue, icon = KwIcon.Defend)
-                Note("Optional. Drive them off for iron, or let them leave at midnight.", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
+                KwButton("Defend", { vm.defendOutpost() }, Modifier.padding(top = 12.dp).fillMaxWidth(), tone = ButtonTone.Blue, icon = KwIcon.Defend)
+                Note("Optional. Defend it for iron, or let the raiders leave at midnight.", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
             } else if (t.id !in s.outposts) {
                 val why = Outposts.blocked(s, t)
                 KwButton(
@@ -381,27 +380,23 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
     }
 }
 
-/** The village's own fights: the daily defence, and raiders when they wait at the fog edge. */
+/** The village's own fight: the daily defence. Without a tower it is refused, and the button says why. */
 @Composable
-private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit, onArmy: () -> Unit) {
+private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit) {
     val s = vm.state
     val paid = s.defendedOn == vm.today
+    val why = Defence.blocked(s)
     MapCardFrame(
         open, onOpen,
         head = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 KwIconImage(KwIcon.Defend, 50.dp)
                 RowText(
-                    "Hold the village",
+                    "Defence",
                     if (paid) "Today's reward is paid" else "Pays up to ${Defence.most(s).describe()}",
                     Modifier.weight(1f),
                 )
-                KwButton(if (paid) "Again" else "Defend", vm::defend, tone = ButtonTone.Blue)
-            }
-            if (vm.raiders) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                KwIconImage(KwIcon.Battle, 50.dp)
-                RowText("Raiders", "At the fog edge. Up to ${Nudges.most(Village.hearth(s))} iron", Modifier.weight(1f))
-                KwButton("Fight", vm::fightRaiders, tone = ButtonTone.Crimson)
+                KwButton(if (paid) "Again" else "Defend", vm::defend, tone = ButtonTone.Blue, enabled = why == null, reason = why)
             }
         },
     ) {
@@ -410,17 +405,11 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit, onArm
             "Defence: " + lower(Campaign.scoutLine(Campaign.waves(Village.hearth(s)), Defence.sides(Village.hearth(s)))) + if (s.watch.wisp) " A wisp from the night watch joins you." else "",
             Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft,
         )
-        if (vm.raiders) Note(
-            "Raiders, optional: ${lower(Nudges.scoutLine(s))} Or let them leave at midnight.",
-            Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft,
-        )
         Note(ladderLine(s.ladder.step), Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true, color = KwColors.InkSoft)
         Note(
             "Towers, walls and traps hold the village; your troops stay in camp. The more of it stands, the more it pays. Whatever breaks is repaired at once, win or lose.",
             Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp), small = true,
         )
-        // Only the raiders at the fog edge are fought with the troops in camp.
-        if (vm.raiders) ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
     }
 }
 
@@ -508,9 +497,9 @@ fun defenders(t: Target): String {
 // The plaques.
 
 /**
- * The name plaques over the open places, and the raider camp's plaque at the Hearth, which shows a
- * shield while today's defence is open, crossed swords on crimson while raiders wait and a dull
- * shield once the day is held. Hidden places get none.
+ * The name plaques over the open places, and the defence's plaque on the raider camp at the
+ * Hearth, which shows a shield while today's defence is open and a dull shield once the day is held
+ * or while it waits for a tower. Hidden places get none.
  */
 @Composable
 private fun Plaques(
@@ -544,15 +533,14 @@ private fun Plaques(
                 )
             }
             val said = when (siege) {
-                Siege.Raid -> "Raider camp at the Hearth. Raiders wait at the fog edge."
-                Siege.Camp -> "Raider camp at the Hearth. Today's defence is open."
-                Siege.Ash -> "Burnt-out raider camp at the Hearth. Today's defence is done."
+                Siege.Waiting -> "Defence. ${Defence.blocked(s)}."
+                Siege.Camp -> "Defence. Today's defence is open."
+                Siege.Ash -> "Defence. Today's defence is done."
             }
             PlaceMarker(
-                "Raider camp", PlaceState.Taken,
-                Modifier.kwClickable(onClickLabel = "Defend the village") { onPick(CampaignMap.SIEGE) }.semantics { contentDescription = said },
-                compact = true, glyph = if (siege == Siege.Raid) KwIcon.Battle else KwIcon.Defend,
-                crimson = siege == Siege.Raid, dull = siege == Siege.Ash,
+                "Defence", PlaceState.Taken,
+                Modifier.kwClickable(onClickLabel = "Show the defence") { onPick(CampaignMap.SIEGE) }.semantics { contentDescription = said },
+                compact = true, glyph = KwIcon.Defend, dull = siege != Siege.Camp,
             )
         },
         Modifier.fillMaxSize(),
