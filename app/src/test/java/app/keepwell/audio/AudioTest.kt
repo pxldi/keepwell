@@ -58,10 +58,10 @@ class AudioTest {
         assertEquals(files, listed)
         for (r in rows) {
             val cells = r.split("|").map { it.trim() }
-            // File, title, author, source, licence.
+            // File, title, author, source, licence, effects.
             assertTrue("$r lacks an author or a source", cells[3].isNotEmpty() && cells[4].startsWith("https://"))
-            assertTrue("$r has an unexpected licence", cells[5].startsWith("CC0") || cells[5].startsWith("CC BY"))
-            if (cells[5].startsWith("CC BY")) assertTrue("$r is a changed CC BY file and must say modified", "modified" in cells[5])
+            assertEquals("$r: every sound is CC0", "CC0 1.0", cells[5])
+            assertTrue("$r does not say which effects it went through", cells[6].isNotEmpty())
         }
     }
 
@@ -78,13 +78,14 @@ class AudioTest {
     }
 
     @Test fun battleEventsMapToEffects() {
-        assertEquals(Sfx.Mortar, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = true, mortar = true)))
-        assertEquals(Sfx.TowerShot, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = true)))
+        assertEquals(Sfx.MortarLaunch, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = true, mortar = true)))
+        assertEquals(Sfx.BowLoose, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = true)))
         assertEquals(Sfx.ArrowShot, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = false, by = UnitKind.Archer)))
         assertEquals(Sfx.SpellWeb, Cues.battle(BattleEvent.Shot(0f, 0f, 1f, 1f, 1f, tower = false, by = UnitKind.Spider)))
         assertEquals(Sfx.RamWall, Cues.battle(BattleEvent.Blow(0f, 0f, UnitKind.Ram, wall = true)))
-        assertEquals(Sfx.BlowThud, Cues.battle(BattleEvent.Blow(0f, 0f, UnitKind.Ram)))
-        assertEquals(Sfx.SwordHit, Cues.battle(BattleEvent.Blow(0f, 0f, UnitKind.Knight)))
+        assertEquals(Sfx.ClubHit, Cues.battle(BattleEvent.Blow(0f, 0f, UnitKind.Ram)))
+        assertEquals(Sfx.BladeHit, Cues.battle(BattleEvent.Blow(0f, 0f, UnitKind.Knight)))
+        assertEquals(Sfx.ClawHit, Cues.battle(BattleEvent.Blow(0f, 0f, UnitKind.Wolf)))
         assertNull(Cues.battle(BattleEvent.Blow(0f, 0f)))
     }
 

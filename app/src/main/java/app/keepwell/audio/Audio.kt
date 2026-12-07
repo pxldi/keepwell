@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Handler
@@ -14,6 +15,8 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.random.Random
 
 /** The owner's sound settings. Each level is a step from 0 to [STEPS]; [muted] silences everything. */
 data class AudioSettings(val music: Int = 7, val effects: Int = 8, val ambience: Int = 6, val muted: Boolean = false) {
@@ -48,6 +51,10 @@ object Audio {
     private val loaded = HashMap<Sfx, Int>()
     private val ready = HashSet<Int>()
     private val lastStart = HashMap<Sfx, Long>()
+    private val voices = Polyphony()
+    private val random = Random.Default
+    /** Each effect's length in ms, read once in the background; [Polyphony] needs it to know when a voice is free. */
+    private val lengths = ConcurrentHashMap<Sfx, Long>()
     private val handler = Handler(Looper.getMainLooper())
     private var available: Set<String> = emptySet()
     private var focus: AudioFocusRequest? = null
@@ -77,13 +84,27 @@ object Audio {
         }
         available = runCatching { app.assets.list("music").orEmpty().map { it.removeSuffix(".ogg") }.toSet() }.getOrDefault(emptySet())
         Log.i(TAG, "music tracks in this build: ${available.size}")
-        val sp = SoundPool.Builder().setMaxStreams(12)
+        // A busy battle stacks launches, flights and impacts; Sfx.voices keeps each sound's share of these.
+        val sp = SoundPool.Builder().setMaxStreams(24)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .build()
         sp.setOnLoadCompleteListener { _, id, status -> if (status == 0) ready += id else Log.w(TAG, "effect $id failed to load: $status") }
         for (s in Sfx.entries) runCatching { app.assets.openFd(s.path).use { loaded[s] = sp.load(it, 1) } }
             .onFailure { Log.w(TAG, "no effect ${s.path}") }
         pool = sp
+        Thread {
+            for (s in Sfx.entries) runCatching {
+                app.assets.openFd(s.path).use { fd ->
+                    val r = MediaMetadataRetriever()
+                    try {
+                        r.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+                        r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { lengths[s] = it }
+                    } finally {
+                        r.release()
+                    }
+                }
+            }
+        }.start()
     }
 
     fun update(next: AudioSettings) {
@@ -93,25 +114,39 @@ object Audio {
     }
 
     /**
-     * Plays an effect at [rate] (pitch and speed, 0.5 to 2), unless the phone is on silent or
-     * vibrate, the app is in the background, or it just played.
+     * Plays an effect at [rate] (pitch and speed, 0.5 to 2), leaning to [pan] (-1 left to 1 right),
+     * unless the phone is on silent or vibrate, the app is in the background, it just played, or
+     * all of its [Sfx.voices] are taken by louder ones. A sound that [Sfx.varies] shifts its pitch
+     * and volume a little each time.
      */
-    fun play(s: Sfx, volume: Float = 1f, rate: Float = 1f) {
+    fun play(s: Sfx, volume: Float = 1f, rate: Float = 1f, pan: Float = 0f) {
         val sp = pool ?: return
         if (!foreground) return
-        val v = settings.effects() * s.volume * volume
+        val (vr, vv) = vary(s, random)
+        val v = settings.effects() * s.volume * volume * vv
         if (v <= 0f || silent()) return
         val now = SystemClock.uptimeMillis()
         if (now - (lastStart[s] ?: 0L) < s.gapMs) return
         val id = loaded[s] ?: return
         if (id !in ready) return
+        when (val taken = voices.admit(s, v, now)) {
+            Polyphony.SKIP -> return
+            Polyphony.PLAY -> {}
+            else -> sp.stop(taken)
+        }
         lastStart[s] = now
-        sp.play(id, v, v, if (s.stinger) 2 else 1, 0, rate.coerceIn(0.5f, 2f))
+        val r = (rate * vr).coerceIn(0.5f, 2f)
+        val at = Heard(1f, pan)
+        val stream = sp.play(id, at.left(v), at.right(v), if (s.stinger) 2 else 1, 0, r)
+        if (stream != 0) voices.started(s, stream, v, now, ((lengths[s] ?: DEFAULT_LENGTH_MS) / r).toLong())
         if (s.stinger) duckFor(STINGER_MS)
         Log.d(TAG, "sfx ${s.file}")
     }
 
     fun play(v: Voice) = play(v.sfx, v.volume, v.rate)
+
+    /** Plays [v] on the battlefield, as heard from where the camera is ([Ear]). */
+    fun play(v: Voice, heard: Heard) = play(v.sfx, v.volume * heard.gain * db(BATTLE_DB), v.rate, heard.pan)
 
     /** Plays [s] after [delayMs], for an effect that follows another. */
     fun playLater(s: Sfx, delayMs: Long, volume: Float = 1f, rate: Float = 1f) {
@@ -293,4 +328,7 @@ object Audio {
     /** How far music drops under a stinger, and for how long. */
     private const val DUCK = 0.3f
     private const val STINGER_MS = 4500L
+
+    /** A voice counts as busy this long until its file's length is known. */
+    private const val DEFAULT_LENGTH_MS = 1500L
 }

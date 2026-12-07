@@ -60,6 +60,8 @@ import app.keepwell.core.Campaign
 import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
 import app.keepwell.audio.Audio
+import app.keepwell.audio.BattleSfx
+import app.keepwell.audio.Ear
 import app.keepwell.audio.Cues
 import app.keepwell.audio.Sfx
 import app.keepwell.core.BattleEvent
@@ -184,7 +186,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     // Frame time elapsed since the battle ended, so final collapse effects and chimes land before ResultCard.
     val endWait = remember { floatArrayOf(0f) }
     val reduced = kwReducedMotion()
-    val fx = remember { BattleFx(b, motion = !reduced, sounds = BattleSounds) }
+    val fx = remember { BattleFx(b, motion = !reduced) }
     // A finger held on the field streams troops to where it is ([DeployStream]).
     val stream = remember { DeployStream() }
     val holdAt = remember { arrayOfNulls<Ground>(1) }
@@ -195,6 +197,10 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     var carryAt by remember { mutableStateOf<Offset?>(null) }
     val screen = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var trayTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    // Every shot, blow and fall, heard from where the camera looks.
+    val sounds = remember {
+        BattleSfx(b, landsAt = fx::fallsAt, airtime = fx::flight) { v, x, z -> Audio.play(v, Ear.hear(screen[0]?.size?.let(cam::fitted) ?: cam.view, x, z)) }
+    }
 
     // Troops sent in never come back, so ending with some still fighting asks first.
     fun end() {
@@ -224,10 +230,11 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     hint = null
                     started = true
                     // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
+                    sounds.heard(b.events, b.time)
                     for (e in b.events) when (e) {
-                        is BattleEvent.Cast -> { Cues.battle(e)?.let { Audio.play(it) }; flashes += Flash(e, b.time) }
-                        is BattleEvent.Razed -> { razed[e.id] = true; Audio.play(Sfx.Collapse) }
-                        is BattleEvent.Fell -> { tracks[e.id]?.diedAt = fx.fallsAt(e.id); b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) } }
+                        is BattleEvent.Cast -> flashes += Flash(e, b.time)
+                        is BattleEvent.Razed -> razed[e.id] = true
+                        is BattleEvent.Fell -> tracks[e.id]?.diedAt = fx.fallsAt(e.id)
                         else -> {}
                     }
                     b.events.clear()
@@ -312,12 +319,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                         fx.before()
                         b.step()
                         fx.after(b.events)
+                        sounds.heard(b.events, b.time)
                         for (e in b.events) {
-                            // A broken wall tile drops stones; a building comes down with a crash.
-                            if (e is BattleEvent.Razed && b.structures[e.id].site.wall) Audio.play(Sfx.Stone, 0.6f)
-                            else if (e is BattleEvent.Fell) b.fighters.firstOrNull { it.id == e.id }?.let { Audio.play(Cues.fell(it.kind, e.side)) }
-                            // A shot sounds as it leaves and lands on screen (BattleFx, BattleSounds).
-                            else if (e !is BattleEvent.Shot) Cues.battle(e)?.let { Audio.play(it) }
                             if (e is BattleEvent.Razed && b.structures[e.id].site.main) kw.firm()
                             if (e is BattleEvent.Razed && !defence) {
                                 val stars = b.result().stars
@@ -344,6 +347,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 val a = if (b.ended) 1f else alpha()
                 val simTime = b.time + endWait[0]
                 fx.frame(simTime + a * Battle.DT)
+                sounds.frame(simTime + a * Battle.DT)
                 for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, simTime, t, a * Battle.DT) }
                 flashes.removeAll { simTime - it.at > 0.6f }
                 ripples.removeAll { wallTime[0] - it.at > 0.45f }

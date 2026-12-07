@@ -1,5 +1,6 @@
 package app.keepwell.ui
 
+import app.keepwell.audio.BattleSfx
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleEvent
 import app.keepwell.core.Fighter
@@ -23,11 +24,11 @@ import kotlin.math.hypot
  *
  * A hit by a shot lands when the shot does on screen, [flight] seconds of battle time after the
  * tick, so its flash, its fall and the health bar's drop ([shownHp]) wait that long. Each shot
- * is sent to the scene with its shooter, its target and that time, and [sounds] hears it leave,
- * fly and land. With [motion] off (the system's animations are off) nothing shakes or is knocked
+ * is sent to the scene with its shooter, its target and that time; audio/BattleSfx hears it with
+ * the same [flight]. With [motion] off (the system's animations are off) nothing shakes or is knocked
  * about; the flashes, the shots and the dust stay.
  */
-internal class BattleFx(private val b: Battle, private val motion: Boolean, private val sounds: ShotSounds = ShotSounds.Quiet) {
+internal class BattleFx(private val b: Battle, private val motion: Boolean) {
     val out = Fx()
 
     /** Battle seconds the sim holds after the main building falls, so the blow lands. */
@@ -52,8 +53,6 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean, priv
         val u: Float = 0f, val v: Float = 0f, val w: Float = 0f, val t: Float = 0f,
         /** For a hurt: the health the bar shows once it lands. */
         val hp: Int = -1,
-        /** For a landing: the shot that lands, for its sound. */
-        val shot: BattleEvent.Shot? = null,
     )
     private val due = ArrayList<Due>()
 
@@ -148,7 +147,7 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean, priv
         aim()
     }
 
-    /** Sends [s] to the scene, and lets [sounds] hear it leave, fly and land. */
+    /** Sends [s] to the scene with its shooter, its target and its flight. */
     private fun launch(s: BattleEvent.Shot, now: Float, m: Float) {
         val by = s.by
         val kind = when {
@@ -165,9 +164,6 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean, priv
         val target = b.fighters.firstOrNull { abs(it.x - s.toX) < 1e-4f && abs(it.z - s.toZ) < 1e-4f }?.id ?: -1
         val seconds = flight(s) / rate
         due += Due(now, Fx.SHOT, from, s.fromX, m, s.fromZ, kind.toFloat(), s.toX, s.toZ, seconds, target.toFloat())
-        due += Due(now + flight(s), LAND, 0, 0f, 0f, 0f, 0f, shot = s)
-        sounds.launch(s)
-        sounds.flight(s, seconds)
     }
 
     private fun at(st: Structure, s: BattleEvent.Shot) = st.site.damage > 0 && abs(st.x - s.fromX) < 1e-4f && abs(st.z - s.fromZ) < 1e-4f
@@ -213,10 +209,7 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean, priv
             val d = it.next()
             if (d.at > now) continue
             it.remove()
-            when (d.kind) {
-                LAND -> d.shot?.let { sounds.impact(it) }
-                else -> out.add(d.kind, d.id, d.x, d.y, d.z, d.size, d.u, d.v, d.w, d.t)
-            }
+            out.add(d.kind, d.id, d.x, d.y, d.z, d.size, d.u, d.v, d.w, d.t)
             if (d.kind == Fx.HURT && d.hp >= 0) {
                 val left = (pending[d.id] ?: 1) - 1
                 if (left <= 0) { pending.remove(d.id); shown.remove(d.id) }
@@ -232,8 +225,11 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean, priv
         /** Seconds a mortar's shell is in the air: long enough to read its high arc. */
         const val MORTAR_FLIGHT = 0.7f
 
-        /** After a fatal hit lands: the body hits the ground, then breaks into dust (place in BattleScreen.kt). */
-        const val FALL = 0.3f
+        /**
+         * After a fatal hit lands: the body hits the ground, then breaks into dust (place in
+         * BattleScreen.kt). The ground is hit when BattleSfx plays the fall.
+         */
+        const val FALL = BattleSfx.LAND_S
         const val BREAK = 1.0f
         const val SHOT_REACH = 0.45f
         /** A shell hurts everyone near where it lands (Site.splash), so they all wait for it. */
@@ -241,9 +237,6 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean, priv
         /** World units the camera shakes when a building of size 1, 2 or 3 falls; the main one shakes twice as hard. */
         val SHAKE = floatArrayOf(0.06f, 0.1f, 0.15f)
         const val HOLD = 0.08f
-
-        /** A due shot landing, which plays its sound and sends nothing to the scene. */
-        private const val LAND = -1
 
         /** Fighters whose blows land heavy: a bigger spark and a thud of dust. */
         private val HEAVY = setOf(UnitKind.Rider, UnitKind.Knight, UnitKind.BlightKing, UnitKind.Ram, UnitKind.Guard, UnitKind.Keeper, UnitKind.Warden)

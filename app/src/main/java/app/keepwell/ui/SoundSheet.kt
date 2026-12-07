@@ -93,8 +93,8 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
         }
         SectionLabel("Credits")
         BasicText(
-            "Music by pegonthetrack & ELVGames. Victory fanfare by n2p5 (CC BY 4.0, modified). " +
-                "Other sounds from BigSoundBank and Freesound under CC0; the full list is in the app's sources.",
+            "Music by pegonthetrack & ELVGames. " +
+                "Sounds from BigSoundBank and Freesound under CC0; the full list is in the app's sources.",
             Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             style = Kw.type.body.copy(color = KwColors.InkSoft),
         )
