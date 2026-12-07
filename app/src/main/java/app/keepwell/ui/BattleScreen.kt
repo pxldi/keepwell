@@ -85,6 +85,7 @@ import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.FramedPanel
 import app.keepwell.ui.kit.Kw
+import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
@@ -757,8 +758,9 @@ internal fun EndConfirm(b: Battle, onKeep: () -> Unit, onEnd: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KwButton("Keep fighting", onKeep, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
-                KwButton("End it", onEnd, Modifier.weight(1f), tone = ButtonTone.Crimson, size = ButtonSize.Small)
+                // Ending gives up the troops on the field, so it is the quiet word and fighting on is the button.
+                GhostButton("End it", onEnd, color = KwColors.InkMuted)
+                KwButton("Keep fighting", onKeep, Modifier.weight(1f), size = ButtonSize.Small)
             }
         }
     }
@@ -1040,7 +1042,7 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     Note("Train more in the army.", Modifier.padding(top = 8.dp).fillMaxWidth(), small = true)
                 }
             }
-            KwButton(back, vm::closeFight, Modifier.padding(top = 22.dp).fillMaxWidth(), tone = ButtonTone.Gold, size = ButtonSize.Large, icon = KwIcon.Flame)
+            KwButton(back, vm::closeFight, Modifier.padding(top = 22.dp).fillMaxWidth(), size = ButtonSize.Large, icon = KwIcon.Flame)
         }
     }
 }

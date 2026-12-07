@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -70,6 +68,10 @@ import app.keepwell.ui.ChronicleSheet
 import app.keepwell.ui.GrowthSheet
 import app.keepwell.ui.KeepwellTheme
 import app.keepwell.ui.kit.FlightLayer
+import app.keepwell.ui.kit.NoticeHost
+import app.keepwell.ui.kit.NoticeTop
+import app.keepwell.ui.kit.Notices
+import app.keepwell.ui.kit.ProvideNotices
 import app.keepwell.ui.kit.FramedPanel
 import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.Kw
@@ -78,7 +80,6 @@ import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.kwClickable
 import app.keepwell.ui.kit.kwReducedMotion
-import app.keepwell.ui.Message
 import app.keepwell.ui.Overlays
 import app.keepwell.ui.SelectionSheet
 import app.keepwell.ui.SoundSheet
@@ -187,7 +188,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     if (!vm.loaded) return
     SideEffect(onShown)
     var screen by rememberSaveable { mutableStateOf(Screen.Village) }
-    val snackbar = remember { SnackbarHostState() }
+    val notices = remember { Notices() }
     val overlays = remember { Overlays() }
     // The last draft, building and wall stay composed while their sheets slide away.
     var lastDraft by remember { mutableStateOf<Draft?>(null) }
@@ -203,11 +204,12 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     var lastHint by remember { mutableStateOf<String?>(null) }
     vm.hintMessage?.let { lastHint = it }
 
-    LaunchedEffect(vm.message) {
-        vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
+    LaunchedEffect(vm.notice) {
+        vm.notice?.let { notices.show(it); vm.notice = null }
     }
-    LaunchedEffect(vm.dayMessage) {
-        vm.dayMessage?.let { snackbar.showSnackbar(it); vm.dayMessage = null }
+    // The new day's yield waits for the notice of the action that began the day.
+    LaunchedEffect(vm.dayNotice) {
+        vm.dayNotice?.let { notices.later(it); vm.dayNotice = null }
     }
     // The music and the beds follow what is on screen.
     val fight = vm.fight
@@ -249,7 +251,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val map = { go(Screen.Campaign) }
     val focus = { overlays.today = false; screen = Screen.Focus }
     val army = { go(Screen.Army) }
-    ProvideCoachTargets(targets) { FlightLayer {
+    ProvideNotices(notices) { ProvideCoachTargets(targets) { FlightLayer {
         // A battle draws its own scene over everything; the app under it is hidden but stays composed.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f else 0f }) {
             // Godot draws every screen's scene under this window, so the window lets it through.
@@ -309,6 +311,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 onClose = { overlays.editing = null; vm.growing = null },
                 tip = if (vm.state.tour == Tour.Habit) { { HabitTip() } } else null,
                 short = vm.state.tour == Tour.Habit,
+                pushed = overlays.today,
             )
             if (vm.state.tour == Tour.Welcome) {
                 LightStatusIcons()
@@ -348,9 +351,10 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         ) {
             lastHint?.let { HintBanner(it, onDismiss = { vm.hintMessage = null }) }
         }
-        // Messages sit under the storage bars, clear of the HUD.
-        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 200.dp)) { Message(it.visuals.message) }
-    } }
+        // Notices sit just under the HUD's top row: below the storage chips, clear of the profile
+        // and of a sheet's header.
+        NoticeHost(notices, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = NoticeTop, start = 16.dp, end = 16.dp))
+    } } }
 }
 
 /** A dismissible dark-wood banner for one-time system hints, separate from transient snackbars. */

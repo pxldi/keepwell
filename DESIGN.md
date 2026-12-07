@@ -165,15 +165,23 @@ The mood is a sunny strategy board seen from above, framed like a board game box
 - **Parchment #f9efd6 to #dcbd88** is the body of every sheet, lit at the top centre and browned at the edge.
 - **Oak #5b3b22 to #3a2515** is the sheet header, the foot bar and the tab bar.
 - **Bronze #c8913a in a dark outline #3a240c** rims every sheet and card. Buttons and tiles take a gold rim #e2b867 in the same outline.
-- **Dark smoke, #120a06 at 68% to 75% (`KwColors.Glass`),** carries the HUD pieces that float on the village: storage chips, chips, event trays and site timers. It has no blur.
+- **Dark smoke, #120a06 at 68% to 75% (`KwColors.Glass`),** carries the HUD pieces that float on the village: storage chips, chips, event trays, notices, site timers and the running focus session's text (`SmokeTablet`). It has no blur.
 - **Row cards** are cream #fffaec at 65% with a hairline #7a5320 at 25%. A live row is lit cream in an ember ring #ff9c34 with a soft orange glow. A selected row is a raised cream tablet in bronze.
 
 ### Enamel
-- **Crimson #d9564a to #7a1c1e** is the main action: Attack, Raise, Save, Yes, and the close button.
-- **Gold #f6d67a to #b07a1c** is the secondary action: Move, Map, Cancel, Buy, and the Build tile.
-- **Ember #ffa94a to #c9501a** is the live thing: Keep it now, Focus, and the ring of a timed habit whose window is open.
-- **Blue #5b98e0 to #1f437b** is Defend.
-- **Off #d8c9a8 to #a8946c** is a button that cannot act now. The kit has no disabled state, so the screens swap in this tone and ignore the tap.
+
+Each tone has one role. A screen picks the tone by the role, never by what looks good beside it.
+
+| Tone | Colours | Role | Examples |
+| --- | --- | --- | --- |
+| Crimson | #d9564a to #7a1c1e | the one main action of a sheet, card or screen | Attack, Upgrade, Raise, Save habit, Add habit, Yes, Build up an outpost, Keep fighting, Keep going, Done, Back to the village, Open Keepwell, and the close button |
+| Gold | #f6d67a to #b07a1c | a secondary action beside the main one, or a small action in a row | Move, Done (placing walls), Buy, Brew, Research, Temper, Grant, Build and Train under Focus, and the Build tile |
+| Ember | #ffa94a to #c9501a | the live thing: a focus session or a timed habit whose window is open | Start, Back to the session, Keep it now, Light the hearth, the coach's action |
+| Blue | #5b98e0 to #1f437b | defending the village or an outpost | Defend, Drive off the raiders |
+| Off | #d8c9a8 to #a8946c | any button that cannot act now; `KwButton(enabled = false)` paints it | |
+
+- A way out that gives something up is a `GhostButton`, never a filled button: Not now, End it, Leave early, Delete, Take down. A destructive action is never crimson.
+- One crimson (or ember) button per foot bar or card. A second action there is gold or a ghost.
 
 ### Text
 - **Ink #3a2414** on parchment, with **ink muted #6e5030** and **ink faint #7a5a36** for detail lines and kept habits.
@@ -205,7 +213,7 @@ Grenze Gotisch never carries anything a player must read quickly. Section labels
 - A screen has three layers: the world, the mist, the kit. `Mist` darkens the top 190 dp and the bottom 260 dp of a scene so the HUD reads on bright grass and cloud.
 - There is no tab bar. The village HUD follows a base builder's layout:
   - Top left: the profile badge (the Hearth's flame in a bronze medallion, its level on a gold coin, the Hearth's name on a crimson banner). Event trays stack under it.
-  - Top right: storage chips for the currencies this screen can spend. Food and timber are large chips with a thin storage line; embers and iron sit in a small row under them. The village shows food, timber and embers, plus iron once there is some, and iron's first showing gets a "New: iron" banner once. The trader shows food, timber and iron. A goal building shows embers alone. The Battle sheet shows food, timber and iron. The Today sheet and the editor show none.
+  - Top right: storage chips for the currencies this screen can spend. Food and timber are large chips with a thin storage line; embers and iron sit in a small row under them. The village shows food, timber and embers, plus iron once there is some, and iron's first showing gets a "New: iron" popover once. The trader shows food, timber and iron. A goal building shows embers alone. The Battle sheet shows food, timber and iron. The Today sheet and the editor show none.
   - Bottom corners: the Battle tile (crimson, with an orange pip while today's defence still pays) and the Build tile (gold).
   - Between them: the Today chip (a wax seal per habit).
   - Above that row: the Army chip and the builders chip.
@@ -231,10 +239,23 @@ Radii from `KwRadius`: 8 dp chips, 10 dp input wells, 11 dp small buttons, 12 dp
 [docs/UI.md](docs/UI.md) lists every kit component with its file. This section says how the screens use them.
 
 ### Sheets
-`ParchmentSheet` has an oak header with the title, an optional note or back button at the left and the red close button at the right, then a parchment body. Its optional oak foot holds `SheetTabs` (Today: Habits, Focus; Build: Buildings, Walls) or the sheet's buttons in a `SheetFoot`. A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage chips stay in view.
+`ParchmentSheet` has an oak header (`SheetHeader`) with the title, an optional note at the left and the red close button at the right, then a parchment body. The X closes a sheet. A back arrow takes its place only on a page pushed inside a sheet: the editor opened from Today, and the app picker opened from screen time. The Focus screen wears the same oak bar, floating in a bronze rim, with an X. Its optional oak foot holds `SheetTabs` (Today: Habits, Focus; Build: Buildings, Walls, Keepsakes; Army: Troops, Forge, Shrine) or the sheet's buttons in a `SheetFoot`. A tab reads its name first ("Habits") with its state under it as a small muted note ("1/4 kept"). A sheet slides up on a spring and stops at its content's height. The Build sheet stops at 68% of the screen so the storage chips stay in view.
 
 ### Buttons
-`KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Raise · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete. `CornerTile` is the square Battle and Build tile.
+`KwButton` comes in five tones and three sizes (Small 36 dp, Regular 50 dp, Large 58 dp), with an optional leading icon and a trailing cost ("Raise · 30 embers"). `GhostButton` is the quiet text action in a foot bar, such as Delete; on parchment it takes ink muted. `CornerTile` is the square Battle and Build tile.
+
+A button that cannot act now is `KwButton(enabled = false, reason = ...)`. It wears the Off enamel and shows the reason as a second line at caption size ("Needs 12 more embers"). A tap on it shakes it sideways for 320 ms, plays the error sound and the reject haptic, and shows the reason as a blocked notice. The reasons come from the same functions the actions check (`Village.blockedBuild`, `blockedUpgrade`, `Deeds.blocked`, `Walls.blockedUpgrade`, `shortfall`), so the button and the refusal say the same thing. A Small button has no room for the second line: its row keeps the reason, and the tap still gives the notice. A reason longer than about 28 characters also shows in full above the button.
+
+### Notices
+A notice is the answer to an action: a compact dark smoke tablet with a gold icon disc and one line of at most about 40 characters. It sits just under the storage chips, so it covers no chip and no sheet header. It slides down and fades in, stays 2.4 s, closes on a tap, and a new one replaces the old. There are three kinds:
+- Info: what happened ("Wall laid · 6 tiles").
+- Reward: the amounts lead as icons and numbers, then the line (a deed seal +1, dew +12, "Cook kept").
+- Blocked: a crimson hairline rim and the reject haptic ("Needs a deed").
+
+A notice does not repeat what the screen already shows. A new Hearth level and a festival have their fanfare instead. For TalkBack a notice is a polite live region that reads the line with its amounts in words.
+
+### Store popover
+A tap on a storage chip opens a parchment popover under it, with a notch pointing at the chip: the resource and "159 / 280" over a storage bar in its fill, "In piles 86" with a hint when some waits, and the buildings that hold it with their amounts. A second tap on the chip, a tap anywhere else or 6 s closes it. While it is open a clear layer takes the outside tap, so the tap does not reach the village. A resource met for the first time gets the same popover with its "New: iron" line, once.
 
 ### Rows
 A row card has a leading slot (wax seal, medal, thumbnail, icon), a title over a detail line, and a trailing amount, cost or button. A tap does the row's action; a long press opens the editor where there is one. A habit row leads with a `WaxSeal`: an open dashed slot, a crimson kept seal, a faint missed slot, or today's slot ringed in ember.
@@ -291,7 +312,8 @@ A bronze lantern with a three-tongue flame on a teal night, rendered in Blender 
 - Keep the world visible on every main screen.
 - Show a cost as icons and numbers, red where the store is short.
 - Say why something is blocked in one short line ("Build a forge first").
-- Keep one crimson or ember action per sheet foot; the rest are gold.
+- Keep one crimson or ember action per sheet foot; the rest are gold or ghost.
+- Answer an action with a notice of one short line; put amounts in it as icons.
 - Show only the currencies the screen can spend.
 - Put text on the village on dark smoke or give it the hard drop.
 
@@ -303,7 +325,7 @@ A bronze lantern with a three-tongue flame on a teal night, rendered in Blender 
 - Don't use Grenze Gotisch for anything a player has to read quickly.
 
 ### Gaps (known, not built)
-- `KwButton` has no disabled state. Screens fake one with the Off tone.
+- A Small `KwButton` shows no reason line. Its row says why instead.
 - A `KwButton` with a label, an icon and a cost wraps when three share a foot bar. The goal sheet moves Move into the body when Raise and Trader both show.
 - `BuildingCard` holds one cost. Most buildings cost two or three things, so the Build sheet draws its own cards (`ui/BuildSheet.kt`).
 - Kit rows have no long press and no semantics. The screens wrap them.
