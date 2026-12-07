@@ -104,6 +104,7 @@ object Cues {
         Kind.Tower -> Voice(Sfx.TowerShot, 1.1f, 0.4f)
         Kind.Mortar -> Voice(Sfx.BlowThud, 0.6f, 0.7f)
         Kind.AirPost -> Voice(Sfx.Wings, 0.9f, 0.5f)
+        Kind.PatrolPost -> Voice(Sfx.TroopTrained, 1.1f, 0.5f)
         Kind.Forge -> Voice(Sfx.BuildWork, 1.2f, 0.4f)
         Kind.Lumber -> Voice(Sfx.AxeChop, 1f, 0.5f)
         Kind.Farm -> Voice(Sfx.FarmTap, 1f, 0.5f)

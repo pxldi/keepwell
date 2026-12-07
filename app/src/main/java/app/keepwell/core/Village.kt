@@ -83,6 +83,8 @@ data class Level(
     val minutes: Int = 0,
     /** What the store can hold more because this building stands ([Storage]). */
     val holds: Stock = Stock(),
+    /** Clay brutes of a patrol post that walk round it and fight in every defence ([Patrol]). */
+    val patrol: Int = 0,
 )
 
 /**
@@ -183,6 +185,17 @@ enum class Kind(
             Level(Stock(timber = 540), 270, damage = 28, minutes = 240),
         ),
         "A big crossbow. It shoots only fliers, further and faster than a tower.",
+    ),
+    // Opens at Ember, the one Hearth level that opened no new building, where sappers start to
+    // break the walls. Its brutes are its own, not the camps' ([Patrol]).
+    PatrolPost(
+        "Patrol post", 2, listOf(0, 0, 1, 1, 1), listOf(0, 0, 1, 2, 3),
+        listOf(
+            Level(Stock(food = 300), 220, patrol = 2, minutes = 120),
+            Level(Stock(food = 520, iron = 20), 280, patrol = 3, minutes = 300),
+            Level(Stock(food = 760, iron = 40), 340, patrol = 4, minutes = 600),
+        ),
+        "Clay brutes walk round it and fight in every defence. They are back after each one, held or lost. Each level adds one.",
     ),
     Forge(
         "Forge", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 2, 2, 2),
@@ -659,14 +672,15 @@ object Village {
     /**
      * True when every tile of a [size] square at ([x], [z]) is on open ground and free, ignoring
      * [except]. Buildings that stood before the fog came keep standing; only new spots must be open.
+     * With [traps] false a trap does not count, because a patrol walks over one ([Patrol]).
      */
-    fun fits(s: GameState, size: Int, x: Int, z: Int, except: Int? = null): Boolean {
+    fun fits(s: GameState, size: Int, x: Int, z: Int, except: Int? = null, traps: Boolean = true): Boolean {
         if (!inOpen(s, size, x, z)) return false
         fun clear(id: Int, bx: Int, bz: Int, bs: Int) = id == except || !(x < bx + bs && bx < x + size && z < bz + bs && bz < z + size)
         return s.buildings.all { clear(it.id, it.x, it.z, it.kind.size) } &&
             s.sites.filter { !it.upgrade }.all { clear(it.id, it.x, it.z, it.kind.size) } &&
             s.walls.none { it.x in x until x + size && it.z in z until z + size } &&
-            s.traps.none { it.x in x until x + size && it.z in z until z + size } &&
+            (!traps || s.traps.none { it.x in x until x + size && it.z in z until z + size }) &&
             s.keepsakes.none { k ->
                 val kx = k.x ?: return@none false
                 val kz = k.z ?: return@none false

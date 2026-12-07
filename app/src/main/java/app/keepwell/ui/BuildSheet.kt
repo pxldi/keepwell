@@ -64,7 +64,7 @@ import app.keepwell.ui.kit.rowCard
 enum class BuildRole(val title: String, val kinds: List<Kind>) {
     Homes("Homes and harvest", listOf(Kind.House, Kind.Farm, Kind.Lumber, Kind.Watermill)),
     Storage("Storage", listOf(Kind.Granary, Kind.TimberYard, Kind.EmberChest)),
-    Defence("Defence", listOf(Kind.Tower, Kind.Mortar, Kind.AirPost)),
+    Defence("Defence", listOf(Kind.Tower, Kind.Mortar, Kind.AirPost, Kind.PatrolPost)),
     Army("Army and magic", listOf(Kind.Camp, Kind.Barracks, Kind.Stoneworks, Kind.Loft, Kind.Shrine, Kind.Forge)),
     Goals("Goals", listOf(Kind.BellTower, Kind.TrainingYard, Kind.Scriptorium, Kind.StandingStone)),
 }
@@ -85,6 +85,7 @@ val Kind.tagline: String
             Kind.Tower -> "Shoots raiders, ${l.damage} damage a shot"
             Kind.Mortar -> "Fires embers a long way"
             Kind.AirPost -> "Shoots fliers, far and fast"
+            Kind.PatrolPost -> "${l.patrol} clay brutes on patrol"
             Kind.Forge -> "Opens troop research"
             Kind.Watermill -> "Dew catchers make 50% more"
             Kind.Shrine -> "Brews spells from embers"

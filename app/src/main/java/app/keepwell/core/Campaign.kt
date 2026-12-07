@@ -419,7 +419,7 @@ object Campaign {
     fun defence(s: GameState, seed: Long, day: Long = seed): Battle {
         val level = Village.hearth(s)
         return Battle(
-            villageSites(s), NightWatch.posts(s) + Keeper.posts(s), waves = waves(level), seed = seed, field = Village.SIZE,
+            villageSites(s), NightWatch.posts(s) + Keeper.posts(s) + Patrol.posts(s), waves = waves(level), seed = seed, field = Village.SIZE,
             ring = Village.openStart(level), toughness = Goals.toughness(s), traps = Traps.armed(s),
             edges = Defence.edges(level, day), strength = Defence.strength(s.ladder.step),
         )

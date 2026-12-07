@@ -960,6 +960,7 @@ private fun effect(s: GameState, b: Building): String? {
         l.space > 0 -> "Room for ${l.space} troops. Your army has ${Village.used(s)} of ${Village.space(s)} places filled."
         b.kind == Kind.House -> "Gives one builder. Your ${Village.builders(s)} builders work at ${Village.buildPercent(s)}% speed."
         l.damage > 0 -> "Shoots raiders for ${l.damage} damage."
+        l.patrol > 0 -> "${l.patrol} clay brutes walk round it and join every defence at your clay brutes' level. They are back after each one."
         b.kind == Kind.Hall -> "Holds ${l.holds.describe()} itself; storage buildings hold the rest. ${s.activeDays.size} kept days so far. ${Kind.entries.count { Village.maxCount(s, it) > 0 }} kinds of building open."
         b.kind == Kind.Forge -> "Troops can reach level ${b.level + 1}."
         b.kind == Kind.Shrine -> "Holds ${Spells.CAPACITY[b.level]} spells. ${Spells.held(s)} brewed. Brew them on the Army sheet."
@@ -977,6 +978,7 @@ private fun nextEffect(b: Building): String? {
         b.kind in Training.TROOP_KINDS -> Troop.entries.filter { it.building == b.kind && it.level == b.level + 1 }.takeIf { it.isNotEmpty() }?.let { t -> "Trains " + t.joinToString(" and ") { it.plural } }
         b.kind == Kind.House -> "Builders ${Village.HOUSE_SPEED}% faster"
         n.damage > 0 -> "${n.damage} damage a shot"
+        n.patrol > 0 -> "${n.patrol} clay brutes on patrol"
         b.kind == Kind.Hall -> "Needs ${n.activeDays} kept days"
         else -> null
     }
