@@ -35,6 +35,13 @@ data class Actor(val i: Int, val m: String)
 @Serializable
 data class Forest(val open: Int, val size: Int)
 
+/**
+ * The light over a scene: [sun] runs from 0 at night to 1 at noon, and [weather] is a
+ * [app.keepwell.core.Weather] name in lower case, or null for none.
+ */
+@Serializable
+data class Daylight(val sun: Float = 1f, val weather: String? = null)
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Scene(
@@ -51,6 +58,10 @@ data class Scene(
     val fps: Int? = null,
     /** Models Godot loads in the background without showing them, so a scene that adds one later does not wait for it. */
     val preload: List<String>? = null,
+    /** The lamp of each building some habit lives at, by item key: "lit", "waiting" or "dark" (godot/lamps.gd). */
+    val lamps: Map<String, String>? = null,
+    /** The light of the time of day and the weather (godot/daylight.gd). Without it the village keeps its fixed daylight. */
+    val daylight: Daylight? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 

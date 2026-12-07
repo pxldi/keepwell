@@ -69,8 +69,12 @@ object Homes {
      * The lamp of every building some habit lives at, by building id, on [day] at [at]. A
      * building where only resting habits live has no lamp to show and is left out, like a
      * building no habit lives at.
+     *
+     * Before dawn the lamps still show the day before as it ended, so a kept day stays lit through
+     * the night instead of every lamp waiting on a day that has not started.
      */
     fun lamps(s: GameState, day: LocalDate, at: LocalTime): Map<Int, Lamp> {
+        if (at.isBefore(NightWatch.DAWN)) return lamps(s, day.minusDays(1), LocalTime.MAX)
         val homes = of(s)
         return s.habits.groupBy { homes.getValue(it.id) }.mapNotNull { (building, habits) ->
             val days = habits.map { day(it, day, at) }.filter { it != HabitDay.Rest }

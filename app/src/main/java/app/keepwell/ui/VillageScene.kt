@@ -19,7 +19,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.keepwell.core.Homes
+import app.keepwell.core.LocalSky
 import app.keepwell.core.Piles
+import androidx.compose.runtime.produceState
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.delay
 import app.keepwell.core.Res
 import app.keepwell.ui.kit.painter
 import androidx.compose.foundation.background
@@ -119,10 +125,19 @@ fun VillageScene(
     collected: Collect? = null,
     /** Tapping a pile's bubble collects; null shows no bubbles (the tour, screenshots of other things). */
     onCollect: (() -> Unit)? = null,
+    /** The owner's sky, when they opted in to it. */
+    sky: LocalSky? = null,
     overlay: @Composable BoxScope.(IntSize) -> Unit = {},
 ) {
-    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits) {
-        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits)
+    // The lamps and the light follow the clock, so the scene is built again each minute.
+    val minute by produceState(LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)) {
+        while (true) {
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+            value = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
+        }
+    }
+    val scene = remember(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky) {
+        villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky)
     }
     val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
     val villagerCount = scene.actors.count { it.i >= VILLAGER_ID_BASE }
@@ -175,6 +190,10 @@ fun villageScene(
     keepsaking: Boolean = false,
     carried: Carried? = null,
     carryFits: Boolean = true,
+    /** The moment the scene shows, for the lamps and the light. */
+    now: LocalDateTime = LocalDateTime.now(),
+    /** The owner's sky, when they opted in to it. */
+    sky: LocalSky? = null,
 ): Scene {
     val g = SceneBuilder()
     g.model("ground", "ground", 0f, 0f, 0f)
@@ -233,7 +252,8 @@ fun villageScene(
     val map = if (app.keepwell.core.Campaign.opened(s, 2)) 2 else 1
     val board = CampaignMap.board(map)
     val preload = listOf("${board.name}_ground", "${board.name}_trees", "${board.name}_clouds", "lm_ring", "lm_siege", "lm_den", "tent", "tent_b", "rot_imp", "bog_slinger")
-    return Scene(g.items, actors, woods, preload = preload)
+    val lamps = Homes.lamps(s, now.toLocalDate(), now.toLocalTime()).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() }
+    return Scene(g.items, actors, woods, preload = preload, lamps = lamps)
 }
 
 private const val MAX_WALKERS = 18
