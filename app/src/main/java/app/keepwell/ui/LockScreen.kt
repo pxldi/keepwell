@@ -86,7 +86,7 @@ fun LockScreen(app: String, bankMinutes: Int, perHabit: Int, open: List<String>,
             }
             KwButton(
                 "Open Keepwell", onOpen, Modifier.padding(top = 22.dp).fillMaxWidth(),
-                tone = ButtonTone.Ember, size = ButtonSize.Large, icon = KwIcon.Flame,
+                size = ButtonSize.Large, icon = KwIcon.Flame,
             )
             BasicText(
                 "Each habit you keep banks $perHabit min for the locked apps. A focus session held to the end banks half its minutes.",

@@ -56,6 +56,7 @@ import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.ButtonSize
+import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.CssRadial
 import app.keepwell.ui.kit.Kw
@@ -113,9 +114,9 @@ fun ArmyHud(vm: GameUi, startTab: Int = 0, onClose: () -> Unit) {
                 bottomBar = {
                     SheetTabs(
                         listOf(
-                            SheetTab("${Village.used(s)}/${Village.space(s)}", "Troops"),
-                            SheetTab("Lv ${Village.level(s, Kind.Forge)}", "Forge"),
-                            SheetTab("${Spells.held(s) + Training.queuedSpells(s)}/${Spells.capacity(s)}", "Shrine"),
+                            SheetTab("Troops", "${Village.used(s)}/${Village.space(s)}"),
+                            SheetTab("Forge", Village.level(s, Kind.Forge).let { if (it == 0) "Not built" else "Level $it" }),
+                            SheetTab("Shrine", "${Spells.held(s) + Training.queuedSpells(s)}/${Spells.capacity(s)} spells"),
                         ),
                         tab, { tab = it },
                     )
@@ -268,10 +269,11 @@ private fun KeeperRow(vm: GameUi) {
             }
         }
         if (awake && nextCost != null) {
-            ActButton(
+            KwButton(
                 "Temper",
-                { if (temperBlock == null) kw.firm(); vm.temperKeeper() },
+                { kw.firm(); vm.temperKeeper() },
                 enabled = temperBlock == null,
+                reason = temperBlock,
                 size = ButtonSize.Small,
                 tone = app.keepwell.ui.kit.ButtonTone.Gold,
                 costIcon = KwIcon.Iron,
@@ -312,7 +314,7 @@ private fun ColumnScope.Shrine(vm: GameUi) {
                 if (block != null && (full == null || shrine < sp.shrine)) Warning(block, Modifier.padding(top = 2.dp))
             }
             if (brewing > 0) StepButton(false, { vm.unbrew(sp) }, Modifier.semantics { role = Role.Button; contentDescription = "Stop brewing ${aOrAn(sp.label.lowercase())}" }, size = 26.dp)
-            ActButton("Brew", { if (block == null) kw.light(); vm.brew(sp) }, enabled = block == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+            KwButton("Brew", { kw.light(); vm.brew(sp) }, enabled = block == null, reason = block, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
         }
         Spacer(Modifier.height(6.dp))
     }
@@ -344,7 +346,8 @@ private fun ColumnScope.Forge(vm: GameUi) {
                 }
             }
             if (level < Village.LEVEL_MULT.size) {
-                ActButton("Research", { if (Actions.blockedResearch(s, t) == null) kw.firm(); vm.research(t) }, enabled = Village.researchGate(s, t, level) == null, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+                val why = Village.researchGate(s, t, level) ?: shortfall(s.store, Village.research(t, level))
+                KwButton("Research", { kw.firm(); vm.research(t) }, enabled = why == null, reason = why, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
             }
         }
         Spacer(Modifier.height(6.dp))

@@ -53,8 +53,7 @@ object KitSamples {
             ParchmentSheet(
                 "Today",
                 onClose = noop,
-                leading = { HeaderNote("Sat 5 Dec") },
-                bottomBar = { SheetTabs(listOf(SheetTab("1/4", "Habits"), SheetTab("25 min", "Focus")), 0, {}) },
+                bottomBar = { SheetTabs(listOf(SheetTab("Habits", "1/4 kept"), SheetTab("Focus", "25 min")), 0, {}) },
             ) {
                 SectionLabel("Habits, 1 of 4 kept")
                 HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", SealState.Kept, noop)
@@ -69,7 +68,7 @@ object KitSamples {
                 bottomBar = {
                     SheetFoot {
                         GhostButton("Delete", noop)
-                        KwButton("Save habit", noop, Modifier.weight(1f), tone = ButtonTone.Gold)
+                        KwButton("Save habit", noop, Modifier.weight(1f))
                     }
                 },
             ) {
@@ -78,7 +77,7 @@ object KitSamples {
             }
         },
         KitSample("sheet_tabs", 390.dp, Backdrop.Village) {
-            SheetTabs(listOf(SheetTab("12/14", "Troops"), SheetTab("Lv 2", "Forge"), SheetTab("2", "Camps")), 0, {})
+            SheetTabs(listOf(SheetTab("Troops", "12/14"), SheetTab("Forge", "Level 2"), SheetTab("Shrine", "1/2 spells")), 0, {})
         },
         KitSample("buttons", 360.dp, Backdrop.Sheet) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -86,7 +85,7 @@ object KitSamples {
                 KwButton("Onward", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
                 KwButton("Light the hearth", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Ember, icon = KwIcon.Begin)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KwButton("Raise", noop, Modifier.weight(1f), tone = ButtonTone.Off, costIcon = KwIcon.Embers, cost = "30")
+                    KwButton("Raise", noop, Modifier.weight(1f), costIcon = KwIcon.Embers, cost = "30", enabled = false, reason = "Needs 12 more embers")
                     KwButton("Trader", noop, tone = ButtonTone.Gold, icon = KwIcon.Trader)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

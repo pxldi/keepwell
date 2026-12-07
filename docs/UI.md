@@ -17,8 +17,17 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
   are a small second row under them, with no line (`Hud` in `ui/Bars.kt`).
 - Food, timber and embers show from the start: every building costs embers. Iron stays hidden
   until the store holds some or a price on the screen needs it, so a new owner meets it with the
-  first raid or the forge. Its first showing gets a gold rim and a "New: iron" banner for five
+  first raid or the forge. Its first showing gets a gold rim and a "New: iron" popover for five
   seconds, once (`GameState.seen`). Costs that cannot be paid are red anyway.
+- A tap on a storage chip opens `StorePopover` (`ui/Look.kt`) under it: the store against its
+  cap, what waits in piles, and the buildings that hold it. `StoreBars` fills its parent, so the
+  clear layer that closes the popover covers the whole screen; a screen draws it after the foot
+  bar so that layer also lies over the foot. On a full-height sheet (Army) the sheet covers the
+  chips, as before.
+- Actions answer with a `Notice` (`GameViewModel.notice`): one line of at most about 40 characters,
+  amounts as icons, kind Info, Reward or Blocked. `GameViewModel` has `say`, `earn` and `fail`
+  for the three. The day's yield (`dayNotice`) waits until the action's own notice has gone.
+  `NoticeHost` at the app root shows them at `NoticeTop`, under the chips.
 - Every fight starts on the campaign map: the village Battle button opens it. The map keeps its
   chrome to the edges: a thin title bar, a chip for an outpost raid, and a card at the foot that
   is one row with the main button until a tap opens the details. The village's own fights have
@@ -100,6 +109,13 @@ comes back on a spring with one small overshoot.
   descent: the map's camera sinks towards the Hearth, the wisps stream up, and the village's view
   settles down into place. Scenes draw at 60 fps during the move (`Veil.FPS`, through the scene's
   `fps`). Reduced motion swaps at once.
+- Notices (`KwNotice.kt`): `NoticeHost` slides a notice down by half its height and fades it in
+  on `Base`, keeps it `NoticeMs` (2.4 s), and slides it up and out on `Exit`. A tap closes it; a
+  new notice replaces the shown one at once. `Notices.later` queues one until nothing shows. A
+  blocked notice plays `rememberKwHaptics().reject()`.
+- Refusal: a tap on a `KwButton` with `enabled = false` shakes it sideways (7, -6, 4, -2 dp over
+  320 ms), plays `Sfx.Error` and shows its reason as a blocked notice. Under reduced motion it
+  does not shake.
 - Reduced motion: when the system's animator duration scale is 0 (Remove animations),
   `kwReducedMotion()` is true. Compose then ends timed animations at once, and the kit skips the
   decoration: rows arriving, flights, stars popping, seal stamps, sparks, glows and embers.
@@ -115,7 +131,7 @@ comes back on a spring with one small overshoot.
 | `KwType.kt` | `KwFonts`, `KwTypography`, `KwTheme`, `Kw.type` |
 | `KwMotion.kt` | `KwMotion` (durations, easing), `kwReducedMotion`, `kwClickable`, `kwPress`, `kwAppear`, `animatedFill` |
 | `KwFlight.kt` | `FlightLayer`, `Flights`: resources flying to their bar or a `flightTarget`, with a sparkle on landing |
-| `KwCelebrate.kt` | rewards: `rememberCheer`, `kwStamp`, `kwBurst`, `BurstAt`, `kwPop`, `countUp`, `kwGlow`, `KwRays`, `KwToast`, `FlameFlare`, `KwFanfare`, `rememberKwHaptics`, `CheerColors` |
+| `KwCelebrate.kt` | rewards: `rememberCheer`, `kwStamp`, `kwBurst`, `BurstAt`, `kwPop`, `countUp`, `kwGlow`, `KwRays`, `KwToast`, `FlameFlare`, `KwFanfare`, `rememberKwHaptics` (light, firm, reject), `CheerColors` |
 | `KwIcon.kt` | The 49 icons, generated |
 
 Type:
@@ -138,13 +154,17 @@ without Play services. `KwTheme` defaults to `KwFonts.Fallback` (serif only); sc
 | Component | File | Notes |
 | --- | --- | --- |
 | `FramedPanel` | `KwSurfaces.kt` | parchment or wood card in a bronze rim |
-| `ParchmentSheet` | `KwSurfaces.kt` | wood header, title, `CloseButton`, optional `leading` (`HeaderNote`, `BackButton`) and `bottomBar` |
-| `SheetTabs`, `SheetFoot` | `KwSurfaces.kt` | the wood bar at a sheet's foot, with tabs or with buttons |
+| `ParchmentSheet` | `KwSurfaces.kt` | wood header, title, `CloseButton`, optional `leading` (`HeaderNote`, or `BackButton` on a pushed page with `closable = false`) and `bottomBar` |
+| `SheetHeader` | `KwSurfaces.kt` | the oak header bar; `floating = true` gives it a bronze rim and rounded corners, for the Focus screen |
+| `SheetTabs`, `SheetFoot` | `KwSurfaces.kt` | the wood bar at a sheet's foot, with tabs or with buttons; `SheetTab(label, note)` reads the label first, the note under it small and muted |
 | `SectionLabel`, `Modifier.rowCard` | `KwSurfaces.kt` | centred small caps; the card rows sit on (plain, selected, live) |
-| `KwButton` | `KwButtons.kt` | tones Crimson, Gold, Ember, Blue, Off; sizes Small, Regular, Large; leading icon and trailing cost |
-| `GhostButton` | `KwButtons.kt` | quiet text action such as Delete |
+| `KwButton` | `KwButtons.kt` | tones Crimson, Gold, Ember, Blue, Off (one role each, see DESIGN.md); sizes Small, Regular, Large; leading icon and trailing cost; `enabled = false` paints Off, shows `reason` as a caption line (not on Small) and refuses a tap with a shake and a blocked notice |
+| `GhostButton` | `KwButtons.kt` | quiet text action such as Delete, Not now, End it, Leave early; pass `color = KwColors.InkMuted` on parchment |
 | `CornerTile` | `KwButtons.kt` | Battle, Build, Army tiles with an optional pip or word tag ("Defend") |
-| `StorageChip`, `NewResourceBanner` | `KwHud.kt` | HUD storage chip (large with a storage line, or small; a tap shows what holds it); banner for a resource met for the first time, also used for that breakdown |
+| `StorageChip` | `KwHud.kt` | HUD storage chip, large with a storage line or small; a tap opens `StorePopover` (`ui/Look.kt`) |
+| `KwPopover`, `NewResourceBanner` | `KwHud.kt` | parchment popover with a notch at `notchFromEnd` from its right edge, hung under a chip; the first-sight "New: iron" popover |
+| `KwNotice`, `NoticeHost`, `Notices`, `ProvideNotices` | `KwNotice.kt` | one-line dark smoke notice (Info, Reward, Blocked) with amounts as icons; the host at the app root and the channel `KwButton` reaches through `LocalNotices` |
+| `SmokeTablet` | `KwHud.kt` | dark smoke tablet for light running text over the village |
 | `ProfileBadge`, `FlameMedallion`, `LevelCoin` | `KwHud.kt` | flame medallion, level coin, crimson name banner |
 | `ResourceChip`, `Amount` | `KwHud.kt` | chip on dark glass; icon and amount inline, red when short |
 | `EventTray` | `KwHud.kt` | collapsible tray under the profile; caller owns `expanded` |

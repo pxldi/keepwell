@@ -111,9 +111,9 @@ fun BuildSheet(vm: GameUi, visible: Boolean, tab: Int = 0, onTab: (Int) -> Unit 
         bottomBar = {
             SheetTabs(
                 listOf(
-                    SheetTab("${Village.buildersFree(s)}/${Village.builders(s)}", "Builders free"),
-                    SheetTab("${s.walls.size}/${Walls.max(s)}", "Walls & Traps"),
-                    SheetTab("${Keepsakes.forSale(s, vm.today).size + Keepsakes.stored(s).size}", "Keepsakes"),
+                    SheetTab("Buildings", "${Village.buildersFree(s)}/${Village.builders(s)} builders free"),
+                    SheetTab("Walls", "${s.walls.size}/${Walls.max(s)} tiles"),
+                    SheetTab("Keepsakes", "${Keepsakes.forSale(s, vm.today).size + Keepsakes.stored(s).size} waiting"),
                 ),
                 tab, onTab,
             )

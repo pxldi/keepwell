@@ -315,6 +315,7 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
     val next = nextGoal(s)?.id == t.id
     val ready = Troop.entries.sumOf { Village.ready(s, it) }
     val gate = Gates.blocked(s, t, vm.today)
+    val why = gate ?: app.keepwell.core.Deeds.blocked(s) ?: if (ready == 0) NobodyInCamp else null
     MapCardFrame(
         open, onOpen,
         head = {
@@ -332,14 +333,13 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
                         StarRating(stars, size = 16.dp)
                     }
                 }
-                if (!taken) ActButton(
-                    if (ready == 0 || gate != null) "Not yet" else "Attack", { vm.attack(t) }, Modifier.coachTarget("attack"),
-                    enabled = ready > 0 && gate == null, icon = KwIcon.Battle,
+                if (!taken) KwButton(
+                    "Attack", { vm.attack(t) }, Modifier.coachTarget("attack"),
+                    enabled = why == null, reason = why, icon = KwIcon.Battle,
                 )
             }
-            if (!taken) (gate ?: if (ready == 0) "Nobody is in camp. Train troops in the army first." else null)?.let {
-                Note(it, Modifier.padding(top = 6.dp, start = 4.dp), small = true, color = KwColors.InkMuted)
-            }
+            // A gate's reason can be too long for the button's second line, so it also shows here in full.
+            if (!taken && gate != null) Note(gate, Modifier.padding(top = 6.dp, start = 4.dp), small = true, color = KwColors.InkMuted)
         },
     ) {
         BasicText(t.blurb, Modifier.padding(top = 10.dp), style = Kw.type.bodyLarge.copy(fontStyle = FontStyle.Italic, color = KwColors.InkSoft))
@@ -367,15 +367,15 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
         ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
         if (taken && !t.tribute.isEmpty && Village.hearth(s) >= Outposts.HEARTH) {
             if (vm.outpostRaid == t) {
-                ActButton("Drive off the raiders", { vm.defendOutpost() }, Modifier.padding(top = 12.dp).fillMaxWidth(), icon = KwIcon.Battle)
+                KwButton("Drive off the raiders", { vm.defendOutpost() }, Modifier.padding(top = 12.dp).fillMaxWidth(), tone = ButtonTone.Blue, icon = KwIcon.Defend)
                 Note("Optional. Drive them off for iron, or let them leave at midnight.", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
             } else if (t.id !in s.outposts) {
                 val why = Outposts.blocked(s, t)
-                ActButton(
+                KwButton(
                     "Build up an outpost", { vm.buildOutpost(t.id) }, Modifier.padding(top = 12.dp).fillMaxWidth(),
-                    tone = ButtonTone.Blue, enabled = why == null, icon = KwIcon.Build,
+                    enabled = why == null, reason = why, icon = KwIcon.Build,
                 )
-                Note(why ?: "Doubles its tribute. Costs ${Outposts.cost(t).describe()}", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
+                Note("Doubles its tribute. Costs ${Outposts.cost(t).describe()}", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
             }
         }
     }

@@ -242,7 +242,7 @@ private fun Permission(title: String, why: String, granted: Boolean, onGrant: ()
             BasicText(why, style = Kw.type.bodySmall.copy(color = KwColors.InkFaint))
         }
         if (granted) BasicText("Granted", style = Kw.type.label.copy(color = KwColors.InkMuted))
-        else KwButton("Grant", onGrant, tone = ButtonTone.Ember, size = ButtonSize.Small)
+        else KwButton("Grant", onGrant, tone = ButtonTone.Gold, size = ButtonSize.Small)
     }
 }
 
@@ -262,7 +262,8 @@ private fun AppIcon(icon: ImageBitmap?, label: String) {
 /** Every app that can be locked, with a search field. A tap locks or unlocks one. */
 @Composable
 fun AppPickerSheet(ui: ScreenTimeUi?, today: LocalDate, visible: Boolean, onClose: () -> Unit) {
-    Sheet(visible, onClose, "Choose apps", leading = { app.keepwell.ui.kit.BackButton(onClose) }) {
+    // A page pushed over the screen-time sheet: the arrow leads back to it, so it has no X.
+    Sheet(visible, onClose, "Choose apps", leading = { app.keepwell.ui.kit.BackButton(onClose) }, closable = false) {
         if (ui == null) return@Sheet
         LaunchedEffect(Unit) { ui.loadApps() }
         var query by remember { mutableStateOf("") }
@@ -343,7 +344,7 @@ fun ScreenTimeLine(ui: ScreenTimeUi, bankMinutes: Int, today: LocalDate, modifie
                 BasicText("Screen lock is off", style = Kw.type.title.copy(color = KwColors.LiveText))
                 BasicText("Keepwell has no $missing, so locked apps stay open.", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
             }
-            KwButton("Grant", { if (!ui.usage) ui.grantUsage() else ui.grantOverlay() }, tone = ButtonTone.Ember, size = ButtonSize.Small)
+            KwButton("Grant", { if (!ui.usage) ui.grantUsage() else ui.grantOverlay() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
         }
         return
     }

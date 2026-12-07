@@ -102,6 +102,8 @@ class KwHaptics internal constructor(private val h: HapticFeedback) {
     fun light() = h.performHapticFeedback(HapticFeedbackType.ContextClick)
     /** A building done, a festival starting. */
     fun firm() = h.performHapticFeedback(HapticFeedbackType.Confirm)
+    /** An action turned down: a blocked button, a notice that says why. */
+    fun reject() = h.performHapticFeedback(HapticFeedbackType.Reject)
     /** The day or a whole routine kept: a heavy knock, then a confirm. */
     suspend fun strong() {
         h.performHapticFeedback(HapticFeedbackType.LongPress)

@@ -361,8 +361,22 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         val vm = FakeGame().apply { placing = Placement(Kind.Farm, 2, 12) }
         Village(vm)
     },
-    "village_message" to {
-        Village { Box(Modifier.fillMaxSize()) { Message("Cook: +12 dew", Modifier.align(Alignment.TopCenter).padding(top = 200.dp)) } }
+    // The three kinds of notice, stacked where the one shown at a time sits.
+    "village_notices" to {
+        Village {
+            Box(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.align(Alignment.TopCenter).padding(top = app.keepwell.ui.kit.NoticeTop, start = 16.dp, end = 16.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    app.keepwell.ui.kit.KwNotice(app.keepwell.ui.kit.Notice(app.keepwell.ui.kit.NoticeKind.Reward, "Cook kept", amounts = listOf(app.keepwell.ui.kit.NoticeAmount(app.keepwell.ui.kit.KwIcon.Seal, 1, "deed"), app.keepwell.ui.kit.NoticeAmount(app.keepwell.ui.kit.KwIcon.Food, 12, "dew"))))
+                    app.keepwell.ui.kit.KwNotice(app.keepwell.ui.kit.Notice(app.keepwell.ui.kit.NoticeKind.Info, "Wall laid · 6 tiles", app.keepwell.ui.kit.KwIcon.Wall))
+                    app.keepwell.ui.kit.KwNotice(app.keepwell.ui.kit.Notice(app.keepwell.ui.kit.NoticeKind.Blocked, "Needs a deed"))
+                    app.keepwell.ui.kit.KwNotice(app.keepwell.ui.kit.Notice(app.keepwell.ui.kit.NoticeKind.Reward, "A new day", app.keepwell.ui.kit.KwIcon.Day, listOf(app.keepwell.ui.kit.NoticeAmount(app.keepwell.ui.kit.KwIcon.Food, 40, "dew"), app.keepwell.ui.kit.NoticeAmount(app.keepwell.ui.kit.KwIcon.Timber, 25, "gold"))))
+                }
+            }
+        }
     },
     "today_habits" to {
         val o = Overlays().apply { today = true }
@@ -489,7 +503,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "editor_habit" to {
         val h = Village3.habits.first().copy(remindAt = java.time.LocalTime.of(7, 30))
         Village(overlays = Overlays().apply { editing = Draft.HabitDraft(h, false) }) {
-            EditorSheet(true, Draft.HabitDraft(h, false), {}, {}, {})
+            EditorSheet(true, Draft.HabitDraft(h, false), {}, {}, {}, pushed = true)
         }
     },
     "editor_timed" to {
