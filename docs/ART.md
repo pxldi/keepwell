@@ -15,8 +15,9 @@ Every model follows the direction described below.
 - **Map landmarks** (`landmarks.py`) keep their builders, so every banner stays where
   `CampaignMap.FLAGS` expects it. Their parts go through `landmarks.Mark`, which draws them in the
   direction's shapes.
-- **Troops, raiders, the Keeper and the villagers** (`units.py`, `villagers.py`) keep their
-  builders, bones and clips. Their parts go through `body.Carved`, which cuts them in flat faces.
+- **Troops, raiders and the villagers** (`units.py`, `villagers.py`) keep their builders, bones
+  and clips. Their parts go through `body.Carved`, which cuts them in flat faces.
+- **The Keeper** is drawn new as the first hero (`heroes.py`, see Heroes).
 - **Trees**: the woods (`terrain.forest`), the map's trees (`campaign.map_tree`) and the trees
   baked into the two grounds (`terrain.tree`).
 - **Left as it was**: the `lantern` model, because it is the app icon's lantern, and the land of
@@ -45,7 +46,7 @@ These hold for every village model, and they are what makes the buildings read a
 - One light: the same sun and the same three planes on every building.
 - One glow: warm lamplight in every window, and the Hearth's fire in the middle.
 - One ink colour (#2b2230), heavy round a building and light inside it.
-- Colour that says something: the roof says which family a building belongs to, and a glow says
+- Colour that says something: the roof says what a building is for, and a glow says
   what it makes or holds (teal dew, gold, embers). Walls, timber and stone never carry a
   signature.
 
@@ -88,17 +89,31 @@ brightest things in it (`kit.PALETTE`, "The village palette of the new direction
 | Window and lamp glow | `lamplight` | #ffcb66 |
 | Ink | `ink` | #2b2230 |
 
-Each family of buildings owns one signature colour, worn on the roof, or on the cap or cloth of a
-building without a roof. A signature keeps its colour at every level.
+Each role owns one roof colour, worn on the roof, or on the cap of a building without a roof. A
+building keeps its roof colour at every level. The builders read the colours from one table,
+`parts.ROOFS`, so moving a role to another colour is one line there and a rebuild.
 
-| Family | Buildings | Signature |
+| Role (`parts.ROOFS`) | Buildings | Roof |
 |---|---|---|
 | The Hearth | Hearth | hearth gold (#ecb748) on fieldstone; the only building with a fire and no roof |
-| Homes | house | madder red roof (#c9573c) |
-| Harvest and stores | dew catcher, gold mine, watermill, dew basin, gold vault, ember chest | straw thatch (#dfb252), and the glow of what it makes or holds: teal dew, gold ore, embers |
-| Army and magic | army camp, workshop, stoneworks, lantern loft, ember shrine, forge | moss green (#9cc43a) |
-| Defence | tower, ember mortar, air post, outpost, walls | slate blue (#4f6c9a) |
-| Goals | bell tower, training yard, scriptorium, standing stone | verdigris (#5fa89a) |
+| Homes (`home`) | house | madder red (`madder`, #c9573c) |
+| Harvest (`harvest`) | dew catcher, gold mine, watermill | straw (`straw`, #dfb252), and the glow of what it makes: teal dew, gold ore |
+| Stores (`store`) | dew basin, gold vault, ember chest | bark brown (`bark`, #8a6440), and the glow of what it holds: teal dew, gold, embers |
+| Army and defence (`army`) | army camp, workshop, tower, ember mortar, air post, outpost | slate blue (`slate`, #4f6c9a) |
+| Craft and research (`craft`) | forge, stoneworks, lantern loft | soot grey (`soot`, #5b5557) |
+| Goals and spirit (`goal`) | bell tower, training yard, scriptorium, standing stone, ember shrine | verdigris (`verdigris`, #5fa89a) |
+
+- The lantern loft trains wisps, so it is not a store. It goes with craft: under slate its round
+  tower would read as one more defence tower.
+- The training yard is a goal building (the exercise goal), so it stays under verdigris with the
+  other goal buildings.
+- No roof is green. Green is the grass and the woods; on a roof it reads as foliage. Moss green
+  (`moss`) is the village's banner cloth and nothing else.
+- `docs/screenshots/art-direction/roofs.png` shows every role in one view
+  (`godot/dev/fixture_art_roofs.json`). Measured in that view as CIE Lab distances, the two
+  closest roof tones are the shaded side of a straw roof and the lit side of a bark roof, 17
+  apart; lit side against lit side, no two roles are closer than 28. No roof tone is closer than
+  35 to the grass or to a crown.
 
 Violet and magenta belong to the raiders and the blight. A village building does not wear them;
 the Hearth's violet at Blaze is the one exception. The quarry and the library are no longer
@@ -166,7 +181,8 @@ exception: they have no hull, and their shader draws their edge (see Trees).
 | Trim (`parts.INK_TRIM`) | 0.015 | parts that sit on or beside a mass: posts, door and window frames, steps, chimney caps, woodpiles, tubs |
 | None (`parts.INK_NONE`) | no rim | strands, shutters, door leaves, bark bands, hoops, glow |
 
-- Troops and raiders use 0.018 for the full weight.
+- Troops and raiders use 0.018 for the full weight. A hero's ink grows with the figure, to 0.0225
+  (see Heroes).
 - Map trees and the trees baked into the grounds use 0.6 and 0.8 of the full weight, because
   they stand in crowds.
 - A small part gets a thinner rim, at most a third of its smallest size, so eyes and buttons keep
@@ -215,6 +231,12 @@ each turned and sized at random.
   right. The shader lays the picture over each tree flat to the screen and cuts the light into
   four flat tones. A clump's own light counts for more than the heap's, so the tones follow the
   clumps. Each clump shifts its tone a little. There are no dark lines between clumps.
+- **One mass of green.** The woods are a backdrop, so their greens stay close together and the
+  buildings stand out against them. The oak (#4f9a35), the fir (#3c8840) and the birch (#6aa83b)
+  differ by shape and trunk more than by colour: the fir is a little darker and cooler, the birch
+  a little lighter. No crown is lime. Each tree leans only a touch warmer or cooler than its
+  neighbours (`forest.gdshader`). In `forest.png` the woods' hues span 34° (99° to 133°, from
+  the 5th to the 95th percentile of leaf pixels).
 - **The leafy edge.** Leaves have no ink hull. Toward a heap's rim the shader keeps only pixels
   that lie deep enough in a clump, and throws the rest away, so a crown's outline is its
   outermost clumps: round and lumpy, in one piece. The cut is complete a little inside the
@@ -280,24 +302,24 @@ by its narrow shape and its lookout, not by height.
 
 ## Recognition
 
-A family shares its roof colour, so each kind in it owns one shape that no other kind has. That
+A role shares its roof colour, so each kind in it owns one shape that no other kind has. That
 shape is what the player reads at phone size.
 
 | Building | Signature |
 |---|---|
 | Hearth | a fire on a ring of hearth stones, as on the app icon: rough stones and two log benches at level 1, a wider double ring at 2, a dressed ring on a step with a thin gold coping and four gold-capped posts at 3, and at Flame (4) a still wider ring of granite three courses high with eight gold-capped posts and a moss banner, and at Blaze (5) four thinner courses in the same height, the fire on a two-step marble dais, taller posts with violet braziers, a marble gateway on the front corner and two banners; the flame grows and turns amber, gold, white, pale blue, then violet |
 | House | the madder red hat roof over a lit gable window; the door is on the gable end |
-| Army camp | a cream pavilion under a moss roof in the far corner of a yard of trodden dirt, with a camp fire, log seats and a spear rack |
+| Army camp | a cream pavilion under a slate roof in the far corner of a yard of trodden dirt, with a camp fire, log seats and a spear rack |
 | Dew catcher (`farm`) | a silk web strung from a thatched hood down to a stone basin of glowing teal dew |
 | Gold mine (`lumber`) | a timbered mouth in a grey crag with seams of gold in the rock, rails out of the dark and a cart heaped with gold |
-| Workshop (`barracks`) | the moss roof beside a clay kiln with an amber mouth, and clay pots |
-| Stoneworks | the moss roof behind a timber hoist with a block of stone hanging from it |
-| Lantern loft | a round tower under a moss cone with an open gallery |
-| Ember shrine | an open moss canopy on four posts over a glowing ember bowl, on a stone floor |
-| Forge | the moss roof with a stone chimney, an open glowing forge mouth and an anvil |
-| Dew basin (`granary`) | a round straw roof on posts over a tub of glowing teal dew |
-| Gold vault (`timberyard`) | a low straw-roofed strongroom with a round gold-bound door and ingots outside |
-| Ember chest | a small straw canopy on four posts over a chest |
+| Workshop (`barracks`) | the slate roof beside a clay kiln with an amber mouth, and clay pots |
+| Stoneworks | the soot roof behind a timber hoist with a block of stone hanging from it |
+| Lantern loft | a round daub tower under a soot cone with an open gallery of hanging lanterns |
+| Ember shrine | an open verdigris canopy on four posts over a glowing ember bowl, on a stone floor |
+| Forge | the soot roof with a stone chimney, an open glowing forge mouth and an anvil |
+| Dew basin (`granary`) | a round bark-brown roof on posts over a tub of glowing teal dew |
+| Gold vault (`timberyard`) | a low strongroom under bark brown with a round gold-bound door and ingots outside |
+| Ember chest | a small bark-brown canopy on four posts over a chest |
 | Tower | the slate-blue cone on a narrow shaft with lit slits |
 | Air post | an open deck on timber legs with a great crossbow tilted at the sky, its bow painted slate blue |
 | Watermill | the wheel and its blue water |
@@ -357,3 +379,40 @@ or a pot is turned in six or eight sides, and a head or a boulder is a stone of 
 figure is 1,000 to 1,900 triangles with its ink. Each part hangs rigidly on one bone, so the
 shapes can change without touching the rig or the clips (Idle, Walk, Attack, and Sit for a
 villager).
+
+## Heroes
+
+A hero is the figure a player notices first. The Keeper is the first, and more will follow; all
+of them are built from the parts in `tools/art/heroes.py` and keep these rules.
+
+- **Height.** A hero is a troop's body grown by `heroes.HERO_SCALE` (1.25). The top of the
+  Keeper's hood stands at 1.02 tiles: 1.5 times a clay brute (0.67) and 1.4 times a wicker archer
+  (0.72). The prop may stand higher; the Keeper's staff reaches 1.23. The size is in the model
+  alone. Girth, reach and speed stay in `core/Village.kt`.
+- **Silhouette.** Three things no troop has: a cloak with its hood up and a cape that reaches the
+  calves (`heroes.hooded_cloak`), broad pauldrons (`heroes.pauldrons`) and one big prop held in a
+  closed fist (`heroes.staff`). The outline must tell the hero from a troop with the colours
+  taken away.
+- **The cape moves.** It hangs on two bones, `cape` and `hem`: it sways at rest, trails and flaps
+  twice a walk cycle, and flies up behind a strike. Its hem is a swallowtail.
+- **The prop is one piece.** The shaft runs from the ground through the fist to the head, and
+  the fist is part of the prop, so no pose pulls them apart. At rest the prop is planted and the
+  hand reaches for it; on the march and in a strike it turns about the fist (`heroes.solve`).
+- **One glow colour per hero**, on the prop's head, the eyes and one mark on the brow. The
+  Keeper's is the Hearth's fire (`fire`, `amber`) in a hearth-gold cup. No two heroes share a
+  glow, and none takes the raiders' magenta.
+- **Gold.** A hero wears hearth gold (`hearthgold`) on the pauldrons, the clasp, the buckle and
+  the prop. Troops wear none.
+- **Cloth.** One strong cloth colour per hero, with its dark tone on the mantle and the hem. The
+  Keeper's is ember (`embercloth`).
+- **Ink.** The figure is grown with its ink, so a hero's outline is 0.0225 wide where a troop's
+  is 0.018. No inked part is thinner than 0.045 once grown, twice the ink, as for every model.
+- **Level.** A hero keeps its size and outline at every level. Its level shows as gold bands on
+  the prop's shaft above the fist, one per gear rank (`rank=` of `heroes.staff`). The game draws
+  one `keeper` model today, with no bands; a model per rank needs the game to ask for it.
+- **Clips.** Idle, Walk and Attack, as for a troop, with the blow at 55% of the Attack. The Walk
+  is timed for the grown stride, so the feet do not slide.
+
+`docs/screenshots/art-direction/hero_keeper.png` shows the Keeper beside a clay brute and a
+wicker archer, in the village and in a defence. The villagers keep the body the Keeper had
+(`units.warden`), at a troop's size.
