@@ -45,6 +45,18 @@ class BattleSfxTest {
         assertTrue(played[1].at > played[0].at && played[1].at < played[2].at)
     }
 
+    @Test fun aShotFliesAsLongAsTheSceneShowsIt() {
+        assertEquals(BattleFx.FLIGHT, BattleSfx.FLIGHT)
+        // A longer arc for the shell moves its boom and its whistle with it.
+        val out = ArrayList<Pair<Sfx, Float>>()
+        var now = 0f
+        val s = BattleSfx(battle, Random(2), airtime = { if (it.mortar) 1.2f else BattleFx.FLIGHT }) { v, _, _ -> out += v.sfx to now }
+        s.heard(listOf(BattleEvent.Shot(6f, 2f, 1.6f, 9f, 9f, tower = true, mortar = true)), 0f)
+        while (now <= 2f) { s.frame(now); now += 0.01f }
+        assertEquals(1.2f, out.last().second, 0.011f)
+        assertEquals(1.2f - BattleSfx.WHISTLE_S, out.first { it.first == Sfx.MortarWhistle }.second, 0.011f)
+    }
+
     @Test fun nothingPlaysBeforeItsMoment() {
         val out = ArrayList<Voice>()
         val s = BattleSfx(battle, Random(1)) { v, _, _ -> out += v }
@@ -116,7 +128,13 @@ class BattleSfxTest {
         assertEquals(1, p.admit(s, 0.9f, 10L))
         // Once a sound has played out, its voice is free again.
         assertEquals(Polyphony.PLAY, p.admit(s, 0.1f, 1001L))
-        for (x in Sfx.entries) assertTrue("$x voices", x.voices in 1..8)
+        for (x in Sfx.entries) if (x.varies) assertTrue("$x voices", x.voices in 1..8)
+        // Taps, bells and stingers have no cap: a fifth tap in a row plays like the first.
+        for (i in 1..5) {
+            assertEquals(Polyphony.PLAY, p.admit(Sfx.Tap, 0.5f, 20L))
+            p.started(Sfx.Tap, 100 + i, 0.5f, 20L, 1500L)
+        }
+        for (x in Sfx.entries) if (x.ui || x.stinger) assertEquals("$x is capped", 0, x.voices)
     }
 
     @Test fun theEarHearsTheMiddleOfTheScreenBest() {

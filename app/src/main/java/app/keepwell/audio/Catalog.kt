@@ -6,7 +6,7 @@ import kotlin.math.pow
  * A sound effect in assets/sfx. [volume] is a trim on top of the level the build script set, and
  * [gapMs] is the shortest time between two starts, so a battle at double speed does not stack a
  * hundred arrows. A [stinger] ducks the music while it plays. A [ui] sound is a tap or a sheet.
- * [voices] is how many of it may sound at once. A sound that [varies] plays each time at a slightly
+ * [voices] is how many of it may sound at once, 0 for no limit (taps and bells). A sound that [varies] plays each time at a slightly
  * different pitch and volume, so a volley does not repeat one recording.
  */
 enum class Sfx(
@@ -15,7 +15,7 @@ enum class Sfx(
     val gapMs: Long = 60,
     val stinger: Boolean = false,
     val ui: Boolean = false,
-    val voices: Int = 4,
+    val voices: Int = 0,
     val varies: Boolean = false,
 ) {
     Tap("ui_tap", 0.7f, ui = true),
@@ -41,12 +41,12 @@ enum class Sfx(
     BlowThud("blow_thud", 0.6f, gapMs = 70, voices = 3, varies = true),
     ArrowShot("arrow_shot", 0.5f, gapMs = 60, voices = 3, varies = true),
     ArrowHit("arrow_hit", 0.45f, gapMs = 60, voices = 3, varies = true),
-    TowerShot("tower_shot", 0.6f, gapMs = 200, varies = true),
+    TowerShot("tower_shot", 0.6f, gapMs = 200, voices = 2, varies = true),
     Mortar("mortar", 0.8f, gapMs = 300, voices = 2, varies = true),
     RamWall("ram_wall", 0.8f, gapMs = 250, voices = 2, varies = true),
     Collapse("collapse", 0.8f, gapMs = 300, voices = 2, varies = true),
     SpellHeal("spell_heal", 0.5f, gapMs = 700),
-    SpellWeb("spell_web", 0.5f, gapMs = 300, varies = true),
+    SpellWeb("spell_web", 0.5f, gapMs = 300, voices = 2, varies = true),
     RaidersHorn("raiders_horn", 0.8f, gapMs = 2000),
     Victory("victory", stinger = true, gapMs = 2000),
     Defeat("defeat", stinger = true, gapMs = 2000),
@@ -63,8 +63,8 @@ enum class Sfx(
     AxeChop("axe_chop", 0.8f, gapMs = 200),
     FarmTap("farm_tap", 0.8f, gapMs = 200),
     WarDrum("war_drum", 0.8f, gapMs = 1500),
-    TrapSpike("trap_spike", 0.7f, gapMs = 200, varies = true),
-    FireJar("fire_jar", 0.8f, gapMs = 300, varies = true),
+    TrapSpike("trap_spike", 0.7f, gapMs = 200, voices = 2, varies = true),
+    FireJar("fire_jar", 0.8f, gapMs = 300, voices = 2, varies = true),
     Festival("festival", 0.9f, gapMs = 3000),
     PileCollect("pile_collect", 0.8f, gapMs = 150),
 

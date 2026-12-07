@@ -46,7 +46,7 @@ def catalog():
         gap = re.search(r"gapMs = (\d+)", rest)
         voices = re.search(r"voices = (\d+)", rest)
         sfx[m.group(1)] = dict(file=m.group(2), volume=float(vol.group(1)) if vol else 1.0,
-                               gap=int(gap.group(1)) if gap else 60, voices=int(voices.group(1)) if voices else 4,
+                               gap=int(gap.group(1)) if gap else 60, voices=int(voices.group(1)) if voices else 0,
                                varies="varies = true" in rest)
     trim = float(re.search(r"TRIM_DB = (-?[\d.]+)f", text).group(1))
     gain = float(re.search(rf'"{TRACK}" to (-?[\d.]+)f', text).group(1))
@@ -91,7 +91,7 @@ class Mixer:
             self.dropped += 1
             return
         live = [p for p in self.playing.get(name, []) if p[0] > ms]
-        if len(live) >= s["voices"]:
+        if s["voices"] and len(live) >= s["voices"]:
             quiet = min(live, key=lambda p: p[1])
             if quiet[1] >= v:
                 self.dropped += 1

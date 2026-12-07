@@ -67,6 +67,7 @@ class Polyphony {
 
     /** [PLAY], [SKIP], or the stream to stop before [s] at [gain] starts at [now] (ms). */
     fun admit(s: Sfx, gain: Float, now: Long): Int {
+        if (s.voices == 0) return PLAY
         val list = playing.getOrPut(s) { ArrayList() }
         list.removeAll { it.until <= now }
         if (list.size < s.voices) return PLAY
@@ -78,6 +79,7 @@ class Polyphony {
 
     /** [s] started as [stream] at [now] and plays for [lengthMs]. */
     fun started(s: Sfx, stream: Int, gain: Float, now: Long, lengthMs: Long) {
+        if (s.voices == 0) return
         playing.getOrPut(s) { ArrayList() } += Playing(stream, now + lengthMs, gain)
     }
 

@@ -5,7 +5,6 @@ import app.keepwell.core.BattleEvent
 import app.keepwell.core.Spell
 import app.keepwell.core.TrapKind
 import app.keepwell.core.UnitKind
-import app.keepwell.ui.BattleFx
 import kotlin.math.hypot
 import kotlin.random.Random
 
@@ -14,7 +13,8 @@ import kotlin.random.Random
  * a blow, a fall and a building coming down are one each. Times are battle seconds, so an impact
  * lands with the hit on screen at double speed too and waits through a hit stop: call [frame]
  * every frame with the battle time on screen. [play] voices one sound at a point on the field.
- * [landsAt] is when a fallen fighter is seen to hit the ground (BattleFx.fallsAt).
+ * [landsAt] is when a fallen fighter is seen to hit the ground (BattleFx.fallsAt), and [airtime]
+ * how many battle seconds a shot is in the air on screen (BattleFx.FLIGHT).
  *
  * [heard] takes a tick's events and schedules all of it. A caller that already knows when a shot
  * leaves and lands, such as the scene's own shot hooks, can call [launch], [flight] and [impact]
@@ -24,6 +24,7 @@ class BattleSfx(
     private val b: Battle,
     private val random: Random = Random.Default,
     private val landsAt: (Int) -> Float = { b.time },
+    private val airtime: (BattleEvent.Shot) -> Float = { FLIGHT },
     private val play: (Voice, Float, Float) -> Unit,
 ) {
     private class Due(val at: Float, val voice: Voice, val x: Float, val z: Float)
@@ -36,7 +37,7 @@ class BattleSfx(
             is BattleEvent.Shot -> {
                 launch(e, now)
                 flight(e, now)
-                impact(e, now + flightOf(e))
+                impact(e, now + airtime(e))
             }
             is BattleEvent.Blow -> blow(e, now)
             is BattleEvent.Fell -> fell(e, now)
@@ -62,7 +63,7 @@ class BattleSfx(
      * arrow or a bolt passing. Stones and webs fly quietly.
      */
     fun flight(shot: BattleEvent.Shot, now: Float) {
-        val land = now + flightOf(shot)
+        val land = now + airtime(shot)
         val midX = (shot.fromX + shot.toX) / 2f
         val midZ = (shot.fromZ + shot.toZ) / 2f
         when {
@@ -153,11 +154,8 @@ class BattleSfx(
     private fun target(x: Float, z: Float) = b.fighters.minByOrNull { hypot(it.x - x, it.z - z) }?.takeIf { hypot(it.x - x, it.z - z) < TARGET_REACH }
 
     companion object {
-        /**
-         * Battle seconds a shot is in the air, as the scene shows it. Every shot flies for
-         * BattleFx.FLIGHT; if the shell gets a longer arc of its own, this is the one place to say so.
-         */
-        fun flightOf(@Suppress("UNUSED_PARAMETER") shot: BattleEvent.Shot): Float = BattleFx.FLIGHT
+        /** Battle seconds a shot is in the air when the caller does not say: BattleFx.FLIGHT today. */
+        const val FLIGHT = 0.3f
 
         /** Length of mortar_whistle.ogg: it starts this long before the shell lands, or just after the launch. */
         const val WHISTLE_S = 0.6f
