@@ -14,3 +14,4 @@ __pycache__/
 app/src/main/assets/music/
 # Desktop checks link godot/models to the app's models (godot/dev/shot.gd).
 /godot/models
+/app/src/main/assets/models/*.import
