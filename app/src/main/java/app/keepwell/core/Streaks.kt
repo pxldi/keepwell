@@ -9,9 +9,9 @@ import java.time.LocalDate
 object Streaks {
     val MARKS = listOf(3, 7, 14, 30)
 
-    /** The run [h] reaches on [day] when it is one to mark, or null. */
+    /** The run [h] reaches on [day] when it is one to mark, or null. A quit habit has no run ([Quits]). */
     fun milestone(h: Habit, day: LocalDate): Int? {
-        if (day !in h.doneOn) return null
+        if (h.quit || day !in h.doneOn) return null
         val run = Chronicle.run(h, day)
         return run.takeIf { it in MARKS || (it > MARKS.last() && it % MARKS.last() == 0) }
     }

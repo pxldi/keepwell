@@ -32,6 +32,8 @@ object Growth {
 
     /** A harder version of [h] on [day], or null when it is not time to ask. */
     fun suggest(h: Habit, day: LocalDate): Suggestion? {
+        // A quit habit has no harder or easier version.
+        if (h.quit) return null
         val last = h.askedOn
         if (last != null && last.plusDays(WEEKS_DAYS.toLong()).isAfter(day)) return null
         if (!goodWeeks(h, day)) return null

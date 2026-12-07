@@ -1,5 +1,8 @@
 package app.keepwell.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.keepwell.core.Cairns
 import android.app.Activity
 import android.content.ContextWrapper
 import android.view.View
@@ -140,6 +143,8 @@ class Overlays {
     var screen by mutableStateOf(false)
     var apps by mutableStateOf(false)
     var evening by mutableStateOf(false)
+    /** The quit habit whose urge timer shows, by id, or null. */
+    var urge by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -165,6 +170,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
     // The tour turns to the first habit's home as it is kept and again at its farewell.
     val home = tourHome(vm, overlays.today)
     val reduced = kwReducedMotion()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(home?.id, s.tour) { home?.let { glide(cam, it, reduced) } }
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
@@ -179,6 +185,9 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 props = vm.props,
                 selectedTrap = vm.selectedTrap,
                 selectedKeepsake = vm.selectedKeepsake,
+                selectedCairn = vm.selectedCairn,
+                covered = overlays.today || overlays.evening || overlays.urge != null || overlays.editing != null || vm.selectedCairn != null,
+                onCairnMark = { c -> scope.launch { glide(cam, Cairns.standIn(c), reduced) } },
                 keepsaking = vm.placingKeepsake != null,
                 forced = vm.debugSky,
                 sky = vm.sky?.sky,
@@ -201,6 +210,9 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                                 vm.selectedTrap = if (vm.selected == null && vm.selectedWall == null) Traps.at(s, x, z)?.let { it.x to it.z } else null
                                 vm.selectedKeepsake = if (vm.selected == null && vm.selectedWall == null && vm.selectedTrap == null) {
                                     pickKeepsake(s, g)
+                                } else null
+                                vm.selectedCairn = if (vm.selected == null && vm.selectedWall == null && vm.selectedTrap == null && vm.selectedKeepsake == null) {
+                                    pickCairn(s, g)
                                 } else null
                             }
                         }
@@ -333,6 +345,11 @@ private fun grab(vm: GameUi, h: HeldFinger, g: Ground, long: Boolean): Boolean {
     pickKeepsake(s, g)?.let { (x, z) ->
         vm.liftKeepsake(x, z)
         return anchor(Held.Carry, x, z)
+    }
+    pickCairn(s, g)?.let { id ->
+        vm.liftCairn(id)
+        val c = vm.carried ?: return false
+        return anchor(Held.Carry, c.x, c.z)
     }
     return false
 }
