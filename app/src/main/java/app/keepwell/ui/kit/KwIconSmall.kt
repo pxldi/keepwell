@@ -23,9 +23,13 @@ internal val KwIcon.smallRes: Int?
         KwIcon.Crown -> R.drawable.kw_icon_crown_small
         KwIcon.Defeat -> R.drawable.kw_icon_defeat_small
         KwIcon.Defend -> R.drawable.kw_icon_defend_small
+        KwIcon.Emberburst -> R.drawable.kw_icon_emberburst_small
         KwIcon.Flame -> R.drawable.kw_icon_flame_small
+        KwIcon.Foglift -> R.drawable.kw_icon_foglift_small
+        KwIcon.Keeper -> R.drawable.kw_icon_keeper_small
         KwIcon.Lore -> R.drawable.kw_icon_lore_small
         KwIcon.Menhir -> R.drawable.kw_icon_menhir_small
+        KwIcon.Rallyhorn -> R.drawable.kw_icon_rallyhorn_small
         KwIcon.Ram -> R.drawable.kw_icon_ram_small
         KwIcon.Relic -> R.drawable.kw_icon_relic_small
         KwIcon.Reward -> R.drawable.kw_icon_reward_small
