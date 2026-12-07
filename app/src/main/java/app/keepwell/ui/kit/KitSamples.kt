@@ -53,7 +53,6 @@ object KitSamples {
             ParchmentSheet(
                 "Today",
                 onClose = noop,
-                leading = { HeaderNote("Sat 5 Dec") },
                 bottomBar = { SheetTabs(listOf(SheetTab("Habits", "1/4 kept"), SheetTab("Focus", "25 min")), 0, {}) },
             ) {
                 SectionLabel("Habits, 1 of 4 kept")
