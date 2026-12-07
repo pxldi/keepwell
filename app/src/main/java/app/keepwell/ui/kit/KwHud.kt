@@ -73,7 +73,7 @@ import androidx.compose.ui.unit.sp
  * When [amount] grows, the gain flies to the icon from where it was earned (inside a
  * [FlightLayer]), the number counts up as it lands, the fill follows and the icon bumps. [from] is
  * the amount to count up from when the chip first shows, for a chip that was hidden while the
- * owner earned. [key] names the chip for [Flights.bump] and [Flights.spot].
+ * owner earned; that count has no flight. A refund ([Flights.refund]) has none either. [key] names the chip for [Flights.bump] and [Flights.spot].
  */
 @Composable
 fun StorageChip(
@@ -101,12 +101,19 @@ fun StorageChip(
         bump.animateTo(1.22f, tween(KwMotion.Fast, wait, KwMotion.Enter))
         bump.animateTo(1f, KwMotion.release())
     }
+    // Holds whether the chip has counted once since it showed.
+    val counted = remember { booleanArrayOf(false) }
     LaunchedEffect(amount) {
         val gain = amount > shown.targetValue
+        // A chip coming back from under a sheet counts up what was earned meanwhile without a
+        // flight: that gain already flew where it was earned. A refund flies nothing either.
+        val back = !counted[0]
+        counted[0] = true
+        val fly = gain && !back && flights != null && !reduced && !flights.refunding
         // The icon has a place only after the first layout.
-        if (gain && spot == Offset.Zero) withFrameNanos { }
-        // A gain waits for its flight to land; a spend counts down at once.
-        val wait = if (gain && flights != null && !reduced) { flights.launch(icon, spot); KwMotion.Flight - 80 } else 0
+        if (fly && spot == Offset.Zero) withFrameNanos { }
+        // A flight lands before the number counts; a spend counts down at once.
+        val wait = if (fly) { flights!!.launch(icon, spot); KwMotion.Flight - 80 } else 0
         launch { shown.animateTo(amount.toFloat(), tween(KwMotion.Count, wait, KwMotion.Move)) }
         if (gain) launch { pop(wait + 60) }
     }
