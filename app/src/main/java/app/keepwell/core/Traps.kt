@@ -17,7 +17,7 @@ enum class TrapKind(
     val model: String,
 ) {
     Spike("Spike pit", "Hidden stakes. A heavy blow to the raider who steps on it.", Stock(timber = 40), Stock(timber = 10), 2, 200, 0f, "trap_spike"),
-    Fire("Fire jar", "A buried fire jar. It burns every raider near the one who steps on it.", Stock(timber = 60, embers = 5), Stock(timber = 15, embers = 2), 3, 90, 1.6f, "trap_fire"),
+    Fire("Fire jar", "A buried fire jar. It burns every raider on foot close by.", Stock(timber = 60, embers = 5), Stock(timber = 15, embers = 2), 3, 90, 1.6f, "trap_fire"),
     ;
 
     val sprungModel: String get() = "${model}_sprung"

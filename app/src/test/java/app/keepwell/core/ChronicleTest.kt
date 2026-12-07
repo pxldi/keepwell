@@ -43,7 +43,7 @@ class ChronicleTest {
         assertEquals(3 to 3, byId.getValue("gym").let { it.kept to it.asked })
         assertTrue("every day it was due" in byId.getValue("gym").line)
         assertTrue("on 5 of 7 days" in byId.getValue("read").line)
-        assertTrue("week off" in byId.getValue("walk").line)
+        assertTrue("not kept this week" in byId.getValue("walk").line)
         // Read was kept on the five days before Monday in a row.
         assertEquals("read" to 5, w.longest!!.let { it.first.id to it.second })
     }

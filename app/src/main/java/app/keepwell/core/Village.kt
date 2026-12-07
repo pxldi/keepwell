@@ -190,7 +190,7 @@ enum class Kind(
             Level(Stock(food = 200), 180, minutes = 90, holds = Stock(iron = 30)),
             Level(Stock(food = 400), 220, minutes = 180, holds = Stock(iron = 60)),
         ),
-        "Research troop levels here with iron. It holds iron too.",
+        "Opens troop research, paid in iron. It holds iron too.",
     ),
     Watermill(
         "Watermill", 2, listOf(0, 1, 1, 1, 1), listOf(0, 1, 1, 1, 1),

@@ -89,19 +89,20 @@ Use the word on the left. Never the ones on the right.
 
 ## Length by surface
 
-Measured on a 390 dp wide phone.
+Measured on a 390 dp wide phone. The button limit is the owner's; the two-line limit is what the
+layout tests check (`TourWalkTest` counts lines). The rest is the shape each surface has today.
 
 | Surface | Rule |
 | --- | --- |
-| Button | A verb first, sentence case, no full stop. At most 18 characters. |
-| Chip, badge, tag | A number and at most two words ("3/5 kept", "2 h 30 min"). At most 14 characters. |
-| Sheet or card title | A noun phrase, at most 24 characters. Title case only for a sheet header. |
-| Row or card body | One sentence, two lines at most (about 80 characters). |
+| Button | A verb first, sentence case, no full stop. About 18 characters at most. |
+| Chip, badge, tag | A number and at most two words ("3/5 kept", "2 h 30 min"). |
+| Sheet or card title | A short noun phrase, or a question when the sheet asks one ("Ready for more?"). Title case only for a sheet header. |
+| Row or card body | Two lines at most. |
 | Sheet intro or info note | Three short sentences at most. |
-| Battle result | A title of at most 24 characters, then one line. |
+| Battle result | A title of a few words, a short line under it, then at most three short lines of detail. |
 | Hint | Two sentences at most: what it is, then where to tap. |
-| Notice | One line, at most 40 characters. As few as possible. |
-| Notification | A title of at most 30 characters, a body of one sentence. |
+| Notice | One short line. As few notices as possible. |
+| Notification | A title of a few words, a body of one or two short sentences. |
 | Blocked reason | Names the recovery: "Needs a deed", "Build a forge first". |
 
 ## Sentence rules

@@ -97,7 +97,7 @@ object Chronicle {
     /** One line for a habit's week. The habit's name stays as the player wrote it. */
     fun line(h: Habit, kept: Int, asked: Int): String {
         val share = if (kept >= asked) "every day it was due" else "on $kept of $asked days"
-        return if (kept == 0) "${h.name} had a week off." else "You kept ${h.name} $share."
+        return if (kept == 0) "${h.name} was not kept this week." else "You kept ${h.name} $share."
     }
 
     /** Closes this week's chronicle, or starts the ledger: the village as it is now is what the next one compares with. */

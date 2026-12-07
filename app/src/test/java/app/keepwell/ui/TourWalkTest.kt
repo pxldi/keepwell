@@ -197,7 +197,7 @@ class TourWalkTest {
         // Keep it once: the coach points at Today, then at the habit's row.
         coach("Keep it for today", "Kept Walk? Open Today and tap it. The tour waits.", "today")
         rule.onNodeWithText("Today").performClick()
-        coach("Tap Walk", "Tap it once you have done it today.", "habit:walk")
+        coach("Tap Walk", "Tap it once you have kept it today.", "habit:walk")
         rule.onNode(hasText("Walk") and hasClickAction()).performClick()
         rule.waitForIdle()
         // The keep closes Today, so the village shows the villager and the lamp at the habit's home.
@@ -287,7 +287,7 @@ class TourWalkTest {
     @Test fun theEditorsTipFits() {
         rule.setContent { KwTheme { HabitTip() } }
         rule.waitForIdle()
-        assertTrue(lines("Change the name if you like. Its goal raises a building. Then tap Add habit.") <= 2)
+        assertTrue(lines("Change the name if you like. Its goal adds a building. Then tap Add habit.") <= 2)
     }
 
     @Test fun theCameraTurnsToTheHomeOnceKeptAndAtTheFarewell() {

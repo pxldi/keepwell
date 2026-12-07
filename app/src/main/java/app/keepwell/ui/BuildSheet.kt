@@ -85,7 +85,7 @@ val Kind.tagline: String
             Kind.Tower -> "Shoots raiders, ${l.damage} damage a shot"
             Kind.Mortar -> "Fires embers a long way"
             Kind.AirPost -> "Shoots fliers, far and fast"
-            Kind.Forge -> "Researches troop levels"
+            Kind.Forge -> "Opens troop research"
             Kind.Watermill -> "Dew catchers make 50% more"
             Kind.Shrine -> "Brews spells from embers"
             Kind.BellTower -> "Towers hit harder"
@@ -141,7 +141,7 @@ private fun ColumnScope.Buildings(vm: GameUi, onClose: () -> Unit) {
         SectionLabel("At work")
         for (c in s.sites) {
             SiteRow(
-                c.kind, if (c.upgrade) "Rising to level ${c.level}" else "New",
+                c.kind, if (c.upgrade) "Upgrading to level ${c.level}" else "New",
                 shortTime(Actions.timeLeft(s, c, s.focus != null)), c.progress,
             ) { onClose(); vm.selected = c.id }
             Spacer(Modifier.height(8.dp))
@@ -413,7 +413,7 @@ private fun ColumnScope.WallsTab(vm: GameUi, onClose: () -> Unit) {
         blocked = wallBlocked,
     ) { if (!wallBlocked) onClose(); vm.beginWalls() }
     Note(
-        "${s.walls.size} of ${Walls.max(s)} tiles laid. Tap a wall in the village to raise or take it down.",
+        "${s.walls.size} of ${Walls.max(s)} tiles laid. Tap a wall in the village to upgrade or take it down.",
         Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp), small = true,
     )
     SectionLabel("Traps")

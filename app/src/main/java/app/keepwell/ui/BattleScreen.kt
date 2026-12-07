@@ -760,7 +760,7 @@ internal fun EndConfirm(b: Battle, onKeep: () -> Unit, onEnd: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Ending gives up the troops on the field, so it is the quiet word and fighting on is the button.
                 GhostButton("End it", onEnd, color = KwColors.InkMuted)
-                KwButton("Keep fighting", onKeep, Modifier.weight(1f), size = ButtonSize.Small)
+                KwButton("Carry on", onKeep, Modifier.weight(1f), size = ButtonSize.Small)
             }
         }
     }

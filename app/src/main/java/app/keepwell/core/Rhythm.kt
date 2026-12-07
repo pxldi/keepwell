@@ -142,7 +142,7 @@ object Rhythms {
         h.goal?.let { g ->
             val was = Goals.level(s, g)
             val now = Goals.level(after, g)
-            if (now > was) return Gain(0, "raises the ${g.kind.label.lowercase()} to level $now")
+            if (now > was) return Gain(0, "takes the ${g.kind.label.lowercase()} to level $now")
         }
         Festivals.today(after, date)?.takeIf { Festivals.today(s, date) == null }?.let { return Gain(1, "brings the ${it.label.lowercase()}") }
         val earned = Keepsakes.forSale(after, date).filter { (it.kind to it.habit?.id) !in had }
