@@ -57,6 +57,7 @@ import app.keepwell.core.Showcase
 import app.keepwell.core.GameState
 import app.keepwell.core.Goal
 import app.keepwell.core.Goals
+import app.keepwell.core.Ground
 import app.keepwell.core.Growth
 import app.keepwell.core.Feast
 import app.keepwell.core.Festivals
@@ -113,6 +114,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.floor
 
 /** Which sheet is open over the village. The sheets are drawn at the app's top level. */
 class Overlays {
@@ -147,6 +149,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
         shownHearth = hearth
     }
     val cam = rememberIsoCam(centre = Village.SIZE / 2f + 2.5f, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
+    val held = remember { HeldFinger() }
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
             VillageScene(
@@ -185,6 +188,21 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                         }
                     }
                 },
+                onGrab = { g, long -> grab(vm, held, g, long).also { if (it && long) haptics.performHapticFeedback(HapticFeedbackType.LongPress) } },
+                onHold = { g ->
+                    if (g == null) {
+                        // A building lifted by a long press is set down where it fits; a ghost from the
+                        // build sheet only moves, since building it spends resources.
+                        when (held.what) {
+                            Held.Building -> if (vm.placeFits) { kw.firm(); vm.confirmPlace() }
+                            Held.Carry -> { if (vm.carryFits) kw.firm(); vm.dropCarried() }
+                            else -> {}
+                        }
+                        held.what = Held.None
+                    } else drag(vm, held, g)
+                },
+                carried = vm.carried,
+                carryFits = vm.carryFits,
                 collected = vm.collected,
                 onCollect = vm::collect,
             )
@@ -192,6 +210,95 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
         Mist()
         VillageHud(vm, overlays, onArmy, onFocus, onBattle)
     }
+}
+
+/** What a held finger moves in the village. */
+private enum class Held { None, Building, Ghost, Wall, Carry }
+
+/**
+ * The finger held on the village: what it moves, the tile it was last over, and the tiles from the
+ * finger to the thing's own anchor, so a building lifted by its roof does not jump to the finger.
+ */
+private class HeldFinger {
+    var what = Held.None
+    var dx = 0
+    var dz = 0
+    var tile: Pair<Int, Int>? = null
+}
+
+/**
+ * Decides what a finger on the village takes. As it goes down ([long] false) it takes only the ghost
+ * of a building being placed; at a long press it lifts a building, site, trap or keepsake, or starts
+ * a wall line. Every grab starts afresh, since a finger the system cancels never reports its lift.
+ */
+private fun grab(vm: GameUi, h: HeldFinger, g: Ground, long: Boolean): Boolean {
+    h.what = Held.None
+    val tx = floor(g.x).toInt()
+    val tz = floor(g.z).toInt()
+    h.tile = tx to tz
+    val s = vm.state
+    val p = vm.placing
+    fun anchor(what: Held, x: Int, z: Int): Boolean {
+        h.what = what
+        h.dx = x - tx
+        h.dz = z - tz
+        return true
+    }
+    // aim() centres a footprint on the tile it gets, so the anchor of a building is its middle tile.
+    fun middle(p: Placement) = (p.kind.size - 1) / 2
+    if (!long) return p != null && onGhost(p, g) && anchor(Held.Ghost, p.x + middle(p), p.z + middle(p))
+    when {
+        vm.wallDraft != null -> { vm.startWall(tx, tz); h.what = Held.Wall; return true }
+        p != null || vm.trapping != null -> return false
+        vm.placingKeepsake != null -> {
+            vm.liftKeepsake(tx, tz)
+            val c = vm.carried ?: return false
+            return anchor(Held.Carry, c.x, c.z)
+        }
+    }
+    pickAt(s, g)?.let { id ->
+        vm.beginMove(id)
+        val q = vm.placing ?: return false
+        return anchor(Held.Building, q.x + middle(q), q.z + middle(q))
+    }
+    // Walls are laid in lines and stay put; a long press on one does nothing.
+    if (pickWall(s, g) != null) return false
+    Traps.at(s, tx, tz)?.let { t ->
+        vm.liftTrap(t.x, t.z)
+        return anchor(Held.Carry, t.x, t.z)
+    }
+    pickKeepsake(s, g)?.let { (x, z) ->
+        vm.liftKeepsake(x, z)
+        return anchor(Held.Carry, x, z)
+    }
+    return false
+}
+
+/** Moves what the finger holds to the tile under it, once per tile. */
+private fun drag(vm: GameUi, h: HeldFinger, g: Ground) {
+    val t = floor(g.x).toInt() to floor(g.z).toInt()
+    if (h.what == Held.None || t == h.tile) return
+    h.tile = t
+    val (x, z) = t
+    when (h.what) {
+        Held.Building, Held.Ghost -> vm.aim(x + h.dx, z + h.dz)
+        Held.Wall -> vm.aimWall(x, z)
+        Held.Carry -> vm.carryTo(x + h.dx, z + h.dz)
+        Held.None -> {}
+    }
+}
+
+/** True when [g], walked back along the view ray as [pickAt] does, lands on the ghost of [p]. */
+private fun onGhost(p: Placement, g: Ground): Boolean {
+    val tall = heightOf(p.kind, 1)
+    var t = 1.9f
+    while (t >= 0f) {
+        val x = floor(g.x + t).toInt()
+        val z = floor(g.z + t).toInt()
+        if (tall >= t && x in p.x until p.x + p.kind.size && z in p.z until p.z + p.kind.size) return true
+        t -= 0.25f
+    }
+    return false
 }
 
 /** The storage bars over the village: those of the sheet on top, or of the village itself ([BarsOn]). */
@@ -473,7 +580,7 @@ private fun PlacementBar(vm: GameUi) {
     FramedPanel(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()) {
         RowText(if (p.moving != null) "Move the ${p.kind.label.lowercase()}" else "Place the ${p.kind.label.lowercase()}", null)
         Note(
-            if (vm.placeFits) "Tap the ground to move it. Drag to look around." else "Something is in the way. Tap a free spot.",
+            if (vm.placeFits) "Drag it or tap the ground to move it." else "Something is in the way. Drag it or tap a free spot.",
             color = if (vm.placeFits) KwColors.InkMuted else KwColors.Short,
         )
         if (p.moving == null) CostRow(p.kind.levels[0].cost, vm.state.store, Modifier.padding(top = 8.dp))
@@ -498,7 +605,7 @@ private fun WallBar(vm: GameUi) {
         RowText("Lay a wall", null)
         Note(
             when {
-                d.start == null -> "Tap where the wall starts."
+                d.start == null -> "Tap where the wall starts, or hold and drag to draw it."
                 blocked != null -> blocked
                 else -> "Tap where it ends. $new tiles, ${s.walls.size + new} of ${Walls.max(s)} allowed."
             },

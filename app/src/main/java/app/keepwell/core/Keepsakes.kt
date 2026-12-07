@@ -139,6 +139,14 @@ object Keepsakes {
         return s.copy(keepsakes = s.keepsakes.toMutableList().also { it[i] = k.copy(x = x, z = z) })
     }
 
+    /** Moves the keepsake on ([x], [z]) so its corner is on ([toX], [toZ]). Null when nothing is there or it does not fit. */
+    fun move(s: GameState, x: Int, z: Int, toX: Int, toZ: Int): GameState? {
+        val k = at(s, x, z) ?: return null
+        if (!fits(s, k, toX, toZ)) return null
+        val i = s.keepsakes.indexOf(k)
+        return s.copy(keepsakes = s.keepsakes.toMutableList().also { it[i] = k.copy(x = toX, z = toZ) })
+    }
+
     /** Puts the keepsake on ([x], [z]) away. It stays the owner's and can be placed again for nothing. */
     fun putAway(s: GameState, x: Int, z: Int): GameState {
         val k = at(s, x, z) ?: return s

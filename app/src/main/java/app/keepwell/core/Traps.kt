@@ -69,6 +69,17 @@ object Traps {
         return s.copy(store = s.store - k.cost, traps = s.traps + Trap(x, z, k))
     }
 
+    /**
+     * Moves the trap on ([x], [z]) to ([toX], [toZ]) for nothing, set or sprung as it was. Null when
+     * there is no trap there or the new tile is taken.
+     */
+    fun move(s: GameState, x: Int, z: Int, toX: Int, toZ: Int): GameState? {
+        val t = at(s, x, z) ?: return null
+        val rest = s.traps - t
+        if (!fits(s.copy(traps = rest), toX, toZ)) return null
+        return s.copy(traps = rest + t.copy(x = toX, z = toZ))
+    }
+
     /** Takes a trap up. Nothing it cost comes back, as with a wall taken down. */
     fun remove(s: GameState, x: Int, z: Int): GameState = s.copy(traps = s.traps.filterNot { it.x == x && it.z == z })
 

@@ -61,6 +61,7 @@ import app.keepwell.core.TrapKind
 import app.keepwell.core.Keepsake
 import app.keepwell.core.Keepsakes
 import app.keepwell.core.Earned
+import app.keepwell.core.Trap
 import app.keepwell.core.Traps
 import app.keepwell.core.Target
 import app.keepwell.core.Trader
@@ -89,6 +90,14 @@ import kotlinx.coroutines.withContext
 
 /** A building on its way to a spot: a new one from the build sheet, or one being moved. */
 data class Placement(val kind: Kind, val x: Int, val z: Int, val moving: Int? = null)
+
+/**
+ * A trap or a keepsake lifted by a long press, its corner over ([x], [z]). [from] is the corner it
+ * was lifted from, or null for a put-away keepsake being placed.
+ */
+data class Carried(val x: Int, val z: Int, val from: Pair<Int, Int>?, val trap: Trap? = null, val keepsake: Keepsake? = null) {
+    val size: Int get() = keepsake?.kind?.size ?: 1
+}
 
 /** A line of wall being laid: the first tap sets [start], later taps move [end]. */
 data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>? = null) {
@@ -160,7 +169,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val next = if (hint != null) Hints.seen(advanced, hint) else advanced
         // An owner who already uses the lock needs no word about it; the hint still counts as seen.
         if (hint != null && !(hint == Hint.Lock && screen.plan.wanted.on)) hintMessage = hint.text
-        if (next.habits != state.habits) Reminders.sync(app, state.habits, next.habits)
+        // A reorder changes no alarm, so only a habit added, edited or deleted sets them again.
+        if (next.habits != state.habits && next.habits.toSet() != state.habits.toSet()) Reminders.sync(app, state.habits, next.habits)
         val newDay = next.activeDays.size > state.activeDays.size
         val yielded = Actions.arrival(state, today)
         val piled = !(next.pile - state.pile).isEmpty
@@ -405,6 +415,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         message = "${habit.name} deleted. What it brought in stays."
     }
 
+    override fun sortHabits(ids: List<String>) {
+        val next = Actions.sortHabits(state, ids)
+        if (next == state) return
+        update(next)
+        Audio.play(Sfx.Tab)
+    }
+
     // The village.
 
     override var placing by mutableStateOf<Placement?>(null)
@@ -438,6 +455,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val d = wallDraft ?: return
         Audio.play(Sfx.Tap, 0.35f, 1.6f)
         wallDraft = if (d.start == null) WallDraft(x to z, x to z) else d.copy(end = x to z)
+    }
+
+    override fun startWall(x: Int, z: Int) {
+        if (wallDraft == null) return
+        Audio.play(Sfx.Tap, 0.35f, 1.6f)
+        wallDraft = WallDraft(x to z, x to z)
     }
 
     /** Lays the drafted line and starts the next one where it ended, so a wall can turn corners. */
@@ -592,6 +615,70 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val i = state.keepsakes.indexOf(k)
         update(Keepsakes.putAway(state, x, z))
         beginKeepsake(state.keepsakes[i])
+    }
+
+    override var carried by mutableStateOf<Carried?>(null)
+        private set
+
+    override val carryFits: Boolean
+        get() = carried?.let { c ->
+            when {
+                c.trap != null -> Traps.fits(state.copy(traps = state.traps - c.trap), c.x, c.z)
+                c.keepsake != null -> Keepsakes.fits(state, c.keepsake, c.x, c.z)
+                else -> false
+            }
+        } ?: false
+
+    override fun liftTrap(x: Int, z: Int) {
+        val t = Traps.at(state, x, z) ?: return
+        selectedTrap = null
+        carried = Carried(t.x, t.z, t.x to t.z, trap = t)
+    }
+
+    override fun liftKeepsake(x: Int, z: Int) {
+        val placing = placingKeepsake
+        selectedKeepsake = null
+        carried = if (placing != null) {
+            val off = (placing.kind.size - 1) / 2
+            Carried(fit(x - off, placing.kind.size), fit(z - off, placing.kind.size), null, keepsake = placing)
+        } else {
+            val k = Keepsakes.at(state, x, z) ?: return
+            Carried(k.x!!, k.z!!, k.x to k.z, keepsake = k)
+        }
+    }
+
+    /** [v] moved so a [size] square starting there stays on the open plot. */
+    private fun fit(v: Int, size: Int): Int {
+        val level = Village.hearth(state)
+        return v.coerceIn(Village.openStart(level), Village.openEnd(level) - size)
+    }
+
+    override fun carryTo(x: Int, z: Int) {
+        val c = carried ?: return
+        val next = c.copy(x = fit(x, c.size), z = fit(z, c.size))
+        if (next == c) return
+        Audio.play(Sfx.Tap, 0.35f, 1.6f)
+        carried = next
+    }
+
+    /**
+     * Sets the carried trap or keepsake down. A trap that does not fit goes back where it was; a
+     * keepsake is put away and waits for a tap, as after Move on its sheet.
+     */
+    override fun dropCarried() {
+        val c = carried ?: return
+        carried = null
+        val from = c.from
+        val k = c.keepsake
+        when {
+            c.trap != null -> Traps.move(state, c.trap.x, c.trap.z, c.x, c.z)
+                ?.let { update(it); Audio.play(Sfx.BuildPlace, 0.7f, 1.3f) }
+                ?: fail("Something is in the way. The trap stays where it was.")
+            k != null && from == null -> placeKeepsake(c.x, c.z)
+            k != null && from != null -> Keepsakes.move(state, from.first, from.second, c.x, c.z)
+                ?.let { update(it); Audio.play(Sfx.BuildPlace, 0.8f, 1.1f) }
+                ?: run { moveKeepsake(from.first, from.second); fail("Something is in the way. Tap a free tile.") }
+        }
     }
 
     override var collected by mutableStateOf<Collect?>(null)
@@ -1019,6 +1106,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         selectedTrap = null
         placingKeepsake = null
         selectedKeepsake = null
+        carried = null
         Reminders.sync(app, state.habits, next.habits)
         state = next
         saves.trySend(next)

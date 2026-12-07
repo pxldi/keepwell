@@ -85,6 +85,20 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
@@ -173,6 +187,34 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
     }
     val counted = Rules.forToday(habits, today)
     val cues = Routines.cues(vm.state)
+    // The rows as they show, top to bottom: a routine's habits stand together under its cue, where
+    // its first habit stands in the list.
+    val group = HashMap<String, String>()
+    val order = buildList {
+        val seen = mutableSetOf<String>()
+        for (h in habits) {
+            if (h in live) continue
+            val cue = h.routine?.takeIf { it in cues }
+            if (cue == null) add(h.id)
+            else if (seen.add(cue)) Routines.of(vm.state, cue).forEach { m -> if (m !in live) { add(m.id); group[m.id] = cue } }
+        }
+    }
+    val reorder = remember { Reorder() }
+    reorder.order = order
+    reorder.group = group
+    val kw = rememberKwHaptics()
+    val longPress = LocalHapticFeedback.current
+    // A row held still and let go opens the editor, as a long press always did; held and dragged, it moves.
+    fun row(h: Habit) = Modifier.reorderable(
+        reorder, h.id,
+        onLift = { longPress.performHapticFeedback(HapticFeedbackType.LongPress) },
+        onDrop = { still, sorted ->
+            when {
+                still -> onEdit(Draft.HabitDraft(h, isNew = false))
+                sorted != null -> { kw.light(); vm.sortHabits(sorted) }
+            }
+        },
+    ).semantics { onLongClick("Edit ${h.name}") { onEdit(Draft.HabitDraft(h, isNew = false)); true } }
     // The last habit of the day and a whole routine kept are the big moments: their rows glow
     // and the phone gives a stronger knock, once even when one keep completes both.
     val allKept = counted.isNotEmpty() && counted.all { today in it.doneOn }
@@ -190,41 +232,156 @@ private fun ColumnScope.HabitList(vm: GameUi, onEdit: (Draft) -> Unit, onTrader:
             val bank = ScreenLock.bank(ScreenLock.kept(habits, today), lock.plan.on(today).perHabit, lock.focusMinutes)
             ScreenTimeLine(lock, bank, today, Modifier.padding(bottom = 8.dp))
         }
-        // A routine's habits stand together under its cue, where its first habit stands in the list.
         val shown = mutableSetOf<String>()
         for (h in habits) {
             if (h in live) continue
             val cue = h.routine?.takeIf { it in cues }
-            if (cue == null) { key(h.id) { HabitLine(vm, h, onEdit, sheetTop = { top }, cheered = h.id in justKept) }; continue }
+            if (cue == null) { key(h.id) { Column(row(h)) { HabitLine(vm, h, sheetTop = { top }, cheered = h.id in justKept) } }; continue }
             if (!shown.add(cue)) continue
             val members = Routines.of(vm.state, cue)
             val kept = members.count { today in it.doneOn }
             key(cue) {
                 val cheer = rememberCheer(kept == members.size)
-                Column(Modifier.fillMaxWidth().kwGlow(cheer)) {
+                // A habit dragged out of its routine is drawn over the rows after the routine too.
+                Column(Modifier.fillMaxWidth().zIndex(if (members.any { it.id == reorder.id }) 1f else 0f).kwGlow(cheer)) {
                     RoutineHeader(cue, kept, members.size, Routines.bonus(vm.state, cue), cheer)
-                    for (m in members) if (m !in live) key(m.id) { HabitLine(vm, m, onEdit, indent = true, sheetTop = { top }, cheered = m.id in justKept) }
+                    for (m in members) if (m !in live) key(m.id) { Column(row(m)) { HabitLine(vm, m, indent = true, sheetTop = { top }, cheered = m.id in justKept) } }
                 }
             }
         }
     }
     AddRow(vm, onEdit)
-    Note("Long press a habit to change it.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
+    Note("Long press a habit to change it, or hold and drag it to move it.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
 }
 
-/** One habit in the Today list: tap to keep it, long press to change it. */
+/**
+ * The Today list's rows while one is dragged: which one, how far, and where each row stood before
+ * the drag, in root coordinates. The others make room as the dragged row passes their middles.
+ */
+private class Reorder {
+    var id by mutableStateOf<String?>(null)
+    var dy by mutableFloatStateOf(0f)
+    var order: List<String> = emptyList()
+    /** The routine cue of each row shown under one. */
+    var group: Map<String, String> = emptyMap()
+    /** Each row's bounds while nothing is dragged. */
+    val rows = HashMap<String, Rect>()
+    /** [rows] as they were when the drag began, since a moving row reports moved bounds. */
+    var frozen: Map<String, Rect> = emptyMap()
+
+    /** Where the dragged row would land among the other rows. */
+    fun slot(): Int {
+        val d = id ?: return 0
+        val f = frozen[d] ?: return order.indexOf(d)
+        val middle = f.center.y + dy
+        val others = order.filter { it != d }
+        val to = others.count { (frozen[it]?.center?.y ?: 0f) < middle }
+        val cue = group[d]
+        // A routine's habits always show together under its cue, so one of them moves only among the others.
+        if (cue != null) {
+            val lo = others.indexOfFirst { group[it] == cue }
+            return if (lo < 0) to else to.coerceIn(lo, others.indexOfLast { group[it] == cue } + 1)
+        }
+        // A habit dropped inside a routine would show after it, so it goes to the nearer end instead.
+        val inside = others.getOrNull(to - 1)?.let(group::get) ?: return to
+        if (others.getOrNull(to)?.let(group::get) != inside) return to
+        val lo = others.indexOfFirst { group[it] == inside }
+        val hi = others.indexOfLast { group[it] == inside } + 1
+        return if (to - lo <= hi - to) lo else hi
+    }
+
+    /** The rows' order with the dragged one at [slot], or null when it stays where it was. */
+    fun sorted(): List<String>? {
+        val d = id ?: return null
+        val to = slot()
+        if (to == order.indexOf(d)) return null
+        return order.filter { it != d }.toMutableList().apply { add(to, d) }
+    }
+
+    /** How far row [row] moves out of the way of the dragged one. */
+    fun shift(row: String): Float {
+        val d = id ?: return 0f
+        if (row == d) return dy
+        val from = order.indexOf(d)
+        val i = order.indexOf(row)
+        if (from < 0 || i < 0) return 0f
+        val j = if (i > from) i - 1 else i
+        val now = if (j < slot()) j else j + 1
+        val h = frozen[d]?.height ?: 0f
+        return when { now > i -> h; now < i -> -h; else -> 0f }
+    }
+}
+
+/**
+ * Lets a row of [r] be lifted by a long press and dragged up or down. It listens before the row's
+ * own tap and the sheet's scroll, so once lifted neither of them sees the finger. [onDrop] gets
+ * whether the finger stayed still, and the rows' new order, or null when the row stays where it was.
+ */
+private fun Modifier.reorderable(
+    r: Reorder,
+    id: String,
+    onLift: () -> Unit,
+    onDrop: (still: Boolean, sorted: List<String>?) -> Unit,
+): Modifier = composed {
+    val shift by animateFloatAsState(if (r.id == null || r.id == id) 0f else r.shift(id), tween(KwMotion.Fast), label = "make room")
+    val dropNow by rememberUpdatedState(onDrop)
+    val liftNow by rememberUpdatedState(onLift)
+    this
+        .onGloballyPositioned { if (r.id == null) r.rows[id] = it.boundsInRoot() }
+        .pointerInput(id) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val slop = viewConfiguration.touchSlop
+                // A lift before the long press is the row's tap, and a slide is the sheet's scroll.
+                val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        if (!c.pressed || (c.position - down.position).getDistance() > slop) break
+                    }
+                }
+                if (early != null) return@awaitEachGesture
+                r.frozen = HashMap(r.rows)
+                r.dy = 0f
+                r.id = id
+                liftNow()
+                var far = 0f
+                while (true) {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    e.changes.forEach { it.consume() }
+                    val c = e.changes.firstOrNull { it.id == down.id }
+                    if (c == null || !c.pressed) {
+                        val sorted = r.sorted()
+                        r.id = null
+                        r.dy = 0f
+                        // A finger the system took away drops nothing.
+                        if (c != null) dropNow(far <= slop, sorted)
+                        return@awaitEachGesture
+                    }
+                    r.dy = c.position.y - down.position.y
+                    far = maxOf(far, abs(r.dy))
+                }
+            }
+        }
+        .zIndex(if (r.id == id) 1f else 0f)
+        .graphicsLayer {
+            translationY = if (r.id == id) r.dy else if (r.id == null) 0f else shift
+            val up = if (r.id == id) 1.03f else 1f
+            scaleX = up
+            scaleY = up
+        }
+}
+
+/** One habit in the Today list: tap to keep it. The list round it takes a long press. */
 @Composable
 private fun HabitLine(
     vm: GameUi,
     h: Habit,
-    onEdit: (Draft) -> Unit,
     indent: Boolean = false,
     sheetTop: () -> Float = { Float.NaN },
     cheered: Boolean = false,
 ) {
     val today = vm.today
     val at = vm.timeOfDay
-    val haptics = LocalHapticFeedback.current
     val kw = rememberKwHaptics()
     val done = today in h.doneOn
     // A weekly habit whose count is met can still be ticked, but it asks nothing more this week.
@@ -257,8 +414,6 @@ private fun HabitLine(
         TapRow(
             onClick = { if (!done) { if (!closed) kw.light(); vm.checkHabit(h.id) } },
             clickLabel = if (done) "${h.name} is done today" else "Mark ${h.name} done",
-            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onEdit(Draft.HabitDraft(h, isNew = false)) },
-            longClickLabel = "Edit ${h.name}",
             faded = done || met || closed, vertical = 6.dp,
             sound = if (closed) null else Sfx.Tap,
             modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
