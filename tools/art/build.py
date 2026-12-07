@@ -51,7 +51,7 @@ GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "
          "standingstone": habits.standing_stone}
 # Goal buildings grow with the Hearth to level 5; levels 4 and 5 keep the level 3 shape in the stone band.
 LEVELS.update({kind: 5 for kind in GOALS})
-MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(min(n, BAND))) for kind, f in GOALS.items() for n in range(1, 6)})
+MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in GOALS.items() for n in range(1, 6)})
 MODELS.update({
     "watermill": buildings.watermill, "lantern": buildings.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
@@ -104,6 +104,7 @@ REMADE.update({"tower": defence.tower, "airpost": defence.airpost})
 REMADE.update({"camp": army.camp, "barracks": army.barracks, "stoneworks": army.stoneworks, "shrine": army.shrine, "forge": army.forge})
 PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
 PILOTS.update({"watermill": village.watermill, "loft": army.loft, "mortar": defence.mortar, "outpost": defence.outpost})
+PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("keepsake_", "trader_cart") + tuple(GOALS))})
 PILOTS.update({name: MODELS[name] for name in ("trap_spike", "trap_spike_sprung", "trap_fire", "trap_fire_sprung")})
 MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
