@@ -1,6 +1,10 @@
 package app.keepwell.ui
 
+import app.keepwell.core.Cairns
 import app.keepwell.core.Camps
+import app.keepwell.core.Habit
+import app.keepwell.core.HabitKind
+import app.keepwell.core.Urges
 import app.keepwell.core.Campaign
 import app.keepwell.core.Showcase
 import app.keepwell.core.Villagers
@@ -59,6 +63,28 @@ class ShowcaseScenesTest {
             }
             write("${stage.label}_defence.json", fight, DefenceCam, fighters)
         }
+    }
+
+    /** The cairns of quit habits at each stage, from no kept day to 90, close up and at noon. */
+    @Test fun writeCairns() {
+        File(dir).mkdirs()
+        val today = LocalDate.of(2026, 12, 6)
+        val base = Showcase.village(Showcase.Stage.Mid, today, 0L)
+        val quits = listOf(0, 1, 3, 7, 14, 30, 90).mapIndexed { i, n ->
+            Habit(
+                "quit$i", "Quit $i", kind = HabitKind.Quit,
+                doneOn = (0 until n).map { today.minusDays(it.toLong()) }.toSet(),
+                urges = Urges(today, i % 4),
+            )
+        }
+        val s = Cairns.settle(base.copy(habits = base.habits + quits))
+        val noon = today.atTime(12, 0)
+        val village = villageScene(s, now = noon)
+        val poses = Poses()
+        poseVillagers(s, Villagers.of(s, noon, village.actors.count { it.i >= VILLAGER_ID_BASE }), 4f, poses)
+        val cx = s.cairns.map { it.cx }.average().toFloat()
+        val cz = s.cairns.map { it.cz }.average().toFloat()
+        write("cairns.json", village, listOf(cx, cz, 45f, 35f, 6f, 40f, 0f, 0f, 1f, 1f), poses)
     }
 
     private fun write(name: String, scene: Scene, camera: List<Float>, poses: Poses) {

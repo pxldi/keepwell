@@ -140,6 +140,8 @@ class Overlays {
     var screen by mutableStateOf(false)
     var apps by mutableStateOf(false)
     var evening by mutableStateOf(false)
+    /** The quit habit whose urge timer shows, by id, or null. */
+    var urge by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -179,6 +181,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 props = vm.props,
                 selectedTrap = vm.selectedTrap,
                 selectedKeepsake = vm.selectedKeepsake,
+                selectedCairn = vm.selectedCairn,
                 keepsaking = vm.placingKeepsake != null,
                 forced = vm.debugSky,
                 sky = vm.sky?.sky,
@@ -201,6 +204,9 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                                 vm.selectedTrap = if (vm.selected == null && vm.selectedWall == null) Traps.at(s, x, z)?.let { it.x to it.z } else null
                                 vm.selectedKeepsake = if (vm.selected == null && vm.selectedWall == null && vm.selectedTrap == null) {
                                     pickKeepsake(s, g)
+                                } else null
+                                vm.selectedCairn = if (vm.selected == null && vm.selectedWall == null && vm.selectedTrap == null && vm.selectedKeepsake == null) {
+                                    pickCairn(s, g)
                                 } else null
                             }
                         }
@@ -333,6 +339,11 @@ private fun grab(vm: GameUi, h: HeldFinger, g: Ground, long: Boolean): Boolean {
     pickKeepsake(s, g)?.let { (x, z) ->
         vm.liftKeepsake(x, z)
         return anchor(Held.Carry, x, z)
+    }
+    pickCairn(s, g)?.let { id ->
+        vm.liftCairn(id)
+        val c = vm.carried ?: return false
+        return anchor(Held.Carry, c.x, c.z)
     }
     return false
 }

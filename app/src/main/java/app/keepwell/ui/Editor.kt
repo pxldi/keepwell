@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.aOrAn
 import app.keepwell.core.Goal
 import app.keepwell.core.Habit
+import app.keepwell.core.HabitKind
+import app.keepwell.ui.kit.SealState
+import app.keepwell.ui.kit.WaxSeal
 import app.keepwell.core.Routines
 import app.keepwell.core.Schedule
 import app.keepwell.core.NightWatch
@@ -102,11 +105,20 @@ fun EditorSheet(
     short: Boolean = false,
     /** Opened over another sheet (Today), so a back arrow leads to it; otherwise an X closes. */
     pushed: Boolean = false,
+    /** The owner's habits, which a quit habit can name as what they do instead. */
+    habits: List<Habit> = emptyList(),
+    /** Saves a quit habit, with the name of a replacement made on the spot or null. */
+    onSaveQuit: (Habit, String?) -> Unit = { h, _ -> onSaveHabit(h) },
 ) {
     var draft by remember(start) { mutableStateOf(start) }
+    // The name of a replacement made on the spot, for a quit habit.
+    var fresh by remember(start) { mutableStateOf("") }
     val d = draft
     if (d !is Draft.HabitDraft) { Sheet(visible, onClose, "") {}; return }
-    val valid = d.habit.name.isNotBlank()
+    val quit = d.habit.quit
+    val options = habits.filter { !it.quit && it.id != d.habit.id }
+    val replaced = d.habit.replacement?.takeIf { id -> options.any { it.id == id } } != null || fresh.isNotBlank()
+    val valid = d.habit.name.isNotBlank() && (!quit || replaced)
     var armed by remember(d.isNew, start) { mutableStateOf(false) }
     Sheet(
         visible, onClose,
@@ -118,8 +130,9 @@ fun EditorSheet(
                 if (!d.isNew) GhostButton(if (armed) "Sure?" else "Delete", { if (armed) onDelete(d.habit) else armed = true }, Modifier.semantics { role = Role.Button })
                 KwButton(
                     if (d.isNew) "Add habit" else "Save habit",
-                    { onSaveHabit(d.habit) },
-                    Modifier.weight(1f), enabled = valid, reason = "Name it first",
+                    { if (quit) onSaveQuit(d.habit, fresh.trim().ifEmpty { null }) else onSaveHabit(d.habit) },
+                    Modifier.weight(1f), enabled = valid,
+                    reason = if (d.habit.name.isBlank()) "Name it first" else "Pick what you do instead",
                 )
             }
         },
@@ -129,11 +142,68 @@ fun EditorSheet(
                 Spacer(Modifier.height(10.dp))
                 tip()
             }
-            HabitFields(d.habit, cues, short) { draft = d.copy(habit = it) }
+            // The tour's first habit is always one to do, since a quit habit waits for the evening.
+            if (d.isNew && !short) KindField(quit) { q -> draft = d.copy(habit = d.habit.copy(kind = if (q) HabitKind.Quit else HabitKind.Do)) }
+            if (quit) QuitFields(d.habit, options, fresh, !d.isNew, { fresh = it }) { draft = d.copy(habit = it) }
+            else HabitFields(d.habit, cues, short) { draft = d.copy(habit = it) }
             if (!d.isNew && today != null) HabitHistory(d.habit, today)
             if (armed) Warning("Tap Sure? to delete. What it earned stays.", Modifier.padding(top = 10.dp, start = 4.dp))
         }
     }
+}
+
+/** A habit to do, or one to quit. Only a new habit asks; the kind stays once it is made. */
+@Composable
+private fun ColumnScope.KindField(quit: Boolean, onChange: (Boolean) -> Unit) {
+    Spacer(Modifier.height(12.dp))
+    SegmentedChoice(listOf("Do", "Quit"), if (quit) 1 else 0, { onChange(it == 1) }, Modifier.semantics { contentDescription = "Habit kind" })
+    Note(
+        if (quit) "Something to stop, such as smoking. You confirm each evening that you did not."
+        else "Something to do, such as reading.",
+        Modifier.padding(top = 4.dp, start = 4.dp), small = true,
+    )
+}
+
+/**
+ * The fields of a quit habit: its name, and what the owner does instead when the urge comes, picked
+ * from their habits or made on the spot with a name. A quit habit has no schedule, window, goal or
+ * routine: it is daily and confirmed in the evening.
+ */
+@Composable
+private fun ColumnScope.QuitFields(
+    h: Habit,
+    options: List<Habit>,
+    fresh: String,
+    editing: Boolean,
+    onFresh: (String) -> Unit,
+    onChange: (Habit) -> Unit,
+) {
+    FieldLabel("What to quit")
+    EditWell(h.name, "Smoking, doomscrolling") { onChange(h.copy(name = it)) }
+    FieldLabel("When the urge comes, I")
+    if (editing && h.replacement == null && fresh.isBlank()) {
+        Warning("What you did instead was deleted. Pick a new habit.", Modifier.padding(bottom = 6.dp, start = 4.dp))
+    }
+    for (o in options) {
+        val picked = fresh.isBlank() && h.replacement == o.id
+        TapRow(
+            { onFresh(""); onChange(h.copy(replacement = o.id)) },
+            Modifier.padding(vertical = 3.dp).semantics { role = Role.RadioButton },
+            clickLabel = "Do ${o.name} instead", vertical = 4.dp,
+        ) {
+            WaxSeal(if (picked) SealState.Kept else SealState.Open, size = 26.dp)
+            RowText(o.name, null, Modifier.weight(1f), titleColor = if (picked) KwColors.Ink else KwColors.InkMuted)
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    EditWell(fresh, if (options.isEmpty()) "Walk round the block" else "Or something new") { onFresh(it) }
+    Note(
+        "Do it when the urge comes. It is a habit of its own and keeps as usual.",
+        Modifier.padding(top = 4.dp, start = 4.dp), small = true,
+    )
+    Spacer(Modifier.height(12.dp))
+    ReminderRow(h.remindAt) { onChange(h.copy(remindAt = it)) }
+    Note("The reminder says only that it is time for the evening check.", Modifier.padding(top = 4.dp, start = 4.dp), small = true)
 }
 
 @Composable

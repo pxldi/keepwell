@@ -263,11 +263,20 @@ A row card has a leading slot (wax seal, medal, thumbnail, icon), a title over a
 ### Timed Habit
 A timed habit whose window is open leads the Today list on a live card: a timer medal, the name, "Open 06:45 to 07:15 · 27 min left", its reward and the embers it brings, an ember Keep it now button, and a line that opens the trader while his cart is here. A closed window fades its row.
 
+### Quit Habit
+The editor of a new habit starts with Do / Quit. A quit habit has a name ("Smoking"), the line "When the urge comes, I" with the owner's habits to pick from or a well for a new one, and a reminder. It has no days, window, goal or routine. Opened again after its replacement was deleted, the editor says so and asks for a new one.
+
+In Today its row shows the seal, the name and "23 days without · How did today go?", and a small gold Urge button. From 18:00 the row adds "Not today" (gold) and a muted "I slipped". Before 18:00 the day is open, never missed. The Evening sheet lists each open quit habit under "How did today go?" with the same two buttons, until the day turns at "My day starts at". A confirm says "24 days without", never the name. A slip says "Noted. Your 23 days stay."
+
+Urge opens a sheet with ten minutes counting down, an ember bar, "An urge rises, peaks and passes. It is gone in about ten minutes.", the replacement with its own Keep it, and the urges held today. Stop ends it at no cost. Closing the sheet leaves the timer running. Held to the end, a candle lights at the cairn with a few ember sparks and no notice.
+
+Its place in the village is a cairn on two tiles, built from the game's rocks, standing stone and flower models until the art pass makes it a model of its own: a ring of seven pebbles, a stone on the pile for each kept day up to ten, bigger ring stones at 7 days, a standing stone at 14, flowers at 30 and a great stone at 90. A mark drops its new piece in with gold sparks and a firm haptic. The habit's lantern stands behind the pile: waiting until the evening confirm, lit when kept, dark after a slip. On a kept day its villager stands watch beside it. A tap opens its sheet (days without, the stage, the next mark, Move and Urge); a long press lifts it like a keepsake.
+
 ### Event Trays
 Dark smoke tablets under the profile, each with a gold icon disc, a title and one short line ("Trader · A sack of iron", "Outpost · Hill fort", "Ready for more · Stretch"). The copy stays short because the storage chips sit beside them. A tap opens what the tray offers.
 
 ### The Day's Rhythm
-Once the owner's day has started ("My day starts at" in the settings, 04:00 by default), a dark smoke tablet over the foot row says which habits are due and what keeping one brings today, such as a goal building's next level ("Read raises the scriptorium to level 2."). A tap, a keep or a spent deed puts it away for the day. From 18:00 an Evening tray ("2/3 kept") opens a short sheet: what the day's deeds started, the habits kept and still open, and the defence (once a tower stands) or piles that wait. It shows once an evening and never opens by itself. `core/Rhythm.kt` decides both; the setting changes what the village shows, never which day a keep counts for.
+Once the owner's day has started ("My day starts at" in the settings, 04:00 by default), a dark smoke tablet over the foot row says which habits are due and what keeping one brings today, such as a goal building's next level ("Read raises the scriptorium to level 2."). A tap, a keep or a spent deed puts it away for the day. From 18:00 an Evening tray ("2/3 kept") opens a short sheet: what the day's deeds started, the habits kept and still open, the quit habits to confirm, and the defence (once a tower stands) or piles that wait. It shows once an evening and never opens by itself. `core/Rhythm.kt` decides both; the setting changes what the village shows, never which day a keep counts for.
 
 ### Goal Buildings
 Each goal building owns one part of the game, and keeping its goal makes that part stronger. It only adds: without the building, or on a missed day, the part works as it always did.
