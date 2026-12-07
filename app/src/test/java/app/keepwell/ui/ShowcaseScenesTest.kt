@@ -3,6 +3,7 @@ package app.keepwell.ui
 import app.keepwell.core.Camps
 import app.keepwell.core.Campaign
 import app.keepwell.core.Showcase
+import app.keepwell.core.Villagers
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import kotlinx.serialization.json.Json
@@ -30,12 +31,14 @@ class ShowcaseScenesTest {
         File(dir).mkdirs()
         for (stage in Showcase.Stage.entries) {
             val s = Showcase.village(stage, LocalDate.of(2026, 12, 6), 0L)
-            val village = villageScene(s)
+            val noon = LocalDate.of(2026, 12, 6).atTime(12, 0)
+            val village = villageScene(s, now = noon)
             val walkers = Poses()
-            for (i in village.actors.indices) {
-                val p = Camps.pose(s, i, 4f)
-                walkers.add(i, p.x, 0f, p.z, Math.toDegrees(p.facing.toDouble()).toFloat(), clip = if (p.moving) Poses.WALK else Poses.IDLE, time = i * 0.61f)
+            for (a in village.actors.filter { it.i < VILLAGER_ID_BASE }) {
+                val p = Camps.pose(s, a.i, 4f)
+                walkers.add(a.i, p.x, 0f, p.z, Math.toDegrees(p.facing.toDouble()).toFloat(), clip = if (p.moving) Poses.WALK else Poses.IDLE, time = a.i * 0.61f)
             }
+            poseVillagers(s, Villagers.of(s, noon, village.actors.count { it.i >= VILLAGER_ID_BASE }), 4f, walkers)
             write("${stage.label}.json", village, VillageCam, walkers)
             write("${stage.label}_wide.json", village, WideCam, walkers)
 

@@ -23,6 +23,16 @@ import app.keepwell.core.Homes
 import app.keepwell.core.Rhythms
 import app.keepwell.core.LocalSky
 import app.keepwell.core.Piles
+import app.keepwell.core.HabitDay
+import app.keepwell.core.Villager
+import app.keepwell.ui.kit.NoticeMs
+import androidx.compose.runtime.State
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import app.keepwell.core.Villagers
+import app.keepwell.stage.VillagerLook
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.hypot
 import androidx.compose.runtime.produceState
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -89,9 +99,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 
 /**
- * The village in 3D. Ready troops wander their army camps ([Camps.pose]) and peaceful villagers
- * stroll round the Hearth ([Camps.villagerPose]); [placing] shows a ghost and its footprint, green
- * where it fits and red where it does not. [selected] gets a footprint frame.
+ * The village in 3D. Ready troops wander their army camps ([Camps.pose]) and each habit's villager
+ * lives at its home building ([Villagers]); a tap on a villager shows its habit's name over it.
+ * [placing] shows a ghost and its footprint, green where it fits and red where it does not.
+ * [selected] gets a footprint frame.
  */
 @Composable
 fun VillageScene(
@@ -141,15 +152,42 @@ fun VillageScene(
         villageScene(s, placing, placeFits, selected, wallDraft, wallFits, selectedWall, props, selectedTrap, walling, trapping, selectedKeepsake, keepsaking, carried, carryFits, minute, sky)
     }
     val troopCount = scene.actors.count { it.i < VILLAGER_ID_BASE }
-    val villagerCount = scene.actors.count { it.i >= VILLAGER_ID_BASE }
+    val roster = remember(s, minute) { Villagers.of(s, minute, MAX_WALKERS) }
+    // The clock starts at the first frame, so the seconds stay small enough for a Float to step smoothly.
+    val clock = remember { longArrayOf(-1L, 0L) }
+    fun seconds() = if (clock[0] < 0) 0f else (clock[1] - clock[0]) / 1e9f
+    // A habit kept while the owner looks: its villager walks out of the door from that second.
+    val keptAt = remember { HashMap<String, Float>() }
+    val seen = remember { HashMap<String, HabitDay>() }
+    LaunchedEffect(roster) {
+        val now = seconds()
+        for (v in roster) {
+            val before = seen.put(v.habit.id, v.day)
+            if (v.day == HabitDay.Kept && before != null && before != HabitDay.Kept && clock[0] >= 0) keptAt[v.habit.id] = now
+            if (v.day != HabitDay.Kept) keptAt.remove(v.habit.id)
+        }
+    }
+    // Where each villager stood on the last frame, x and z, for taps and the name label.
+    val spots = remember { FloatArray(MAX_WALKERS * 2) }
+    var named by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val tick = remember { mutableFloatStateOf(0f) }
     IsoStage(
         cam, scene, modifier,
         onFrame = { nanos, poses ->
-            val t = nanos / 1e9f
+            if (clock[0] < 0) clock[0] = nanos
+            clock[1] = nanos
+            val t = seconds()
             for (i in 0 until troopCount) stroll(poses, Camps.pose(s, i, t), i, i, t)
-            for (i in 0 until villagerCount) stroll(poses, Camps.villagerPose(s, i, t), VILLAGER_ID_BASE + i, i, t)
+            poseVillagers(s, roster, t, poses, keptAt, spots)
+            if (named != null) tick.floatValue = t
         },
-        onTap = onTap,
+        onTap = onTap?.let { tap ->
+            { x, z, g ->
+                val free = placing == null && !walling && !trapping && !keepsaking && carried == null
+                val hit = if (free) pickVillager(spots, roster.size, g) else null
+                if (hit != null) named = roster[hit].habit.id to (named?.second ?: 0) + 1 else { named = null; tap(x, z, g) }
+            }
+        },
         onHold = onHold,
         onGrab = onGrab,
         overlay = { size ->
@@ -158,6 +196,12 @@ fun VillageScene(
             if (placing == null) for (k in s.keepsakes) {
                 val lifted = carried?.keepsake == k
                 if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed && !lifted) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
+            }
+            named?.let { (id, n) ->
+                val i = roster.indexOfFirst { it.habit.id == id }
+                if (i >= 0) key("named", n) {
+                    VillagerName(cam, size, roster[i].habit.name, { spots[i * 2] }, { spots[i * 2 + 1] }, tick) { if (named?.second == n) named = null }
+                }
             }
             if (onCollect != null && placing == null) {
                 for (b in s.buildings) {
@@ -245,21 +289,104 @@ fun villageScene(
             ?: s.sites.firstOrNull { it.id == id }?.let { g.footprint("selframe", it.x, it.z, it.kind.size, SelectFrame) }
     }
     val troops = Camps.troops(s).take(MAX_WALKERS)
-    val villagers = Camps.villagerCount(s)
+    // The villagers have a cap of their own, so a big army never hides the owner's habits.
+    val villagers = Villagers.of(s, now, MAX_WALKERS)
     val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
-        List(villagers) { i -> Actor(VILLAGER_ID_BASE + i, VILLAGER_MODEL) }
+        villagers.mapIndexed { i, v -> Actor(VILLAGER_ID_BASE + i, Models.villager(v.habit.goal)) }
+    val looks = villagers.mapIndexed { i, v -> VillagerLook(VILLAGER_ID_BASE + i, v.lantern) }
     // The woods stand round the plot even once the Hearth has opened all of it.
     val woods = Forest(Village.open(Village.hearth(s)), Village.SIZE)
     val map = if (app.keepwell.core.Campaign.opened(s, 2)) 2 else 1
     val board = CampaignMap.board(map)
     val preload = listOf("${board.name}_ground", "${board.name}_trees", "${board.name}_clouds", "lm_ring", "lm_siege", "lm_den", "tent", "tent_b", "rot_imp", "bog_slinger")
     val lamps = Homes.lamps(s, now.toLocalDate(), now.toLocalTime(), Rhythms.starts(s)).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() }
-    return Scene(g.items, actors, woods, preload = preload, lamps = lamps)
+    return Scene(g.items, actors, woods, preload = preload, lamps = lamps, villagers = looks.ifEmpty { null })
 }
 
 private const val MAX_WALKERS = 18
-private const val VILLAGER_ID_BASE = 1000
-private const val VILLAGER_MODEL = "keeper"
+
+/** The actor id of the first villager; troops take the ids below it. */
+const val VILLAGER_ID_BASE = 1000
+
+/**
+ * Poses the villagers of [roster] at [t] seconds as actors from [VILLAGER_ID_BASE], as
+ * [villageScene] added them. [keptAt] holds the second a habit was seen kept, and [spots], when
+ * given, gets each villager's x and z.
+ */
+fun poseVillagers(s: GameState, roster: List<Villager>, t: Float, poses: Poses, keptAt: Map<String, Float> = emptyMap(), spots: FloatArray? = null) {
+    for ((i, v) in roster.withIndex()) {
+        val p = Villagers.pose(s, v, t, keptAt[v.habit.id])
+        val x = p.x.coerceIn(0.3f, Village.SIZE - 0.3f)
+        val z = p.z.coerceIn(0.3f, Village.SIZE - 0.3f)
+        if (spots != null && i * 2 + 1 < spots.size) { spots[i * 2] = x; spots[i * 2 + 1] = z }
+        val seed = Math.floorMod(v.habit.id.hashCode(), 97)
+        poses.add(
+            VILLAGER_ID_BASE + i, x, 0f, z, Math.toDegrees(p.facing.toDouble()).toFloat(),
+            clip = when (p.act) {
+                Villagers.Act.Walk -> Poses.WALK
+                Villagers.Act.Stand -> Poses.IDLE
+                Villagers.Act.Sit -> Poses.SIT
+            },
+            // Walk clips are made for 1.3 tiles a second, so the steps follow the ground covered.
+            time = if (p.act == Villagers.Act.Walk) p.walked / 1.3f + seed * 0.37f else t + seed * 0.61f,
+        )
+    }
+}
+
+/** How tall a villager stands, in tiles, and how near the view ray has to pass it to count as a tap on it. */
+private const val FIGURE = 0.75f
+private const val REACH = 0.3f
+
+/**
+ * The villager a tap that met the ground at [g] lands on, by its index in [spots], or null. The
+ * view ray rises about a tile for each tile it comes towards the camera on both axes ([pickAt]),
+ * so it passes over a villager's feet at (x, z) when it is that far up.
+ */
+fun pickVillager(spots: FloatArray, count: Int, g: Ground): Int? {
+    var best: Int? = null
+    var nearest = REACH
+    for (i in 0 until minOf(count, spots.size / 2)) {
+        val x = spots[i * 2] - g.x
+        val z = spots[i * 2 + 1] - g.z
+        val up = ((x + z) / 2f).coerceIn(0f, FIGURE)
+        val d = hypot(x - up, z - up)
+        if (d < nearest) { nearest = d; best = i }
+    }
+    return best
+}
+
+/**
+ * A habit's name over its villager, after a tap on it, on the dark smoke the village's chips use.
+ * It follows the villager: [x] and [z] read where it stood on the last frame, and [tick] moves on
+ * with every frame. It closes itself after a notice's time ([NoticeMs]), or at a tap.
+ */
+@Composable
+fun VillagerName(cam: IsoCam, size: IntSize, name: String, x: () -> Float, z: () -> Float, tick: State<Float>, onDone: () -> Unit) {
+    if (size.width == 0) return
+    LaunchedEffect(Unit) {
+        delay(NoticeMs)
+        onDone()
+    }
+    BasicText(
+        name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = Kw.type.label.copy(color = KwColors.LightCream),
+        modifier = Modifier
+            .layout { m, c ->
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 160.dp.roundToPx()))
+                layout(p.width, p.height) {
+                    tick.value
+                    val at = cam.screen(x(), FIGURE + 0.2f, z(), size)
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height).toInt())
+                }
+            }
+            .clip(RoundedCornerShape(8.dp))
+            .background(KwColors.GlassDeep)
+            .border(1.dp, KwColors.GlassRing, RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = "Close") { onDone() }
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
 
 /** Thin lines along every tile edge of the open plot at Hearth [level], just over the grass. */
 private fun grid(g: SceneBuilder, level: Int) {

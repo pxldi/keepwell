@@ -497,6 +497,20 @@ object Models {
     /** Every wall model, for the asset test. */
     fun wallModels(): List<String> = (0..Walls.LEVELS.size).map { wall(it) }.flatMap { listOf(it, wallLink(it, true), wallLink(it, false)) }
 
+    /**
+     * The villager of a habit with [goal] (tools/art/villagers.py): the Keeper's body dressed for
+     * the goal. New villager art only has to keep these names.
+     */
+    fun villager(goal: Goal?): String = when (goal) {
+        Goal.Sleep -> "villager_sleeper"
+        Goal.Exercise -> "villager_runner"
+        Goal.Study -> "villager_reader"
+        Goal.Other, null -> "villager"
+    }
+
+    /** Every villager model, for the asset test. */
+    fun villagerModels(): List<String> = (Goal.entries + null).map { villager(it) }.distinct()
+
     fun unit(k: UnitKind): String = when (k) {
         UnitKind.Warden -> "clay_brute"
         UnitKind.Archer -> "wicker_archer"

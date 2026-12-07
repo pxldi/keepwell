@@ -42,6 +42,10 @@ data class Forest(val open: Int, val size: Int)
 @Serializable
 data class Daylight(val sun: Float = 1f, val weather: String? = null)
 
+/** How the villager that is actor [i] is dressed: [lantern] shows the Hearth's lantern it carries (godot/villagers.gd). */
+@Serializable
+data class VillagerLook(val i: Int, val lantern: Boolean = false)
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Scene(
@@ -62,6 +66,8 @@ data class Scene(
     val lamps: Map<String, String>? = null,
     /** The light of the time of day and the weather (godot/daylight.gd). Without it the village keeps its fixed daylight. */
     val daylight: Daylight? = null,
+    /** How each habit's villager is dressed, by actor id (godot/villagers.gd). */
+    val villagers: List<VillagerLook>? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 
@@ -100,7 +106,7 @@ class SceneBuilder {
 
 /**
  * The poses of a scene's actors for one frame, nine floats each: id, x, y, z, yaw and tilt in
- * degrees, visible (1 or 0), clip ([IDLE], [WALK], [ATTACK] or [NONE]) and the clip's time. An
+ * degrees, visible (1 or 0), clip ([IDLE], [WALK], [ATTACK], [SIT] or [NONE]) and the clip's time. An
  * attack's time is a fraction of its clip, so the swing lands on the tick the blow is dealt; the
  * others are seconds and loop.
  */
@@ -126,5 +132,8 @@ class Poses {
         const val IDLE = 0
         const val WALK = 1
         const val ATTACK = 2
+
+        /** Sitting on the ground, as a villager does at the door of a missed habit. A model without the clip idles. */
+        const val SIT = 3
     }
 }
