@@ -5,6 +5,7 @@ Every function takes the Model first and works in its coordinates; doors and win
 flat walls with a few large stones, thick roofs.
 """
 import math
+from types import SimpleNamespace
 import random
 
 PAD = 0.02  # height of the worn ground patch every building stands on
@@ -429,3 +430,69 @@ def banner_pole(m, x, z, h, facing="z", y=PAD):
     """A pennant on its own pole, for a building with no wall the camera sees to hang one on."""
     m.strut("oak_dark", (x, y, z), (x, y + h, z), 0.07, bevel=0.0, ink=INK_TRIM)
     pennant(m, x, y + h - 0.05, z, facing=facing, h=0.26, w=0.18)
+
+
+def lodge(m, w, d, eave, rise, roof, dark, foot=0.0, jut=0.0, layers=1, wall="daub", stone="fieldstone", gable=0.4, hip=0.3,
+          posts=True, attic=True, shutters=None):
+    """The village's house shape for any building that is one: a tapered wall under a hat roof whose
+    ridge runs along x, with the gable end on +x. foot is how high stone climbs the wall, and jut
+    how far the wall over the stone stands out. Returns the sizes the builder hangs its own parts on."""
+    over, thick = 0.13, 0.09
+    if foot:
+        m.block(stone, (0, PAD + foot / 2, 0), (w + 0.07, foot, d + 0.07), top=(0.97, 0.97))
+    daub_walls(m, w + jut, d + jut, PAD + foot, eave - PAD - foot, wall=wall, posts=posts)
+    rw, rd, y0 = (w + jut) * TAPER + 0.04, (d + jut) * TAPER + over * 2, eave - 0.05
+    hat_roof(m, roof, dark, (0, y0, 0), rw, rd, rise, hip=hip, gable=gable, layers=layers, thick=thick)
+    gable_wall(m, wall, rw / 2, y0, (d + jut) * TAPER / 2 - 0.02, rd, thick, rise, gable)
+    if attic:
+        lit_window(m, rw / 2 + 0.03, y0 + 0.2, 0, w=0.17, h=0.19, facing="x", shutters=shutters)
+    return SimpleNamespace(rw=rw, rd=rd, y0=y0, top=y0 + thick + rise + (0.03 if layers > 1 else 0.0), gable_x=rw / 2,
+                           door_x=(w + 0.07) / 2 - 0.012 if foot >= 0.4 else w / 2 - 0.005,
+                           side=(d + jut) * 0.97 / 2 + 0.01, foot_side=(d + 0.07) * 0.985 / 2 + 0.01, ridge=rw / 2 - hip + 0.05)
+
+
+def cone_roof(m, mat, dark, at, r, rise, n=8, turn=None, layers=1, thick=0.08, skirt=(0.14, 0.07), knob=True):
+    """The hat roof turned about its middle, for a round or a square building: a shallow skirt and a
+    steep crown, with one more course up the crown per layer. r reaches to the corners, so a square
+    roof (n=4) is 0.7 r from its middle to its eave."""
+    turn = 180 / n if turn is None else turn
+    run, low = skirt
+    x, y, z = at
+    m.lathe(mat, at, [(r, 0), (r, thick), (r - run, thick + low), (0, thick + rise)], n=n, turn=turn)
+    h1 = rise - low
+    for i in range(1, layers):
+        f = i / layers * 0.9
+        rr = (r - run) * (1 - f) + 0.035
+        m.lathe(mat, (x, y + thick + low + f * h1 - 0.02, z), [(rr, 0), (rr, 0.06), (0, 0.06 + h1 * (1 - f))], n=n, turn=turn)
+    if knob:
+        m.lathe(dark, (x, y + thick + rise - 0.07, z), [(0.075, 0), (0.075, 0.08), (0, 0.13)], n=6, ink=INK_TRIM)
+
+
+def cask(m, x, y, z, s=1.0, fill=None):
+    """A stave tub with one dark hoop; fill lays that colour in its top."""
+    m.lathe("oak", (x, y, z), [(0.1 * s, 0), (0.12 * s, 0.12 * s), (0.1 * s, 0.24 * s), (0 if not fill else 0.08 * s, 0.24 * s)], n=8, ink=INK_TRIM)
+    m.lathe("oak_dark", (x, y + 0.09 * s, z), [(0.125 * s, 0), (0.125 * s, 0.06 * s)], n=8, ink=INK_NONE)
+    if fill:
+        m.lathe(fill, (x, y + 0.21 * s, z), [(0.085 * s, 0), (0, 0)], n=8, ink=INK_NONE)
+
+
+def sack(m, x, y, z, s=1.0, mat="cloth", seed=1):
+    """A full sack: a soft lump with a tied neck."""
+    m.rock(mat, (x, y + 0.11 * s, z), 0.13 * s, squash=(1.0, 0.95, 0.9), seed=seed, rough=0.08, ink=INK_TRIM)
+    m.block(mat, (x, y + 0.24 * s, z), (0.07 * s, 0.06 * s, 0.07 * s), top=(1.4, 1.4), bevel=0.0, ink=INK_NONE)
+
+
+def lamp(m, x, y, z, s=1.0):
+    """A lantern hanging at (x, y, z): a dark cap over a block of lamplight, which gets no outline."""
+    m.block("oak_dark", (x, y - 0.025 * s, z), (0.12 * s, 0.05 * s, 0.12 * s), top=(0.5, 0.5), bevel=0.0, ink=INK_TRIM)
+    m.block("lamplight", (x, y - 0.11 * s, z), (0.1 * s, 0.12 * s, 0.1 * s), bevel=0.0, ink=INK_NONE)
+
+
+def ingots(m, x, y, z, rows=(2, 1), along="x", mat="gold_ore"):
+    """Cast bars stacked in rows, the widest at the bottom."""
+    for row, k in enumerate(rows):
+        for i in range(k):
+            o = (i - (k - 1) / 2) * 0.2
+            size = (0.18, 0.075, 0.11) if along == "x" else (0.11, 0.075, 0.18)
+            m.block(mat, (x + (o if along == "x" else 0), y + 0.04 + 0.075 * row, z + (0 if along == "x" else o)), size,
+                    top=(0.82, 0.72) if along == "x" else (0.72, 0.82), bevel=0.0, ink=INK_TRIM)

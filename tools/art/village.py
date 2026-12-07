@@ -7,8 +7,8 @@ import random
 
 from buildings import flame_mark
 from kit import Model
-from parts import (INK_NONE, INK_TRIM, PAD, TAPER, banner_pole, daub_walls, finial, gable_wall, hat_roof, lit_window, pad, pennant, plank_door,
-                   stack, woodpile)
+from parts import (INK_NONE, INK_TRIM, PAD, TAPER, banner_pole, cask, cone_roof, daub_walls, finial, gable_wall, hat_roof, ingots, lamp,
+                   lit_window, lodge, pad, pennant, plank_door, sack, stack, woodpile)
 
 def house(level):
     """A cottage under a madder-red roof, its door and a lit attic window in the gable end the
@@ -376,5 +376,205 @@ def mine(level):
     # A loose stone with ore in it on the other side, so the gold is not all on one side of the rails.
     stone = _bed(m, "crag", [(-0.76, 0.5), (-0.62, 0.68), (-0.5, 0.62), (-0.48, 0.46), (-0.64, 0.38)], PAD, 0.24, shrink=0.6, tilt=0.3)
     _ore(m, stone(2, 0.4, 0.6), 0.06, 99)
+    m.join()
+    return m
+
+
+def watermill():
+    """The watermill: a mill house under straw with a big wheel turning in a stone race of blue
+    water along the wall the camera sees, and sacks of flour by the door."""
+    m = Model("watermill")
+    pad(m, 2)
+    with m.at(-0.14, 0, -0.22):
+        b = lodge(m, 1.0, 0.8, 0.74, 0.62, "straw", "straw_dark", foot=0.3, layers=2, shutters="straw_dark")
+        plank_door(m, b.door_x, PAD, 0.0, h=0.4, facing="x")
+        stack(m, -0.24, 1.2, -0.05, 0.24, 0.3)
+    # The race: a stone trough with water in it. Water is colour only, like every glow.
+    wz = 0.44
+    m.block("fieldstone_dark", (-0.14, PAD + 0.05, wz), (1.36, 0.1, 0.4), bevel=0.0)
+    m.block("water", (-0.14, PAD + 0.09, wz), (1.3, 0.05, 0.28), bevel=0.0, ink=INK_NONE)
+    m.block("water_light", (0.2, PAD + 0.095, wz + 0.03), (0.46, 0.05, 0.09), bevel=0.0, ink=INK_NONE)
+    # The wheel: a dark rim, a paler face, a hub and eight paddles.
+    wx, wy, r = -0.2, PAD + 0.47, 0.42
+    m.cyl("oak_dark", (wx, wy, wz), r, 0.16, n=12, rot=(90, 0, 0), bevel=0.0)
+    m.cyl("oak", (wx, wy, wz), r - 0.09, 0.19, n=12, rot=(90, 0, 0), bevel=0.0)
+    m.cyl("oak_dark", (wx, wy, wz), 0.09, 0.26, n=8, rot=(90, 0, 0), bevel=0.0)
+    for i in range(8):
+        a = math.radians(i * 45 + 22.5)
+        m.block("oak_pale", (wx + math.cos(a) * r, wy + math.sin(a) * r, wz), (0.1, 0.06, 0.22), rot=(0, 0, math.degrees(a)), bevel=0.0, ink=INK_TRIM)
+    sack(m, 0.56, PAD, 0.02, seed=3)
+    sack(m, 0.62, PAD, -0.44, s=0.9, seed=5)
+    m.join()
+    return m
+
+
+def granary(level):
+    """The dew basin (granary in code): a round tank brim-full of glowing dew under a straw cap on
+    four posts. Level 1 is a stave tub. Level 2 stands it on a stone foot and adds a spout and a
+    bowl. Level 3 is a stone tank with a gold rim on stone piers, with a third course and a gold
+    finial. Level 4 keeps that shape, takes the stone band's colours in build.py and flies a banner."""
+    tier = min(level, 3)
+    m = Model(f"granary_{level}")
+    pad(m, 2)
+    r = (0.5, 0.53, 0.56)[tier - 1]
+    h = (0.36, 0.44, 0.52)[tier - 1]
+    eave = (0.74, 0.93, 1.1)[tier - 1]
+    y = PAD
+    if tier == 2:
+        m.lathe(["fieldstone_dark"], (0, PAD, 0), [(r + 0.1, 0), (r + 0.08, 0.14), (r, 0.14)], n=8)
+        y += 0.12
+    mats = ["oak"] if tier < 3 else ["fieldstone", "fieldstone_dark"]
+    m.lathe(mats, (0, y, 0), [(r + 0.03, 0), (r, h - y), (r - 0.09, h - y), (r - 0.09, h - y - 0.08)], n=8)
+    if tier < 3:
+        for hy in (y + 0.07, h - 0.12):
+            m.lathe("oak_dark", (0, hy, 0), [(r + 0.045, 0), (r + 0.04, 0.07)], n=8, ink=INK_NONE)
+    else:
+        m.lathe(["hearthgold", "hearthgold_dark"], (0, h - 0.03, 0), [(r + 0.03, 0), (r + 0.03, 0.06), (r - 0.1, 0.06)], n=8, ink=INK_TRIM)
+    m.lathe("dew", (0, h - 0.06, 0), [(r - 0.09, 0), (0, 0)], n=8, ink=INK_NONE)
+    m.lathe("dew_light", (0.12, h - 0.055, 0.12), [(r * 0.36, 0), (0, 0)], n=8, ink=INK_NONE)
+    for i in range(4):
+        a = math.radians(90 * i)
+        x, z = math.cos(a) * (r + 0.1), math.sin(a) * (r + 0.1)
+        if tier == 3:
+            m.block("fieldstone", (x, PAD + 0.24, z), (0.2, 0.48, 0.2), top=(0.85, 0.85), bevel=0.03)
+        m.strut("oak_dark", (x, PAD, z), (x * 0.96, eave + 0.04, z * 0.96), 0.1, bevel=0.0, ink=INK_TRIM)
+    cone_roof(m, "straw", "straw_dark", (0, eave, 0), r + 0.2, 0.44, n=8, layers=tier, knob=tier < 3)
+    if tier == 3:
+        finial(m, 0, eave + 0.5, 0)
+    if tier > 1:
+        # A spout over a stone bowl on the corner the camera faces.
+        bx = (r + 0.2) * 0.72
+        m.strut("hearthgold_dark", (bx - 0.2, h - 0.04, bx - 0.2), (bx, PAD + 0.2, bx), 0.07, bevel=0.0, ink=INK_TRIM)
+        m.lathe(["fieldstone"], (bx, PAD, bx), [(0.15, 0), (0.16, 0.11), (0.1, 0.11), (0.1, 0.07)], n=8, ink=INK_TRIM)
+        m.lathe("dew", (bx, PAD + 0.08, bx), [(0.1, 0), (0, 0)], n=8, ink=INK_NONE)
+    if level > 3:
+        banner_pole(m, -0.62, 0.62, 0.7)
+    m.join()
+    return m
+
+
+def timberyard(level):
+    """The gold vault (timberyard in code): a strongroom under straw with a round gold door in the
+    gable end and a gold disc over it, and bars of gold stacked outside. Level 1 is oak on a low
+    stone foot, level 2 stands on stone to the sill, and level 3 is stone throughout with a third
+    course and a gold finial. Level 4 keeps that shape, takes the stone band's colours in build.py
+    and hangs a banner."""
+    tier = min(level, 3)
+    m = Model(f"timberyard_{level}")
+    pad(m, 2)
+    eave = (0.5, 0.66, 0.77)[tier - 1]
+    foot = (0.12, 0.34, 0.0)[tier - 1]
+    m.offset = (-0.1, 0.0, -0.08)
+    b = lodge(m, 1.2, 0.94, eave, (0.62, 0.64, 0.64)[tier - 1], "straw", "straw_dark", foot=foot, layers=tier,
+              wall="oak" if tier < 3 else "fieldstone", posts=tier < 3, attic=False)
+    dx = (1.2 + (0.07 if foot else 0.0)) / 2
+    dr = (0.19, 0.22, 0.24)[tier - 1]
+    m.cyl("fieldstone_dark", (dx, PAD + dr + 0.07, 0.06), dr + 0.06, 0.07, n=10, rot=(0, 0, 90), bevel=0.0)
+    m.cyl("hearthgold", (dx + 0.03, PAD + dr + 0.07, 0.06), dr, 0.06, n=10, rot=(0, 0, 90), bevel=0.0)
+    m.cyl("iron", (dx + 0.06, PAD + dr + 0.07, 0.06), 0.07, 0.05, n=8, rot=(0, 0, 90), bevel=0.0)
+    m.block("fieldstone_dark", (dx + 0.12, PAD + 0.025, 0.06), (0.2, 0.05, 0.5), bevel=0.0, ink=INK_TRIM)
+    m.cyl("hearthgold", (b.gable_x + 0.035, b.y0 + 0.24, 0), 0.1, 0.05, n=8, rot=(0, 0, 90), bevel=0.0)
+    # The hoard outside, on the side the camera sees.
+    z = 0.94 / 2 + 0.2
+    ingots(m, -0.2, PAD, z, rows=((2,), (2, 1), (3, 2, 1))[tier - 1])
+    if tier > 1:
+        ingots(m, 0.32, PAD, z + 0.02, rows=(1,) if tier == 2 else (2, 1), along="z")
+    m.rock("gold_bright", (-0.2, PAD + (0.12, 0.2, 0.27)[tier - 1], z), 0.05, squash=(1, 0.8, 1), seed=4, rough=0.1, ink=INK_NONE)
+    if tier == 3:
+        finial(m, b.ridge - 0.02, b.top + 0.04, 0)
+    if level > 3:
+        pennant(m, 0.3, eave - 0.1, b.side, h=0.24, w=0.17)
+    m.join()
+    return m
+
+
+def emberchest(level):
+    """The ember chest on one tile: an oak chest bound in gold, glowing at its seam, on a stone
+    step under a small straw cap on four posts. Level 2 hangs lanterns from the posts, level 3 has
+    stone posts, a third course and a gold finial. Level 4 keeps that shape, takes the stone band's
+    colours in build.py and hangs a banner."""
+    tier = min(level, 3)
+    m = Model(f"emberchest_{level}")
+    pad(m, 1)
+    m.block("fieldstone_dark", (0, PAD + 0.04, 0), (0.66, 0.08, 0.66), top=(0.95, 0.95), bevel=0.0)
+    y = PAD + 0.08
+    eave = (0.74, 0.93, 1.1)[tier - 1]
+    m.block("oak", (0, y + 0.1, 0.02), (0.36, 0.2, 0.26), bevel=0.02)
+    m.block("ember", (0, y + 0.205, 0.02), (0.37, 0.03, 0.27), bevel=0.0, ink=INK_NONE)
+    m.block("oak_dark", (0, y + 0.26, 0.02), (0.38, 0.09, 0.28), top=(0.86, 0.7), bevel=0.0)
+    for sx in (-0.11, 0.11):
+        m.block("hearthgold", (sx, y + 0.155, 0.02), (0.06, 0.32, 0.29), top=(1.0, 0.76), bevel=0.0, ink=INK_NONE)
+    m.block("hearthgold_dark", (0, y + 0.17, 0.165), (0.08, 0.1, 0.04), bevel=0.0, ink=INK_TRIM)
+    for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        x, z = sx * 0.26, sz * 0.26
+        if tier == 3:
+            m.block("fieldstone", (x, y + (eave - y) / 2, z), (0.13, eave - y, 0.13), top=(0.8, 0.8), bevel=0.02)
+        else:
+            m.strut("oak_dark", (x, y, z), (x * 0.94, eave + 0.03, z * 0.94), 0.085, bevel=0.0, ink=INK_TRIM)
+        if tier > 1 and sz > 0:
+            lamp(m, x * 0.9, eave - 0.06, z + 0.03, s=0.7)
+    cone_roof(m, "straw", "straw_dark", (0, eave, 0), 0.485, 0.42, n=4, layers=tier, skirt=(0.12, 0.06), knob=tier < 3)
+    if tier == 3:
+        finial(m, 0, eave + 0.48, 0)
+    if level > 3:
+        pennant(m, 0.29, eave - 0.03, 0.0, facing="x", h=0.2, w=0.13)
+    m.join()
+    return m
+
+
+def quarry(level):
+    """The quarry of older saves: a rock face cut into steps, with dressed blocks stacked in front.
+    Level 2 has a crane, level 3 a higher face and a cart, and level 4 keeps that shape, takes the
+    stone band's colours in build.py and flies a banner."""
+    tier = min(level, 3)
+    m = Model(f"quarry_{level}")
+    pad(m, 2, mat="dirt", edge="dirt_dark")
+    top = (1.2, 1.4, 1.58)[tier - 1]
+    foot = [(-0.8, -0.3), (-0.6, 0.12), (0.2, 0.1), (0.7, -0.3), (0.66, -0.78), (-0.6, -0.8)]
+    _bed(m, "crag_dark", foot, PAD, 0.62, shrink=0.88)
+    _bed(m, "crag", [(x * 0.8 - 0.06, z * 0.8 - 0.1) for x, z in foot], 0.56, top, shrink=0.74, lean=(-0.05, -0.05), tilt=0.22)
+    # The cut steps in the face, paler than the weathered rock.
+    m.block("fieldstone", (0.3, PAD + 0.2, 0.02), (0.6, 0.4, 0.42), bevel=0.02)
+    m.block("fieldstone", (-0.2, PAD + 0.1, 0.2), (0.5, 0.2, 0.3), bevel=0.02)
+    # Dressed blocks waiting in front.
+    for i, (x, yy, z) in enumerate([(0.3, 0, 0.62), (0.55, 0, 0.56), (0.42, 1, 0.6)][:tier + 1]):
+        m.block("fieldstone", (x, PAD + 0.1 + 0.2 * yy, z), (0.22, 0.2, 0.22), rot=(0, 8 * i, 0), bevel=0.02)
+    if tier > 1:
+        # The crane: a post, a jib and a block on its rope.
+        m.strut("oak_dark", (-0.5, PAD, 0.5), (-0.5, PAD + 0.95, 0.5), 0.11, bevel=0.0)
+        m.strut("oak_dark", (-0.56, PAD + 0.9, 0.5), (-0.02, PAD + 1.02, 0.5), 0.09, bevel=0.0, ink=INK_TRIM)
+        m.strut("oak_dark", (-0.5, PAD + 0.5, 0.5), (-0.2, PAD + 0.96, 0.5), 0.07, bevel=0.0, ink=INK_TRIM)
+        m.strut("oak_pale", (-0.06, PAD + 1.0, 0.5), (-0.06, PAD + 0.5, 0.5), 0.04, bevel=0.0, ink=INK_NONE)
+        m.block("fieldstone", (-0.06, PAD + 0.4, 0.5), (0.2, 0.2, 0.2), bevel=0.02)
+    if tier > 2:
+        cask(m, 0.66, PAD, 0.2, s=0.9)
+    if level > 3:
+        banner_pole(m, 0.7, 0.72, 0.66)
+    m.join()
+    return m
+
+
+def library(level):
+    """The library of older saves: a stone hall of learning with tall lit windows, under the
+    verdigris roof the scriptorium wears. Level 2 adds a round reading tower, level 3 a third course
+    and a gold finial, and level 4 keeps that shape, takes the stone band's colours in build.py and
+    hangs a banner."""
+    tier = min(level, 3)
+    m = Model(f"library_{level}")
+    pad(m, 2)
+    eave = (0.5, 0.66, 0.77)[tier - 1]
+    m.offset = (-0.08, 0.0, 0.0)
+    b = lodge(m, 1.3, 0.98, eave, 0.64, "verdigris", "verdigris_dark", layers=tier, wall="fieldstone", posts=False, shutters=None)
+    plank_door(m, b.door_x, PAD, 0.1, h=0.4, facing="x")
+    for x in (-0.36, 0.0, 0.36):
+        lit_window(m, x, PAD + eave * 0.5, b.side + 0.01, w=0.13, h=eave * 0.5, frame="fieldstone_dark")
+    if tier > 1:
+        with m.at(-0.42, 0, -0.42):
+            m.lathe(["fieldstone", "fieldstone_dark"], (0, PAD, 0), [(0.25, 0), (0.22, eave + 0.3)], n=8)
+            cone_roof(m, "verdigris", "verdigris_dark", (0, PAD + eave + 0.27, 0), 0.32, 0.4, n=8, knob=tier < 3)
+            if tier == 3:
+                finial(m, 0, PAD + eave + 0.72, 0)
+    if level > 3:
+        pennant(m, 0.52, eave - 0.1, b.side, h=0.22, w=0.15)
     m.join()
     return m
