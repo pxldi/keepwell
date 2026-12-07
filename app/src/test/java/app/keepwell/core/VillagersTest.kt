@@ -35,6 +35,18 @@ class VillagersTest {
         assertEquals("villager_runner", Models.villager(Goal.Exercise))
         assertEquals("villager", Models.villager(Goal.Other))
         assertEquals("villager", Models.villager(null))
+        assertEquals("villager_reader_f", Models.villager(Goal.Study, woman = true))
+        assertEquals("villager_f", Models.villager(null, woman = true))
+    }
+
+    @Test fun aHabitsVillagerIsAManOrAWomanByItsIdAlone() {
+        val habits = (1..40).map { Habit("habit-$it", "H$it", yields = Res.Food) }
+        val picked = habits.map { Villagers.woman(it) }
+        // The same id gives the same villager, whatever else the habit holds.
+        assertEquals(picked, habits.map { Villagers.woman(it.copy(name = "Renamed", goal = Goal.Sleep)) })
+        assertTrue("some men and some women", picked.any { it } && picked.any { !it })
+        val s = village(*habits.take(6).toTypedArray())
+        assertEquals(picked.take(6), Villagers.of(s, noon, 18).map { it.woman })
     }
 
     @Test fun anOpenHabitWaitsAtTheDoorAndAMissedOneSitsThere() {

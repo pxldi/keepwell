@@ -46,6 +46,7 @@ enum class KwIcon(@DrawableRes val res: Int) {
     House(R.drawable.kw_icon_house),
     Info(R.drawable.kw_icon_info),
     Iron(R.drawable.kw_icon_iron),
+    Keeper(R.drawable.kw_icon_keeper),
     Keepsakebanner(R.drawable.kw_icon_keepsakebanner),
     Lock(R.drawable.kw_icon_lock),
     Loft(R.drawable.kw_icon_loft),

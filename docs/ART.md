@@ -15,13 +15,19 @@ Every model follows the direction described below.
 - **Map landmarks** (`landmarks.py`) keep their builders, so every banner stays where
   `CampaignMap.FLAGS` expects it. Their parts go through `landmarks.Mark`, which draws them in the
   direction's shapes.
-- **Troops, raiders and the villagers** (`units.py`, `villagers.py`) keep their builders, bones
-  and clips. Their parts go through `body.Carved`, which cuts them in flat faces.
+- **Troops and raiders** (`units.py`) keep their builders, bones and clips. Their parts go
+  through `body.Carved`, which cuts them in flat faces.
+- **The villagers** (`villagers.py`) are drawn new as plain village folk, a man and a woman (see
+  Villagers).
 - **The Keeper** is drawn new as the first hero (`heroes.py`, see Heroes).
 - **Trees**: the woods (`terrain.forest`), the map's trees (`campaign.map_tree`) and the trees
   baked into the two grounds (`terrain.tree`).
-- **Left as it was**: the `lantern` model, because it is the app icon's lantern, and the land of
-  the campaign maps, the clouds and the grass tufts, which have no shapes to redraw.
+- **The lantern** (`buildings.lantern`), the app icon's lantern and the lamp by a habit's home,
+  in the village's shapes, and the launcher icon rendered from it again (`tools/art/icon.py`).
+- **The land of the campaign maps** in flat tones of the village's palette, and the cloud's puff
+  as a heap of lumps (see The campaign maps).
+- **Icons**: buildings, troops and the Keeper are rendered from their game models, spells from
+  small emblems in `tools/art/spells.py` (see Ink).
 
 `buildings.py` holds the older builders. Only the lantern, the flame mark and `PAD` are still used
 from it. Before and after pictures of each family are in `docs/screenshots/art-direction/`.
@@ -190,7 +196,10 @@ exception: they have no hull, and their shader draws their edge (see Trees).
 - Ink makes every edge visible, so a model must hold up as a drawing. Three small inked parts
   side by side read as a black smear at phone size: join them into one part or drop the ink.
 - A building's icon is rendered from its model and inked again at the icon's own width
-  (`tools/ui/building_icons.py`).
+  (`tools/ui/building_icons.py`). Troop icons and the Keeper's are rendered the same way from their
+  models, standing in the first frame of their Idle, and spell icons from the emblems of
+  `tools/art/spells.py` (`tools/ui/unit_icons.py`). Every icon has a second render with twice the
+  ink for 28 dp and under.
 
 ## Light
 
@@ -353,8 +362,15 @@ is: the Imp camp is one crooked imp house, the Ford tower one tower. Landmarks s
 and keep no footprint rule. Their walls narrow to the top and their roofs are the village's hat
 roof, or the raiders' sagging one under rot colours. The map's trees are a trunk under three
 rough heaps, or three tiers for a pine, about 160 triangles each. A taken place flies a moss and gold banner on its building. A place
-not yet open stays fully under cloud: no landmark, no name, no badge. The cloud takes its soft
-bands from `godot/fog.gdshaderinc`, with no dither, and lifts away when the place opens.
+not yet open stays fully under cloud: no landmark, no name, no badge. The cloud is made of one
+puff (`map_puff`), a heap of four round lumps, so a bank has the lumpy outline of the woods'
+crowns. Faceted, the puffs read as ice. It takes its soft bands from `godot/fog.gdshaderinc`,
+with no dither, and lifts away when the place opens.
+
+The land is laid in flat tones with clean edges, as a model is cel shaded: three greens in
+patches, close to the village's turf, then crag on the steep slopes and the heights, warm snow
+on the peaks, and a rim of sand (reeds in the marsh) round the water. Only the haze over the far
+end blends.
 
 The land takes its colours from a picture beside its model, `<map>_ground.png`, at eight texels a
 unit. Its alpha holds the distance to the nearest road, and `godot/terrain.gdshader` cuts the roads
@@ -414,5 +430,27 @@ of them are built from the parts in `tools/art/heroes.py` and keep these rules.
   is timed for the grown stride, so the feet do not slide.
 
 `docs/screenshots/art-direction/hero_keeper.png` shows the Keeper beside a clay brute and a
-wicker archer, in the village and in a defence. The villagers keep the body the Keeper had
-(`units.warden`), at a troop's size.
+wicker archer, in the village and in a defence.
+
+## Villagers
+
+A villager is one of the owner's habits walking about the village (`core/Villagers.kt`). Villagers
+are plain village folk, so the Keeper is the one figure on the grass that stands out.
+
+- **Two bodies.** A man in a belted tunic over breeches and boots, with short hair and a beard,
+  and a woman in a long dress with an apron, her hair in a bun. Which one a habit gets comes
+  from its id (`Villagers.woman`), so it never changes; the woman's model is the man's name with
+  `_f` (`Models.villager`).
+- **Size.** The top of the man's head stands at 0.71 tiles, between a clay brute (0.67) and a
+  wicker archer (0.72); the woman is drawn 0.95 of that. The Keeper's hood stands at 1.02.
+- **No hero parts.** No hood, cape, pauldrons, staff or gold. Faces and hands are skin, not clay.
+- **The goal's colour.** Each goal dresses both bodies in one colour with its dark tone on the
+  shoulders and, for the woman, the skirt: sand for a habit without a goal, night blue for sleep,
+  verdigris for exercise, purple for study. Each goal adds one mark: a nightcap, a headband, a
+  book.
+- **The lantern.** A small lantern of the Hearth's fire hangs from the right fist, a part of its
+  own named `lantern`, which the game shows once the habit has been kept on enough days.
+- **Clips.** Idle, Walk, Attack (a cheer) and Sit, with the lengths the game plays. Both bodies
+  share one build, so the Walk keeps the stride it had.
+
+`docs/screenshots/art-direction/villagers.png` shows the old villagers above the new ones.
