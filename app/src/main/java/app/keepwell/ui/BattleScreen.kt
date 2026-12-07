@@ -341,7 +341,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     if (b.retreated) vm.settleFight()
                     else {
                         endWait[0] += dt
-                        if (endWait[0] >= 0.9f) vm.settleFight()
+                        if (endWait[0] >= RESULT_WAIT) vm.settleFight()
                     }
                 }
                 val a = if (b.ended) 1f else alpha()
@@ -474,6 +474,9 @@ internal fun strikePhase(since: Float, until: Float, cooldown: Float): Float {
         else -> 0f
     }
 }
+
+/** Seconds on screen between the battle's end and the result card, so the last fall and chime are seen. */
+private const val RESULT_WAIT = 1.0f
 
 /** Where in the Attack clip the weapon lands, as a fraction of its length. */
 private const val STRIKE = 0.55f
