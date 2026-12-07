@@ -8,6 +8,7 @@ import app.keepwell.core.GameState
 import app.keepwell.core.Kind
 import app.keepwell.core.Patrol
 import app.keepwell.core.Showcase
+import app.keepwell.core.Troop
 import app.keepwell.core.Side
 import app.keepwell.core.Village
 import app.keepwell.core.Villagers
@@ -47,7 +48,7 @@ class PatrolScenesTest {
             val post = s.buildings.last { it.kind == Kind.PatrolPost }
             val noon = LocalDate.of(2026, 12, 6).atTime(12, 0)
             val village = villageScene(s, now = noon)
-            for (t in listOf(4f, 9f)) {
+            for (t in listOf(14f, 20f)) {
                 val walkers = Poses()
                 for (a in village.actors.filter { it.i < PATROL_ID_BASE }) {
                     val p = Camps.pose(s, a.i, t)
@@ -58,22 +59,30 @@ class PatrolScenesTest {
                 write("patrol_${stage.label}_${t.toInt()}.json", village, listOf(post.cx, post.cz, 45f, 35f, 5f, 40f, 0f, 0f, 1f, 1f), walkers)
             }
 
-            // The defence at the first tick on which most of the patrol fights, found on a first run and
-            // reached again on a second, as the battle plays the same for the same seed.
+            // The defence at the first tick on which both troops fight, or else the archer alone, over
+            // the first few seeds. A second run reaches that tick again, as a battle plays the same for
+            // the same seed.
             fun patrol(b: Battle) = b.fighters.filter { it.side == Side.Defend && it.troop != null }
-            val probe = Campaign.defence(s, seed = 3)
-            var best = 0
-            var tick = 0
-            var n = 0
-            while (!probe.ended && probe.time < 45f) {
-                probe.step(); n++
-                val fighting = patrol(probe).count { it.alive && it.target != null }
-                if (fighting > best) { best = fighting; tick = n }
+            fun score(b: Battle): Int {
+                val p = patrol(b).filter { it.alive && it.target != null }
+                return if (p.any { it.troop == Troop.Archer }) p.size else 0
             }
-            val b = Campaign.defence(s, seed = 3)
-            repeat(tick + 3) { if (!b.ended) b.step() }
+            var best = 0
+            var seed = 3L
+            var tick = 0
+            for (sd in 1L..8L) {
+                val probe = Campaign.defence(s, seed = sd)
+                var n = 0
+                while (!probe.ended && probe.time < 45f) {
+                    probe.step(); n++
+                    if (score(probe) > best) { best = score(probe); seed = sd; tick = n }
+                }
+                if (best == 2) break
+            }
+            val b = Campaign.defence(s, seed = seed)
+            repeat(tick) { if (!b.ended) b.step() }
             val patrol = patrol(b)
-            println("$stage defence at ${b.time} s: ${patrol.count { it.alive }} of ${patrol.size} of the patrol standing, ${patrol.count { it.target != null }} fighting")
+            println("$stage defence seed $seed at ${b.time} s: fighting ${patrol.filter { it.alive && it.target != null }.map { it.troop }}")
             val razed = b.structures.filter { !it.alive }.associate { it.id to true }
             val fight = battleScene(b, razed, b.sprung.associateWith { true }, b.fighters.size, defence = true, ground = null)
             val fighters = Poses()

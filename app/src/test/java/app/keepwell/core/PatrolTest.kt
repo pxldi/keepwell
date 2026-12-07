@@ -66,6 +66,33 @@ class PatrolTest {
         assertEquals(0, Campaign.defence(at(base, 4), seed = 5).fighters.count { it.side == Side.Defend && it.troop != null })
     }
 
+    @Test fun theArcherShootsFromRange() {
+        // Across a few days' defences the archer looses at a raider further off than any blow reaches.
+        val s = withPost(at(base, 4), 1, 8, 8)
+        var longest = 0f
+        for (seed in 1L..6L) {
+            val b = Campaign.defence(s, seed = seed)
+            val archer = b.fighters.single { it.side == Side.Defend && it.troop == Troop.Archer }
+            while (!b.ended && b.time < 60f) {
+                b.step()
+                val foe = archer.target as? Fighter ?: continue
+                if (archer.alive) longest = maxOf(longest, kotlin.math.hypot(foe.x - archer.x, foe.z - archer.z))
+            }
+        }
+        assertTrue("the archer shot from $longest tiles", longest > 2f)
+    }
+
+    @Test fun aPostBuiltAtEmberKeepsStandingAndFighting() {
+        // #132 opened the post at Ember. One built then stays, fights with both troops and waits for Flame to grow.
+        val s = withPost(at(base, 3), 1, 8, 8)
+        assertEquals(0, Village.maxLevel(s, Kind.PatrolPost))
+        assertEquals(listOf(Troop.Warden, Troop.Archer), Patrol.walkers(s).map { it.troop })
+        val b = Campaign.defence(s, seed = 5)
+        assertEquals(2, b.fighters.count { it.side == Side.Defend && it.troop != null })
+        b.run()
+        assertEquals("Upgrade the Hearth first", Village.blockedUpgrade(s, s.buildings.last()))
+    }
+
     @Test fun aLostDefenceTakesNoneOfThem() {
         // A lone level 1 tower against Flame's waves: the Hearth falls.
         val posted = withPost(at(base, 4), 1, 8, 8)
