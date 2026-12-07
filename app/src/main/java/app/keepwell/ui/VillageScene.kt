@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.keepwell.core.Homes
+import app.keepwell.core.Rhythms
 import app.keepwell.core.LocalSky
 import app.keepwell.core.Piles
 import androidx.compose.runtime.produceState
@@ -252,7 +253,7 @@ fun villageScene(
     val map = if (app.keepwell.core.Campaign.opened(s, 2)) 2 else 1
     val board = CampaignMap.board(map)
     val preload = listOf("${board.name}_ground", "${board.name}_trees", "${board.name}_clouds", "lm_ring", "lm_siege", "lm_den", "tent", "tent_b", "rot_imp", "bog_slinger")
-    val lamps = Homes.lamps(s, now.toLocalDate(), now.toLocalTime()).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() }
+    val lamps = Homes.lamps(s, now.toLocalDate(), now.toLocalTime(), Rhythms.starts(s)).entries.associate { (id, lamp) -> "b:$id" to lamp.name.lowercase() }
     return Scene(g.items, actors, woods, preload = preload, lamps = lamps)
 }
 

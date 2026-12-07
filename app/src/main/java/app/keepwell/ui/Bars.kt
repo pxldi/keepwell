@@ -22,6 +22,8 @@ enum class BarsOn(private val fixed: List<Res>, val priced: Boolean = false) {
     Sound(emptyList()),
     /** The weekly chronicle looks back and spends nothing. */
     Chronicle(emptyList()),
+    /** The evening close looks back on the day and spends nothing. */
+    Evening(emptyList()),
     /** The build list, whose buildings cost all four. */
     Build(listOf(Food, Timber, Iron, Embers)),
     /** The walls tab and laying a wall: tiles cost timber, and iron from the third level. */

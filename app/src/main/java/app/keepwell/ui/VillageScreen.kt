@@ -129,6 +129,7 @@ class Overlays {
     var sound by mutableStateOf(false)
     var screen by mutableStateOf(false)
     var apps by mutableStateOf(false)
+    var evening by mutableStateOf(false)
 }
 
 @Composable
@@ -310,6 +311,7 @@ private fun hudKeys(vm: GameUi, o: Overlays): List<Res> {
     // The sheets are listed from the one drawn on top down.
     return when {
         vm.chronicle != null -> BarsOn.Chronicle.bars(s)
+        o.evening -> BarsOn.Evening.bars(s)
         o.editing != null -> BarsOn.Editor.bars(s)
         o.growth -> BarsOn.Growth.bars(s)
         o.sound -> BarsOn.Sound.bars(s)
@@ -399,6 +401,10 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                     modifier = Modifier.semantics { role = Role.Button; contentDescription = "Re-arm ${sprung.size} sprung traps" },
                 )
             }
+            vm.evening?.let { e ->
+                Spacer(Modifier.height(10.dp))
+                EveningTray(e, onOpen = { overlays.evening = true })
+            }
             traderUntil(s, vm.timeOfDay)?.let { until ->
                 Spacer(Modifier.height(10.dp))
                 // Always open: a tap goes to the trader, so the tray never hides what it says.
@@ -433,6 +439,9 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 Foot.Keepsake -> KeepsakeBar(vm)
                 Foot.Place -> PlacementBar(vm)
                 Foot.Tiles -> {
+                    vm.morning?.let { m ->
+                        MorningLine(m, onTap = vm::greet, Modifier.align(Alignment.CenterHorizontally).padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                    }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         // Counted in camp places, as the army sheet counts them, so a shield counts twice.
                         val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
