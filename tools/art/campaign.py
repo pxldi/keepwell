@@ -390,25 +390,25 @@ TREE_SCALE = 1.6
 
 def map_tree(kind):
     """One tree for the woods, at size 1. Godot plants it at every tree_<kind>_<n> of a map's
-    <map>_trees model, so the forest costs one small model per kind."""
+    <map>_trees model, so the forest costs one small model per kind. A leafy tree is three rough
+    heaps on a trunk; a pine is three tiers, each a cone over a short skirt."""
     leafy, seed = TREES[kind]
     rnd = random.Random(seed)
     m = Model(f"map_tree_{kind}")
-    lean = (rnd.uniform(-5, 5), 0, rnd.uniform(-5, 5))
+    lx, lz = rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05)
     if leafy:
         h = 0.45
-        m.cyl("trunk", (0, 0, 0), 0.09, h + 0.2, n=7, rot=lean, r_top=0.07, bevel=0.02)
+        m.log((0, 0, 0), (lx, h + 0.2, lz), 0.085, bark="trunk", cut="trunk", n=6)
         for i in range(3):
             a = rnd.uniform(0, 2 * math.pi)
             r = rnd.uniform(0.32, 0.42)
             off = 0.0 if i == 0 else 0.22
-            m.ball("leaf" if i != 1 else "leaf_dark",
-                   (math.cos(a) * off, h + 0.35 + (0.18 if i == 0 else 0), math.sin(a) * off), r,
-                   squash=(1, 0.9, 1), detail=1)
+            m.rock("leaf" if i != 1 else "leaf_dark", (lx + math.cos(a) * off, h + 0.35 + (0.18 if i == 0 else 0), lz + math.sin(a) * off), r,
+                   squash=(1, 0.9, 1), seed=seed * 10 + i, rough=0.14, ink=0.6)
     else:
-        m.cyl("trunk", (0, 0, 0), 0.07, 0.3, n=6, bevel=0.015)
+        m.log((0, 0, 0), (0, 0.3, 0), 0.07, bark="trunk", cut="trunk", n=6)
         for i, (y, r, h) in enumerate(((0.2, 0.42, 0.55), (0.52, 0.33, 0.5), (0.82, 0.22, 0.42))):
-            m.cone("pine" if i % 2 == 0 else "pine_dark", (0, y, 0), r, h, n=8, rot=lean)
+            m.lathe("pine" if i % 2 == 0 else "pine_dark", (lx * i, y, lz * i), [(r * 0.86, 0), (r, 0.07), (0, h)], n=7, turn=25 * i, ink=0.6)
     m.join()
 
 

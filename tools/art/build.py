@@ -112,6 +112,7 @@ PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() f
 PILOTS.update({"watermill": village.watermill, "loft": army.loft, "mortar": defence.mortar, "outpost": defence.outpost})
 PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("keepsake_", "trader_cart") + tuple(GOALS))})
 PILOTS.update({name: MODELS[name] for name in FIT})
+PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("lm_", "map_tree_"))})
 PILOTS.update({name: MODELS[name] for name in ("trap_spike", "trap_spike_sprung", "trap_fire", "trap_fire_sprung")})
 MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
