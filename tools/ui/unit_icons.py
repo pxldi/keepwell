@@ -46,7 +46,8 @@ KNEES_UP = {'brute', 'archer', 'barkshield', 'slinger', 'keeper'}
 LOWER_LEG = ('.shin_', '.foot_')
 
 
-# The clip and the moment of it (0 to 1) each troop stands in; Idle's first frame unless named.
+# The clip and the moment of it (0 to 1) a troop stands in, if not Idle's first frame. Attack poses
+# were tried for the archer and the slinger and read no better at 24 dp.
 POSES = {}
 
 
@@ -123,11 +124,6 @@ def main():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     out = Path(args[0])
     (out / 'small').mkdir(parents=True, exist_ok=True)
-    if '--pose' in args:
-        i = args.index('--pose')
-        clip, at = args[i + 1].split(':')
-        POSES.update({n: (clip, float(at)) for n in TROOPS})
-        del args[i:i + 2]
     for name in args[1:] or ICONS:
         one(name, 1, out / f'{name}.png')
         one(name, 2, out / 'small' / f'{name}.png')
