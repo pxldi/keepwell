@@ -92,6 +92,7 @@ import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.describe
 import app.keepwell.ui.kit.coachTarget
+import app.keepwell.ui.kit.coachExtent
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.ButtonSize
@@ -566,6 +567,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                                 blight -> "Blight"
                                 else -> null
                             },
+                            pipModifier = Modifier.coachExtent("battle"),
                         )
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.coachTarget("today")) { TodayChip(vm) { overlays.todayTab = 0; overlays.today = true } }

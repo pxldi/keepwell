@@ -319,8 +319,8 @@ It teaches the habit loop in this order: make a first habit and keep it once; th
 the habit's home, where its villager waits at the door, walks out to work and the lamp is lit;
 the deed the keep gave pays for a tower, which the tour builds in seconds; the Battle tile opens
 the map on the village's own card and Defend starts a first defence. That defence is a small fixed
-wave from the tower's side that always holds, pays nothing and takes nothing, and the day's real
-defence is still there afterwards. Then the local sky's opt-in, and a farewell with the camera
+wave from the tower's side that always holds. It counts as the day's defence and pays as one, so
+the Battle tile does not ask for another; a lost one would take nothing. Then the local sky's opt-in, and a farewell with the camera
 back on the habit's home. A village with no deed or gold left for a tower passes over the tower
 and the defence, so no step can wait for ever.
 

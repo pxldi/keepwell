@@ -901,8 +901,9 @@ internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
         }
         return "$what · ${(r.destroyed * 100).toInt()}% destroyed in ${r.seconds} s" to emptyList()
     }
-    // The tour's defence pays nothing and takes nothing, so it has no ladder or reward to name.
+    // A held tour defence pays today's spoils; a lost one takes nothing, so it names no ladder.
     if (f.tour) return when {
+        f.held && f.firstToday -> "Your tower drove them off" to listOf("Today's spoils and a banner are yours.")
         f.held -> "Your tower drove them off" to emptyList()
         f.stopped -> "Nothing was lost" to listOf("Tap Defend to try again.")
         else -> "They got through" to listOf("Nothing was lost. Tap Defend to try again.")

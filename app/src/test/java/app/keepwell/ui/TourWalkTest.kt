@@ -110,7 +110,8 @@ class TourWalkTest {
             val f = Fight(Onboarding.defence(state, seed = 1), null, tour = state.tour == Tour.Defend)
             f.result = f.battle.run()
             f.held = f.battle.holding && !f.battle.retreated
-            update(Onboarding.defended(state, f.held))
+            f.firstToday = state.defendedOn != today
+            update(Onboarding.defended(state, today, f.battle))
             fight = f
         }
 
@@ -230,14 +231,13 @@ class TourWalkTest {
         rule.onNode(hasText("Battle") and hasClickAction()).performClick()
         rule.waitForIdle()
         coach("Defend the Hearth", "Tap Defend and watch your tower.", "defend")
-        val store = vm.state.store
         tap("Defend")
         rule.waitForIdle()
         rule.onNodeWithText("Defence held").assertExists()
         rule.onNodeWithText("Your tower drove them off").assertExists()
-        assertEquals("the tour's defence pays nothing", store, vm.state.store)
-        assertEquals(0, vm.state.ladder.step)
-        assertNull(vm.state.defendedOn)
+        assertEquals("the tour's defence is the day's defence", vm.today, vm.state.defendedOn)
+        assertEquals(1, vm.state.ladder.step)
+        rule.onNodeWithText("Today's spoils and a banner are yours.").assertExists()
         assertTrue(Hint.Defence in vm.state.hints)
         tap("Back to the village")
         rule.waitForIdle()

@@ -994,10 +994,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             // A defence called off early has not been held, whatever still stands.
             f.stopped = f.battle.retreated
             f.held = f.battle.holding && !f.stopped
-            f.firstToday = !f.tour && before.defendedOn != today
+            f.firstToday = before.defendedOn != today
             update(
                 when {
-                    f.tour -> Onboarding.defended(before, f.held)
+                    f.tour -> Onboarding.defended(before, today, f.battle)
                     f.outpost != null -> Outposts.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
                     else -> Actions.settleDefence(before, today, f.battle)
                 },

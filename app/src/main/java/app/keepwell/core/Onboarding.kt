@@ -186,9 +186,20 @@ object Onboarding {
     }
 
     /**
-     * After the tour's defence: a held one moves the tour on. Nothing is paid or taken, and the
-     * defence hint is marked seen, since the tour just taught it. A lost or stopped one waits for another try.
+     * After the tour's defence: a held one moves the tour on and marks the defence hint seen, since
+     * the tour just taught it. A lost or stopped one waits for another try.
      */
     fun defended(s: GameState, held: Boolean): GameState =
         if (s.tour != Tour.Defend || !held) s else next(Hints.seen(s, Hint.Defence))
+
+    /**
+     * The tour's defence [b] fought on [day]. A held one is also the day's first defence, so it pays
+     * as any other does; otherwise the Battle tile would still ask for a defence the player just won.
+     * A lost or stopped one takes nothing.
+     */
+    fun defended(s: GameState, day: LocalDate, b: Battle): GameState {
+        val held = b.holding && !b.retreated
+        if (s.tour != Tour.Defend || !held) return s
+        return defended(Actions.settleDefence(s, day, b), held = true)
+    }
 }

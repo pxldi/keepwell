@@ -20,7 +20,7 @@ class OnboardingTest {
     private fun defend(s: GameState, seed: Long = 1): Pair<GameState, Battle> {
         val b = Onboarding.defence(s, seed)
         b.run()
-        return act(Onboarding.defended(s, b.holding && !b.retreated)) to b
+        return act(Onboarding.defended(s, day, b)) to b
     }
 
     @Test fun aNewGameStartsAtTheWelcomeWithHearthOnlyAndNoLooseTroops() {
@@ -75,14 +75,13 @@ class OnboardingTest {
         assertEquals(1, Village.level(s, Kind.Tower))
         assertEquals(Tour.Defend, s.tour)
 
-        val store = s.store
         val (after, b) = defend(s)
         assertTrue("the first defence holds", b.holding)
         s = after
         assertEquals(Tour.Sky, s.tour)
-        assertEquals("the tour's defence pays nothing", store, s.store)
-        assertEquals("and takes nothing", 0, s.ladder.step)
-        assertNull("the day's real defence is still to come", s.defendedOn)
+        assertEquals("the tour's defence is the day's defence", day, s.defendedOn)
+        assertEquals("so it climbs the ladder", 1, s.ladder.step)
+        assertEquals("and pays a banner", 1, s.banners)
         assertTrue("the tour taught the defence, so its hint is spent", Hint.Defence in s.hints)
 
         assertEquals("the sky step waits for Yes or Not now", Tour.Sky, act(s).tour)

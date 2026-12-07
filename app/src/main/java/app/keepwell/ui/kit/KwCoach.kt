@@ -57,8 +57,13 @@ import kotlin.math.roundToInt
 @Stable
 class CoachTargets {
     internal val rects = mutableStateMapOf<String, Rect>()
+    internal val extents = mutableStateMapOf<String, Rect>()
 
-    operator fun get(key: String): Rect? = rects[key]
+    operator fun get(key: String): Rect? {
+        val r = rects[key] ?: return null
+        val e = extents[key] ?: return r
+        return Rect(minOf(r.left, e.left), minOf(r.top, e.top), maxOf(r.right, e.right), maxOf(r.bottom, e.bottom))
+    }
 }
 
 val LocalCoachTargets = staticCompositionLocalOf<CoachTargets?> { null }
@@ -72,6 +77,16 @@ fun Modifier.coachTarget(key: String): Modifier = composed {
     val targets = LocalCoachTargets.current ?: return@composed this
     DisposableEffect(key) { onDispose { targets.rects.remove(key) } }
     onGloballyPositioned { targets.rects[key] = it.boundsInRoot() }
+}
+
+/**
+ * Widens the ring of [key] to take in this part too, such as a tag that sticks out past a tile's
+ * edge. The ring is drawn above the screen, so a part left outside it would be cut by its stroke.
+ */
+fun Modifier.coachExtent(key: String): Modifier = composed {
+    val targets = LocalCoachTargets.current ?: return@composed this
+    DisposableEffect(key) { onDispose { targets.extents.remove(key) } }
+    onGloballyPositioned { targets.extents[key] = it.boundsInRoot() }
 }
 
 /**
