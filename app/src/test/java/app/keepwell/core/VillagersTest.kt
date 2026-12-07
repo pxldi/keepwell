@@ -71,8 +71,13 @@ class VillagersTest {
         for (step in 0 until 400) {
             val p = Villagers.pose(s, v, step * 0.25f)
             assertFalse("at ${p.x},${p.z} inside its home", inside(scriptorium, p.x, p.z))
-            assertTrue("at ${p.x},${p.z} strays from its home", kotlin.math.hypot(p.x - scriptorium.cx, p.z - scriptorium.cz) < 2.5f)
+            assertTrue("at ${p.x},${p.z} strays from its home", kotlin.math.hypot(p.x - scriptorium.cx, p.z - scriptorium.cz) < 3.2f)
             assertNotEquals(Villagers.Act.Sit, p.act)
+            // It passes in front of the villagers waiting at the door, never through them.
+            for (slot in 0..2) {
+                val (dx, dz) = Villagers.door(v.copy(slot = slot))
+                assertTrue("at ${p.x},${p.z} walks into the door row", kotlin.math.hypot(p.x - dx, p.z - dz) > 0.3f)
+            }
             if (p.act == Villagers.Act.Walk) walked = true else stood = true
         }
         assertTrue(walked && stood)

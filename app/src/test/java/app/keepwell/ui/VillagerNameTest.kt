@@ -9,8 +9,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import app.keepwell.core.Habit
+import app.keepwell.core.IsoView
+import app.keepwell.core.Kind
+import app.keepwell.core.Res
+import app.keepwell.core.Start
+import app.keepwell.core.Villagers
+import java.time.LocalDateTime
 import androidx.compose.ui.unit.IntSize
 import app.keepwell.core.Ground
 import app.keepwell.ui.kit.KwTheme
@@ -56,6 +68,32 @@ class VillagerNameTest {
         }
         rule.onNodeWithText("Stretch").performClick()
         assertEquals(false, shown)
+    }
+
+    @Test fun tappingAVillagerInTheVillageShowsItsHabitAndOtherTapsGoThrough() {
+        val habit = Habit("r", "Read 20 pages", yields = Res.Food)
+        val s = Start.village().copy(habits = listOf(habit))
+        val hall = s.buildings.first { it.kind == Kind.Hall }
+        val cam = IsoCam(IsoView(targetX = hall.cx, targetZ = hall.cz + 2f, halfHeight = 6f), 6f, 22f, 0f..32f)
+        // Open or, before the day turns, missed: either way it is at the Hearth's door.
+        val (x, z) = Villagers.door(Villagers.of(s, LocalDateTime.now(), 18).single())
+        val taps = mutableListOf<Ground>()
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            KwTheme { VillageScene(s, Modifier.fillMaxSize(), cam, onTap = { _, _, g -> taps += g }) }
+        }
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        val root = rule.onRoot().fetchSemanticsNode().size
+        val size = IntSize(root.width, root.height)
+        rule.onRoot().performTouchInput { click(cam.screen(x, 0.4f, z, size)) }
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        rule.onNodeWithText("Read 20 pages").assertIsDisplayed()
+        assertEquals(emptyList<Ground>(), taps)
+
+        rule.onRoot().performTouchInput { click(cam.screen(x - 3f, 0f, z + 1f, size)) }
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals(1, taps.size)
+        assertEquals(0, rule.onAllNodesWithText("Read 20 pages").fetchSemanticsNodes().size)
     }
 
     @Test fun aTapFindsTheVillagerItLandsOnAndMissesTheGrass() {

@@ -42,6 +42,9 @@ object Villagers {
     private const val DOOR_OUT = 0.35f
     private const val DOOR_GAP = 0.42f
 
+    /** How far out from its home's faces a working villager goes, in tiles: past the door row. */
+    private const val WORK_OUT = 0.95f
+
     /** Seconds a working villager walks to its next spot, then works there. */
     private const val WORK_WALK = 2.6f
     private const val WORK_STAY = 4.5f
@@ -119,17 +122,18 @@ object Villagers {
     /**
      * Working: walking between spots round the faces of the home the camera sees, and standing at
      * each facing the building. The spots run round the corner in order and the walk goes there and
-     * back along them, so no leg crosses the building.
+     * back along them, so no leg crosses the building. They lie further out than the door row, so
+     * the workers pass in front of those waiting rather than through them.
      */
     private fun work(v: Villager, t: Float): Pose {
         val b = v.home
         val n = b.kind.size.toFloat()
         val spots = listOf(
-            b.x + n + 0.4f to b.z + n * 0.3f,
-            b.x + n + 0.4f to b.z + n * 0.75f,
-            b.x + n + 0.45f to b.z + n + 0.45f,
-            b.x + n * 0.75f to b.z + n + 0.7f,
-            b.x + n * 0.3f to b.z + n + 0.55f,
+            b.x + n + WORK_OUT to b.z + n * 0.3f,
+            b.x + n + WORK_OUT to b.z + n * 0.75f,
+            b.x + n + WORK_OUT to b.z + n + WORK_OUT,
+            b.x + n * 0.75f to b.z + n + WORK_OUT,
+            b.x + n * 0.3f to b.z + n + WORK_OUT,
         )
         val seed = seed(v.habit)
         val round = 2L * (spots.size - 1)
