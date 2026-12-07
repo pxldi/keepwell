@@ -6,10 +6,11 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * The first three days after the tour, for a new player who keeps every habit, one who keeps half
- * and one who keeps one a day. None of them may reach a dead day: a waking day on which no
- * building is under way and the store pays for nothing at all, be it a building, an upgrade, a
- * tile of wall, a troop or a raid.
+ * The first days after the tour, for a new player who keeps every habit, one who keeps half
+ * and one who keeps one a day. None of them may reach a dead day in the first three: a waking day
+ * on which no building is under way and the store pays for nothing at all, be it a building, an
+ * upgrade, a tile of wall, a troop or a raid. The Hearth's next level is paid for once its kept
+ * days allow it, without focus or timed habits. Each day's line says how its defence went.
  */
 class EarlyEconomyTest {
     private val day0 = LocalDate.of(2026, 12, 7)
@@ -22,7 +23,18 @@ class EarlyEconomyTest {
         Habit("stretch", "Stretch", goal = Goal.Exercise),
     )
 
-    private class Day(val n: Int, val busyAllDay: Boolean, val affordable: Set<String>)
+    /**
+     * One day of a player: whether the builders were busy all day, what the store could pay for, the
+     * Hearth level and the embers of the morning, the morning's defence ([held], [standing]) and how
+     * many of [SEEDS] other seeds the same village holds.
+     */
+    private class Day(
+        val n: Int, val busyAllDay: Boolean, val affordable: Set<String>, val hearth: Int, val embers: Int,
+        val defended: Boolean, val held: Boolean, val standing: Float, val heldSeeds: Int,
+    )
+
+    /** A player's days, and the day Hearth 2 was first paid for and allowed, or null. */
+    private class Run(val days: List<Day>, val hearth2: Int?)
 
     private fun at(d: LocalDate, h: Int) = d.toEpochDay() * DAY + h * HOUR
 
@@ -61,23 +73,31 @@ class EarlyEconomyTest {
     }
 
     /**
-     * Days 0 to 3 for a player who keeps the first [keeps] habits each morning. Awake from 8:00 to
+     * Days 0 to [last] for a player who keeps the first [keeps] habits each morning. Awake from 8:00 to
      * 22:00 (day 0 from the tour at [hour]), it spends as [Playthrough] does every five minutes,
      * trains, and raids once a day with full camps. No focus session: that is the slowest start.
      */
-    private fun play(name: String, keeps: Int, hour: Int): List<Day> {
+    private fun play(name: String, keeps: Int, hour: Int, last: Int = 3): Run {
         var s = tour(hour)
         for (h in habits.drop(1)) s = Actions.saveHabit(s, h, day0)
         val builds = mutableListOf<Pair<Long, String>>()
         val days = mutableListOf<Day>()
-        for (n in 0..3) {
+        var hearth2: Int? = null
+        for (n in 0..last) {
             val day = day0.plusDays(n.toLong())
             val wake = at(day, if (n == 0) hour else 8)
             s = Actions.advance(s, wake)
             for (h in habits.take(keeps)) s = Actions.checkHabit(s, h.id, day, LocalTime.of(if (n == 0) hour else 8, 0), wake)
-            if (Defence.blocked(s) == null) {
+            val defended = Defence.blocked(s) == null
+            var outcome = Outcome(false, 0f, false)
+            var heldSeeds = 0
+            val hearth = Village.hearth(s)
+            if (defended) {
+                // Small seeds in a row start the random numbers alike, so they are spread out.
+                heldSeeds = (1..SEEDS).count { k -> Campaign.defence(s, seed = 7919L * k + n, day = 7919L * k + n).also { it.run() }.holding }
                 val b = Campaign.defence(s, seed = day.toEpochDay())
                 b.run()
+                outcome = Defence.outcome(b)
                 s = Actions.settleDefence(s, day, b)
             }
             val morning = Piles.collect(s).store
@@ -90,6 +110,10 @@ class EarlyEconomyTest {
             while (t < at(day, 22)) {
                 s = Piles.collect(Actions.advance(s, t))
                 afforded += affordable(s, day)
+                if (hearth2 == null && Village.hearth(s) == 1) {
+                    val hall = s.buildings.first { it.kind == Kind.Hall }
+                    if (s.activeDays.size >= Kind.Hall.levels[1].activeDays && s.store.covers(Kind.Hall.levels[1].cost) || s.sites.any { it.id == hall.id }) hearth2 = n
+                }
                 val before = s
                 s = Playthrough.fill(Playthrough.spend(s, t), target = target(s, day), now = t)
                 val tg = target(s, day)
@@ -112,9 +136,11 @@ class EarlyEconomyTest {
                 if (s.sites.isEmpty()) { idle += 5; busyAllDay = false }
                 t += 5 * 60_000L
             }
-            days += Day(n, busyAllDay, afforded)
+            days += Day(n, busyAllDay, afforded, hearth, morning.embers, defended, outcome.held, outcome.standing, heldSeeds)
+            val defence = if (!defended) "no defence" else
+                "Hearth $hearth defence ${if (outcome.held) "held" else "lost"} with ${(outcome.standing * 100).toInt()}% standing, held on $heldSeeds of $SEEDS seeds"
             println(
-                "$name day $n: morning ${morning.describe()}; could pay for $afforded; started ${started.ifEmpty { listOf("nothing") }.joinToString()}; " +
+                "$name day $n: $defence; morning ${morning.describe()}; could pay for $afforded; started ${started.ifEmpty { listOf("nothing") }.joinToString()}; " +
                     "builders idle ${idle / 60}h${idle % 60}m of the day; evening ${s.store.describe()}, ${s.deeds} deeds",
             )
         }
@@ -125,13 +151,14 @@ class EarlyEconomyTest {
             "$name builds: ${builds.joinToString { "${clock(it.first)} ${it.second}" }}; longest wait for the next build " +
                 (longest?.let { "${it.value / HOUR}h, before ${clock(builds[it.index + 1].first)}" } ?: "none"),
         )
-        return days
+        println("$name: Hearth 2 first paid for and allowed " + (hearth2?.let { "on day $it" } ?: "not by day $last"))
+        return Run(days, hearth2)
     }
 
     @Test fun nobodyHasADeadDayInTheFirstThreeDays() {
         val dead = mutableListOf<String>()
         for (hour in listOf(8, 19)) for ((name, keeps) in listOf("all" to 4, "half" to 2, "one" to 1)) {
-            for (d in play("$name from $hour:00", keeps, hour)) {
+            for (d in play("$name from $hour:00", keeps, hour).days) {
                 if (d.affordable.isEmpty() && !d.busyAllDay) dead += "$name from $hour:00, day ${d.n}"
             }
         }
@@ -146,8 +173,26 @@ class EarlyEconomyTest {
         assertTrue("and a deed is left for it", Village.blockedBuild(s, Kind.Farm) == null)
     }
 
+    @Test fun aPlayerWithPlainHabitsCanPayForKindlingWhenItsDaysAllowIt() {
+        // The tour's day is the first kept day, so the Hearth's gate opens on the morning of day 5.
+        val gate = Kind.Hall.levels[1].activeDays - 1
+        val runs = listOf("all" to 4, "half" to 2, "one" to 1).associate { (name, keeps) -> name to play(name, keeps, 8, last = gate + 4) }
+        for ((name, r) in runs) {
+            val embers = r.days[gate].embers
+            assertTrue("$name: $embers embers on day $gate, Kindling costs ${Kind.Hall.levels[1].cost.embers}", embers >= Kind.Hall.levels[1].cost.embers)
+        }
+        val all = runs.getValue("all").hearth2
+        val half = runs.getValue("half").hearth2
+        assertTrue("keeping every habit, Kindling is paid for on day $all, its gate opens on day $gate", all == gate)
+        // Half the habits bring in half the gold, so the Hearth waits a few days for it; the embers are there on the day.
+        assertTrue("keeping half the habits, Kindling is paid for on day $half", half != null && half <= gate + 4)
+    }
+
     private companion object {
         const val HOUR = 3_600_000L
         const val DAY = 24 * HOUR
+
+        /** Seeds tried for each day's village besides the day's own. */
+        const val SEEDS = 24
     }
 }

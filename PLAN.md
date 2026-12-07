@@ -42,7 +42,7 @@ habit / focus minute ──► resources and embers ──► build, train, rese
 | Focus session finished | 1 ember per minute, +20% |
 | Focus session left early | half the minutes done |
 | Any focus time | builders work 5× faster while it runs |
-| Each active day | every building's yield, plus tribute from every place taken |
+| Each active day | every building's yield, plus tribute from every place taken, and 3 embers |
 | Timed habit kept in its window | +9 embers, and the trader's cart comes with one offer a day |
 
 Momentum loses one point per miss and never resets to zero. A habit without a window can be kept from its reminder's "Kept" button; the game takes it in on the next open. Nothing lowers your store except spending.

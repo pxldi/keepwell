@@ -223,6 +223,12 @@ object Rules {
     /** Embers for keeping a timed habit inside its window, on top of its own resource. */
     const val TIMED_EMBERS = 9
 
+    /**
+     * Embers for each kept day. The Hearth's levels wait for kept days and cost embers, so a player
+     * with only untimed habits has the 25 embers for Kindling on the sixth kept day, when its gate opens.
+     */
+    const val DAY_EMBERS = 3
+
     /** The days momentum looks back on. */
     const val LOOKBACK = 14
 
@@ -361,12 +367,13 @@ object Actions {
         Village.tribute(s) + if (Rules.forToday(s.habits, day).isEmpty()) Village.harvest(s) else Stock()
 
     /**
-     * The first action of a day makes it active and tribute comes in. The harvest comes in with the
-     * habits kept that day; on a day with no habit due, showing up brings it all in.
+     * The first action of a day makes it active: [Rules.DAY_EMBERS] embers and tribute come in. The
+     * harvest comes in with the habits kept that day; on a day with no habit due, showing up brings it all in.
      */
     fun markActive(s: GameState, day: LocalDate): GameState {
         if (day in s.activeDays) return s
-        return Piles.receive(s.copy(activeDays = s.activeDays + day), arrival(s, day))
+        // The day's embers stay out of [arrival], which the app shows as a notice of its own; the kept habit's notice names them.
+        return Piles.receive(s.copy(activeDays = s.activeDays + day), arrival(s, day) + Stock(embers = Rules.DAY_EMBERS))
     }
 
     /**

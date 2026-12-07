@@ -31,13 +31,13 @@ class RoutinesTest {
 
     @Test fun halfARoutinePaysNoBonus() {
         val s = Actions.checkHabit(village(), "water", day)
-        assertEquals(0, s.store.embers)
+        assertEquals("only the kept day's embers", Rules.DAY_EMBERS, s.store.embers)
     }
 
     @Test fun aCueOnOneHabitIsNoRoutine() {
         val s = GameState(habits = listOf(Habit("a", "Walk", routine = "After lunch"), Habit("b", "Read")))
         assertTrue(Routines.cues(s).isEmpty())
-        assertEquals(0, Actions.checkHabit(s, "a", day).store.embers)
+        assertEquals("only the kept day's embers", Rules.DAY_EMBERS, Actions.checkHabit(s, "a", day).store.embers)
     }
 
     @Test fun theEditorTrimsTheCue() {
