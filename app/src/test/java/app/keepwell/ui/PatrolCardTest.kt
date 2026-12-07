@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The patrol post's card on the Build sheet: locked before Ember, then built from it. */
+/** The patrol post's card on the Build sheet: locked before Flame, then built from it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
@@ -45,18 +45,18 @@ class PatrolCardTest {
 
     private fun card() = rule.onNode(hasContentDescription("Patrol post", substring = true))
 
-    @Test fun beforeEmberTheCardSaysWhereItOpens() {
-        val vm = BuildGame(at(2))
-        rule.setContent { KwTheme { BuildSheet(vm, visible = true, onClose = {}) } }
-        card().performScrollTo().assertIsDisplayed()
-        rule.onNode(hasContentDescription("Opens at ${Village.hearthTitle(3)}", substring = true)).assertExists()
-    }
-
-    @Test fun atEmberTheCardOffersTwoBrutesAndStartsTheBuild() {
+    @Test fun beforeFlameTheCardSaysWhereItOpens() {
         val vm = BuildGame(at(3))
         rule.setContent { KwTheme { BuildSheet(vm, visible = true, onClose = {}) } }
         card().performScrollTo().assertIsDisplayed()
-        rule.onNode(hasContentDescription("Patrol post. 2 clay brutes on patrol. 0/1", substring = true)).assertExists()
+        rule.onNode(hasContentDescription("Patrol post. A brute and an archer on patrol. Opens at ${Village.hearthTitle(4)}")).assertExists()
+    }
+
+    @Test fun atFlameTheCardOffersABruteAndAnArcherAndStartsTheBuild() {
+        val vm = BuildGame(at(4))
+        rule.setContent { KwTheme { BuildSheet(vm, visible = true, onClose = {}) } }
+        card().performScrollTo().assertIsDisplayed()
+        rule.onNode(hasContentDescription("Patrol post. A brute and an archer on patrol. 0/1", substring = true)).assertExists()
         card().performClick()
         assertEquals(listOf(Kind.PatrolPost), vm.begun)
     }

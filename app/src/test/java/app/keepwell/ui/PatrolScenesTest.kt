@@ -9,7 +9,6 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Patrol
 import app.keepwell.core.Showcase
 import app.keepwell.core.Side
-import app.keepwell.core.UnitKind
 import app.keepwell.core.Village
 import app.keepwell.core.Villagers
 import app.keepwell.stage.Poses
@@ -26,8 +25,8 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * The patrol post as fixtures for godot/dev/shot.tscn: the mid and late showcase villages with a
- * post, its brutes on their round, and a defence at the moment the brutes meet the raiders. Written
+ * The patrol post as fixtures for godot/dev/shot.tscn: the late showcase village with a post, its
+ * brute and archer on their round, and a defence at the moment they meet the raiders. Written
  * only with -Pkeepwell.showcase=<dir>, as ShowcaseScenesTest's are.
  */
 class PatrolScenesTest {
@@ -43,7 +42,7 @@ class PatrolScenesTest {
 
     @Test fun writeFixtures() {
         File(dir).mkdirs()
-        for (stage in listOf(Showcase.Stage.Mid, Showcase.Stage.Late)) {
+        for (stage in listOf(Showcase.Stage.Late)) {
             val s = posted(stage)
             val post = s.buildings.last { it.kind == Kind.PatrolPost }
             val noon = LocalDate.of(2026, 12, 6).atTime(12, 0)
@@ -59,22 +58,22 @@ class PatrolScenesTest {
                 write("patrol_${stage.label}_${t.toInt()}.json", village, listOf(post.cx, post.cz, 45f, 35f, 5f, 40f, 0f, 0f, 1f, 1f), walkers)
             }
 
-            // The defence at the first tick on which the most brutes fight, found on a first run and
+            // The defence at the first tick on which most of the patrol fights, found on a first run and
             // reached again on a second, as the battle plays the same for the same seed.
-            fun brutes(b: Battle) = b.fighters.filter { it.side == Side.Defend && it.kind == UnitKind.Warden }
+            fun patrol(b: Battle) = b.fighters.filter { it.side == Side.Defend && it.troop != null }
             val probe = Campaign.defence(s, seed = 3)
             var best = 0
             var tick = 0
             var n = 0
             while (!probe.ended && probe.time < 45f) {
                 probe.step(); n++
-                val fighting = brutes(probe).count { it.alive && it.target != null }
+                val fighting = patrol(probe).count { it.alive && it.target != null }
                 if (fighting > best) { best = fighting; tick = n }
             }
             val b = Campaign.defence(s, seed = 3)
             repeat(tick + 3) { if (!b.ended) b.step() }
-            val brutes = brutes(b)
-            println("$stage defence at ${b.time} s: ${brutes.count { it.alive }} of ${brutes.size} brutes standing, ${brutes.count { it.target != null }} fighting")
+            val patrol = patrol(b)
+            println("$stage defence at ${b.time} s: ${patrol.count { it.alive }} of ${patrol.size} of the patrol standing, ${patrol.count { it.target != null }} fighting")
             val razed = b.structures.filter { !it.alive }.associate { it.id to true }
             val fight = battleScene(b, razed, b.sprung.associateWith { true }, b.fighters.size, defence = true, ground = null)
             val fighters = Poses()
