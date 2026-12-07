@@ -198,6 +198,13 @@ below keep the names of the time they were written in.
    nothing is lost. An air post alone does not count, since it shoots only fliers. The Battle
    tile's "Defend" pip, the evening close's defence row and the defence hint wait for it too.
 
+   The patrol post (`core/Patrol.kt`, owner's request of 2026-12-07) opens at Ember, the one
+   Hearth level that opened no new building. Its clay brutes are its own: 2, 3 and 4 by its level,
+   at the forge's clay brute level. In the village they walk a round on the free tiles next to it;
+   in the daily defence they start from that round and fight raiders that come near it. Nothing
+   about them is saved, so a lost defence takes none of them. They fight on foot, so bat swarms
+   still need the air posts. The playthrough never builds one, so the approved pacing did not move.
+
 Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
 trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
 and the Blight King.
