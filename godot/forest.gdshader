@@ -6,10 +6,11 @@
 // hull. Where a heap turns away from the camera its clumps part and the pixels between them are
 // thrown away, so a crown's outline is its outermost clumps, round and lumpy, and none of the
 // mesh's straight sides shows. A thin deep green line runs just inside that outline. Each tree's
-// leaves lean a little yellower or bluer, so the canopy is not one green; trees deeper in the
-// woods are darker and cooler, so the edge stands out and the depths read as shade; and the
-// crowns sway slowly in the same wind as the tufts. A trunk keeps its ink hull, which is part of
-// the same mesh (forest.gd _meshes), marked by a clear vertex colour, and sways with the tree.
+// leaves lean only a touch yellower or bluer, so the woods stay one mass of related greens and the
+// buildings stand out against it; trees deeper in the woods are darker and cooler, so the edge
+// stands out and the depths read as shade; and the crowns sway slowly in the same wind as the
+// tufts. A trunk keeps its ink hull, which is part of the same mesh (forest.gd _meshes), marked by
+// a clear vertex colour, and sways with the tree.
 //
 // The leaves cost one texture read a pixel, and the pixels thrown away at the outline cost the
 // woods their early depth write. The shadow pass does neither: it keeps no colour, so a crown's
@@ -49,7 +50,7 @@ varying vec2 leaf_uv;
 
 // The four tones, from shade to a leaf's lit edge. Shade leans to the ink's violet, as on the
 // buildings, and the lit edge to the sun's yellow.
-const vec3 TONES[4] = vec3[4](vec3(0.46, 0.52, 0.64), vec3(0.7, 0.74, 0.78), vec3(1.0), vec3(1.2, 1.17, 0.98));
+const vec3 TONES[4] = vec3[4](vec3(0.5, 0.57, 0.66), vec3(0.72, 0.76, 0.79), vec3(1.0), vec3(1.13, 1.12, 0.98));
 // Where one tone gives way to the next. A trunk has no leaves, so it never reaches the last.
 const vec3 STEPS = vec3(-0.45, 0.1, 0.78);
 // The leafy edge: how far out from a heap's middle, as the camera sees it (0 the middle, 1 the
@@ -104,7 +105,7 @@ void fragment() {
 		vec3 c = base;
 		// Leaves are where green stands above red and blue; trunks and bark keep their colour.
 		float green = smoothstep(0.01, 0.06, base.g - max(base.r, base.b));
-		c = mix(c, c * mix(vec3(0.9, 0.98, 1.08), vec3(1.1, 1.04, 0.82), tint * 0.5 + 0.5), green * abs(tint) * 0.8);
+		c = mix(c, c * mix(vec3(0.95, 0.99, 1.05), vec3(1.05, 1.02, 0.9), tint * 0.5 + 0.5), green * abs(tint) * 0.6);
 		// The normal is made unit length for every pixel: a tone cut from a value that runs straight
 		// across a triangle would show the triangle.
 		vec3 n = normalize(normal);

@@ -33,7 +33,9 @@ PALETTE = {
     "patch": "#4a7d2f", "patch_dirt": "#7d7238", "patch_rot": "#4f5034",
     "soil": "#7a5232", "ink": "#2b2230", "wheat": "#efc94c", "wheat_dark": "#d0a93a", "leaf": "#4f9a35", "leaf_dark": "#3a7d2b",
     "pine": "#2f7a45", "pine_dark": "#235f36", "trunk": "#6b4428", "water": "#4aa3d8", "water_light": "#8fd0f0",
-    "birch": "#ece6d6", "birch_dark": "#3f3a40", "birch_leaf": "#8fbf45", "birch_leaf_dark": "#6fa23a",
+    "birch": "#ece6d6", "birch_dark": "#3f3a40", "birch_leaf": "#6aa83b", "birch_leaf_dark": "#599537",
+    # The firs of the woods round the village. They stand close to the oaks' green, so the woods read as one mass.
+    "fir": "#3c8840", "fir_dark": "#327638",
     "flower": "#ffe066", "flower_red": "#f2706a", "fire": "#ff9a3a", "ember": "#ffd27a",
     "hearth_amber": "#ff6a10", "hearth_gold": "#ffb81f", "hearth_white": "#fff1c9", "hearth_flame": "#8fcbff", "granite": "#8d99a8", "granite_dark": "#68748a", "book": "#7a3a8a",
     "white": "#f7f3ea", "black": "#2a2622", "purple": "#7d4fb0", "purple_dark": "#5c3888", "marble": "#ece6d6", "marble_dark": "#c9c1ab",

@@ -272,9 +272,10 @@ def forest(kind):
                   rnd.uniform(0.25, 0.3), 7, rnd)
     elif kind == "fir":
         m.lathe("trunk", (0, 0, 0), [(0.065, 0), (0.05, 0.3)], n=5)
-        # Three tiers, each narrower, so the fir stands tall and dark over the round trees.
+        # Three tiers, each narrower, so the fir stands tall over the round trees. Its shape tells
+        # it apart; its green stays near the oak's.
         for i, (y, r, h) in enumerate(((0.16, 0.4, 0.56), (0.5, 0.32, 0.5), (0.82, 0.23, 0.6))):
-            _boughs(m, "pine_dark" if i % 2 == 0 else "pine", y, r, h, 8, rnd)
+            _boughs(m, "fir_dark" if i % 2 == 0 else "fir", y, r, h, 8, rnd)
     elif kind == "birch":
         m.lathe("birch", (0, 0, 0), [(0.055, 0), (0.04, 0.94)], n=5)
         # Two dark bands on the pale bark, the birch's mark, drawn without a rim so they stay bands.
