@@ -78,6 +78,7 @@ import app.keepwell.focus.Focus
 import app.keepwell.remind.KeptInbox
 import app.keepwell.screen.ScreenTime
 import app.keepwell.screen.ScreenTimeModel
+import app.keepwell.sky.SkyModel
 import app.keepwell.remind.Reminders
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.Notice
@@ -231,6 +232,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     /** The screen lock: its settings, permissions and today's minutes in locked apps. */
     override val screen = ScreenTimeModel(app, viewModelScope)
 
+    /** The local sky: its weather is read only while the app is in front ([onAppStart] to [onAppStop]). */
+    override val sky = SkyModel(app, viewModelScope)
+
     override fun onCleared() {
         KeptInbox.stop(app, keptListener)
     }
@@ -359,7 +363,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         }
         // The Today list flares the habit's flame on the same runs.
         if (state.habits.firstOrNull { it.id == habit.id }?.let { Streaks.milestone(it, today) } != null) Audio.playLater(Sfx.Streak, 700)
-        if (state.bellAt != before.bellAt) Audio.playLater(Sfx.BellTower, 900)
+        // The bell tower rings for a kept sleep habit as it sets the watch, and the morning bell rings for a routine.
+        val watchSet = habit.goal == Goal.Sleep && Goals.building(state, Goal.Sleep) != null
+        if (state.bellAt != before.bellAt || watchSet) Audio.playLater(Sfx.BellTower, 900)
         if (state.watch != before.watch) Audio.playLater(Sfx.Wisps, 900)
     }
 
@@ -967,6 +973,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun leaveFocus() = settleFocus(left = true)
 
     fun onAppStart() {
+        sky.start()
         if (!loaded) return
         noteFocusWork()
         tick()
@@ -983,6 +990,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the session early. With the screen off the phone was only locked, and the session runs on.
      */
     fun onAppStop(screenOn: Boolean) {
+        sky.stop()
         if (loaded && screenOn) settleFocus(left = true)
     }
 

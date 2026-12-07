@@ -89,10 +89,10 @@ val Kind.tagline: String
             Kind.Forge -> "Turns iron into better troops"
             Kind.Watermill -> "Dew catchers yield half again"
             Kind.Shrine -> "Brews spells from embers"
-            Kind.BellTower -> "Rings for sleep: faster builders"
-            Kind.TrainingYard -> "Your troops have more health"
-            Kind.Scriptorium -> "Its garden yields dew"
-            Kind.StandingStone -> "Everything yields a little more"
+            Kind.BellTower -> "Owns the watch: towers hit harder"
+            Kind.TrainingYard -> "Owns troop strength: more health"
+            Kind.Scriptorium -> "Owns research: forge costs less"
+            Kind.StandingStone -> "Owns the harvest: yields grow"
         }
     }
 

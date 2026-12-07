@@ -11,7 +11,7 @@ const Daylight := preload("res://daylight.gd")
 const Villagers := preload("res://villagers.gd")
 
 ## Clip names by the number the app sends in a pose.
-const CLIPS := ["Idle", "Walk", "Attack"]
+const CLIPS := ["Idle", "Walk", "Attack", "Sit"]
 ## Floats per actor in a pose array: id, x, y, z, yaw, tilt, visible, clip, time.
 const POSE := 9
 

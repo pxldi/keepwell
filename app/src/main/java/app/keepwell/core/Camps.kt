@@ -6,9 +6,9 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Where the army and peaceful villagers stand in the village. Troops live strictly inside army
- * camps and wander their yards; peaceful villagers stroll between the Hearth, houses, and
- * collectors. Pure and driven by a clock, so every renderer shows the same figure in the same place.
+ * Where the army stands in the village. Troops live strictly inside army camps and wander their
+ * yards; the villagers are the habits' own ([Villagers]). Pure and driven by a clock, so every
+ * renderer shows the same figure in the same place.
  */
 object Camps {
     /** One troop's place at a moment: where it stands, which way it faces, and whether it walks. */
@@ -86,66 +86,6 @@ object Camps {
         val nx = hx + cos(a + 0.01f * dir) * r
         val nz = hz + sin(a + 0.01f * dir) * r * 0.8f
         return Pose(x, z, atan2(nx - x, nz - z), c < 6f, walked * speed * r * 0.9f)
-    }
-
-    private val VILLAGER_KINDS = setOf(Kind.Hall, Kind.House, Kind.Farm, Kind.Lumber, Kind.Granary, Kind.TimberYard)
-    private const val VILLAGER_WALK = 4.2f
-    private const val VILLAGER_REST = 2.6f
-
-    /** How many peaceful villagers stroll the village: one for the Hearth and one per house, up to 5. */
-    fun villagerCount(s: GameState): Int = (1 + s.buildings.count { it.kind == Kind.House }).coerceAtMost(5)
-
-    /**
-     * Where peaceful villager [i] stands at [t] seconds, strolling deterministically between the
-     * Hearth, houses, and collectors with calm walk and rest cycles, or looping gently round the
-     * Hearth when only the Hearth stands.
-     */
-    fun villagerPose(s: GameState, i: Int, t: Float): Pose {
-        val stops = s.buildings.filter { it.kind in VILLAGER_KINDS }.sortedBy { it.id }
-        val leg = VILLAGER_WALK + VILLAGER_REST
-        val u = t + i * 2.1f
-        val k = (u / leg).toLong()
-        val into = u - k * leg
-        if (stops.size <= 1) {
-            val hall = stops.firstOrNull() ?: s.buildings.firstOrNull { it.kind == Kind.Hall }
-            val hx = hall?.cx ?: (Village.SIZE / 2f)
-            val hz = hall?.cz ?: (Village.SIZE / 2f)
-            val r = 2.4f + (i % 3) * 0.45f
-            val dir = if (i % 2 == 0) 1f else -1f
-            val stepAngle = 1.05f
-            val a0 = i * 1.9f + k * stepAngle * dir
-            val a1 = a0 + stepAngle * dir
-            val arcLen = stepAngle * r
-            return if (into < VILLAGER_WALK) {
-                val f = into / VILLAGER_WALK
-                val a = a0 + (a1 - a0) * f
-                val x = hx + cos(a) * r
-                val z = hz + sin(a) * r
-                Pose(x, z, atan2(-sin(a) * dir, cos(a) * dir), true, k * arcLen + arcLen * f)
-            } else {
-                val x = hx + cos(a1) * r
-                val z = hz + sin(a1) * r
-                Pose(x, z, atan2(hx - x, hz - z), false, (k + 1) * arcLen)
-            }
-        }
-        fun spot(step: Long): Pair<Building, Pair<Float, Float>> {
-            val idx = Math.floorMod(i * 3L + step, stops.size.toLong()).toInt()
-            val b = stops[idx]
-            val a = Math.floorMod(i * 6131L + step * 9973L, 360L) * (Math.PI.toFloat() / 180f)
-            val r = b.kind.size * 0.5f + 0.55f
-            return b to (b.cx + cos(a) * r to b.cz + sin(a) * r)
-        }
-        val (_, from) = spot(k)
-        val (toBuilding, to) = spot(k + 1)
-        val (ax, az) = from
-        val (bx, bz) = to
-        val d = hypot(bx - ax, bz - az)
-        return if (into < VILLAGER_WALK) {
-            val f = into / VILLAGER_WALK
-            Pose(ax + (bx - ax) * f, az + (bz - az) * f, atan2(bx - ax, bz - az), true, k * 4f + d * f)
-        } else {
-            Pose(bx, bz, atan2(toBuilding.cx - bx, toBuilding.cz - bz), false, k * 4f + d)
-        }
     }
 
     /** Army space the houses of an old save gave, by house level, before camps held the army. */

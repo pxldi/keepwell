@@ -121,9 +121,37 @@ class GoalsTest {
         assertEquals(5, Goals.cap(flame.copy(buildings = flame.buildings.map { if (it.kind == Kind.Hall) it.copy(level = 5) else it }), Goal.Study))
     }
 
-    @Test fun theScriptoriumYieldsFood() {
-        val s = with(read)
-        assertEquals(Village.dailyYield(Start.village()).food + 4, Village.dailyYield(s).food)
+    @Test fun theScriptoriumCutsResearchCostsAndYieldsNothing() {
+        val forge = Building(50, Kind.Forge, 1, 2, 2)
+        val plain = Start.village().copy(buildings = Start.village().buildings + forge)
+        val study = Actions.saveHabit(plain, read)
+        assertEquals("no harvest of its own", Village.dailyYield(plain), Village.dailyYield(study))
+        // The slinger's first research is the smallest: 25 dew, 40 gold, 10 iron.
+        assertEquals(Troop.Slinger.research[0], Village.research(plain, Troop.Slinger, 1))
+        assertEquals(Stock(food = 22, timber = 36, iron = 9), Village.research(study, Troop.Slinger, 1))
+        val top = study.copy(buildings = study.buildings.map { if (it.kind == Kind.Scriptorium) it.copy(level = 5) else it })
+        assertEquals(Stock(food = 17, timber = 28, iron = 7), Village.research(top, Troop.Slinger, 1))
+        // What the button shows is what the forge charges.
+        val rich = study.copy(store = Stock(500, 500, 500, 0), troopLevels = mapOf(Troop.Warden to 1))
+        val cost = Village.research(rich, Troop.Warden, 1)
+        assertEquals(rich.store - cost, Actions.research(rich, Troop.Warden)!!.store)
+    }
+
+    @Test fun missedDaysTakeNothingFromTheWatchOrTheResearch() {
+        val forge = Building(50, Kind.Forge, 1, 2, 2)
+        val tower = Building(51, Kind.Tower, 1, 10, 10)
+        var s = Start.village().copy(buildings = Start.village().buildings + forge + tower)
+        s = Actions.saveHabit(Actions.saveHabit(s, read), wake)
+        s = s.copy(buildings = s.buildings.map { if (it.kind == Kind.BellTower || it.kind == Kind.Scriptorium) it.copy(level = 2) else it })
+        fun towerDamage(v: GameState) = Campaign.villageSites(v).first { it.label == Kind.Tower.label }.damage
+        val damage = towerDamage(s)
+        val cost = Village.research(s, Troop.Warden, 1)
+        // A week goes by with nothing kept.
+        val later = Actions.advance(s, 7 * 24 * 3_600_000L)
+        assertEquals(2, Goals.level(later, Goal.Sleep))
+        assertEquals(2, Goals.level(later, Goal.Study))
+        assertEquals(damage, towerDamage(later))
+        assertEquals(cost, Village.research(later, Troop.Warden, 1))
     }
 
     @Test fun theStandingStoneRaisesEveryYield() {
@@ -145,21 +173,44 @@ class GoalsTest {
         assertEquals((UnitKind.Warden.hp * 1.05f).toInt(), b.fighters.single().maxHp)
     }
 
-    @Test fun theBellRingsWhenTheWakeHabitIsKeptAndSpeedsBuilders() {
+    @Test fun theBellTowerSetsTheWatchOnTheVillagesTowers() {
+        val tower = Building(50, Kind.Tower, 1, 10, 10)
+        val plain = Start.village().copy(buildings = Start.village().buildings + tower)
+        val sleep = Actions.saveHabit(plain, wake)
+        fun towerDamage(s: GameState) = Campaign.villageSites(s).first { it.label == Kind.Tower.label }.damage
+        assertEquals("without a bell tower the tower hits as it always did", Kind.Tower.levels[0].damage, towerDamage(plain))
+        assertEquals(11, towerDamage(sleep))
+        val top = sleep.copy(buildings = sleep.buildings.map { if (it.kind == Kind.BellTower) it.copy(level = 5) else it })
+        assertEquals(13, towerDamage(top))
+        assertEquals("the daily defence uses it", 11, Campaign.defence(sleep, seed = 1).structures.first { it.site.label == Kind.Tower.label }.site.damage)
+        assertEquals("and so do the raiders at the edge", 11, Nudges.battle(sleep, seed = 1).structures.first { it.site.label == Kind.Tower.label }.site.damage)
+        assertEquals("buildings that do not shoot stay at 0", 0, Campaign.villageSites(top).first { it.label == Kind.BellTower.label }.damage)
+    }
+
+    @Test fun theBellTowerMakesTheNightWispTougher() {
+        val waiting = Start.village().copy(watch = Watch(wisp = true))
+        fun wispHp(s: GameState) = Campaign.defence(s, seed = 1).fighters.single { it.side == Side.Defend && it.kind == UnitKind.Wisp }.maxHp
+        val plain = wispHp(waiting)
+        assertEquals("without a bell tower the wisp is as it always was", UnitKind.Wisp.hp, plain)
+        val sleep = Actions.saveHabit(waiting, wake)
+        assertEquals(115, wispHp(sleep))
+        val top = sleep.copy(buildings = sleep.buildings.map { if (it.kind == Kind.BellTower) it.copy(level = 5) else it })
+        assertEquals(137, wispHp(top))
+        assertEquals("the raiders at the edge meet the same wisp", 115, Nudges.battle(sleep, seed = 1).fighters.single { it.side == Side.Defend && it.kind == UnitKind.Wisp }.maxHp)
+    }
+
+    @Test fun aKeptSleepHabitNoLongerSpeedsBuilders() {
         val hour = 3_600_000L
         var s = with(wake.copy(window = null))
         s = s.copy(sites = listOf(Construction(90, Kind.Farm, 1, 3, 3, 10 * hour)), clock = 0L)
         s = Actions.checkHabit(s, "wake", today, null, now = 0L)
-        assertEquals(0L, s.bellAt)
-        val after = Actions.advance(s, 2 * hour)
-        // One hour at 1.5x and one at 1x.
-        assertEquals(10 * hour - (hour * 3 / 2 + hour), after.sites.single().left)
+        assertNull("only the morning routine rings the builders' bell", s.bellAt)
+        assertEquals(9 * hour, Actions.advance(s, hour).sites.single().left)
     }
 
-    @Test fun focusAndBellDoNotAddUp() {
+    @Test fun focusAndTheMorningBellDoNotAddUp() {
         val hour = 3_600_000L
-        val s = with(wake.copy(window = null)).let { Actions.checkHabit(it, "wake", today, null, now = 0L) }
-            .copy(sites = listOf(Construction(90, Kind.Farm, 1, 3, 3, 10 * hour)), clock = 0L, focus = FocusSession(60, 0L))
+        val s = Start.village().copy(bellAt = 0L, sites = listOf(Construction(90, Kind.Farm, 1, 3, 3, 10 * hour)), clock = 0L, focus = FocusSession(60, 0L))
         assertEquals(10 * hour - 5 * hour, Actions.advance(s, hour).sites.single().left)
     }
 

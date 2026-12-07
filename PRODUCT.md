@@ -8,7 +8,7 @@ android
 
 ## Stack
 
-Kotlin, Jetpack Compose, single-activity app, minSdk 33. Local-first: one versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile), AlarmManager for reminders and the end of a focus session, a foreground service for the running session. 3D on an embedded Godot 4.7 engine (Compatibility renderer). No network, no account.
+Kotlin, Jetpack Compose, single-activity app, minSdk 33. Local-first: one versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile), AlarmManager for reminders and the end of a focus session, a foreground service for the running session. 3D on an embedded Godot 4.7 engine (Compatibility renderer). No account. No network unless the owner turns on the local sky (in the first tour or in Settings): then the app sends a rough location, rounded to one decimal (about 10 km), to Open-Meteo (open-meteo.com) for the weather, at most every 30 minutes while it is open. A town typed instead of the location goes to Open-Meteo's geocoding. Nothing else leaves the phone.
 
 ## Users
 

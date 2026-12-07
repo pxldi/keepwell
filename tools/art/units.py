@@ -124,9 +124,13 @@ def _clay(name, shield=False):
 
 
 
-def keeper():
+def keeper(dress=None):
     """The Keeper: the village's hero, a tall warden in an ember-red cloak with a bronze circlet and a
-    staff that carries a lantern of the hearth's fire. He strikes with the staff, two-handed."""
+    staff that carries a lantern of the hearth's fire. He strikes with the staff, two-handed.
+
+    The villagers (villagers.py) are this body in other clothes: dress(fig, B, j) changes the parts
+    before they are joined and returns an Idle to use instead, or None. Returns fig and B, so a
+    caller can add clips."""
     B = Biped(ankle=0.035, shin=0.12, thigh=0.12, socket=0.03, belly=0.07, chest=0.18, neck=0.03,
               hip_w=0.065, shoulder_w=0.12, shoulder_drop=0.04, upper=0.12, fore=0.11,
               stride=0.18, lift=0.05, dip=0.012, bob=0.012, sway=0.01, hip_yaw=7.0, foot_x=0.065,
@@ -202,7 +206,9 @@ def keeper():
         (0.7, key(14, 6, (-0.04, -0.17, -0.14), -4.0)),
         (0.85, key(6, 2, (-0.03, -0.12, -0.17))),
     ]
+    idle = (dress(fig, B, j) if dress else None) or idle
     _clips(fig, B, idle, attack)
+    return fig, B
 
 
 # --- Raiders -----------------------------------------------------------------------------------
