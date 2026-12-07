@@ -1,5 +1,6 @@
 package app.keepwell.ui
 
+import app.keepwell.core.Battle
 import app.keepwell.core.Building
 import app.keepwell.core.Camps
 import app.keepwell.core.Campaign
@@ -58,15 +59,21 @@ class PatrolScenesTest {
                 write("patrol_${stage.label}_${t.toInt()}.json", village, listOf(post.cx, post.cz, 45f, 35f, 5f, 40f, 0f, 0f, 1f, 1f), walkers)
             }
 
-            // The defence a few ticks after the first brute has a raider to fight.
-            val b = Campaign.defence(s, seed = 3)
-            val brutes = b.fighters.filter { it.side == Side.Defend && it.kind == UnitKind.Warden }
-            var after = -1
-            while (!b.ended && b.time < 60f) {
-                b.step()
-                if (after < 0 && brutes.any { it.target != null }) after = 0
-                if (after >= 0 && after++ >= 12) break
+            // The defence at the first tick on which the most brutes fight, found on a first run and
+            // reached again on a second, as the battle plays the same for the same seed.
+            fun brutes(b: Battle) = b.fighters.filter { it.side == Side.Defend && it.kind == UnitKind.Warden }
+            val probe = Campaign.defence(s, seed = 3)
+            var best = 0
+            var tick = 0
+            var n = 0
+            while (!probe.ended && probe.time < 45f) {
+                probe.step(); n++
+                val fighting = brutes(probe).count { it.alive && it.target != null }
+                if (fighting > best) { best = fighting; tick = n }
             }
+            val b = Campaign.defence(s, seed = 3)
+            repeat(tick + 3) { if (!b.ended) b.step() }
+            val brutes = brutes(b)
             println("$stage defence at ${b.time} s: ${brutes.count { it.alive }} of ${brutes.size} brutes standing, ${brutes.count { it.target != null }} fighting")
             val razed = b.structures.filter { !it.alive }.associate { it.id to true }
             val fight = battleScene(b, razed, b.sprung.associateWith { true }, b.fighters.size, defence = true, ground = null)
