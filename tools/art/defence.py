@@ -1,12 +1,69 @@
 """The village's defences in the new direction (docs/ART.md): the tower, the air post, the ember
 mortar and the outpost. They wear slate blue, on the cap or on the trim of one with no roof.
+
+The parts a battle moves hang on empties named pivot_<part> (godot/battle.gd): the tower's archer
+and the arrow on its string, the air post's crossbow, the mortar's mount, barrel and banner.
 """
 import math
 
-from kit import Model
+from kit import Model, g2b
 from parts import INK_NONE, INK_TRIM, PAD, ROOFS, banner_pole, cone_roof, finial, lamp, lit_window, lodge, pad, pennant, plank_door
 
 FLAT = math.cos(math.radians(22.5))  # an eight-sided shaft's flat face is this much of its corner radius from the middle
+
+
+def pivot(m, name, at, parts):
+    """Joins parts into one mesh hung on an empty named pivot_<name> at at, so the game can turn
+    them about that point. The mesh stays out of the model's final join, and its ink hull follows
+    it onto the empty (kit.ink)."""
+    import bpy
+    from mathutils import Matrix
+    ob = m.join(f"{m.name}.{name}", parts)
+    m.parts.remove(ob)
+    e = bpy.data.objects.new(f"pivot_{name}", None)
+    e.location = g2b(*at)
+    bpy.context.scene.collection.objects.link(e)
+    ob.parent = e
+    ob.matrix_parent_inverse = Matrix.Translation(g2b(*at)).inverted()
+    return ob
+
+
+def since(m, n):
+    """The parts added to m after it held n."""
+    return m.parts[n:]
+
+
+def archer(m, x, y, z, k=0.8):
+    """The tower's archer, standing at (x, y, z) and facing out along the diagonal the camera looks
+    down: a moss hood over a wicker face, a bow in the left hand. Its arrow and drawing hand are a
+    part of their own, pivot_nock, which the game draws back and looses (godot/battle.gd). k sizes
+    the figure, which is drawn at a troop's proportions."""
+    c, s = math.cos(math.radians(45)), math.sin(math.radians(45))
+
+    def at(lx, ly, lz):
+        # Local +z is the way the archer faces; turned 45 degrees it looks to +x and +z.
+        return (x + k * (lx * c + lz * s), y + k * ly, z + k * (-lx * s + lz * c))
+
+    def size(*v):
+        return tuple(k * a for a in v)
+
+    n = len(m.parts)
+    m.block("oak_dark", at(0, 0.06, 0), size(0.1, 0.12, 0.08), top=(0.9, 0.9), rot=(0, 45, 0), bevel=0.0, ink=INK_TRIM)
+    m.block("moss", at(0, 0.17, 0), size(0.15, 0.12, 0.11), top=(0.8, 0.8), rot=(0, 45, 0), bevel=0.02, ink=INK_TRIM)
+    m.rock("wicker", at(0, 0.265, 0.01), k * 0.055, squash=(1, 1, 1), seed=3, rough=0.0, ink=INK_TRIM)
+    m.rock("moss_dark", at(0, 0.29, -0.015), k * 0.065, squash=(1.05, 0.9, 1.0), seed=5, rough=0.05, ink=INK_TRIM)
+    m.block("amber", at(0, 0.268, 0.058), size(0.06, 0.018, 0.012), rot=(0, 45, 0), bevel=0.0, ink=INK_NONE)
+    # The bow arm reaches forward on the left, the bow stands upright in its hand.
+    m.strut("moss", at(0.07, 0.2, 0.0), at(0.07, 0.2, 0.1), k * 0.045, bevel=0.0, ink=INK_TRIM)
+    for a, b in (((0.07, 0.07, 0.08), (0.07, 0.15, 0.12)), ((0.07, 0.15, 0.12), (0.07, 0.25, 0.12)), ((0.07, 0.25, 0.12), (0.07, 0.33, 0.08))):
+        m.strut("oak", at(*a), at(*b), 0.035, bevel=0.0, ink=INK_TRIM)
+    m.strut("bone", at(0.07, 0.075, 0.075), at(0.07, 0.325, 0.075), 0.02, bevel=0.0, ink=INK_NONE)
+    pivot(m, "archer", (x, y, z), since(m, n))
+    n = len(m.parts)
+    m.strut("oak_pale", at(0.06, 0.2, -0.02), at(0.07, 0.2, 0.15), 0.025, bevel=0.0, ink=INK_NONE)
+    m.block("steel", at(0.07, 0.2, 0.16), (0.035, 0.035, 0.04), top=(0.1, 0.1), rot=(90, 45, 0), bevel=0.0, ink=INK_NONE)
+    m.strut("moss", at(-0.06, 0.21, 0.0), at(0.05, 0.2, 0.0), k * 0.045, bevel=0.0, ink=INK_TRIM)
+    pivot(m, "nock", (x, y, z), since(m, n))
 
 
 def tower(level):
@@ -38,6 +95,11 @@ def tower(level):
     plank_door(m, 0.29 * FLAT, PAD, 0, w=0.16, h=0.3, facing="x", step=False)
     if level > 3:
         pennant(m, 0, PAD + floor - 0.12, 0.275 * FLAT, h=0.2, w=0.13)
+    # A small balcony on the face the camera looks at, under the lookout, where the archer stands.
+    deck = PAD + floor - 0.14
+    m.block("oak_dark", (0.2, deck - 0.02, 0.2), (0.18, 0.05, 0.2), rot=(0, 45, 0), bevel=0.0, ink=INK_TRIM)
+    m.strut("oak_dark", (0.14, deck - 0.2, 0.14), (0.24, deck - 0.03, 0.24), 0.05, bevel=0.0, ink=INK_TRIM)
+    archer(m, 0.2, deck, 0.2)
     m.join()
     return m
 
@@ -66,13 +128,16 @@ def airpost(level):
     for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
         m.block("oak_dark", (sx * 0.27, y + 0.17, sz * 0.27), (0.1, 0.18, 0.1), top=(0.7, 0.7), bevel=0.0, ink=INK_TRIM)
     # The crossbow: a stock aimed up towards the camera's right, a bow across it and a bolt on it.
+    # It turns on its post as one piece (pivot_bow).
     y += 0.09
     m.lathe("oak_dark", (0, y, 0), [(0.11, 0), (0.07, 0.14), (0, 0.14)], n=6, ink=INK_TRIM)
+    n = len(m.parts)
     a, b = (-0.16, y + 0.1, 0.1), (0.2, y + 0.44, -0.12)
     m.strut("oak", a, b, 0.1, bevel=0.0)
     cx, cy, cz = (a[0] * 0.3 + b[0] * 0.7, a[1] * 0.3 + b[1] * 0.7, a[2] * 0.3 + b[2] * 0.7)
     m.strut("slate", (cx - 0.12, cy - 0.02, cz - 0.22), (cx + 0.12, cy + 0.02, cz + 0.22), 0.085, bevel=0.0)
     m.block("steel", (b[0] + 0.03, b[1] + 0.04, b[2] - 0.02), (0.07, 0.12, 0.07), top=(0.2, 0.2), rot=(25, 0, -40), bevel=0.0, ink=INK_TRIM)
+    pivot(m, "bow", (0, y + 0.14, 0), since(m, n))
     m.join()
     return m
 
@@ -85,18 +150,28 @@ def mortar():
     pad(m, 2)
     m.lathe(["granite", "granite", "granite_dark"], (0, PAD, 0), [(0.76, 0), (0.7, 0.4), (0.4, 0.4)], n=12)
     m.lathe(["slate", "slate_dark"], (0, PAD + 0.37, 0), [(0.73, 0), (0.73, 0.08), (0.52, 0.08)], n=12, ink=INK_TRIM)
+    # The barrel turns and tips on its trunnion (pivot_barrel); the cheeks that hold it turn with
+    # it on the drum (pivot_mount). The trunnion lies on the drum's axis, so a turn keeps it in place.
     foot, tip = (-0.08, PAD + 0.36, -0.08), (0.22, PAD + 1.02, 0.22)
+    trunnion = (0.0, PAD + 0.56, 0.0)
+    n = len(m.parts)
     m.log(foot, tip, 0.27, bark="iron", cut="iron", n=10)
     band = [f + (t - f) * 0.86 for f, t in zip(foot, tip)]
     m.log(band, [f + (t - f) * 1.02 for f, t in zip(foot, tip)], 0.32, bark="iron", cut="black", n=10, ink=INK_TRIM)
     m.log([f + (t - f) * 0.99 for f, t in zip(foot, tip)], [f + (t - f) * 1.035 for f, t in zip(foot, tip)], 0.2, bark="ember", cut="ember", n=10, ink=INK_NONE)
+    pivot(m, "barrel", trunnion, since(m, n))
+    n = len(m.parts)
     for sx in (-1, 1):
         m.block("oak_dark", (0.08 + sx * 0.3, PAD + 0.56, 0.08 - sx * 0.3), (0.16, 0.36, 0.3), top=(0.7, 0.7), rot=(0, 45, 0), bevel=0.0, ink=INK_TRIM)
+    pivot(m, "mount", (0.0, PAD + 0.4, 0.0), since(m, n))
     # Ember shot stacked where the camera sees it.
     for i, (x, y, z) in enumerate(((0.56, 0.08, 0.6), (0.72, 0.08, 0.5), (0.63, 0.2, 0.55))):
         m.rock("iron", (x, PAD + y, z), 0.09, squash=(1, 1, 1), seed=40 + i, rough=0.06, ink=INK_TRIM)
     m.rock("ember", (0.66, PAD + 0.23, 0.58), 0.035, squash=(1, 1, 1), seed=44, rough=0.0, ink=INK_NONE)
+    # The banner swings on its pole in a battle (pivot_flag); the pole stays.
+    n = len(m.parts)
     banner_pole(m, -0.62, 0.66, 0.74)
+    pivot(m, "flag", (-0.62, PAD + 0.74 - 0.05, 0.66), since(m, n + 1))
     m.join()
     return m
 

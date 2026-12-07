@@ -76,6 +76,8 @@ data class Scene(
     val daylight: Daylight? = null,
     /** How each habit's villager is dressed, by actor id (godot/villagers.gd). */
     val villagers: List<VillagerLook>? = null,
+    /** A battle: buildings that fall come down into rubble and the towers aim and shoot (godot/battle.gd). */
+    val battle: Boolean? = null,
 ) {
     fun json(): String = format.encodeToString(serializer(), this)
 

@@ -122,8 +122,12 @@ func _timeline(f: int) -> void:
 			_drop("wall.z:12:11")
 
 
+## Takes records of the old six floats and pads each to main.fx.STRIDE.
 func _fx(a: Array) -> void:
-	fake.queued.append_array(PackedFloat32Array(a))
+	for o in range(0, a.size(), 6):
+		var r := PackedFloat32Array(a.slice(o, o + 6))
+		r.resize(main.fx.STRIDE)
+		fake.queued.append_array(r)
 
 
 func _swap(key: String, model: String) -> void:

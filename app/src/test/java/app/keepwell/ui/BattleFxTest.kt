@@ -1,10 +1,14 @@
 package app.keepwell.ui
 
+import app.keepwell.audio.BattleSfx
+import app.keepwell.audio.Cues
+import app.keepwell.audio.Sfx
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleEvent
 import app.keepwell.core.Campaign
 import app.keepwell.core.Troop
 import app.keepwell.stage.Fx
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,5 +57,44 @@ class BattleFxTest {
         assertEquals(null, fx[Fx.SHAKE])
         assertTrue(fx[Fx.HURT].orEmpty().isNotEmpty())
         assertTrue(fx[Fx.HURT].orEmpty().all { it[3] == 0f })
+    }
+
+    /** The screen's loop (BattleScreen): every shot's launch is heard once, and every shot lands once. */
+    @Test fun eachShotIsHeardLeavingOnce() {
+        val t = Campaign.target("mill")!!
+        val army = mapOf(Troop.Warden to 8, Troop.Archer to 6)
+        val b = Battle(t.sites, t.posts, army, seed = 3, field = Campaign.FIELD)
+        var i = 0
+        for ((troop, n) in army) repeat(n) { b.deploy(troop, -1f, 8f + ((i++ % 7) - 3) * 0.8f) }
+        val fx = BattleFx(b, motion = true)
+        val heard = ArrayList<Sfx>()
+        val sounds = BattleSfx(b, Random(5), landsAt = fx::fallsAt, airtime = fx::flight) { v, _, _ -> heard += v.sfx }
+        val launches = ArrayList<Sfx>()
+        while (!b.ended) {
+            fx.before()
+            b.step()
+            fx.after(b.events)
+            sounds.heard(b.events, b.time)
+            for (e in b.events) if (e is BattleEvent.Shot) Cues.battle(e)?.let { launches += it }
+            fx.frame(b.time)
+            sounds.frame(b.time)
+            fx.out.drain()
+        }
+        sounds.frame(b.time + 2f)
+        assertTrue("the fight has shots", launches.isNotEmpty())
+        for (sfx in launches.toSet()) assertEquals("$sfx", launches.count { it == sfx }, heard.count { it == sfx })
+    }
+
+    @Test fun aShellLandsWithItsBoomAfterItsLongerFlight() {
+        val t = Campaign.target("mill")!!
+        val b = Battle(t.sites, t.posts, emptyMap(), seed = 1, field = Campaign.FIELD)
+        val fx = BattleFx(b, motion = true)
+        val out = ArrayList<Pair<Sfx, Float>>()
+        var now = 0f
+        val sounds = BattleSfx(b, Random(2), airtime = fx::flight) { v, _, _ -> out += v.sfx to now }
+        sounds.heard(listOf(BattleEvent.Shot(6f, 2f, 1.6f, 9f, 9f, tower = true, mortar = true)), 0f)
+        while (now <= 2f) { sounds.frame(now); now += 0.01f }
+        assertEquals(BattleFx.MORTAR_FLIGHT, out.last().second, 0.011f)
+        assertTrue(out.last().first == Sfx.MortarBoom || out.last().first == Sfx.MortarBoom2)
     }
 }

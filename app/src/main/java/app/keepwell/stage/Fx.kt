@@ -1,19 +1,21 @@
 package app.keepwell.stage
 
 /**
- * Moments the Godot scene plays once (godot/fx.gd): a hurt flash, a building shaking under a blow,
- * a collapse in dust, a poof where a fighter falls, a camera shake. A screen adds them as they
- * happen and IsoStage hands them to [Feed] once a frame, so each one plays once.
- * Each takes [STRIDE] floats: kind, id, x, y, z, size. What id, x, y, z and size mean is per kind.
+ * Moments the Godot scene plays once (godot/fx.gd, godot/battle.gd): a hurt flash, a building
+ * shaking under a blow, a collapse in dust, a poof where a fighter falls, a camera shake, a shot in
+ * flight, a tower turning to its target, a blow landing, a trap going off. A screen adds them as
+ * they happen and IsoStage hands them to [Feed] once a frame, so each one plays once.
+ * Each takes [STRIDE] floats: kind, id, x, y, z, size, u, v, w, t. What they mean is per kind.
  */
 class Fx {
     private var data = FloatArray(8 * STRIDE)
     private var n = 0
 
-    fun add(kind: Int, id: Int = 0, x: Float = 0f, y: Float = 0f, z: Float = 0f, size: Float = 0f) {
+    fun add(kind: Int, id: Int = 0, x: Float = 0f, y: Float = 0f, z: Float = 0f, size: Float = 0f, u: Float = 0f, v: Float = 0f, w: Float = 0f, t: Float = 0f) {
         if ((n + 1) * STRIDE > data.size) data = data.copyOf(data.size * 2)
         val o = n * STRIDE
         data[o] = kind.toFloat(); data[o + 1] = id.toFloat(); data[o + 2] = x; data[o + 3] = y; data[o + 4] = z; data[o + 5] = size
+        data[o + 6] = u; data[o + 7] = v; data[o + 8] = w; data[o + 9] = t
         n++
     }
 
@@ -26,7 +28,7 @@ class Fx {
     }
 
     companion object {
-        const val STRIDE = 6
+        const val STRIDE = 10
         private val EMPTY = FloatArray(0)
 
         /** Actor [id] was hurt: it flashes. x and z point the way it is knocked; size 0..1 is how hard; y 0 keeps it still. */
@@ -46,5 +48,35 @@ class Fx {
 
         /** The camera shakes by size world units for y seconds. */
         const val SHAKE = 6
+
+        /**
+         * A shot leaves shooter id (structure `s:<id>` for a tower, else actor id) from (x, z) for
+         * (u, v), aimed at actor t (-1 for none), and lands w seconds later on screen. size is the
+         * kind of shot ([ShotKind]); y 0 keeps the camera still when a shell lands.
+         */
+        const val SHOT = 7
+
+        /** Tower `s:<id>` turns to follow actor size (-1: nobody in reach, it looks round). */
+        const val AIM = 8
+
+        /**
+         * Fighter id's blow lands at (x, z), as hard as size 0..1. u is 1 for the Keeper's staff. y 0
+         * keeps the camera still.
+         */
+        const val STRIKE = 9
+
+        /** Trap `trap:<id>` went off at (x, z), as wide as size. u is 1 for a fire jar. y 0 keeps the camera still. */
+        const val TRAP = 10
     }
+}
+
+/** The kinds of shot [Fx.SHOT] draws, by what looses them. */
+object ShotKind {
+    const val TOWER_ARROW = 1
+    const val SHELL = 2
+    const val BOLT = 3
+    const val ARROW = 4
+    const val STONE = 5
+    const val WEB = 6
+    const val BOULDER = 7
 }

@@ -6,6 +6,7 @@ extends Node3D
 const Forest := preload("res://forest.gd")
 const Fire := preload("res://fire.gd")
 const Fx := preload("res://fx.gd")
+const Battle := preload("res://battle.gd")
 const Lamps := preload("res://lamps.gd")
 const Daylight := preload("res://daylight.gd")
 const Villagers := preload("res://villagers.gd")
@@ -106,6 +107,8 @@ var cam: Camera3D
 var forest: Node3D
 ## The battle's one-off effects (fx.gd).
 var fx: Node3D
+## The battle's towers, shots, blows, traps and collapses (battle.gd).
+var battle: Node3D
 ## The lamps of the buildings habits live at (lamps.gd), from the scene's "lamps".
 var lamps: Node3D
 ## The light of the time of day and the weather (daylight.gd), from the scene's "daylight".
@@ -146,6 +149,8 @@ const CALM_FPS := 30
 const REST_FPS := 20
 const REST_AFTER := 3.0
 var scene_fps := 0
+## The scene is a battle (stage/Scene.kt battle): battle.gd moves the towers only then.
+var in_battle := false
 var still := 0.0
 var last_camera := PackedFloat32Array()
 ## When the scene now waiting for its models was first seen, in msec, for the log of each swap.
@@ -229,6 +234,11 @@ func _stage() -> void:
 	fx = Fx.new()
 	fx.main = self
 	add_child(fx)
+	battle = Battle.new()
+	battle.main = self
+	battle.fx = fx
+	fx.battle = battle
+	add_child(battle)
 	forest = Forest.new()
 	forest.main = self
 	forest.fx = fx
@@ -356,13 +366,19 @@ func apply_camera(c: PackedFloat32Array) -> void:
 func apply_scene(s: Dictionary) -> void:
 	var seen := {}
 	var bank: Node3D = null
+	# In a battle a building that falls comes down into its rubble, and a wall tile that breaks
+	# sinks, instead of vanishing (battle.gd).
+	var fight: bool = s.get("battle", false) == true
 	for it in s.get("items", []):
 		var key := str(it["k"])
 		seen[key] = true
 		var sig := _sig(it)
 		var e = items.get(key)
 		if e == null or e.sig != sig:
-			if e != null:
+			var falls := fight and e != null and key.begins_with("s:") and str(it.get("m", "")).begins_with("rubble_")
+			if falls and not kept.has(e.sig):
+				battle.collapse(e.node)
+			elif e != null:
 				_drop(e)
 			var n: Node3D = kept.get(sig)
 			if n != null:
@@ -374,9 +390,12 @@ func apply_scene(s: Dictionary) -> void:
 				continue
 			world.add_child(n)
 			e = {"node": n, "sig": sig, "drop": -1.0, "vel": 0.0, "sy": 1.0}
-			# A building drops in with a bounce when it first shows or changes level.
+			# A building drops in with a bounce when it first shows or changes level; rubble heaps
+			# up under the building that falls.
 			if it.get("d", false):
 				e.drop = 0.6
+			elif falls:
+				e.drop = 0.3
 			items[key] = e
 		elif it.get("d", false):
 			var p: Array = it.get("p", [0, 0, 0])
@@ -390,8 +409,13 @@ func apply_scene(s: Dictionary) -> void:
 			bank = e.node
 	for key in items.keys():
 		if not seen.has(key):
-			_drop(items[key])
+			if fight and str(key).begins_with("wall") and not kept.has(items[key].sig):
+				battle.collapse(items[key].node)
+			else:
+				_drop(items[key])
 			items.erase(key)
+	if fight:
+		battle.scan()
 	if bank != null:
 		_part(bank)
 
@@ -425,6 +449,7 @@ func apply_scene(s: Dictionary) -> void:
 	_block(s.get("forest"))
 	_ground(str(s.get("ground", "meadow")))
 	scene_fps = int(s.get("fps", 0))
+	in_battle = s.get("battle", false) == true
 	_preload(s.get("preload", []))
 	if OS.is_debug_build():
 		var wrong := _verify(s)

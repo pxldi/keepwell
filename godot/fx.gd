@@ -2,16 +2,23 @@ extends Node3D
 ## The battle's one-off effects, as the app sends them (stage/Fx.kt): a unit that is hurt flashes
 ## white and is knocked back a little, a building that is hit shakes, one that falls crumbles in
 ## dust and chunks and shakes the camera, and a fighter that falls goes down in a small poof.
-## The dust and chunks are one-shot CPU particles, as in fire.gd, and free themselves.
+## Shots, tower aims, blows and traps go to battle.gd. The dust and chunks are one-shot CPU
+## particles, as in fire.gd, kept in pools (pooled) and fired again for each new moment.
 
-## Floats per effect: kind, id, x, y, z, size.
-const STRIDE := 6
+## Floats per effect: kind, id, x, y, z, size, u, v, w, t.
+const STRIDE := 10
 const HURT := 1
 const HIT_SITE := 2
 const HIT_WALL := 3
 const RAZE := 4
 const POOF := 5
 const SHAKE := 6
+const SHOT := 7
+const AIM := 8
+const STRIKE := 9
+const TRAP := 10
+## How many of one kind of burst can play at once; the oldest is fired again past that.
+const POOL := 4
 ## Seconds a hurt unit draws white.
 const FLASH := 0.1
 ## Seconds a knock, a squash or a building's shake takes to settle.
@@ -19,6 +26,8 @@ const KICK := 0.2
 
 ## main.gd, for its actors, its items and its camera.
 var main: Node3D
+## battle.gd, which plays the shots, aims, blows and traps.
+var battle: Node3D
 var white := StandardMaterial3D.new()
 var dust_mat := StandardMaterial3D.new()
 var chunk_mat: Material
@@ -32,6 +41,15 @@ var quad_for := Basis()
 var kicks := []
 ## Particle bursts and the time they are freed at. Each starts hidden (_burst).
 var bursts := []
+## Pooled bursts by kind (pooled): each entry is [holder, the time it hides at].
+var pools := {}
+## Pooled bursts fired this frame, shown from the next one (fire).
+var fresh: Array[Node3D] = []
+## The shared ramps of the dust and the chunks, made once.
+var dust_ramp: Gradient
+var dust_grow: Curve
+var chunk_shrink: Curve
+var stone_mix: Gradient
 var clock := 0.0
 var shake_amp := 0.0
 var shake_len := 0.0
@@ -82,10 +100,18 @@ func play(f: PackedFloat32Array) -> void:
 			POOF:
 				_poof(at, f[o + 5])
 			SHAKE:
-				if f[o + 5] >= shake_amp * (1.0 - shake_t / maxf(shake_len, 0.01)):
-					shake_amp = f[o + 5]
-					shake_len = f[o + 3]
-					shake_t = 0.0
+				kick(f[o + 5], f[o + 3])
+			SHOT, AIM, STRIKE, TRAP:
+				if battle != null:
+					battle.play(f, o)
+
+
+## Shakes the camera by [amp] world units for [length] seconds, unless a bigger shake is on.
+func kick(amp: float, length: float) -> void:
+	if amp >= shake_amp * (1.0 - shake_t / maxf(shake_len, 0.01)):
+		shake_amp = amp
+		shake_len = length
+		shake_t = 0.0
 
 
 ## Shakes [cam] on top of the place main.gd has just put it, so call it after apply_camera.
@@ -112,6 +138,14 @@ func _process(delta: float) -> void:
 			kicks.remove_at(i)
 		else:
 			i += 1
+	for n in fresh:
+		n.visible = true
+	fresh.clear()
+	for key in pools:
+		for e in pools[key]:
+			if e[1] > 0.0 and clock >= e[1]:
+				e[1] = 0.0
+				(e[0] as Node3D).visible = false
 	i = 0
 	while i < bursts.size():
 		# Shown from its second frame, once the emitter has placed its particles. A particle not
@@ -203,9 +237,12 @@ func _kick(k: Dictionary) -> bool:
 func _raze(at: Vector3, size: float, kind: float) -> void:
 	var s := size if kind >= 0.0 else 0.6
 	var big := kind > 0.5
+	var key := "raze:%.1f:%s" % [s, big]
+	fire(pooled(key, func() -> Node3D: return _raze_burst(s, big)), at, 2.2)
+
+
+func _raze_burst(s: float, big: bool) -> Node3D:
 	var holder := Node3D.new()
-	holder.position = at
-	add_child(holder)
 	var dust := _dust(int(8 + 5 * s + (6 if big else 0)), 0.2 + 0.4 * s, 1.1 + 0.25 * s)
 	dust.emission_sphere_radius = 0.3 * s
 	dust.position.y = 0.25 * s
@@ -227,23 +264,62 @@ func _raze(at: Vector3, size: float, kind: float) -> void:
 	ring.initial_velocity_min = 1.2 + 0.5 * s
 	ring.initial_velocity_max = 2.0 + 0.8 * s
 	holder.add_child(ring)
-	var chunks := _chunks(int(3 + 2 * s + (4 if big else 0)), s)
-	holder.add_child(chunks)
-	_burst(holder, 2.2)
+	holder.add_child(_chunks(int(3 + 2 * s + (4 if big else 0)), s))
+	return holder
 
 
 ## A fighter fell at [at]: a small puff of dust about [width] across.
 func _poof(at: Vector3, width: float) -> void:
-	var p := _dust(9, 0.3 * width, 0.55)
-	p.position = at + Vector3(0.0, 0.1, 0.0)
+	var e: Node3D = pooled("poof", func() -> Node3D:
+		var h := Node3D.new()
+		var p := _dust(9, 0.3, 0.55)
+		p.position.y = 0.1
+		p.direction = Vector3.UP
+		p.spread = 90.0
+		p.flatness = 0.8
+		p.initial_velocity_min = 0.9
+		p.initial_velocity_max = 1.7
+		h.add_child(p)
+		return h)
+	var p := e.get_child(0) as CPUParticles3D
 	p.emission_sphere_radius = 0.22 * width
-	p.direction = Vector3.UP
-	p.spread = 90.0
-	p.flatness = 0.8
-	p.initial_velocity_min = 0.9
-	p.initial_velocity_max = 1.7
-	add_child(p)
-	_burst(p, 1.0)
+	p.scale_amount_min = 0.3 * width * 0.7
+	p.scale_amount_max = 0.3 * width * 1.3
+	fire(e, at, 1.0)
+
+
+## A burst of kind [key] from the pool, made by [build] while the pool is not full. The pool
+## hands out its oldest burst once it is, so a busy fight reuses nodes instead of making them.
+func pooled(key: String, build: Callable) -> Node3D:
+	var pool: Array = pools.get(key, [])
+	if pool.is_empty():
+		pools[key] = pool
+	if pool.size() < POOL:
+		var n: Node3D = build.call()
+		n.visible = false
+		add_child(n)
+		pool.append([n, 0.0])
+		return n
+	# The front is the one fired longest ago; it goes to the back as the newest.
+	var e: Array = pool.pop_front()
+	pool.append(e)
+	return e[0]
+
+
+## Fires pooled burst [n] at [at] for [life] seconds: every emitter in it starts again. It shows
+## from the next frame, once the emitters have placed their particles (see _process).
+func fire(n: Node3D, at: Vector3, life: float) -> void:
+	n.position = at
+	n.visible = false
+	for c in n.get_children():
+		if c is CPUParticles3D:
+			(c as CPUParticles3D).restart()
+	fresh.append(n)
+	for key in pools:
+		for e in pools[key]:
+			if e[0] == n:
+				e[1] = clock + life
+				return
 
 
 ## A tree of the woods (forest.gd) standing at [at] lets go of the ground as the clearing reaches
@@ -313,17 +389,18 @@ func _dust(n: int, scale: float, life: float) -> CPUParticles3D:
 	p.damping_max = 4.0
 	p.scale_amount_min = scale * 0.7
 	p.scale_amount_max = scale * 1.3
-	var grow := Curve.new()
-	grow.max_value = 1.25
-	grow.add_point(Vector2(0.0, 0.45))
-	grow.add_point(Vector2(0.25, 1.0))
-	grow.add_point(Vector2(1.0, 1.25))
-	p.scale_amount_curve = grow
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.96, 0.92, 0.84, 0.9))
-	ramp.set_color(1, Color(0.78, 0.72, 0.62, 0.0))
-	ramp.add_point(0.55, Color(0.86, 0.8, 0.7, 0.7))
-	p.color_ramp = ramp
+	if dust_grow == null:
+		dust_grow = Curve.new()
+		dust_grow.max_value = 1.25
+		dust_grow.add_point(Vector2(0.0, 0.45))
+		dust_grow.add_point(Vector2(0.25, 1.0))
+		dust_grow.add_point(Vector2(1.0, 1.25))
+		dust_ramp = Gradient.new()
+		dust_ramp.set_color(0, Color(0.96, 0.92, 0.84, 0.9))
+		dust_ramp.set_color(1, Color(0.78, 0.72, 0.62, 0.0))
+		dust_ramp.add_point(0.55, Color(0.86, 0.8, 0.7, 0.7))
+	p.scale_amount_curve = dust_grow
+	p.color_ramp = dust_ramp
 	p.mesh = _facing()
 	p.material_override = dust_mat
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -378,17 +455,18 @@ func _chunks(n: int, s: float) -> CPUParticles3D:
 	p.particle_flag_rotate_y = true
 	p.scale_amount_min = 0.1 + 0.02 * s
 	p.scale_amount_max = 0.17 + 0.03 * s
-	var shrink := Curve.new()
-	shrink.add_point(Vector2(0.0, 1.0))
-	shrink.add_point(Vector2(0.75, 1.0))
-	shrink.add_point(Vector2(1.0, 0.0))
-	p.scale_amount_curve = shrink
-	# Stone grey to timber brown. The cel shader encodes vertex colours to sRGB, so they go in linear.
-	var mix := Gradient.new()
-	mix.set_color(0, Color("6f6a62").srgb_to_linear())
-	mix.set_color(1, Color("6a4a2e").srgb_to_linear())
-	mix.add_point(0.5, Color("9a8a70").srgb_to_linear())
-	p.color_initial_ramp = mix
+	if chunk_shrink == null:
+		chunk_shrink = Curve.new()
+		chunk_shrink.add_point(Vector2(0.0, 1.0))
+		chunk_shrink.add_point(Vector2(0.75, 1.0))
+		chunk_shrink.add_point(Vector2(1.0, 0.0))
+		# Stone grey to timber brown. The cel shader encodes vertex colours to sRGB, so they go in linear.
+		stone_mix = Gradient.new()
+		stone_mix.set_color(0, Color("6f6a62").srgb_to_linear())
+		stone_mix.set_color(1, Color("6a4a2e").srgb_to_linear())
+		stone_mix.add_point(0.5, Color("9a8a70").srgb_to_linear())
+	p.scale_amount_curve = chunk_shrink
+	p.color_initial_ramp = stone_mix
 	p.mesh = cube
 	p.material_override = chunk_mat
 	p.emitting = true
