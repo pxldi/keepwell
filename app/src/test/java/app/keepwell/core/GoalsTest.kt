@@ -137,12 +137,21 @@ class GoalsTest {
         assertEquals(rich.store - cost, Actions.research(rich, Troop.Warden)!!.store)
     }
 
-    @Test fun aMissedStudyDayChangesNoResearchCost() {
+    @Test fun missedDaysTakeNothingFromTheWatchOrTheResearch() {
         val forge = Building(50, Kind.Forge, 1, 2, 2)
-        val s = Actions.saveHabit(Start.village().copy(buildings = Start.village().buildings + forge), read)
-        val missed = Actions.checkHabit(s, "read", today).let { Actions.advance(it, 0L) }
-        // Keeping or missing a day moves only the days kept; the cost follows the building's level.
-        assertEquals(Village.research(s, Troop.Warden, 1), Village.research(missed, Troop.Warden, 1))
+        val tower = Building(51, Kind.Tower, 1, 10, 10)
+        var s = Start.village().copy(buildings = Start.village().buildings + forge + tower)
+        s = Actions.saveHabit(Actions.saveHabit(s, read), wake)
+        s = s.copy(buildings = s.buildings.map { if (it.kind == Kind.BellTower || it.kind == Kind.Scriptorium) it.copy(level = 2) else it })
+        fun towerDamage(v: GameState) = Campaign.villageSites(v).first { it.label == Kind.Tower.label }.damage
+        val damage = towerDamage(s)
+        val cost = Village.research(s, Troop.Warden, 1)
+        // A week goes by with nothing kept.
+        val later = Actions.advance(s, 7 * 24 * 3_600_000L)
+        assertEquals(2, Goals.level(later, Goal.Sleep))
+        assertEquals(2, Goals.level(later, Goal.Study))
+        assertEquals(damage, towerDamage(later))
+        assertEquals(cost, Village.research(later, Troop.Warden, 1))
     }
 
     @Test fun theStandingStoneRaisesEveryYield() {
