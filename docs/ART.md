@@ -33,7 +33,7 @@ models are cel shaded with ink outlines. On a phone a house is smaller than a th
 has to read by its outline and two or three colours.
 
 **The roof comes first.** The camera looks down at 35°, so a roof is most of what the player sees
-of a building. A building is a big roof in its family's colour on a low, broad wall, with one
+of a building. A building is a big roof in its role's colour on a low, broad wall, with one
 glowing window. Everything else is small and few.
 
 ## One place
@@ -108,7 +108,7 @@ building keeps its roof colour at every level. The builders read the colours fro
 - The training yard is a goal building (the exercise goal), so it stays under verdigris with the
   other goal buildings.
 - No roof is green. Green is the grass and the woods; on a roof it reads as foliage. Moss green
-  (`moss`) is the village's banner cloth and nothing else.
+  (`moss`) stays on the village's banners and on the troops.
 - `docs/screenshots/art-direction/roofs.png` shows every role in one view
   (`godot/dev/fixture_art_roofs.json`). Measured in that view as CIE Lab distances, the two
   closest roof tones are the shaded side of a straw roof and the lit side of a bark roof, 17
