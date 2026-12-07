@@ -88,6 +88,9 @@ fun starterHabit(id: String, pick: Starter?): Habit =
 
 private fun kicker(t: Tour) = "${t.title} · ${t.number} of ${Tour.STEPS.size}"
 
+/** A habit's name short enough that a coach mark's title stays on one line and its body on two. */
+internal fun tourName(h: Habit, max: Int = 14): String = h.name.trim().let { if (it.length > max) it.take(max - 1).trimEnd() + "…" else it }
+
 /**
  * The first screen of a new game, after the mockup welcome-coc: the Hearth's flame, the name, the
  * idea in one line, and a first habit to pick. "Light the hearth" opens the editor with the pick.
@@ -148,7 +151,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
 fun HabitTip(modifier: Modifier = Modifier) {
     CoachMark(
         kicker(Tour.Habit), "Make it yours",
-        "Change the name if you like. Its goal raises a building in the village. Then tap Add habit.",
+        "Change the name if you like. Its goal raises a building. Then tap Add habit.",
         modifier,
     )
 }
@@ -225,7 +228,7 @@ private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStag
         Tour.Defend -> defendCoach(o, screen, sheet)
         Tour.Farewell -> if (screen != TourScreen.Village || sheet) null else Coach(
             "Until tomorrow",
-            s.habits.firstOrNull()?.let { "Keep ${it.name} again and its villager goes back to work." } ?: "Keep a habit and the village grows.",
+            s.habits.firstOrNull()?.let { "Keep ${tourName(it)} again and its villager goes back to work." } ?: "Keep a habit and the village grows.",
             target = TOUR_HOME, pointed = false, action = "To the village", onAction = vm::tourNext,
         )
         else -> null
@@ -240,19 +243,19 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
     return when (keep) {
         null -> null
         is KeepStage.Open -> if (o.today) Coach(
-            "Tap ${keep.habit.name}", "Tap it once you have done it today.",
+            "Tap ${tourName(keep.habit)}", "Tap it once you have done it today.",
             Place.Top, target = "habit:${keep.habit.id}",
         ) else Coach(
-            "Keep it for today", "Done ${keep.habit.name}? Open Today and tap it. The tour waits.",
+            "Keep it for today", "Done ${tourName(keep.habit)}? Open Today and tap it. The tour waits.",
             target = "today",
         )
         is KeepStage.Shut -> Coach(
-            if (keep.closed) "${keep.habit.name} closed for today" else "${keep.habit.name} opens at ${clockText(keep.opens)}",
+            if (keep.closed) "${tourName(keep.habit)} closed for today" else "${tourName(keep.habit)} opens at ${clockText(keep.opens)}",
             "It counts only in its window. For now, on to the next step.",
             action = "Next", onAction = vm::tourNext,
         )
         is KeepStage.Kept -> if (o.today) null else Coach(
-            "${keep.habit.name} kept",
+            "${tourName(keep.habit)} kept",
             keptLine(vm, keep.habit),
             target = TOUR_HOME, pointed = false, action = "Next", onAction = vm::tourNext,
         )
@@ -286,7 +289,7 @@ private fun buildCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
         site -> Coach("Builders at work", "This first tower is quick. Later buildings take longer.")
         else -> Coach(
             "Spend your deed",
-            (s.habits.firstOrNull()?.let { "Keeping ${it.name} gave you a deed. " } ?: "A kept habit gives a deed. ") + "Tap Build.",
+            (s.habits.firstOrNull()?.let { "Keeping ${tourName(it)} gave you a deed. " } ?: "A kept habit gives a deed. ") + "Tap Build.",
             target = "build",
         )
     }

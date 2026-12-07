@@ -244,8 +244,9 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val battleUi = remember(vm, reduced) {
         object : GameUi by vm {
             override fun closeFight() {
-                // The tour goes on in the village, so its defence goes back there instead of to the map.
-                val home = vm.fight?.tour == true
+                // The tour goes on in the village, so its held defence goes back there instead of to the
+                // map; one not held stays on the map, where Defend is.
+                val home = vm.fight?.let { it.tour && it.held } == true
                 if (screen == Screen.Campaign) {
                     scope.launch { veil.across(reduced, up = !home) { vm.closeFight(); if (home) screen = Screen.Village } }
                 } else vm.closeFight()
@@ -358,7 +359,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         }
         vm.fight?.let { f ->
             if (f.result != null) LightStatusIcons()
-            BattleScreen(battleUi, f, back = if (screen == Screen.Campaign && !f.tour) "Back to the map" else "Back to the village")
+            BattleScreen(battleUi, f, back = if (screen == Screen.Campaign && !(f.tour && f.held)) "Back to the map" else "Back to the village")
         }
         // Over the battle, so the cloud rolls in over its result before the map comes back.
         VeilLayer(veil)

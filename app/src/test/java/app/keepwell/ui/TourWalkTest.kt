@@ -273,6 +273,35 @@ class TourWalkTest {
         walk(vm)
     }
 
+    /** A village at a fixed moment. */
+    private class At(s: GameState, override val today: LocalDate, override val timeOfDay: LocalTime) : GameUi by FakeGame(s) {
+        override var placing: Placement? = null
+    }
+
+    private val day = LocalDate.of(2026, 12, 7)
+    private val evening = LocalTime.of(18, 0)
+    private val long = Habit("long", "Walk the dog round the whole park", goal = app.keepwell.core.Goal.Exercise)
+
+    private fun habit(h: Habit) = Actions.saveHabit(Onboarding.start().copy(tour = Tour.Keep), h, day)
+
+    @Test fun theEditorsTipFits() {
+        rule.setContent { KwTheme { HabitTip() } }
+        rule.waitForIdle()
+        assertTrue(lines("Change the name if you like. Its goal raises a building. Then tap Add habit.") <= 2)
+    }
+
+    @Test fun theCameraTurnsToTheHomeOnceKeptAndAtTheFarewell() {
+        val open = habit(long)
+        val kept = Actions.checkHabit(open, long.id, day, evening)
+        val yard = kept.buildings.single { it.kind == Kind.TrainingYard }
+        assertNull("not before the keep", tourHome(At(open, day, evening), todayOpen = false))
+        assertEquals("kept, with Today closed", yard, tourHome(At(kept, day, evening), todayOpen = false))
+        assertNull("not while Today covers it", tourHome(At(kept, day, evening), todayOpen = true))
+        assertNull("not while building", tourHome(At(Onboarding.next(kept), day, evening), todayOpen = false))
+        assertEquals("at the farewell", yard, tourHome(At(kept.copy(tour = Tour.Farewell), day, evening), todayOpen = false))
+        assertNull("not after the tour", tourHome(At(kept.copy(tour = Tour.Done), day, evening), todayOpen = false))
+    }
+
     @Test fun aFinishedTourNeverShowsAgain() {
         targets = CoachTargets()
         val vm = TourGame(Onboarding.start().copy(tour = Tour.Done), OffSky())
