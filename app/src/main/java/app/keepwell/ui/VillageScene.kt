@@ -140,6 +140,10 @@ fun VillageScene(
     keepsaking: Boolean = false,
     /** The quit habit whose cairn is selected, by id. */
     selectedCairn: String? = null,
+    /** A sheet covers the village, so a cairn's moment waits until it closes. */
+    covered: Boolean = false,
+    /** A cairn reached a mark and its moment is about to play. */
+    onCairnMark: (Cairn) -> Unit = {},
     onTap: ((Int, Int, Ground) -> Unit)? = null,
     /** A held finger, as [IsoStage] reports it, for dragging things about. */
     onHold: ((Ground?) -> Unit)? = null,
@@ -214,7 +218,7 @@ fun VillageScene(
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
             BuildPuffs(cam, size, s)
-            CairnMoments(cam, size, s)
+            CairnMoments(cam, size, s, covered, onCairnMark)
             if (placing == null) for (k in s.keepsakes) {
                 val lifted = carried?.keepsake == k
                 if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed && !lifted) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
@@ -735,14 +739,17 @@ private fun BuildPuffs(cam: IsoCam, size: IntSize, s: GameState) {
 /**
  * The moments of the cairns: gold sparks and petals and a firm knock when a quit habit reaches a
  * mark ([Quits.MARKS]), and a few ember sparks and a light tap when an urge is held to the end. They
- * replace a notice; Godot drops the new stones and candles in at the same time.
+ * take the place of a notice. The owner confirms and holds urges in sheets that cover the village,
+ * so a moment waits while [covered] is true; a mark then calls [onMark] to bring its cairn into view.
  */
 @Composable
-private fun CairnMoments(cam: IsoCam, size: IntSize, s: GameState) {
+private fun CairnMoments(cam: IsoCam, size: IntSize, s: GameState, covered: Boolean, onMark: (Cairn) -> Unit) {
     val haptics = rememberKwHaptics()
     val reduced = kwReducedMotion()
-    // Habit id, true for a mark or false for an urge held, and a running number for the key.
-    val moments = remember { mutableStateListOf<Triple<String, Boolean, Int>>() }
+    // Habit id and true for a mark or false for an urge held, waiting for the village to show.
+    val waiting = remember { mutableStateListOf<Pair<String, Boolean>>() }
+    // The same, with a running number for the key, while its burst plays.
+    val playing = remember { mutableStateListOf<Triple<String, Boolean, Int>>() }
     val day = Rhythms.day(s, java.time.LocalDate.now(), java.time.LocalTime.now())
     val now = s.habits.filter { it.quit }.associate { it.id to (Quits.stage(it) to Quits.held(it, day)) }
     var seen by remember { mutableStateOf(now) }
@@ -750,32 +757,38 @@ private fun CairnMoments(cam: IsoCam, size: IntSize, s: GameState) {
     LaunchedEffect(now) {
         val before = seen
         seen = now
-        var marked = false
-        var held = false
         for ((id, v) in now) {
             val was = before[id] ?: continue
-            val mark = v.first > was.first
-            val urge = v.second > was.second
-            if (!mark && !urge) continue
-            marked = marked || mark
-            held = held || urge
-            if (!reduced && s.cairns.any { it.habit == id }) moments += Triple(id, mark, n++)
+            if (v.first > was.first) waiting += id to true
+            else if (v.second > was.second) waiting += id to false
         }
-        if (marked) haptics.firm() else if (held) haptics.light()
+    }
+    LaunchedEffect(covered, waiting.size) {
+        if (covered || waiting.isEmpty()) return@LaunchedEffect
+        val due = waiting.toList()
+        waiting.clear()
+        val mark = due.firstOrNull { it.second }?.let { Cairns.of(s, it.first) }
+        if (mark != null) {
+            onMark(mark)
+            // The camera glides first, so the burst plays where the owner looks.
+            delay(KwMotion.Travel.toLong())
+            haptics.firm()
+        } else haptics.light()
+        if (!reduced) for ((id, m) in due) playing += Triple(id, m, n++)
     }
     if (size.width == 0) return
-    for (m in moments.toList()) {
+    for (m in playing.toList()) {
         val c = Cairns.of(s, m.first)
-        if (c == null) { moments.remove(m); continue }
+        if (c == null) { playing.remove(m); continue }
         key(m.third) {
             if (m.second) {
-                BurstAt(m.third * 13 + 7, CheerColors.Gold, BurstStyle.Sparks, count = 10, reach = 44.dp, ms = KwMotion.Burst + KwMotion.Base, onDone = { moments.remove(m) }) {
+                BurstAt(m.third * 13 + 7, CheerColors.Gold, BurstStyle.Sparks, count = 10, reach = 44.dp, ms = KwMotion.Burst + KwMotion.Base, onDone = { playing.remove(m) }) {
                     cam.screen(c.cx, 0.6f, c.cz, size)
                 }
                 BurstAt(m.third * 13 + 9, CheerColors.Gold, BurstStyle.Petals, count = 8, reach = 36.dp) { cam.screen(c.cx, 0.9f, c.cz, size) }
             } else {
-                BurstAt(m.third * 13 + 11, CheerColors.Embers, BurstStyle.Sparks, count = 6, reach = 24.dp, onDone = { moments.remove(m) }) {
-                    cam.screen(c.cx, 0.3f, c.cz + 0.88f, size)
+                BurstAt(m.third * 13 + 11, CheerColors.Embers, BurstStyle.Sparks, count = 6, reach = 24.dp, onDone = { playing.remove(m) }) {
+                    cam.screen(c.cx + 0.33f, 0.3f, c.cz + 0.67f, size)
                 }
             }
         }

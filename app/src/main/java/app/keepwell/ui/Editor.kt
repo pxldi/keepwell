@@ -198,7 +198,7 @@ private fun ColumnScope.QuitFields(
     Spacer(Modifier.height(6.dp))
     EditWell(fresh, if (options.isEmpty()) "Walk round the block" else "Or something new") { onFresh(it) }
     Note(
-        "Do it when the urge comes. It is a habit of its own and keeps as usual.",
+        "Do this when the urge comes. It is a normal habit and counts as usual.",
         Modifier.padding(top = 4.dp, start = 4.dp), small = true,
     )
     Spacer(Modifier.height(12.dp))

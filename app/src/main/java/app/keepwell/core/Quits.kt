@@ -46,7 +46,7 @@ object Quits {
     val URGE_REWARD = Stock(embers = 3)
 
     /** The line under the urge timer. */
-    const val URGE_LINE = "An urge rises, peaks and passes. It is gone in about ten minutes."
+    const val URGE_LINE = "An urge peaks and then passes, often within ten minutes."
 
     /** The normal habit [h] names for the urge, or null when there is none or it was deleted. */
     fun replacement(s: GameState, h: Habit): Habit? =

@@ -1,5 +1,8 @@
 package app.keepwell.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.keepwell.core.Cairns
 import android.app.Activity
 import android.content.ContextWrapper
 import android.view.View
@@ -167,6 +170,7 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
     // The tour turns to the first habit's home as it is kept and again at its farewell.
     val home = tourHome(vm, overlays.today)
     val reduced = kwReducedMotion()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(home?.id, s.tour) { home?.let { glide(cam, it, reduced) } }
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
@@ -182,6 +186,8 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 selectedTrap = vm.selectedTrap,
                 selectedKeepsake = vm.selectedKeepsake,
                 selectedCairn = vm.selectedCairn,
+                covered = overlays.today || overlays.evening || overlays.urge != null || overlays.editing != null || vm.selectedCairn != null,
+                onCairnMark = { c -> scope.launch { glide(cam, Cairns.standIn(c), reduced) } },
                 keepsaking = vm.placingKeepsake != null,
                 forced = vm.debugSky,
                 sky = vm.sky?.sky,

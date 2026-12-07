@@ -11,6 +11,10 @@ import androidx.compose.ui.test.performScrollTo
 import app.keepwell.core.Evening
 import app.keepwell.core.Habit
 import app.keepwell.core.HabitKind
+import app.keepwell.core.Urges
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.keepwell.ui.kit.KwTheme
 import app.keepwell.ui.kit.stillMotion
 import org.junit.Assert.assertEquals
@@ -127,6 +131,41 @@ class QuitFlowTest {
         assertEquals(listOf("q"), confirmed)
         rule.onNodeWithText("I slipped").performClick()
         assertEquals(listOf("q"), slipped)
+    }
+
+    /** A village with one quit habit whose urge timer the test runs by hand. */
+    private class UrgeGame(base: FakeGame = FakeGame()) : GameUi by base {
+        private val smoking = Habit("q", "Smoking", kind = HabitKind.Quit, replacement = "w")
+        override var state by mutableStateOf(base.state.copy(habits = listOf(Habit("w", "Walk"), smoking)))
+        override var urgeSecondsLeft by mutableStateOf<Int?>(600)
+        var stopped = 0
+        override fun stopUrge() { stopped++; urgeSecondsLeft = null }
+        fun hold() {
+            urgeSecondsLeft = null
+            state = state.copy(habits = state.habits.map { if (it.quit) it.copy(urges = Urges(today, 1)) else it })
+        }
+    }
+
+    @Test fun stoppingAnUrgeClosesTheSheetAndClaimsNothing() {
+        val vm = UrgeGame()
+        var open by mutableStateOf(true)
+        rule.setContent { KwTheme { UrgeSheet(vm, "q", open, onClose = { open = false }) } }
+        rule.onNodeWithText("10:00").assertExists()
+        rule.onNodeWithText("Walk").assertExists()
+        rule.onNodeWithText("Stop").performClick()
+        assertEquals(1, vm.stopped)
+        assertEquals(false, open)
+        rule.onAllNodesWithText("It passed", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun anUrgeHeldToTheEndSaysItPassed() {
+        val vm = UrgeGame()
+        rule.setContent { KwTheme { UrgeSheet(vm, "q", true, onClose = {}) } }
+        rule.onNodeWithText("10:00").assertExists()
+        vm.hold()
+        rule.onNodeWithText("It passed", substring = true).assertExists()
+        rule.onNodeWithText("Held today: 1").assertExists()
+        rule.onAllNodesWithText("Stop").assertCountEquals(0)
     }
 
     @Test fun anEveningWithoutQuitHabitsAsksNothing() {

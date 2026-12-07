@@ -503,7 +503,7 @@ fun quitMeta(n: Int, done: Boolean, slipped: Boolean, evening: Boolean): String 
     val days = "$n ${if (n == 1) "day" else "days"} without"
     return when {
         done -> "$days · Kept today"
-        slipped -> "$days · Tomorrow is a new day"
+        slipped -> "$days · Not kept today"
         evening -> "$days · How did today go?"
         else -> "$days · Confirm from ${clockText(Rhythms.CLOSE_OPENS)}"
     }

@@ -99,7 +99,7 @@ object Chronicle {
     fun line(h: Habit, kept: Int, asked: Int): String {
         val share = if (kept >= asked) "every day it asked for" else "on $kept of $asked days"
         return when {
-            h.quit -> if (kept == 0) "${h.name}: a hard week. Every evening is a new start." else "${h.name}: $kept ${if (kept == 1) "day" else "days"} without this week."
+            h.quit -> if (kept == 0) "${h.name}: no days without this week." else "${h.name}: $kept ${if (kept == 1) "day" else "days"} without this week."
             kept == 0 -> "${h.name} rested this week. One day is enough to start again."
             h.goal == Goal.Sleep -> "You kept ${h.name.lowercase()} $share, and the bell rang for it."
             h.goal == Goal.Exercise -> "You kept ${h.name.lowercase()} $share. The training yard heard every one."

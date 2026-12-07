@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.keepwell.core.Cairns
 import app.keepwell.core.Habit
 import app.keepwell.core.Quits
 import app.keepwell.core.Rhythms
@@ -39,8 +41,8 @@ import app.keepwell.ui.kit.WaxSeal
 
 /**
  * The urge timer of a quit habit: the time left, what the owner does instead, and that the urge
- * passes. Closing the sheet leaves the timer running; Stop ends it and costs nothing. Held to the
- * end, a candle lights at the habit's cairn, with no notice.
+ * passes. Closing the sheet leaves the timer running; Stop ends it, costs nothing and closes the
+ * sheet. Held to the end, a candle lights at the habit's cairn, with no notice.
  */
 @Composable
 fun UrgeSheet(vm: GameUi, habitId: String?, visible: Boolean, onClose: () -> Unit) {
@@ -51,11 +53,15 @@ fun UrgeSheet(vm: GameUi, habitId: String?, visible: Boolean, onClose: () -> Uni
     var shown by remember { mutableStateOf<Habit?>(null) }
     if (h != null) shown = h
     val q = shown
+    // True once this opening of the sheet has shown the timer running, so its end reads as held.
+    var ran by remember { mutableStateOf(false) }
+    if (left != null) ran = true
+    LaunchedEffect(visible) { if (!visible) ran = false }
     Sheet(
         visible && q != null, onClose, "The urge",
         bottomBar = {
             SheetFoot {
-                if (left != null) GhostButton("Stop", { vm.stopUrge() }, Modifier.semantics { role = Role.Button })
+                if (left != null) GhostButton("Stop", { vm.stopUrge(); onClose() }, Modifier.semantics { role = Role.Button })
                 KwButton(if (left != null) "Back to the village" else "Done", onClose, Modifier.weight(1f))
             }
         },
@@ -69,12 +75,14 @@ fun UrgeSheet(vm: GameUi, habitId: String?, visible: Boolean, onClose: () -> Uni
                 style = Kw.type.displaySmall.copy(fontFamily = Kw.type.title.fontFamily, color = KwColors.Ink, textAlign = TextAlign.Center),
             )
             Spacer(Modifier.height(8.dp))
-            LabeledProgressBar(1f - left / (Quits.URGE_MINUTES * 60f), "Hold on to the end", fill = KwFill.Embers)
-        } else {
-            Note("It passed. A candle burns at the cairn.", Modifier.padding(horizontal = 4.dp))
+            LabeledProgressBar(1f - left / (Quits.URGE_MINUTES * 60f), "Wait until the timer ends", fill = KwFill.Embers)
+        } else if (ran) {
+            // A candle shows only at a cairn, and only for the urges that pay.
+            val candle = Cairns.of(s, q.id) != null && Quits.held(q, day) <= Quits.URGE_CAP
+            Note(if (candle) "It passed. A candle is lit at the cairn." else "It passed.", Modifier.padding(horizontal = 4.dp))
         }
         Note(Quits.URGE_LINE, Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp))
-        SectionLabel("Instead, I")
+        SectionLabel("Do instead")
         val r = Quits.replacement(s, q)
         if (r == null) {
             Note("Pick what you do instead: long press ${q.name} in Today.", Modifier.padding(horizontal = 4.dp), small = true)
@@ -95,13 +103,13 @@ fun UrgeSheet(vm: GameUi, habitId: String?, visible: Boolean, onClose: () -> Uni
 
 /** What a quit habit's cairn looks like at each stage ([Quits.stage]). */
 fun cairnLine(stage: Int): String = when (stage) {
-    0 -> "A ring of pebbles waits for the first day."
-    1 -> "The first stone is set."
-    2 -> "The stones make a small cairn."
-    3 -> "Bigger stones close the ring."
-    4 -> "A standing stone rises beside it."
-    5 -> "Flowers grow round the ring."
-    else -> "A great stone stands watch."
+    0 -> "A ring of pebbles. No stone yet."
+    1 -> "The first stone."
+    2 -> "A small cairn of stones."
+    3 -> "Bigger stones in the ring."
+    4 -> "A standing stone beside it."
+    5 -> "Flowers round the ring."
+    else -> "A tall stone stands beside it."
 }
 
 /** The sheet of a cairn tapped in the village: the quit habit's days without, its next mark, Urge and Move. */
@@ -131,7 +139,7 @@ fun CairnSheet(vm: GameUi, habitId: String?, visible: Boolean, onClose: () -> Un
             LabeledProgressBar(n / m.toFloat(), "Next mark at $m days", fill = KwFill.Embers)
         }
         Note(
-            "A stone for every day you confirm. A slip takes none away.",
+            "One stone for each day you confirm. A slip removes none.",
             Modifier.padding(top = 10.dp, start = 4.dp), small = true,
         )
     }
