@@ -1,5 +1,5 @@
 """The village's defences in the new direction (docs/ART.md): the tower, the air post, the ember
-mortar and the outpost. They wear slate blue, on the cap or on the trim of one with no roof.
+mortar, the patrol post and the outpost. They wear slate blue, on the cap or on the trim of one with no roof.
 
 The parts a battle moves hang on empties named pivot_<part> (godot/battle.gd): the tower's archer
 and the arrow on its string, the air post's crossbow, the mortar's mount, barrel and banner.
@@ -7,7 +7,7 @@ and the arrow on its string, the air post's crossbow, the mortar's mount, barrel
 import math
 
 from kit import Model, g2b
-from parts import INK_NONE, INK_TRIM, PAD, ROOFS, banner_pole, cone_roof, finial, lamp, lit_window, lodge, pad, pennant, plank_door
+from parts import INK_NONE, INK_TRIM, PAD, ROOFS, banner_pole, cask, cone_roof, finial, lamp, lit_window, lodge, pad, pennant, plank_door
 
 FLAT = math.cos(math.radians(22.5))  # an eight-sided shaft's flat face is this much of its corner radius from the middle
 
@@ -199,5 +199,49 @@ def outpost():
     lamp(m, 1.1, PAD + 0.74, -0.5)
     banner_pole(m, -1.0, 1.05, 0.8)
     banner_pole(m, 1.08, 1.0, 0.8)
+    m.join()
+    return m
+
+
+def patrol_post(level):
+    """The patrol post on two tiles: a guardhouse under slate on the right of the view, and on the
+    left a timber gate under a little slate cap with a lantern hanging in it, where the post's clay
+    brutes go out on their round (core/Patrol.kt). Level 2 stands the house on a stone foot with
+    shutters and the gate posts on stone; level 3 puts a stone ground floor under it, a gold
+    finial, a gold knob on the gate's cap and a banner."""
+    m = Model(f"patrolpost_{level}")
+    pad(m, 2)
+    eave = (0.5, 0.66, 0.77)[level - 1]
+    with m.at(0.0, 0, -0.3):
+        b = lodge(m, 1.0, 0.84, eave, (0.64, 0.64, 0.64)[level - 1], *ROOFS["army"], foot=(0.0, 0.2, 0.42)[level - 1], layers=level,
+                  shutters=ROOFS["army"][1] if level > 1 else None)
+        plank_door(m, b.door_x, PAD, -0.04, h=0.36 if level == 1 else 0.42, facing="x")
+        if level == 3:
+            finial(m, b.ridge - 0.02, b.top + 0.04, 0)
+            pennant(m, 0.16, eave - 0.08, b.side, h=0.22, w=0.16)
+    # The gate stands square to the camera's view, clear of the house in it.
+    mx, mz = -0.42, 0.46
+    ux, uz = math.sqrt(0.5), -math.sqrt(0.5)
+    px, pz = -uz, ux
+    half = 0.25
+    top = PAD + (0.74, 0.82, 0.9)[level - 1]
+    for s in (-1, 1):
+        x, z = mx + s * ux * half, mz + s * uz * half
+        if level > 1:
+            m.block("fieldstone_dark" if level == 2 else "fieldstone", (x, PAD + 0.08, z), (0.2, 0.16, 0.2), top=(0.85, 0.85), bevel=0.02, ink=INK_TRIM)
+        m.strut("oak_dark", (x, PAD, z), (x, top, z), 0.1, bevel=0.0)
+    reach = half + 0.1
+    m.strut("oak", (mx - ux * reach, top - 0.04, mz - uz * reach), (mx + ux * reach, top - 0.04, mz + uz * reach), 0.09, bevel=0.0, ink=INK_TRIM)
+    # The cap: a short slate ridge over the lintel, its eaves overhanging front and back.
+    end = reach + 0.03
+    m.hull("slate", [(mx + ux * t + px * w, y, mz + uz * t + pz * w)
+                     for t in (-end, end) for w, y in ((-0.14, top), (-0.14, top + 0.04), (0.0, top + 0.15), (0.14, top + 0.04), (0.14, top))])
+    m.log((mx - ux * (end + 0.02), top + 0.15, mz - uz * (end + 0.02)), (mx + ux * (end + 0.02), top + 0.15, mz + uz * (end + 0.02)), 0.04,
+          bark="slate_dark", cut="slate_dark", ink=INK_TRIM)
+    if level == 3:
+        m.lathe("hearthgold", (mx, top + 0.17, mz), [(0.04, 0), (0.05, 0.05), (0, 0.1)], n=6, ink=INK_TRIM)
+    lamp(m, mx, top - 0.1, mz)
+    if level > 1:
+        cask(m, 0.56, PAD, 0.5)
     m.join()
     return m

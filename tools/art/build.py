@@ -29,7 +29,7 @@ import walls  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
 LEVELS = {"hall": 5, "house": 4, "camp": 3, "farm": 4, "lumber": 4, "quarry": 4, "library": 4, "barracks": 3, "tower": 4,
-          "forge": 2, "shrine": 3, "airpost": 3, "granary": 4, "timberyard": 4, "emberchest": 4, "stoneworks": 2}
+          "forge": 2, "shrine": 3, "airpost": 3, "patrolpost": 3, "granary": 4, "timberyard": 4, "emberchest": 4, "stoneworks": 2}
 # From level 4 on a building keeps its level 3 shape and height and changes material in bands
 # (docs/CONTENT.md): level 4 opens the stone band. Timber and plaster turn to stone, and stone to a
 # cool blue-grey granite, so the band reads at phone size; the signature roofs and caps stay.
@@ -108,7 +108,7 @@ FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "st
 # builders of buildings.py in MODELS.
 REMADE = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine, "granary": village.granary,
           "timberyard": village.timberyard, "emberchest": village.emberchest, "quarry": village.quarry, "library": village.library}
-REMADE.update({"tower": defence.tower, "airpost": defence.airpost})
+REMADE.update({"tower": defence.tower, "airpost": defence.airpost, "patrolpost": defence.patrol_post})
 REMADE.update({"camp": army.camp, "barracks": army.barracks, "stoneworks": army.stoneworks, "shrine": army.shrine, "forge": army.forge})
 PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
 PILOTS.update({"watermill": village.watermill, "loft": army.loft, "mortar": defence.mortar, "outpost": defence.outpost})
@@ -158,7 +158,7 @@ ANIMATED = {"clay_brute", "wicker_archer", "moss_colossus", "fog_wolf", "rot_imp
 # Footprint in tiles of every building and site, by kind; docs/ART.md has the rules check() holds them to.
 TILES = {
     "hall": 3, "house": 2, "camp": 3, "farm": 2, "lumber": 2, "quarry": 2, "library": 2, "barracks": 2, "tower": 1, "airpost": 1,
-    "forge": 2, "shrine": 2, "watermill": 2, "belltower": 2, "trainingyard": 2, "scriptorium": 2, "standingstone": 1, "mortar": 2, "outpost": 3,
+    "forge": 2, "shrine": 2, "patrolpost": 2, "watermill": 2, "belltower": 2, "trainingyard": 2, "scriptorium": 2, "standingstone": 1, "mortar": 2, "outpost": 3,
     "granary": 2, "timberyard": 2, "emberchest": 1, "stoneworks": 2, "loft": 2,
     "keepsake_statue": 1, "keepsake_fountain": 2, "keepsake_banner": 1, "keepsake_arch": 2,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
