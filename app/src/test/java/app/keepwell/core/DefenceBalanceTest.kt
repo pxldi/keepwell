@@ -10,7 +10,8 @@ import java.util.stream.IntStream
  * playthrough, which builds every tower, mortar and air post its Hearth allows and lays walls and
  * traps round the Hearth, and checks how often its village holds at each Hearth level at the foot
  * of the ladder. Raiders come from two or three sides and bring fliers, sappers and hurlers, so the
- * mixed defence holds most days and a village that leans on its walls alone does not.
+ * mixed defence holds most days and a village that leans on its walls alone does not. At the first
+ * Hearth the tour's one tower has to hold by itself (EarlyEconomyTest), so a walled village there holds almost always.
  */
 class DefenceBalanceTest {
     /** Seeds per village; each seed sends the waves in from other sides. */
@@ -76,9 +77,13 @@ class DefenceBalanceTest {
             row
         }
         for (r in rows) {
-            assertTrue("$r: a mixed defence holds about seven days in ten", r.mixed in 60..85)
-            // The first Hearth allows one tower and no air post, mortar or trap, so there every village leans on walls.
-            if (r.level > 1) {
+            // The first Hearth allows one tower and no air post, mortar or trap, and its waves are sized for
+            // the tour's tower alone, so the rows that weigh one kind of defence against another start at Kindling.
+            if (r.level == 1) {
+                assertTrue("$r: one tower without walls holds most days", r.weak >= 75)
+                assertTrue("$r: walls only help", r.mixed >= r.weak)
+            } else {
+                assertTrue("$r: a mixed defence holds about seven days in ten", r.mixed in 60..85)
                 // At Blaze the hurlers and the mortar weigh so much that walls and towers alone hold even less.
                 val walls = if (r.level < 5) 12..52 else 0..45
                 assertTrue("$r: walls and towers alone hold about three days in ten", r.wallsOnly in walls && r.wallsOnly <= r.mixed - 20)

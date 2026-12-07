@@ -10,7 +10,7 @@ import java.time.LocalTime
  * and one who keeps one a day. None of them may reach a dead day in the first three: a waking day
  * on which no building is under way and the store pays for nothing at all, be it a building, an
  * upgrade, a tile of wall, a troop or a raid. The Hearth's next level is paid for once its kept
- * days allow it, without focus or timed habits. Each day's line says how its defence went.
+ * days allow it, without focus or timed habits, and the daily defence holds on most of the first week.
  */
 class EarlyEconomyTest {
     private val day0 = LocalDate.of(2026, 12, 7)
@@ -171,6 +171,19 @@ class EarlyEconomyTest {
         val cost = Kind.Farm.levels[0].cost
         assertTrue("after the tour ${s.store.describe()}, a dew catcher costs ${cost.describe()}", s.store.covers(cost))
         assertTrue("and a deed is left for it", Village.blockedBuild(s, Kind.Farm) == null)
+    }
+
+    @Test fun theDefenceHoldsOnMostOfTheFirstDays() {
+        for ((name, keeps) in listOf("all" to 4, "half" to 2, "one" to 1)) {
+            val days = play(name, keeps, 8, last = 6).days
+            // The share of seeds held, so one day's seed does not decide it; the ladder each day is the one played.
+            val first = days.filter { it.defended && it.hearth == 1 }
+            val share = first.sumOf { it.heldSeeds } * 100 / (first.size * SEEDS)
+            println("$name: held on ${days.count { it.held }} of ${days.size} days; at Hearth 1 the village holds $share% of seeds")
+            assertTrue("$name: every day from day 0 has a defence", days.all { it.defended })
+            assertTrue("$name: the first defence after the tour holds on ${days[0].heldSeeds} of $SEEDS seeds", days[0].heldSeeds >= SEEDS * 5 / 6)
+            assertTrue("$name: the first village holds $share% of its defences", share >= 60)
+        }
     }
 
     @Test fun aPlayerWithPlainHabitsCanPayForKindlingWhenItsDaysAllowIt() {
