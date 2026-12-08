@@ -1,0 +1,28 @@
+package app.keepwell.core
+
+/**
+ * One themed update, as its What's new card shows it. [code] is the app's versionCode that brings
+ * it, [version] its name ("0.11"). The card has a [title], the update's theme, and a few short
+ * [lines] that point at what is new without naming every part of it.
+ */
+data class Release(val code: Int, val version: String, val title: String, val lines: List<String>)
+
+/**
+ * The What's new card: on the first open after an update, an owner with an older save reads one
+ * card about it, once. A new install and a replayed tour start with the current version marked
+ * seen ([GameState.newsSeen]), so only an update shows it.
+ */
+object WhatsNew {
+    /** Every themed update with a card, oldest first. A release without one adds nothing here. */
+    val RELEASES: List<Release> = emptyList()
+
+    /**
+     * The card to show to an owner on [code], or null. After several updates at once only the newest
+     * card shows. A release newer than the app is never shown.
+     */
+    fun due(s: GameState, code: Int, releases: List<Release> = RELEASES): Release? =
+        releases.lastOrNull { it.code in (s.newsSeen + 1)..code }
+
+    /** Every card up to [code] counts as read. */
+    fun seen(s: GameState, code: Int): GameState = if (s.newsSeen >= code) s else s.copy(newsSeen = code)
+}

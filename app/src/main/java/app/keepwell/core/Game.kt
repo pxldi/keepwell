@@ -205,6 +205,8 @@ data class GameState(
     val urge: Urge? = null,
     /** Where each quit habit's cairn stands in the village ([Cairns]). */
     val cairns: List<Cairn> = emptyList(),
+    /** The versionCode whose What's new card the owner has read ([WhatsNew]). Files from before it start at 0. */
+    val newsSeen: Int = 0,
 )
 
 /**

@@ -59,6 +59,7 @@ import app.keepwell.ui.BattleScreen
 import app.keepwell.ui.BuildSheet
 import app.keepwell.ui.CampaignScreen
 import app.keepwell.ui.Celebrations
+import app.keepwell.ui.NewsCard
 import app.keepwell.ui.LocalVeil
 import app.keepwell.ui.Veil
 import app.keepwell.ui.VeilLayer
@@ -367,6 +368,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 MomentLayer(vm, overlays, on, vm.moment, onShown = vm::showMoment, onDone = vm::closeMoment)
             }
             Celebrations(vm)
+            NewsCard(vm.news, onClose = vm::closeNews)
         }
         vm.fight?.let { f ->
             if (f.result != null) LightStatusIcons()
