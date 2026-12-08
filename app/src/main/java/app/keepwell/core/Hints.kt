@@ -26,6 +26,7 @@ enum class Hint(val text: String, val title: String? = null) {
     Workshop("It trains troops for your attacks. Tap Build.", title = "A workshop"),
     Train("The workshop trains them, even while you are away. Tap Army.", title = "Train your first troops"),
     Raid("Your troops are ready. Tap Battle.", title = "Attack the wolf den"),
+    Finds("Wild things grow into the village on kept days. Tap one to clear it and keep what it gives."),
     ;
 
     /** Shown as a ring on the control that starts it, not as a card. */
@@ -59,6 +60,7 @@ object Hints {
         // A village that has raided before knows its army, even with none in camp now.
         Hint.Train -> Village.used(s) == 0 && Training.queuedSpace(s) == 0 && s.taken.isEmpty() && s.stars.isEmpty() &&
             Training.blocked(s, Troop.Warden) == null
+        Hint.Finds -> s.finds.standing.isNotEmpty()
         Hint.Raid -> Campaign.open(s, DEN) && !Campaign.taken(s, DEN) && (s.stars[DEN.id] ?: 0) == 0 &&
             Village.used(s) > 0 && (Training.queuedSpace(s) == 0 || Training.armyReady(s)) && Deeds.has(s)
     }
@@ -70,10 +72,11 @@ object Hints {
     val DEN: Target = Campaign.TARGETS.first()
 
     /**
-     * The order hints are picked in. The lock waits behind the rest: it stays on offer for good,
+     * The order hints are picked in. Finds come first, since they stand in the village from the
+     * first open after an update. The lock waits behind the rest: it stays on offer for good,
      * while the others last only as long as what they explain.
      */
-    val ORDER: List<Hint> = Hint.entries - Hint.Lock + Hint.Lock
+    val ORDER: List<Hint> = listOf(Hint.Finds) + (Hint.entries - Hint.Finds - Hint.Lock) + Hint.Lock
 
     // None stands or is under way, and one could be started now.
     private fun startable(s: GameState, k: Kind): Boolean =

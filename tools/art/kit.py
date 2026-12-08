@@ -66,6 +66,8 @@ PALETTE = {
     "bark": "#8a6440", "bark_dark": "#654528", "soot": "#5b5557", "soot_dark": "#403a3e",
     # A door's leaf: oak_dark under its own name, so the stone band, which turns framing to granite, leaves doors wooden.
     "plank": "#5e3d27",
+    # The village's small animals (wilds.py): a brown hare and a robin.
+    "fur": "#a8825a", "fur_dark": "#6f5039", "fur_light": "#e8dcc4",
 }
 # Glowing materials: windows at dusk, fire, magic, luminous dew and gleaming gold highlights.
 EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0, "dew": 0.65, "dew_light": 1.15, "gold_bright": 0.6,

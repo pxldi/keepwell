@@ -26,6 +26,7 @@ import units  # noqa: E402
 import village  # noqa: E402
 import villagers  # noqa: E402
 import walls  # noqa: E402
+import wilds  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
 LEVELS = {"hall": 5, "house": 4, "camp": 3, "farm": 4, "lumber": 4, "quarry": 4, "library": 4, "barracks": 3, "tower": 4,
@@ -120,6 +121,9 @@ MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
 UNLIT = {f"forest_{k}" for k in terrain.FOREST}
 MODELS.update(walls.models())
+# Finds and the village's animals (wilds.py). A find fills one tile; an animal turns as it moves.
+MODELS.update(wilds.FINDS)
+MODELS.update(wilds.CRITTERS)
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
 
 
@@ -163,6 +167,7 @@ TILES = {
     "keepsake_statue": 1, "keepsake_fountain": 2, "keepsake_banner": 1, "keepsake_arch": 2,
     "den": 2, "rocks": 1, "hut": 2, "tent": 2, "bigtent": 2, "watchtower": 1, "storehouse": 2, "stonetower": 1,
     "mill": 2, "fordtower": 2, "keep": 3, "chapel": 3, "castle": 3, "nest": 3, "rubble_1": 1, "rubble_2": 2, "rubble_3": 3,
+    "find_berries": 1, "find_log": 1, "find_mushrooms": 1, "find_boulder": 1, "find_chest": 1,
 }
 CAP = 1.6  # the main mass of a building at its highest level ends here
 STEP = 0.2  # each level below the highest is this much lower
@@ -268,10 +273,10 @@ def main(argv):
             import bpy
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
-            kit.cel(upright=name in ANIMATED, skip=board, planes=True, flat=name in UNLIT)
+            kit.cel(upright=name in ANIMATED or name in wilds.CRITTERS, skip=board, planes=True, flat=name in UNLIT)
             # Map trees and the village's woods are planted about 1.6 times their size, so their
             # ink is drawn thinner to match.
-            ink = INK_UNIT if name in ANIMATED else INK_BUILDING / (campaign.TREE_SCALE if name.startswith(("map_tree_", "forest_")) else 1)
+            ink = INK_UNIT if name in ANIMATED or name in wilds.CRITTERS else INK_BUILDING / (campaign.TREE_SCALE if name.startswith(("map_tree_", "forest_")) else 1)
             # A tuft's blades are too thin for a rim (terrain.tuft).
             blades = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith(".blades"))
             kit.ink(ink, skip=board + blades)

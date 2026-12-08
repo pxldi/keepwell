@@ -14,7 +14,16 @@ data class Release(val code: Int, val version: String, val title: String, val li
  */
 object WhatsNew {
     /** Every themed update with a card, oldest first. A release without one adds nothing here. */
-    val RELEASES: List<Release> = emptyList()
+    val RELEASES: List<Release> = listOf(
+        Release(
+            14, "0.11", "The forest comes in",
+            listOf(
+                "On each kept day something wild grows into the village: berries, a fallen log, mushrooms, now and then more.",
+                "Tap one to clear it. What it gives goes straight to your store.",
+                "Hares and robins live along the forest edge now. They are shy.",
+            ),
+        ),
+    )
 
     /**
      * The card to show to an owner on [code], or null. After several updates at once only the newest
