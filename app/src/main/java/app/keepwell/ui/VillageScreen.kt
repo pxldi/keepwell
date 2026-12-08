@@ -205,6 +205,13 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 vm.collect()
                             }
+                            else if (hit == null && pickFind(s, g) != null) {
+                                // A find clears on the first tap: the tap is the collect.
+                                val f = pickFind(s, g)!!
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                vm.selected = null; vm.selectedWall = null; vm.selectedTrap = null; vm.selectedKeepsake = null; vm.selectedCairn = null
+                                vm.clearFind(f.x, f.z)
+                            }
                             else {
                                 vm.selected = pickAt(s, g)
                                 vm.selectedWall = if (vm.selected == null) pickWall(s, g) else null
@@ -235,6 +242,8 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 carried = vm.carried,
                 carryFits = vm.carryFits,
                 collected = vm.collected,
+                cleared = vm.cleared,
+                onFright = { kw.light() },
                 onCollect = vm::collect,
                 // The keep step's villager waits at its door while the camera turns to it.
                 walkLead = if (s.tour == Tour.Keep) WALK_LEAD else 0f,

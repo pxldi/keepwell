@@ -208,6 +208,23 @@ below keep the names of the time they were written in.
    was measured and added about 3 points of held defences at Blaze, so the post keeps two. The
    playthrough never builds one, so the approved pacing did not move.
 
+   Finds (`core/Wilds.kt`, v0.11, "The forest comes in") are wild things that grow into the
+   village from the forest. Three grow at once the first time the village has none, then one on
+   each kept day, never more than 5 standing. Each grows on one of the 12 free tiles nearest the
+   Hearth on screen, so it stands in the resting camera's view. It keeps a tile of grass round
+   other finds, and round buildings and sites where it can: a tile next to one counts 4 tiles
+   further off, so a village built close still gets finds inside its walls. A tap clears one and pays straight into the
+   store as far as it has room, the rest to the piles. At Spark a berry bush pays 15 dew, a fallen
+   log 15 gold, a mushroom ring 4 embers, a mossy boulder 3 iron and a lost chest 25 dew, 25 gold
+   and 5 embers; each Hearth level scales that by 1, 1.5, 2, 3 and 4. They grow 30, 30, 18, 14 and
+   8 times in 100. A find never blocks a placement (`Village.fits` does not see it), and whatever
+   is built or laid on one clears it and pays it. None grows where a building stands between it
+   and the camera, since a tap there opens the building; a building put in front of one later
+   clears and pays it. Hares and robins (`core/Critters.kt`) hop
+   about the finds and the Hearth, at most 7, and run off from a tap for 25 seconds. They are
+   scenery and save nothing. The playthrough never grows or clears a find, so the approved pacing
+   did not move. At Spark a find pays 13 dew and gold on average.
+
 Models for the core: about 14. These are a restyled Hearth for levels 1 to 3, an army camp, the
 trader's cart, three levels each of the bell tower, training yard and scriptorium, a standing stone,
 and the Blight King.

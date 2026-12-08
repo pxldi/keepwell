@@ -42,8 +42,9 @@ object Piles {
     }
 
     /**
-     * Puts [amount] back in the store as far as it fits, regardless of yards, and puts only what
-     * overflows on its pile. Used for refunds of resources that came out of the store.
+     * Puts [amount] in the store as far as it fits, regardless of yards, and puts only what
+     * overflows on its pile. Used for refunds of resources that came out of the store, and for
+     * what a cleared find gives ([Wilds.clear]), which the owner already tapped for.
      */
     fun refund(s: GameState, amount: Stock): GameState {
         if (amount.isEmpty) return s

@@ -35,6 +35,12 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import app.keepwell.core.Villagers
+import app.keepwell.core.Critter
+import app.keepwell.core.CritterKind
+import app.keepwell.core.Critters
+import app.keepwell.core.Find
+import app.keepwell.core.FindKind
+import app.keepwell.core.Wilds
 import app.keepwell.core.Patrol
 import app.keepwell.stage.VillagerLook
 import androidx.compose.runtime.mutableFloatStateOf
@@ -156,6 +162,10 @@ fun VillageScene(
     collected: Collect? = null,
     /** Tapping a pile's bubble collects; null shows no bubbles (the tour, screenshots of other things). */
     onCollect: (() -> Unit)? = null,
+    /** The last find cleared, which bursts once where it stood. */
+    cleared: Cleared? = null,
+    /** A hare or a robin was tapped and runs off. */
+    onFright: (CritterKind) -> Unit = {},
     /** The owner's sky, when they opted in to it. */
     sky: LocalSky? = null,
     /** A time of day or a weather the debug tools force. */
@@ -180,6 +190,10 @@ fun VillageScene(
     val troopCount = scene.actors.count { it.i < PATROL_ID_BASE }
     val patrol = remember(s, placing?.moving) { Patrol.walkers(s, skip = placing?.moving) }
     val roster = remember(s, minute) { Villagers.of(s, minute, MAX_WALKERS) }
+    val critters = remember(s) { Critters.of(s) }
+    // The second each frightened animal ran off, by its index, and where each stood on the last frame.
+    val fled = remember(critters) { HashMap<Int, Float>() }
+    val critterSpots = remember { FloatArray(Critters.MAX * 2) }
     // The clock starts at the first frame, so the seconds stay small enough for a Float to step smoothly.
     val clock = remember { longArrayOf(-1L, 0L) }
     fun seconds() = if (clock[0] < 0) 0f else (clock[1] - clock[0]) / 1e9f
@@ -207,13 +221,23 @@ fun VillageScene(
             for (i in 0 until troopCount) stroll(poses, Camps.pose(s, i, t), i, i, t)
             posePatrol(patrol, t, poses)
             poseVillagers(s, roster, t, poses, keptAt, spots)
+            poseCritters(critters, t, poses, fled, critterSpots)
             if (named != null) tick.floatValue = t
         },
         onTap = onTap?.let { tap ->
             { x, z, g ->
                 val free = placing == null && !walling && !trapping && !keepsaking && carried == null
                 val hit = if (free) pickVillager(spots, roster.size, g) else null
-                if (hit != null) named = roster[hit].habit.id to (named?.second ?: 0) + 1 else { named = null; tap(x, z, g) }
+                // A tap on a hare or a robin that is still about frightens it off.
+                val animal = if (free && hit == null) Critters.pick(critterSpots, critters.size, g.x, g.z)?.takeIf { i ->
+                    val since = fled[i]?.let { seconds() - it }
+                    since == null || since >= Critters.AWAY
+                } else null
+                when {
+                    hit != null -> named = roster[hit].habit.id to (named?.second ?: 0) + 1
+                    animal != null -> { fled[animal] = seconds(); onFright(critters[animal].kind) }
+                    else -> { named = null; tap(x, z, g) }
+                }
             }
         },
         onHold = onHold,
@@ -221,6 +245,7 @@ fun VillageScene(
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
             BuildPuffs(cam, size, s)
+            FindBurst(cam, size, cleared)
             CairnMoments(cam, size, s, covered, onCairnMark)
             if (placing == null) for (k in s.keepsakes) {
                 val lifted = carried?.keepsake == k
@@ -296,6 +321,8 @@ fun villageScene(
     for (p in props) g.model("prop:${p.model}:${p.x}:${p.z}", p.model, p.x, 0f, p.z, rotY = p.turn)
     for (t in s.traps) if (t != carried?.trap) g.model("trap:${t.x}:${t.z}", if (t.armed) t.kind.model else t.kind.sprungModel, t.x + 0.5f, 0f, t.z + 0.5f)
     selectedTrap?.let { (x, z) -> g.footprint("trapframe", x, z, 1, SelectFrame) }
+    // A find drops in like a new building when it grows, turned a little so no two stand alike.
+    for (f in s.finds.standing) g.model("find:${f.x}:${f.z}", f.kind.model, f.x + 0.5f, 0f, f.z + 0.5f, rotY = findTurn(f), drop = true)
     for (k in s.keepsakes) {
         if (k == carried?.keepsake) continue
         val x = k.x ?: continue
@@ -342,7 +369,8 @@ fun villageScene(
     val patrol = Patrol.walkers(s, skip = placing?.moving)
     val actors = troops.mapIndexed { i, t -> Actor(i, Models.unit(t.unit)) } +
         patrol.mapIndexed { i, w -> Actor(PATROL_ID_BASE + i, Models.unit(w.troop.unit)) } +
-        villagers.mapIndexed { i, v -> Actor(VILLAGER_ID_BASE + i, Models.villager(v.habit.goal, v.woman)) }
+        villagers.mapIndexed { i, v -> Actor(VILLAGER_ID_BASE + i, Models.villager(v.habit.goal, v.woman)) } +
+        Critters.of(s).mapIndexed { i, c -> Actor(CRITTER_ID_BASE + i, c.kind.model) }
     val looks = villagers.mapIndexed { i, v -> VillagerLook(VILLAGER_ID_BASE + i, v.lantern) }
     // The woods stand round the plot even once the Hearth has opened all of it.
     val woods = Forest(Village.open(Village.hearth(s)), Village.SIZE)
@@ -374,6 +402,34 @@ const val VILLAGER_ID_BASE = 1000
 
 /** The actor id of the first patrol troop ([Patrol]); the camps' troops take the ids below it. */
 const val PATROL_ID_BASE = 900
+
+/** The actor id of the first hare or robin ([Critters]), after the few patrol troops. */
+const val CRITTER_ID_BASE = 960
+
+/** Poses the animals of [critters] at [t] seconds, as [villageScene] added them, and puts each one's x and z in [spots]. */
+fun poseCritters(critters: List<Critter>, t: Float, poses: Poses, fled: Map<Int, Float>, spots: FloatArray) {
+    for ((i, c) in critters.withIndex()) {
+        val p = Critters.pose(c, t, fled[i])
+        if (i * 2 + 1 < spots.size) { spots[i * 2] = p.x; spots[i * 2 + 1] = p.z }
+        poses.add(CRITTER_ID_BASE + i, p.x, p.y, p.z, Math.toDegrees(p.facing.toDouble()).toFloat(), p.tilt, p.visible)
+    }
+}
+
+/** How far a find is turned, in degrees: a little either way by its tile, so the cut end of a log still faces the camera. */
+fun findTurn(f: Find): Float = (Math.floorMod(f.x * 7 + f.z * 13, 5) - 2) * 9f
+
+/** How tall a find stands, in tiles (tools/art/wilds.py), so a tap on its top counts. */
+private const val FIND_HEIGHT = 0.5f
+
+/** The find the owner tapped, walking back along the view ray as [pickAt] does. */
+fun pickFind(s: GameState, g: Ground): Find? {
+    var t = FIND_HEIGHT
+    while (t >= 0f) {
+        Wilds.at(s, kotlin.math.floor(g.x + t).toInt(), kotlin.math.floor(g.z + t).toInt())?.let { return it }
+        t -= 0.25f
+    }
+    return null
+}
 
 /** Poses the patrol posts' troops of [walkers] at [t] seconds, as [villageScene] added them. */
 fun posePatrol(walkers: List<Patrol.Walker>, t: Float, poses: Poses) {
@@ -713,6 +769,50 @@ private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Colle
         BasicText("+$amount", style = Kw.type.label.copy(color = KwColors.GoldHi))
     }
 }
+
+/**
+ * Where a find was cleared: a puff of leaves or dust, sparks in the colour of what it gave, and
+ * each amount rising with its icon. The icons fly on to the chips from the tap (StorageChip).
+ */
+@Composable
+private fun FindBurst(cam: IsoCam, size: IntSize, c: Cleared?) {
+    if (c == null || size.width == 0) return
+    val x = c.find.x + 0.5f
+    val z = c.find.z + 0.5f
+    val got = Res.entries.filter { c.got[it] > 0 }
+    if (!kwReducedMotion()) key(c.n) {
+        val leafy = c.find.kind == FindKind.Berries || c.find.kind == FindKind.Mushrooms
+        BurstAt(c.n * 29 + 1, if (leafy) LeafColors else CheerColors.Dust, if (leafy) BurstStyle.Petals else BurstStyle.Dust, count = 12, reach = 40.dp) {
+            cam.screen(x, 0.15f, z, size)
+        }
+        BurstAt(c.n * 29 + 3, got.firstOrNull()?.let { CheerColors.of(it.fill) } ?: CheerColors.Gold, BurstStyle.Sparks, count = 9, reach = 32.dp) {
+            cam.screen(x, 0.4f, z, size)
+        }
+    }
+    val t = remember(c.n) { Animatable(0f) }
+    LaunchedEffect(c.n) { t.animateTo(1f, tween(1300, easing = LinearOutSlowInEasing)) }
+    if (t.value >= 1f) return
+    Column(
+        Modifier
+            .layout { m, k ->
+                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
+                layout(p.width, p.height) {
+                    val at = cam.screen(x, 0.6f, z, size)
+                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height - t.value * 70.dp.toPx()).toInt())
+                }
+            }
+            .graphicsLayer { alpha = 1f - t.value * t.value; scaleX = 1f + 0.25f * (1f - t.value); scaleY = scaleX },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        for (r in got) Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(r.icon.painter(), null, Modifier.size(20.dp))
+            BasicText("+${c.got[r]}", style = Kw.type.label.copy(color = KwColors.GoldHi))
+        }
+    }
+}
+
+/** The greens of a bush or a ring of grass as it is cleared. */
+private val LeafColors = listOf(Color(0xFF7FA650), Color(0xFF55803A), Color(0xFFB7CF7A))
 
 /**
  * A puff of dust round each building the builders just finished, and a few gold sparks over it,

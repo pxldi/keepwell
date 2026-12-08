@@ -17,6 +17,9 @@ import java.time.LocalTime
 /** What one tap on a pile brought in. [n] counts the taps, so the same amount twice still animates twice. */
 data class Collect(val got: app.keepwell.core.Stock, val n: Int)
 
+/** The [n]th find the owner cleared while the app ran, and what it gave, so the village bursts it once. */
+data class Cleared(val find: app.keepwell.core.Find, val got: app.keepwell.core.Stock, val n: Int)
+
 /**
  * What the screens read and call. [GameViewModel] is the only real one; screenshot tests pass a
  * fake with fixed state and a fixed date, so a golden does not change from one day to the next.
@@ -158,6 +161,10 @@ interface GameUi {
     val collected: Collect? get() = null
     /** Collects every pile ([app.keepwell.core.Piles]); the owner tapped a farm, a lumber camp or a pile. */
     fun collect() {}
+    /** The last find cleared, so the village bursts it once. */
+    val cleared: Cleared? get() = null
+    /** Clears the find on tile ([x], [z]) for what it gives ([app.keepwell.core.Wilds]). */
+    fun clearFind(x: Int, z: Int) {}
     /** The HUD showed a resource's "new" moment ([Hud.fresh]), so it does not play again. */
     fun seeResource(r: app.keepwell.core.Res) {}
 

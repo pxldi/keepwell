@@ -84,6 +84,7 @@ Use the word on the left. Never the ones on the right.
 | health | how much a troop, raider or wall can take | hit points, HP |
 | heal | what wisps and the rally horn do | mend |
 | upgrade | raise a building, wall or the Hearth one level | raise, level up, temper |
+| find; clear | a wild thing grown into the village (berry bush, fallen log, mushroom ring, mossy boulder, lost chest); the tap that takes it in | pickup, loot, harvest |
 | set / sprung | a trap ready, a trap that went off; "set again" for a sprung one | armed, re-arm |
 | screen lock; bank | the app lock; the minutes kept habits earn for locked apps | |
 

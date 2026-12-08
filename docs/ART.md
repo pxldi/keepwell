@@ -439,6 +439,19 @@ of them are built from the parts in `tools/art/heroes.py` and keep these rules.
 `docs/screenshots/art-direction/hero_keeper.png` shows the Keeper beside a clay brute and a
 wicker archer, in the village and in a defence.
 
+## Finds and animals
+
+A find (`core/Wilds.kt`, `tools/art/wilds.py`) stands well inside its one tile and below half a
+tile, so it never hides a building. Its glow says what it gives, as on the buildings: teal berries
+for dew, gold lumps spilled from a log for gold, ember caps for embers, dark ore in a boulder for
+iron, and a chest ajar on a gold glow for a little of each. Each is turned a little by its tile,
+never so far that the log's cut end leaves the camera.
+
+The hare and the robin have no bones or clips. The game moves and tips the whole model
+(`Critters.pose`): a hop is a rise and a tilt, a rest is a peck or an ear twitch. They are cel
+shaded upright like the troops and use the unit ink. The hare is a third of a tile long, the
+robin a seventh, so both read beside a villager.
+
 ## Villagers
 
 A villager is one of the owner's habits walking about the village (`core/Villagers.kt`). Villagers

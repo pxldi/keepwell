@@ -17,7 +17,7 @@ import app.keepwell.core.Showcase
 import app.keepwell.core.Construction
 import app.keepwell.core.FocusSession
 import app.keepwell.core.GameState
-import app.keepwell.core.Release
+import app.keepwell.core.WhatsNew
 import app.keepwell.core.Habit
 import app.keepwell.core.Goal
 import app.keepwell.core.GoalDays
@@ -347,7 +347,7 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     "news" to {
         Box(Modifier.fillMaxSize()) {
             Village()
-            NewsCard(Release(14, "0.11", "A themed update", listOf("Something new stands in every village.", "Look round and tap what you find.", "Fixes and polish.")), {})
+            NewsCard(WhatsNew.RELEASES.last(), {})
         }
     },
     "village_new_iron" to { Village(FakeGame(Village3.copy(seen = setOf(Res.Food, Res.Timber, Res.Embers)))) },

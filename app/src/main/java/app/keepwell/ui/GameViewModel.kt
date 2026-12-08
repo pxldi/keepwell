@@ -39,6 +39,7 @@ import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
 import app.keepwell.core.Release
 import app.keepwell.core.WhatsNew
+import app.keepwell.core.Wilds
 import app.keepwell.core.Habit
 import app.keepwell.core.Hint
 import app.keepwell.core.Hints
@@ -162,6 +163,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             // The ledger starts with the first open, so the first chronicle has a week to look back on.
             if (Chronicle.unstarted(state)) state = Chronicle.close(state, today).also { saves.trySend(it) }
             loaded = true
+            // The first open after the update grows the first finds, so they stand before anything is kept.
+            Wilds.grow(state, today).let { if (it !== state) update(it) }
             noteFocusWork()
             tick()
             takeKept()
@@ -182,10 +185,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
      * the village yield, and the owner hears what came in.
      */
     private fun update(after: GameState) {
-        val advanced = Hints.closeTour(state, Onboarding.advance(after), today)
+        // Something built on a find clears it, and a kept day grows a new one ([Wilds]).
+        val advanced = Hints.closeTour(state, Onboarding.advance(Wilds.grow(Wilds.settle(after), today)), today)
         // A system the owner meets for the first time gets one line, once. A first-time moment is
         // marked when its ring is first drawn ([showMoment]), since a sheet may hide its control now.
-        val hint = Hints.due(advanced, today)?.takeIf { !it.ringed }
+        // The What's new card is read first, so no hint lies over it.
+        val hint = Hints.due(advanced, today)?.takeIf { !it.ringed && WhatsNew.due(advanced, BuildConfig.VERSION_CODE) == null }
         val hinted = if (hint != null) Hints.shown(advanced, hint, today) else advanced
         // The day's first change notes the village as it began, and a keep or a deed puts the morning line away.
         val at = LocalTime.now()
@@ -811,6 +816,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override var collected by mutableStateOf<Collect?>(null)
         private set
+
+    override var cleared by mutableStateOf<Cleared?>(null)
+
+    override fun clearFind(x: Int, z: Int) {
+        val find = Wilds.at(state, x, z) ?: return
+        val before = state
+        update(Wilds.clear(state, x, z) ?: return)
+        val got = Piles.gained(before, state)
+        cleared = Cleared(find, got, (cleared?.n ?: 0) + 1)
+        Audio.play(Sfx.PileCollect)
+        got.parts.forEachIndexed { i, (r, _) -> Audio.playLater(Cues.income(r), 120L + i * 160L) }
+        if (!Piles.piled(before, state).isEmpty) say("Store full · the rest is in piles")
+    }
 
     override fun collect() {
         if (state.pile.isEmpty) return

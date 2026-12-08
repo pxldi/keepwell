@@ -207,6 +207,8 @@ data class GameState(
     val cairns: List<Cairn> = emptyList(),
     /** The versionCode whose What's new card the owner has read ([WhatsNew]). Files from before it start at 0. */
     val newsSeen: Int = 0,
+    /** Wild things grown into the village from the forest, waiting to be cleared ([Wilds]). */
+    val finds: Finds = Finds(),
 )
 
 /**
