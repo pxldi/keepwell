@@ -40,8 +40,8 @@ data class Finds(val standing: List<Find> = emptyList(), val grown: LocalDate? =
  * the village has finds, [SEED] grow at once, so an owner who updates sees them straight away.
  *
  * Finds never take a tile from anything else: [Village.fits] does not count them, so every
- * placement and the playthrough's layout stay as they were. Whatever is built or laid on one
- * clears it, and it pays as a tap would ([settle]). The playthrough never grows or clears one,
+ * placement and the playthrough's layout stay as they were. Whatever is built or laid on one, or
+ * built in front of it, clears it, and it pays as a tap would ([settle]). The playthrough never grows or clears one,
  * so the approved pacing does not move.
  */
 object Wilds {
@@ -134,9 +134,22 @@ object Wilds {
             .take(count)
     }
 
-    // Open, with nothing on it and no other find on it or next to it.
+    // Open, in sight, with nothing on it and no other find on it or next to it.
     private fun free(s: GameState, x: Int, z: Int): Boolean =
-        Village.fits(s, 1, x, z) && s.finds.standing.none { kotlin.math.abs(it.x - x) <= 1 && kotlin.math.abs(it.z - z) <= 1 }
+        Village.fits(s, 1, x, z) && !hidden(s, x, z) &&
+            s.finds.standing.none { kotlin.math.abs(it.x - x) <= 1 && kotlin.math.abs(it.z - z) <= 1 }
+
+    // The camera looks from +x and +z, so a building on one of these tiles stands between it and
+    // the find. A tap there would open the building, so the find could never be cleared.
+    private val FRONT = listOf(1 to 0, 0 to 1, 1 to 1, 2 to 1, 1 to 2, 2 to 2)
+
+    /** True when a building or a building site stands in front of tile ([x], [z]) as the camera sees it. */
+    fun hidden(s: GameState, x: Int, z: Int): Boolean = FRONT.any { (dx, dz) ->
+        val tx = x + dx
+        val tz = z + dz
+        s.buildings.any { tx >= it.x && tx < it.x + it.kind.size && tz >= it.z && tz < it.z + it.kind.size } ||
+            s.sites.any { tx >= it.x && tx < it.x + it.kind.size && tz >= it.z && tz < it.z + it.kind.size }
+    }
 
     // A tile of grass between it and any building or site.
     private fun roomy(s: GameState, x: Int, z: Int): Boolean {
@@ -152,11 +165,12 @@ object Wilds {
     }
 
     /**
-     * Clears every find that something now stands on, or that lies under the fog, and brings in
-     * what each pays. Called after every change, so building on a find never loses it.
+     * Clears every find that something now stands on or in front of, or that lies under the fog,
+     * and brings in what each pays. Called after every change, so building on a find or hiding
+     * it never loses it.
      */
     fun settle(s: GameState): GameState {
-        val covered = s.finds.standing.filter { !Village.fits(s, 1, it.x, it.z) }
+        val covered = s.finds.standing.filter { !Village.fits(s, 1, it.x, it.z) || hidden(s, it.x, it.z) }
         return covered.fold(s) { a, f -> clear(a, f.x, f.z) ?: a }
     }
 }

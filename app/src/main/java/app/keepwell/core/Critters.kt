@@ -44,7 +44,8 @@ object Critters {
 
     /** The animals of the village [s], the same for the same village. */
     fun of(s: GameState): List<Critter> {
-        val rnd = Random(Village.hearth(s) * 131 + s.finds.standing.size * 17 + s.buildings.size)
+        // Seeded without the finds, so clearing one leaves the other animals where they were.
+        val rnd = Random(Village.hearth(s) * 131 + s.buildings.size)
         val homes = mutableListOf<Pair<CritterKind, Pair<Float, Float>>>()
         for (f in s.finds.standing) when (f.kind) {
             FindKind.Berries -> homes += CritterKind.Hare to (f.x + 0.5f to f.z + 0.5f)
@@ -57,7 +58,10 @@ object Critters {
             val (x, z) = open[rnd.nextInt(open.size)]
             homes += k to (x + 0.5f to z + 0.5f)
         }
-        return homes.take(MAX).mapIndexed { i, (k, home) -> Critter(k, spots(s, home, rnd), i * 37 + 11) }
+        return homes.take(MAX).map { (k, home) ->
+            val seed = (home.first * 7f + home.second * 13f).toInt()
+            Critter(k, spots(s, home, Random(seed)), seed)
+        }
     }
 
     // Up to five free tiles within two of home, the home itself first, each a little off its middle.
@@ -67,8 +71,8 @@ object Critters {
             .filter { (x, z) -> Village.fits(s, 1, x, z) && Wilds.at(s, x, z) == null }
             .take(4)
             .map { (x, z) -> x + 0.3f + rnd.nextFloat() * 0.4f to z + 0.3f + rnd.nextFloat() * 0.4f }
-        // Beside its find, toward the camera, so the animal is seen at it.
-        return listOf(home.first + 0.55f to home.second + 0.35f) + near
+        // Beside its find, toward the camera and still on its tile, so the animal is seen at it.
+        return listOf(home.first + 0.38f to home.second + 0.3f) + near
     }
 
     /**

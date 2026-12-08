@@ -104,6 +104,21 @@ class WildsTest {
         assertSame("finds on free ground stay", s, Wilds.settle(s))
     }
 
+    @Test fun findsNeverGrowBehindABuildingAndOneBuiltInFrontClearsThem() {
+        var s = Wilds.grow(village(), day)
+        for (n in 1L..2) {
+            val d = day.plusDays(n)
+            s = Wilds.grow(s.copy(activeDays = s.activeDays + d), d)
+        }
+        for (f in s.finds.standing) assertTrue("$f is in sight", !Wilds.hidden(s, f.x, f.z))
+        val f = s.finds.standing.first()
+        val inFront = s.copy(buildings = s.buildings + Building(99, Kind.House, 1, f.x + 1, f.z + 1))
+        assertTrue(Wilds.hidden(inFront, f.x, f.z))
+        val settled = Wilds.settle(inFront)
+        assertNull(Wilds.at(settled, f.x, f.z))
+        assertEquals(Wilds.pays(s, f.kind), Piles.gained(inFront, settled))
+    }
+
     @Test fun findsSurviveASave() {
         val s = Wilds.grow(village(), day)
         assertEquals(s.finds, Save.decode(Save.encode(s)).finds)

@@ -29,12 +29,20 @@ class CrittersTest {
         assertEquals(minOf(Critters.MAX, homed + 3), all.size)
     }
 
+    @Test fun clearingAFindLeavesTheOtherAnimalsWhereTheyWere() {
+        val s = Wilds.grow(village, LocalDate.of(2026, 12, 8))
+        val f = s.finds.standing.first()
+        val after = Critters.of(Wilds.clear(s, f.x, f.z)!!)
+        val before = Critters.of(s)
+        for (c in after) assertTrue("$c stays", c in before)
+    }
+
     @Test fun theSameVillageHasTheSameAnimals() {
         assertEquals(Critters.of(village), Critters.of(village))
     }
 
     @Test fun animalsHopOnlyOnFreeGround() {
-        for (c in Critters.of(village)) for ((x, z) in c.spots.drop(1)) {
+        for (c in Critters.of(village)) for ((x, z) in c.spots) {
             assertTrue("$c hops on open ground", Village.fits(village, 1, x.toInt(), z.toInt()))
         }
     }
