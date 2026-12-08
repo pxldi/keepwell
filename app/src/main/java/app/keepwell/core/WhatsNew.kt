@@ -20,7 +20,7 @@ object WhatsNew {
             listOf(
                 "On each kept day something wild grows into the village: berries, a fallen log, mushrooms, now and then more.",
                 "Tap one to clear it. What it gives goes straight to your store.",
-                "Hares and robins live along the forest edge now. They are shy.",
+                "Hares and robins have moved in. They are shy.",
             ),
         ),
     )

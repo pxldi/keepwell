@@ -25,13 +25,16 @@ data class CritterPose(val x: Float, val z: Float, val y: Float, val facing: Flo
 /**
  * The village's hares and robins. They are scenery and keep no state: a hare comes for each berry
  * bush and a robin for each fallen log and mushroom ring, besides one hare and two robins that
- * live along the fog edge anyway. They hop from free tile to free tile and rest between. A tap
+ * live about the Hearth anyway. They hop from free tile to free tile and rest between. A tap
  * makes one flee: a hare bounds off to the forest, a robin flies up and away, and each comes back
  * after a while.
  */
 object Critters {
     /** The most animals at once, so a village full of finds does not turn into a farmyard. */
     const val MAX = 7
+
+    /** The animals without a find live on one of this many open tiles nearest the Hearth, in view. */
+    private const val AROUND = 30
 
     /** Seconds a frightened animal stays away. */
     const val AWAY = 25f
@@ -41,8 +44,6 @@ object Critters {
 
     /** The animals of the village [s], the same for the same village. */
     fun of(s: GameState): List<Critter> {
-        val lo = Village.openStart(Village.hearth(s))
-        val hi = Village.openEnd(Village.hearth(s))
         val rnd = Random(Village.hearth(s) * 131 + s.finds.standing.size * 17 + s.buildings.size)
         val homes = mutableListOf<Pair<CritterKind, Pair<Float, Float>>>()
         for (f in s.finds.standing) when (f.kind) {
@@ -50,11 +51,10 @@ object Critters {
             FindKind.Log, FindKind.Mushrooms -> homes += CritterKind.Robin to (f.x + 0.5f to f.z + 0.5f)
             else -> {}
         }
-        val edge = (lo until hi).flatMap { x -> (lo until hi).map { z -> x to z } }
-            .filter { (x, z) -> minOf(x - lo, z - lo, hi - 1 - x, hi - 1 - z) < 2 && Village.fits(s, 1, x, z) }
+        val open = Wilds.nearest(s, AROUND) { x, z -> Village.fits(s, 1, x, z) && Wilds.at(s, x, z) == null }
         for (k in listOf(CritterKind.Hare, CritterKind.Robin, CritterKind.Robin)) {
-            if (edge.isEmpty()) break
-            val (x, z) = edge[rnd.nextInt(edge.size)]
+            if (open.isEmpty()) break
+            val (x, z) = open[rnd.nextInt(open.size)]
             homes += k to (x + 0.5f to z + 0.5f)
         }
         return homes.take(MAX).mapIndexed { i, (k, home) -> Critter(k, spots(s, home, rnd), i * 37 + 11) }

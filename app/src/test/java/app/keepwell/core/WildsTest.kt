@@ -59,6 +59,18 @@ class WildsTest {
         }
     }
 
+    @Test fun findsGrowNearTheHearthWhereTheCameraRests() {
+        val s = Wilds.grow(village(), day)
+        val hall = s.buildings.first { it.kind == Kind.Hall }
+        val cx = hall.x + hall.kind.size / 2f
+        val cz = hall.z + hall.kind.size / 2f
+        for (f in s.finds.standing) {
+            val across = (f.x + 0.5f - cx) - (f.z + 0.5f - cz)
+            val down = (f.x + 0.5f - cx) + (f.z + 0.5f - cz)
+            assertTrue("$f is near the Hearth on screen", kotlin.math.abs(across) < 5f && kotlin.math.abs(down) < 12f)
+        }
+    }
+
     @Test fun growingIsTheSameEveryTime() {
         assertEquals(Wilds.grow(village(), day), Wilds.grow(village(), day))
     }

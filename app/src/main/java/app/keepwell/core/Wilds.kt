@@ -33,7 +33,7 @@ data class Find(val kind: FindKind, val x: Int, val z: Int, val day: LocalDate)
 data class Finds(val standing: List<Find> = emptyList(), val grown: LocalDate? = null, val cleared: Int = 0)
 
 /**
- * Finds: on each kept day one wild thing grows into the village from the forest, a berry bush, a
+ * Finds: on each kept day one wild thing grows into the village near the Hearth, a berry bush, a
  * fallen log, a mushroom ring, a mossy boulder or now and then a lost chest. A tap clears it and
  * its dew, gold, embers or iron go straight to the store as far as it has room ([Piles.refund]),
  * since the tap was already the collect. The first time
@@ -54,11 +54,19 @@ object Wilds {
     /** What a find pays at each Hearth level, as a multiple of its Spark amount, in tenths. */
     val SCALE = listOf(10, 15, 20, 30, 40)
 
-    /** Finds keep this many tiles clear of buildings and building sites, so none stands at a door. */
+    /**
+     * Finds keep this many tiles clear of buildings and building sites where they can, so none
+     * stands at a door. In a village built close this would leave only the far edge, so a tile
+     * next to a building counts as [CROWDED] tiles further off.
+     */
     const val GAP = 1
+    const val CROWDED = 4f
 
-    /** Finds grow in this many tiles along the fog edge, where the forest comes in, while there is room. */
-    const val BAND = 3
+    /**
+     * A find grows on one of this many free tiles nearest the Hearth, so the owner sees it where the
+     * camera rests. Along the fog edge of a grown village it would stand off screen.
+     */
+    const val NEAR = 12
 
     fun at(s: GameState, x: Int, z: Int): Find? = s.finds.standing.firstOrNull { it.x == x && it.z == z }
 
@@ -99,21 +107,39 @@ object Wilds {
         return FindKind.entries.first()
     }
 
-    /** A free tile for a new find, by preference in the band along the fog edge, or null when none is left. */
+    /** A free tile for a new find, one of the [NEAR] nearest the Hearth, or null when none is left. */
     fun spot(s: GameState, rnd: Random): Pair<Int, Int>? {
-        val lo = Village.openStart(Village.hearth(s))
-        val hi = Village.openEnd(Village.hearth(s))
-        val free = (lo until hi).flatMap { x -> (lo until hi).map { z -> x to z } }.filter { (x, z) -> free(s, x, z) }
-        if (free.isEmpty()) return null
-        val edge = free.filter { (x, z) -> minOf(x - lo, z - lo, hi - 1 - x, hi - 1 - z) < BAND }
-        val from = edge.ifEmpty { free }
-        return from[rnd.nextInt(from.size)]
+        val from = nearest(s, NEAR, { x, z -> if (roomy(s, x, z)) 0f else CROWDED }) { x, z -> free(s, x, z) }
+        return if (from.isEmpty()) null else from[rnd.nextInt(from.size)]
     }
 
-    // Open, with nothing on it, no other find on it or next to it, and a tile of grass round any building.
-    private fun free(s: GameState, x: Int, z: Int): Boolean {
-        if (!Village.fits(s, 1, x, z)) return false
-        if (s.finds.standing.any { kotlin.math.abs(it.x - x) <= 1 && kotlin.math.abs(it.z - z) <= 1 }) return false
+    /**
+     * Up to [count] open tiles that pass [ok], nearest the Hearth's middle on screen first, plus
+     * [extra] tiles for each. The camera looks along the diagonal and the screen is tall, so a
+     * tile up or down the screen counts a third as far as one to the side.
+     */
+    fun nearest(s: GameState, count: Int, extra: (Int, Int) -> Float = { _, _ -> 0f }, ok: (Int, Int) -> Boolean): List<Pair<Int, Int>> {
+        val lo = Village.openStart(Village.hearth(s))
+        val hi = Village.openEnd(Village.hearth(s))
+        val hall = s.buildings.firstOrNull { it.kind == Kind.Hall }
+        val cx = hall?.let { it.x + it.kind.size / 2f } ?: ((lo + hi) / 2f)
+        val cz = hall?.let { it.z + it.kind.size / 2f } ?: ((lo + hi) / 2f)
+        return (lo until hi).flatMap { x -> (lo until hi).map { z -> x to z } }
+            .filter { (x, z) -> ok(x, z) }
+            .sortedBy { (x, z) ->
+                val across = (x + 0.5f - cx) - (z + 0.5f - cz)
+                val down = (x + 0.5f - cx) + (z + 0.5f - cz)
+                kotlin.math.hypot(across, down / 3f) + extra(x, z)
+            }
+            .take(count)
+    }
+
+    // Open, with nothing on it and no other find on it or next to it.
+    private fun free(s: GameState, x: Int, z: Int): Boolean =
+        Village.fits(s, 1, x, z) && s.finds.standing.none { kotlin.math.abs(it.x - x) <= 1 && kotlin.math.abs(it.z - z) <= 1 }
+
+    // A tile of grass between it and any building or site.
+    private fun roomy(s: GameState, x: Int, z: Int): Boolean {
         fun near(bx: Int, bz: Int, size: Int) = x >= bx - GAP && x < bx + size + GAP && z >= bz - GAP && z < bz + size + GAP
         return s.buildings.none { near(it.x, it.z, it.kind.size) } && s.sites.none { near(it.x, it.z, it.kind.size) }
     }
