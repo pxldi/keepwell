@@ -37,6 +37,8 @@ import app.keepwell.core.Tour
 import app.keepwell.core.Outposts
 import app.keepwell.core.Suggestion
 import app.keepwell.core.Week
+import app.keepwell.core.Release
+import app.keepwell.core.WhatsNew
 import app.keepwell.core.Habit
 import app.keepwell.core.Hint
 import app.keepwell.core.Hints
@@ -390,6 +392,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     }
 
     override val chronicle: Week? get() = if (loaded) Chronicle.due(state, today) else null
+
+    // The tour and the week's chronicle come first, so the card never covers them.
+    override val news: Release?
+        get() = if (loaded && state.tour == Tour.Done && chronicle == null && fight == null) WhatsNew.due(state, BuildConfig.VERSION_CODE) else null
+
+    override fun closeNews() = update(WhatsNew.seen(state, BuildConfig.VERSION_CODE))
 
     // The day's rhythm. Read with timeOfDay, so the line and the close come and go as the clock moves.
     override val morning: Morning? get() = if (loaded) Rhythms.morning(state, today, timeOfDay) else null
@@ -1257,7 +1265,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     override fun tourEnd() = update(Onboarding.end(state))
 
     /** Debug builds start the same as a release: the sample habits are a debug-menu entry. */
-    private fun firstRun(): GameState = Onboarding.start()
+    // A new village has nothing to compare with, so it starts with this version's card read.
+    private fun firstRun(): GameState = WhatsNew.seen(Onboarding.start(), BuildConfig.VERSION_CODE)
 
     private companion object {
 

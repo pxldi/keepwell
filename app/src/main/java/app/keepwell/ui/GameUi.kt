@@ -75,6 +75,10 @@ interface GameUi {
     val chronicle: Week?
     fun closeChronicle()
 
+    // The What's new card, on the first open after an update ([app.keepwell.core.WhatsNew]).
+    val news: app.keepwell.core.Release? get() = null
+    fun closeNews() {}
+
     // The day's rhythm ([app.keepwell.core.Rhythms]).
     /** The morning line while it waits to be read, or null. */
     val morning: app.keepwell.core.Morning? get() = null

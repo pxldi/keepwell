@@ -334,6 +334,9 @@ Build here, the clay brute's plus, the den's Attack). It ends with OK or once th
 and it counts as shown only once its ring is on screen. One hint of any kind a day, none during
 the tour, and none on the day the tour ends (`core/Hints.kt`).
 
+### What's new
+On the first open after a themed update, an owner with an older save gets one card over the dimmed village (`ui/NewsCard.kt`): a gold disc, "New in 0.11", the update's theme as the title and two or three short lines that point at what is new without naming all of it. A crimson "Take a look" or the back gesture closes it for good; a tap beside it does nothing. It waits for the tour and the week's chronicle, and a new install never sees it. The cards live in `core/WhatsNew.kt`, one per themed update.
+
 ### Launcher Icon
 A bronze lantern with a three-tongue flame on a teal night, rendered in Blender from the game's lantern model at the game's camera angle. README.md describes the pipeline.
 

@@ -353,7 +353,7 @@ private fun momentCoach(vm: GameUi, o: Overlays, screen: TourScreen, h: Hint, fi
     val title = h.title ?: return null
     val covered = o.today || o.building || o.trading || o.growth || o.sound || o.screen || o.apps || o.evening || o.editing != null ||
         vm.selected != null || vm.selectedWall != null || vm.selectedTrap != null || vm.selectedKeepsake != null ||
-        vm.wallDraft != null || vm.trapping != null || vm.placingKeepsake != null || vm.chronicle != null
+        vm.wallDraft != null || vm.trapping != null || vm.placingKeepsake != null || vm.chronicle != null || vm.news != null
     // Build and Battle get no arrow: at a corner tile it would lie on the chips above the tile.
     fun ring(body: String, target: String, place: Place = Place.Middle, pointed: Boolean = true) =
         Coach(title, body, place, target = target, action = "OK", onAction = onDone, pointed = pointed)
