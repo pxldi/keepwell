@@ -142,6 +142,9 @@ class Overlays {
     var screen by mutableStateOf(false)
     var apps by mutableStateOf(false)
     var evening by mutableStateOf(false)
+    /** The gift is on screen, closed or just opened ([GiftLayer]). */
+    var gift by mutableStateOf(false)
+    var friends by mutableStateOf(false)
     /** The quit habit whose urge timer shows, by id, or null. */
     var urge by mutableStateOf<String?>(null)
 }
@@ -528,6 +531,7 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                         vm, Modifier.padding(horizontal = 12.dp),
                         onOpen = { overlays.todayTab = 0; overlays.today = true },
                         onAdd = { overlays.editing = Draft.HabitDraft(Habit(vm.newId(), ""), isNew = true) },
+                        onGift = { if (s.gifts.waiting > 0) overlays.gift = true else overlays.friends = true },
                     )
                     Spacer(Modifier.height(14.dp))
                     NavRow(vm, onArmy = onArmy, onFocus = {
@@ -544,7 +548,11 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
 
 private enum class Foot { Tiles, Place, Wall, Trap, Keepsake }
 
-/** The row under the home board: the map, the army, a focus session and building. */
+/**
+ * The row under the home board: the map, the army, a focus session and building. A new village has
+ * only the last two. The map comes with the first tower or troop, and the army with the first camp,
+ * so the first days are about the habits and the village.
+ */
 @Composable
 private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle: () -> Unit, onBuild: () -> Unit) {
     val s = vm.state
@@ -557,7 +565,7 @@ private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle
         // When today's defence is done, it says a weekly blight camp waits.
         val defend = s.defendedOn != vm.today && Defence.blocked(s) == null
         val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
-        NavTile(
+        if (Village.meetsRaiders(s)) NavTile(
             "Battle", if (s.taken.isEmpty()) "Map" else "${s.taken.size} taken", KwIcon.Battle, onBattle,
             Modifier.weight(1f).coachTarget("battle").semantics {
                 role = Role.Button
@@ -576,7 +584,7 @@ private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle
         // Counted in camp places, as the army sheet counts them, so a shield counts twice.
         val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
         val queued = Training.queuedSpace(s)
-        NavTile(
+        if (Village.meetsArmy(s)) NavTile(
             "Army",
             when {
                 Training.armyReady(s) -> "$ready ready"

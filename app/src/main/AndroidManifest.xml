@@ -91,7 +91,17 @@
 
         <receiver android:name=".focus.FocusDoneReceiver" android:exported="false" />
         <receiver android:name=".remind.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".remind.CallReceiver" android:exported="false" />
         <receiver android:name=".remind.KeptReceiver" android:exported="false" />
+        <receiver
+            android:name=".widget.TodayWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget" />
+        </receiver>
         <receiver android:name=".remind.ReminderResyncReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

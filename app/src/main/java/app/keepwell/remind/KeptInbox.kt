@@ -6,6 +6,10 @@ import android.content.Intent
 import android.content.SharedPreferences
 import java.time.LocalDate
 import java.time.LocalTime
+import app.keepwell.widget.TodayWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Habits kept from a reminder's "Kept" button, waiting for the game to take them in. The receiver
@@ -52,11 +56,23 @@ object KeptInbox {
         prefs(context).unregisterOnSharedPreferenceChangeListener(l)
 }
 
-/** The "Kept" button on a reminder: the habit goes into the inbox and the reminder goes away. */
+/**
+ * A habit kept from a reminder's "Kept" button or from the widget: it goes into the inbox, its
+ * reminder goes away, and the daily reminder and the widget show what is left.
+ */
 class KeptReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = Reminders.habitIdOf(intent) ?: return
         KeptInbox.add(context, KeptInbox.Entry(id, LocalDate.now(), LocalTime.now(), System.currentTimeMillis()))
         Reminders.dismiss(context, id)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                Reminders.refreshCall(context)
+                Reminders.current(context)?.let { TodayWidget.draw(context, it) }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

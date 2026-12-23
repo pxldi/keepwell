@@ -114,24 +114,6 @@ class SkySetupTest {
         assertNull(sky.sky)
     }
 
-    @Test fun theTourStepMovesOnOnceWhenTheSkyTurnsOn() {
-        val sky = FakeSky(fix = LocalSky(48.9, 2.3))
-        var next = 0
-        rule.setContent { KwTheme { SkyStep(sky, "Your sky · 3 of 7", onDone = { next++ }) } }
-        rule.onNodeWithText("Your sky · 3 of 7").assertExists()
-        rule.onNodeWithText("Yes").performClick()
-        rule.waitForIdle()
-        assertEquals(1, next)
-    }
-
-    @Test fun theTourStepPassesOverASkyAlreadyOn() {
-        var next = 0
-        rule.setContent { KwTheme { SkyStep(FakeSky(on = LocalSky(48.9, 2.3)), "Your sky · 3 of 7", onDone = { next++ }) } }
-        rule.waitForIdle()
-        assertEquals(1, next)
-        rule.onNodeWithText("Yes").assertDoesNotExist()
-    }
-
     @Test fun theSettingsSwitchTurnsTheSkyOffAndAsksBeforeTurningItOn() {
         val sky = FakeSky(fix = LocalSky(48.9, 2.3), on = LocalSky(52.5, 13.4))
         rule.setContent { KwTheme { SkySetting(sky) } }

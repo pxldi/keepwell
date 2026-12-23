@@ -35,10 +35,9 @@ enum class Hint(val text: String, val title: String? = null) {
 
 /**
  * Roadmap F5: the first time a pile, a village event, a blight camp or a sprung trap appears, the
- * owner reads one line about it, once. The tour covers the start, the first defence included; these
- * cover what comes later: focus sessions, storage caps and the lock, the daily defence for a
- * village whose tour had no tower to defend with, and the army the tour no longer teaches: the
- * camp, the workshop, training and the first raid.
+ * owner reads one line about it, once. The tour covers the habits, the gifts and the first tower;
+ * these cover what comes later: the daily defence, focus sessions, storage caps, the lock and the
+ * army with its camp, workshop, training and first raid.
  *
  * One hint a day at most, so the first days after the tour do not fill up with lines. The day the
  * tour ends counts as that day's hint ([closeTour]).
@@ -49,8 +48,7 @@ object Hints {
         Hint.Festival -> Festivals.today(s, day) != null
         Hint.Blight -> Incursions.of(s, day).isNotEmpty()
         Hint.Traps -> Traps.sprung(s).isNotEmpty()
-        // The day after the tour, and only once a tower makes the defence possible. A tour that
-        // fought its defence marks this hint seen ([Onboarding.defended]).
+        // The day after the tour, and only once a tower makes the defence possible.
         Hint.Defence -> s.activeDays.size >= 2 && s.defendedOn == null && Defence.blocked(s) == null
         Hint.Focus -> s.sites.isNotEmpty()
         Hint.Full -> Res.entries.any { Storage.cap(s)[it] > 0 && Storage.full(s, it) }
@@ -86,7 +84,7 @@ object Hints {
     fun due(s: GameState, day: LocalDate): Hint? =
         if (s.tour != Tour.Done || s.hintedOn == day) null else ORDER.firstOrNull { it !in s.hints && shows(it, s, day) }
 
-    /** [h] counts as known without being shown, as the tour's defence does for [Hint.Defence]. */
+    /** [h] counts as known without being shown. */
     fun seen(s: GameState, h: Hint): GameState = s.copy(hints = s.hints + h)
 
     /** [h] was shown on [day]; no other hint comes that day. */

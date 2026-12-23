@@ -320,7 +320,7 @@ private fun ColumnScope.RoutineField(h: Habit, cues: List<String>, onChange: (Ha
 
 /** Asks for the notification permission when it is not granted. A no leaves the reminder saved and silent. */
 @Composable
-private fun rememberNotifyAsk(): () -> Unit {
+internal fun rememberNotifyAsk(): () -> Unit {
     val context = LocalContext.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     return {

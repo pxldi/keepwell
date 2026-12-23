@@ -16,7 +16,10 @@ import app.keepwell.core.Campaign
 import app.keepwell.core.Showcase
 import app.keepwell.core.Construction
 import app.keepwell.core.FocusSession
+import app.keepwell.core.Friend
 import app.keepwell.core.GameState
+import app.keepwell.core.GiftRules
+import app.keepwell.core.Present
 import app.keepwell.core.WhatsNew
 import app.keepwell.core.Habit
 import app.keepwell.core.Goal
@@ -163,6 +166,7 @@ internal class FakeGame(
     override val suggestion: Suggestion? = null,
     override val screen: ScreenTimeUi? = null,
     override val focusOutcome: app.keepwell.core.FocusOutcome? = null,
+    override val present: Present? = null,
 ) : GameUi {
     override val today: LocalDate = Today
     override val debug = false
@@ -286,16 +290,19 @@ private fun held(): Fight {
 
 // The first-run tour, one state per step, made with the real rules from a new game.
 
-private val TourWalk = starterHabit("walk", Onboarding.STARTERS[1])
+private val TourWalk = Onboarding.habit("walk", Onboarding.STARTERS[0])
 private val TourHabit: GameState = Onboarding.next(Onboarding.start())
 private val TourKeep: GameState = Onboarding.advance(Actions.saveHabit(TourHabit, TourWalk))
 private val TourKept: GameState = Actions.checkHabit(TourKeep, "walk", Today, Morning)
-private val TourBuild: GameState = Onboarding.next(TourKept)
+private val TourGift: GameState = Onboarding.next(TourKept)
+private val TourBuild: GameState = Onboarding.advance(GiftRules.open(TourGift)!!.first)
 private val TourSpot = Village.freeSpot(TourBuild, Onboarding.BUILD)!!
 private val TourSite: GameState = Onboarding.quick(Actions.build(TourBuild, Onboarding.BUILD, TourSpot.first, TourSpot.second, 0L)!!)
     .let { it.copy(sites = it.sites.map { c -> c.copy(left = c.left / 3) }) }
-private val TourDefend: GameState = Onboarding.advance(Actions.advance(TourSite, Onboarding.QUICK_MS))
-private val TourFarewell: GameState = Onboarding.next(Onboarding.defended(TourDefend, held = true))
+private val TourFarewell: GameState = Onboarding.advance(Actions.advance(TourSite, Onboarding.QUICK_MS))
+
+/** [Village3] with [won] gifts, [opened] of them open. */
+private fun gifts(won: Int, opened: Int) = Village3.copy(gifts = app.keepwell.core.Gifts(won, opened, Today))
 
 /** The village HUD with [sheet] and the tour's coach mark over it, pointers and all. */
 @Composable
@@ -310,7 +317,8 @@ private fun Toured(vm: GameUi, overlays: Overlays = Overlays(), sheet: @Composab
 }
 
 private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
-    "tour_welcome" to { OverScene { Mist(); VillageHud(FakeGame(Onboarding.start()), Overlays(), {}, {}); WelcomeScreen({}, {}) } },
+    "tour_welcome" to { OverScene { Mist(); VillageHud(FakeGame(Onboarding.start()), Overlays(), {}, {}); WelcomeScreen({ _, _ -> }, {}) } },
+    "tour_welcome_picked" to { OverScene { Mist(); WelcomeScreen({ _, _ -> }, {}, chosen = listOf(0, 4, 11).map { Onboarding.STARTERS[it] }) } },
     "tour_habit" to {
         val draft = Draft.HabitDraft(TourWalk, isNew = true)
         Village(FakeGame(TourHabit), Overlays().apply { editing = draft }) {
@@ -324,6 +332,11 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
         Toured(vm, o) { TodaySheet(vm, true, 0, {}, {}, {}, {}) }
     },
     "tour_kept" to { Toured(FakeGame(TourKept)) },
+    "tour_gift" to { Toured(FakeGame(TourGift)) },
+    "gift_closed" to { Village(FakeGame(gifts(1, 0))) { GiftLayer(FakeGame(gifts(1, 0)), true) {} } },
+    "gift_opened" to { val vm = FakeGame(gifts(9, 8), present = Present(8, GiftRules.holds(Village3, 8), null)); Village(vm) { GiftLayer(vm, true) {} } },
+    "gift_friend" to { val vm = FakeGame(gifts(6, 6), present = Present(6, GiftRules.holds(Village3, 6), Friend.Fox)); Village(vm) { GiftLayer(vm, true) {} } },
+    "friends" to { val vm = FakeGame(gifts(12, 12)); Village(vm, Overlays().apply { friends = true }) { FriendsSheet(vm, true) {} } },
     "tour_build" to {
         val vm = FakeGame(TourBuild)
         val o = Overlays().apply { building = true }
@@ -331,17 +344,6 @@ private val Cases: Map<String, @Composable () -> Unit> = linkedMapOf(
     },
     "tour_build_place" to { Toured(FakeGame(TourBuild).apply { placing = Placement(Onboarding.BUILD, TourSpot.first, TourSpot.second) }) },
     "tour_build_wait" to { Toured(FakeGame(TourSite)) },
-    "tour_defend_village" to { Toured(FakeGame(TourDefend)) },
-    "tour_defend_map" to {
-        val vm = FakeGame(TourDefend)
-        val targets = remember { CoachTargets() }
-        ProvideCoachTargets(targets) {
-            Box(Modifier.fillMaxSize().background(Backdrop)) {
-                CampaignScreen(vm, {}, {}, card = MapCard.Home)
-                TourLayer(vm, Overlays(), TourScreen.Campaign) {}
-            }
-        }
-    },
     "tour_farewell" to { Toured(FakeGame(TourFarewell)) },
     "village" to { Village() },
     "news" to {

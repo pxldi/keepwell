@@ -28,6 +28,7 @@ import village  # noqa: E402
 import villagers  # noqa: E402
 import walls  # noqa: E402
 import wilds  # noqa: E402
+import friends  # noqa: E402
 
 # Buildings that upgrade get one model per level, <kind>_<level>; docs/ART.md caps each level lower.
 LEVELS = {"hall": 5, "house": 4, "camp": 3, "farm": 4, "lumber": 4, "quarry": 4, "library": 4, "barracks": 3, "tower": 4,
@@ -109,6 +110,8 @@ MODELS.update(walls.models())
 # Finds and the village's animals (wilds.py). A find fills one tile; an animal turns as it moves.
 MODELS.update(wilds.FINDS)
 MODELS.update(wilds.CRITTERS)
+# The animals that move in with the gifts of full days (friends.py).
+MODELS.update(friends.FRIENDS)
 MODELS.update({"wall_4": lambda: walls.post(3), "wall_4_x": lambda: walls.link(3, True), "wall_4_z": lambda: walls.link(3, False)})
 
 
@@ -260,7 +263,7 @@ def main(argv):
             import bpy
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
-            still = name not in ANIMATED and name not in wilds.CRITTERS
+            still = name not in ANIMATED and name not in wilds.CRITTERS and name not in friends.FRIENDS
             # A figure's parts swing past each other, so only what lies close shades them. The woods
             # and the tufts are planted by the hundred, so their long edges are left as they are.
             planted = name.startswith(("forest_", "map_tree_", "tuft_", "map_puff"))

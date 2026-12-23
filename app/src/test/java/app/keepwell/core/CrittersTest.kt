@@ -24,9 +24,9 @@ class CrittersTest {
             s = Wilds.grow(s.copy(activeDays = s.activeDays + d), d)
         }
         val all = Critters.of(s)
-        assertTrue(all.size <= Critters.MAX)
+        assertTrue(all.size <= Critters.WILD)
         val homed = s.finds.standing.count { it.kind in setOf(FindKind.Berries, FindKind.Log, FindKind.Mushrooms) }
-        assertEquals(minOf(Critters.MAX, homed + 3), all.size)
+        assertEquals(minOf(Critters.WILD, homed + 3), all.size)
     }
 
     @Test fun clearingAFindLeavesTheOtherAnimalsWhereTheyWere() {

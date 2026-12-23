@@ -55,7 +55,7 @@ class EarlyEconomyTest {
         return out
     }
 
-    /** The tour as the app plays it, at [hour] on day 0: the first habit made and kept, its tower built, its defence held. */
+    /** The tour as the app plays it, at [hour] on day 0: the first habit made and kept, its tower built and the day's defence held. The gift stays closed. */
     private fun tour(hour: Int): GameState {
         val t0 = at(day0, hour)
         var s = Onboarding.next(Onboarding.start())
@@ -64,10 +64,11 @@ class EarlyEconomyTest {
         s = Onboarding.next(s)
         val (x, z) = Village.freeSpot(s, Onboarding.BUILD)!!
         s = Onboarding.advance(Actions.advance(Onboarding.quick(Actions.build(s, Onboarding.BUILD, x, z, t0)!!), t0 + Onboarding.QUICK_MS))
-        val b = Onboarding.defence(s, 1)
+        // The day's defence follows once the tour is over.
+        s = Onboarding.end(s)
+        val b = Campaign.defence(s, seed = 1)
         b.run()
-        s = Onboarding.advance(Onboarding.defended(s, b.holding && !b.retreated))
-        s = Onboarding.next(Onboarding.next(s))
+        if (b.holding && !b.retreated) s = Actions.settleDefence(s, day0, b)
         check(s.tour == Tour.Done) { "the tour stopped at ${s.tour}" }
         return s
     }

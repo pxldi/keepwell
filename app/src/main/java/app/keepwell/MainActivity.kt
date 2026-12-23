@@ -97,13 +97,16 @@ import app.keepwell.ui.CairnSheet
 import app.keepwell.ui.UrgeSheet
 import app.keepwell.ui.WallSheet
 import app.keepwell.ui.HabitTip
-import app.keepwell.ui.MapCard
 import app.keepwell.ui.MomentLayer
 import app.keepwell.ui.TourLayer
+import app.keepwell.ui.GiftLayer
+import app.keepwell.ui.FriendsSheet
+import app.keepwell.core.Habit
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableIntStateOf
 import app.keepwell.ui.momentBuild
 import app.keepwell.ui.TourScreen
 import app.keepwell.ui.WelcomeScreen
-import app.keepwell.ui.starterHabit
 import app.keepwell.ui.kit.CoachTargets
 import app.keepwell.ui.kit.ProvideCoachTargets
 import app.keepwell.core.Tour
@@ -185,6 +188,9 @@ class MainActivity : FragmentActivity() {
     }
 }
 
+/** How long a keep plays out before the gift it brought comes up. */
+private const val GIFT_AFTER_MS = 1700L
+
 /** The full screens. Everything else is a sheet over the village. */
 private enum class Screen { Village, Focus, Army, Campaign }
 
@@ -249,12 +255,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val battleUi = remember(vm, reduced) {
         object : GameUi by vm {
             override fun closeFight() {
-                // The tour goes on in the village, so its held defence goes back there instead of to the
-                // map; one not held stays on the map, where Defend is.
-                val home = vm.fight?.let { it.tour && it.held } == true
-                if (screen == Screen.Campaign) {
-                    scope.launch { veil.across(reduced, up = !home) { vm.closeFight(); if (home) screen = Screen.Village } }
-                } else vm.closeFight()
+                if (screen == Screen.Campaign) scope.launch { veil.across(reduced, up = true) { vm.closeFight() } } else vm.closeFight()
             }
         }
     }
@@ -287,8 +288,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                         Screen.Village -> VillageScreen(vm, overlays, onArmy = army, onFocus = focus, onBattle = map)
                         Screen.Focus -> FocusScreen(vm, onBack = home, onBuild = { overlays.building = true; go(Screen.Village) }, onTrain = army)
                         Screen.Army -> ArmyScreen(vm, onClose = home)
-                        // The tour's defence step opens the map on the village's own card, where Defend is.
-                        Screen.Campaign -> CampaignScreen(vm, onBack = home, onArmy = army, card = if (vm.state.tour == Tour.Defend) MapCard.Home else MapCard.Place)
+                        Screen.Campaign -> CampaignScreen(vm, onBack = home, onArmy = army)
                     }
                 }
             }
@@ -348,11 +348,11 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             )
             if (vm.state.tour == Tour.Welcome) {
                 WelcomeScreen(
-                    onPick = { pick ->
+                    onStart = vm::begin,
+                    onOwn = {
                         vm.tourNext()
-                        overlays.editing = Draft.HabitDraft(starterHabit(vm.newId(), pick), isNew = true)
+                        overlays.editing = Draft.HabitDraft(Habit(vm.newId(), ""), isNew = true)
                     },
-                    onSkip = vm::tourEnd,
                 )
             } else {
                 val on = when (screen) {
@@ -361,14 +361,27 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                     Screen.Campaign -> TourScreen.Campaign
                     Screen.Focus -> TourScreen.Other
                 }
-                TourLayer(vm, overlays, on, onNewHabit = { overlays.editing = Draft.HabitDraft(starterHabit(vm.newId(), null), isNew = true) })
+                TourLayer(vm, overlays, on, onNewHabit = { overlays.editing = Draft.HabitDraft(Habit(vm.newId(), ""), isNew = true) })
                 MomentLayer(vm, overlays, on, vm.moment, onShown = vm::showMoment, onDone = vm::closeMoment)
             }
+            FriendsSheet(vm, overlays.friends, onClose = { overlays.friends = false })
+            // A gift that comes while the owner looks opens the layer itself, once the keep has had its
+            // moment. During the tour the box is pointed out instead, so its place is learned.
+            var won by remember { mutableIntStateOf(vm.state.gifts.won) }
+            LaunchedEffect(vm.state.gifts.won) {
+                val fresh = vm.state.gifts.won > won
+                won = vm.state.gifts.won
+                if (!fresh || vm.state.tour != Tour.Done) return@LaunchedEffect
+                delay(GIFT_AFTER_MS)
+                overlays.today = false
+                overlays.gift = true
+            }
+            GiftLayer(vm, overlays.gift, onClose = { overlays.gift = false })
             Celebrations(vm)
             NewsCard(vm.news, onClose = vm::closeNews)
         }
         vm.fight?.let { f ->
-            BattleScreen(battleUi, f, back = if (screen == Screen.Campaign && !(f.tour && f.held)) "Back to the map" else "Back to the village")
+            BattleScreen(battleUi, f, back = if (screen == Screen.Campaign) "Back to the map" else "Back to the village")
         }
         // Over the battle, so the cloud rolls in over its result before the map comes back.
         VeilLayer(veil)

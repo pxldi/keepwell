@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One habit on the widget: its picture on a disc, a check once it is kept, and its name. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/token"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+    <FrameLayout
+        android:layout_width="56dp"
+        android:layout_height="54dp">
+        <ImageView
+            android:id="@+id/token_disc"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_disc"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/kw_icon_habit_walk" />
+        <ImageView
+            android:id="@+id/token_check"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="bottom|end"
+            android:importantForAccessibility="no"
+            android:src="@drawable/kw_icon_seal"
+            android:visibility="gone" />
+    </FrameLayout>
+    <TextView
+        android:id="@+id/token_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingHorizontal="2dp"
+        android:text="Walk"
+        android:textColor="#FF342C40"
+        android:textSize="12sp" />
+</LinearLayout>

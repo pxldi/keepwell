@@ -388,8 +388,6 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit) {
                 RowText(
                     "Defence",
                     when {
-                        // The tour's defence is a small fixed wave that pays nothing ([Onboarding.defence]).
-                        s.tour == Tour.Defend -> "A first, small wave"
                         paid -> "Today's spoils are paid"
                         else -> "Pays up to ${Defence.most(s).describe()}"
                     },

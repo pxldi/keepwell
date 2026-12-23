@@ -91,6 +91,8 @@ interface GameUi {
     fun closeEvening() {}
     /** Sets the hour the owner's day starts ("My day starts at"). */
     fun setDayStarts(t: LocalTime) {}
+    /** Sets the time of the one daily reminder ([app.keepwell.core.DayCall]), or null for none. */
+    fun setCall(t: LocalTime?) {}
 
     // The trader.
     fun buyOffer()
@@ -163,6 +165,11 @@ interface GameUi {
     val cleared: Cleared? get() = null
     /** Clears the find on tile ([x], [z]) for what it gives ([app.keepwell.core.Wilds]). */
     fun clearFind(x: Int, z: Int) {}
+    /** Opens the oldest waiting gift ([app.keepwell.core.GiftRules]) into [present]. */
+    fun openGift() {}
+    /** What the gift just opened held, until the owner closes it. */
+    val present: app.keepwell.core.Present? get() = null
+    fun closePresent() {}
     /** The HUD showed a resource's "new" moment ([Hud.fresh]), so it does not play again. */
     fun seeResource(r: app.keepwell.core.Res) {}
 
@@ -204,7 +211,9 @@ interface GameUi {
         set(_) {}
 
     // The first-run tour.
-    /** On to the tour's next step: the player tapped Next, or answered the sky's opt-in. */
+    /** Starts the village with the habits picked at the welcome ([app.keepwell.core.Onboarding.begin]), and a daily call at [call]. */
+    fun begin(picks: List<app.keepwell.core.Starter>, call: LocalTime?) {}
+    /** On to the tour's next step: the player tapped Next. */
     fun tourNext()
     /** Ends the tour for good. No control offers it to the player; the tour has no Skip. */
     fun tourEnd()

@@ -8,13 +8,13 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** A village as the tour leaves it on [day]: a habit kept, a tower built, the defence held, the farewell passed. */
+/** A village as the tour leaves it on [day]: a habit kept, its gift opened, a tower built, the farewell passed. */
 internal fun touredVillage(day: LocalDate): GameState {
     var s = Actions.saveHabit(Onboarding.start().copy(tour = Tour.Keep), Habit("walk", "Walk", goal = Goal.Exercise), day)
     s = Onboarding.next(Actions.checkHabit(s, "walk", day, LocalTime.of(18, 0)))
+    s = Onboarding.advance(GiftRules.open(s)!!.first)
     val (x, z) = Village.freeSpot(s, Onboarding.BUILD)!!
     s = Onboarding.advance(Actions.advance(Onboarding.quick(Actions.build(s, Onboarding.BUILD, x, z, 0L)!!), Onboarding.QUICK_MS))
-    s = Onboarding.next(Onboarding.defended(s, held = true))
     check(s.tour == Tour.Farewell)
     return Hints.closeTour(s, Onboarding.next(s), day)
 }
@@ -113,7 +113,7 @@ class FirstMomentsTest {
     }
 
     @Test fun theLockWaitsBehindTheArmy() {
-        val s = toured().copy(activeDays = (0L..3L).map { day.plusDays(it) }.toSet())
+        val s = with(toured(), Hint.Defence).copy(activeDays = (0L..3L).map { day.plusDays(it) }.toSet())
         assertTrue(Hints.shows(Hint.Lock, s, next))
         assertEquals(Hint.Camp, Hints.due(s, next))
     }
@@ -122,7 +122,7 @@ class FirstMomentsTest {
     @Test fun theFirstDaysGiveOneMomentEach() {
         var s = toured()
         val got = mutableListOf<Hint?>()
-        for (i in 1L..5L) {
+        for (i in 1L..6L) {
             val d = day.plusDays(i)
             val now = i * 86_400_000L
             s = s.copy(activeDays = s.activeDays + d)
@@ -143,7 +143,7 @@ class FirstMomentsTest {
                 else -> s
             }
         }
-        assertEquals(listOf(Hint.Camp, Hint.Workshop, Hint.Train, Hint.Raid, Hint.Lock), got)
+        assertEquals(listOf(Hint.Defence, Hint.Camp, Hint.Workshop, Hint.Train, Hint.Raid, Hint.Lock), got)
     }
 
     /**

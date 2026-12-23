@@ -621,6 +621,12 @@ object Village {
     fun buildPercent(s: GameState): Int = 100 + HOUSE_SPEED *
         s.buildings.filter { it.kind == Kind.House }.map { it.level - 1 }.sortedDescending().take(maxCount(s, Kind.House)).sum()
 
+    /** True once the map has something for the owner: a tower to defend with, troops to send, or a place taken. */
+    fun meetsRaiders(s: GameState): Boolean = Defence.blocked(s) == null || s.army.isNotEmpty() || s.stars.isNotEmpty() || s.taken.isNotEmpty()
+
+    /** True once the village has a place for troops. */
+    fun meetsArmy(s: GameState): Boolean = s.army.isNotEmpty() || count(s, Kind.Camp) > 0 || count(s, Kind.Barracks) > 0
+
     fun buildersFree(s: GameState): Int = builders(s) - s.sites.size
 
     private fun busy(s: GameState) = if (buildersFree(s) <= 0) "All builders busy" else null

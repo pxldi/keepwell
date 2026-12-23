@@ -13,6 +13,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import app.keepwell.MainActivity
 import app.keepwell.R
+import app.keepwell.core.DayCall
+import app.keepwell.core.GameState
 import app.keepwell.core.Habit
 import app.keepwell.core.Rules
 import app.keepwell.data.StateStore
@@ -29,6 +31,7 @@ import kotlinx.coroutines.launch
  */
 object Reminders {
     private const val CHANNEL = "reminders"
+    private const val CALL_ID = 7301
     internal const val QUIT_TITLE = "Keepwell"
     internal const val QUIT_TEXT = "Time for the evening check."
     private const val EXTRA_ID = "habit"
@@ -59,12 +62,79 @@ object Reminders {
     fun resyncFromSave(context: Context) {
         val state = StateStore(context.filesDir).load() ?: return
         sync(context, emptyList(), state.habits)
+        syncCall(context, state)
     }
 
     /** The owner kept the habit in the app, so a reminder still showing for it goes. */
     fun dismiss(context: Context, habitId: String) {
         context.getSystemService(NotificationManager::class.java).cancel(noteId(habitId))
     }
+
+    /** Sets the alarm of the one daily reminder ([DayCall]) to its next time, or takes it away. */
+    fun syncCall(context: Context, state: GameState, after: ZonedDateTime = ZonedDateTime.now()) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(
+            context, 0, Intent(context, CallReceiver::class.java).setData(Uri.parse("keepwell://call")),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val time = state.rhythm.call
+        if (time == null) { alarms.cancel(pi); return }
+        val at = Rules.nextReminder(time, after).toInstant().toEpochMilli()
+        if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    /** The saved village with the habits kept from outside today and not taken in yet counted as kept. */
+    fun current(context: Context, day: LocalDate = LocalDate.now()): GameState? {
+        val s = StateStore(context.filesDir).load() ?: return null
+        val waiting = KeptInbox.waiting(context, day)
+        return if (waiting.isEmpty()) s else s.copy(habits = s.habits.map { if (it.id in waiting) it.copy(doneOn = it.doneOn + day) else it })
+    }
+
+    /** Shows the daily reminder, or takes it away when there is nothing left to say. */
+    internal fun showCall(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val call = current(context)?.let { DayCall.of(it, LocalDate.now(), LocalTime.now()) }
+        if (call == null) { nm.cancel(CALL_ID); return }
+        channel(nm)
+        val note = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(call.title)
+            .setContentText(call.text)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(open(context))
+        for (h in call.keep) {
+            note.addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_notify), "Kept ${h.name.trim()}", keptIntent(context, h.id)).build())
+        }
+        nm.notify(CALL_ID, note.build())
+    }
+
+    /** A habit was kept from outside the app, so a daily reminder on screen says what is left now. */
+    internal fun refreshCall(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (nm.activeNotifications.any { it.id == CALL_ID }) showCall(context)
+    }
+
+    fun dismissCall(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(CALL_ID)
+
+    private fun open(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** Keeps [habitId] today without opening the app ([KeptReceiver]). */
+    fun keptIntent(context: Context, habitId: String): PendingIntent = PendingIntent.getBroadcast(
+        context, 0,
+        Intent(context, KeptReceiver::class.java).setData(Uri.parse("keepwell://kept/${Uri.encode(habitId)}")).putExtra(EXTRA_ID, habitId),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun channel(nm: NotificationManager) = nm.createNotificationChannel(
+        NotificationChannel(CHANNEL, "Habit reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "At the times you set, while a habit is still open that day"
+        },
+    )
 
     internal fun schedule(context: Context, habit: Habit, after: ZonedDateTime) {
         val at = Rules.nextReminder(habit.remindAt ?: return, after).toInstant().toEpochMilli()
@@ -80,30 +150,18 @@ object Reminders {
 
     internal fun notify(context: Context, habit: Habit) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Habit reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "At the time you set, for habits not kept yet that day"
-            },
-        )
-        val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
-        )
+        channel(nm)
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title(habit))
             .setContentText(text(habit))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
-            .setContentIntent(open)
+            .setContentIntent(open(context))
         // A habit with a window is kept in the app, where the window is checked; any other can be kept
         // from here. A quit habit is confirmed in the app, in the evening.
         if (habit.window == null && !habit.quit) {
-            val kept = PendingIntent.getBroadcast(
-                context, 0,
-                Intent(context, KeptReceiver::class.java).setData(Uri.parse("keepwell://kept/${Uri.encode(habit.id)}")).putExtra(EXTRA_ID, habit.id),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            note.addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_notify), "Kept", kept).build())
+            note.addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_notify), "Kept", keptIntent(context, habit.id)).build())
         }
         nm.notify(noteId(habit.id), note.build())
     }
@@ -144,6 +202,21 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (Rules.shouldRemind(habit, LocalDate.now(), LocalTime.now())) Reminders.notify(context, habit)
                 // A minute on, so an alarm delivered a moment early does not set itself for today again.
                 Reminders.schedule(context, habit, ZonedDateTime.now().plusMinutes(1))
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
+/** The time of the one daily reminder came: it speaks if there is something to say, and sets tomorrow's. */
+class CallReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                Reminders.showCall(context)
+                StateStore(context.filesDir).load()?.let { Reminders.syncCall(context, it, ZonedDateTime.now().plusMinutes(1)) }
             } finally {
                 pending.finish()
             }

@@ -38,6 +38,11 @@ const ICONS := {
 	"brute": [["clay_brute", 0, 0]], "archer": [["wicker_archer", 0, 0]], "barkshield": [["bark_shield", 0, 0]],
 	"slinger": [["wicker_slinger", 0, 0]], "colossus": [["moss_colossus", 0, 0]], "ram": [["stone_ram", 0, 0]],
 	"wisp": [["lantern_wisp", 0, 0]], "keeper": [["keeper", 0, 0]],
+	# The animals that move in with the gifts (core/Gifts.kt).
+	"friend_hedgehog": [["friend_hedgehog", 0, 0]], "friend_squirrel": [["friend_squirrel", 0, 0]], "friend_fox": [["friend_fox", 0, 0]],
+	"friend_duckling": [["friend_duckling", 0, 0]], "friend_cat": [["friend_cat", 0, 0]], "friend_owl": [["friend_owl", 0, 0]],
+	"friend_badger": [["friend_badger", 0, 0]], "friend_lamb": [["friend_lamb", 0, 0]], "friend_fawn": [["friend_fawn", 0, 0]],
+	"friend_bear": [["friend_bear", 0, 0]],
 }
 ## Rendered only when named: the lantern of the launcher icon, the splash and the store art
 ## (tools/art/store.py).

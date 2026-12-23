@@ -229,10 +229,10 @@ fun VillageScene(
             { x, z, g ->
                 val free = placing == null && !walling && !trapping && !keepsaking && carried == null
                 val hit = if (free) pickVillager(spots, roster.size, g) else null
-                // A tap on a hare or a robin that is still about frightens it off.
+                // A tap on a hare or a robin that is still about frightens it off; a tame animal hops for joy.
                 val animal = if (free && hit == null) Critters.pick(critterSpots, critters.size, g.x, g.z)?.takeIf { i ->
                     val since = fled[i]?.let { seconds() - it }
-                    since == null || since >= Critters.AWAY
+                    since == null || since >= Critters.busy(critters[i].kind)
                 } else null
                 when {
                     hit != null -> named = roster[hit].habit.id to (named?.second ?: 0) + 1
