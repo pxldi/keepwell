@@ -301,8 +301,8 @@ its ring is on screen. One hint of any kind a day, none during the tour, none on
 while a gift is open (`core/Hints.kt`).
 
 ### Reminder and widget
-One reminder a day speaks for the whole village, at a time the owner picked, off by default
-(`core/DayCall.kt`). A single habit can have its own as well. It speaks only when a
+One reminder a day speaks for the whole village, at a time the owner picks at the welcome (20:00
+is suggested) or not at all (`core/DayCall.kt`). A single habit can have its own as well. It speaks only when a
 habit is open or a gift waits, never counts what was missed, and carries buttons that keep a habit from the
 notification. After five days without a keep it comes once a week. The widget (`widget/TodayWidget.kt`) shows
 today's habits and keeps one with a tap. The name of a quit habit never shows in either.
