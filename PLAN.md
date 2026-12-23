@@ -86,15 +86,13 @@ The owner can start a defence at any time. Raiders come in three waves from a ta
 - **No easier version:** the game never offers to shrink a habit that slips (owner's decision, 2026-12-06). Growth only suggests harder versions.
 
 ### First run (`core/Onboarding.kt`)
-A new game starts a short tour that teaches the habit loop by doing: welcome and a first habit
-picked from five starters (the real editor, a goal preset), keeping it once and seeing its villager
-walk out and its home's lamp lit, spending the deed it gave on a tower, a first defence, the local
-sky's opt-in, and a farewell at the habit's home. It has no Skip. The step is saved, so a restart
+A new game starts a short tour that teaches the habit loop by doing: a welcome with fifteen ready
+habits to pick up to four from, keeping one by holding its medal and seeing its villager walk out and
+its home's lamp lit, opening the first gift, spending the deed on a tower, and a farewell at the
+habit's home. The defence, the army and the local sky come later, each when it first means something. It has no Skip. The step is saved, so a restart
 resumes it; a save from before the tour never shows it, and a save from a step that was taken out
 resumes at the tower. While the tour runs, and only then, the rules bend: its tower is built in 10
-seconds, troops train in seconds, the morning line, the evening close and the one-time hints wait
-for its end, and its defence is a small fixed wave that pays nothing and leaves the ladder and the
-day's defence alone. Settings has Replay the tour (a new village); debug builds also have Samples
+seconds, and the morning line, the evening close and the one-time hints wait for its end. Settings has Replay the tour (a new village); debug builds also have Samples
 (three habits).
 
 ### The Keeper (`core/Keeper.kt`)
@@ -102,6 +100,9 @@ The village's hero. His level comes from consistency, not from resources: a stea
 
 ### Ember shrine and spells (`core/Spells.kt`)
 The ember shrine opens at Kindling and holds 2, 3 or 4 spells by level. Spells are brewed at once from embers and used once in an attack: a rally horn (20 embers, every troop heals a fifth and moves faster for 6 seconds), an ember burst from Ember (30 embers, 140 damage to raiders within 2.5 tiles and 40% of that to buildings) and a fog lift from Flame (40 embers, bosses lose their fog and webs fall away for 10 seconds). In an attack the owner picks a spell under the troops and taps the field. Spells cast are used up, win or lose.
+
+### Gifts and animals (`core/Gifts.kt`)
+A full day, one on which every daily habit was kept, brings a gift. The first habit ever kept brings one too, and so does the first one after four days or more away. A gift holds dew, gold, iron or embers, scaled by the Hearth's level, and every seventh holds twice as much. Ten of them bring an animal that moves into the village and stays: a hedgehog with the first, a squirrel with the third, up to a bear cub with the sixtieth. Gifts count full days and not days in a row, so a missed day takes nothing away. A gift waits until it is opened.
 
 ### Weekly chronicle (`core/Chronicle.kt`)
 On the first open of a week, one card looks back on the week before: each habit kept on so many of the days it asked for, with a line in the words of its goal, the longest run, and what was built, taken and defended. One tap closes it. The game keeps a ledger of the village as it was when the last card closed (building levels, places taken, banners) and compares with it, so nothing is logged as it happens. A village's first open only starts the ledger, and the card waits while the first-run tour runs.
@@ -170,14 +171,14 @@ Gods and myth powers. App blocking and app limits (they need Accessibility or Us
 
 ## 3. Visual identity
 
-A small isometric world in 3D, drawn with cel shading and ink outlines. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. The light bands and the outlines are baked into the models, so Godot draws them as they are. The Hearth's flame and the forest round the village are drawn by Godot itself (`godot/fire.gd`, `godot/forest.gd`). Controls are frosted glass panes over the scene, with moss chartreuse as the one action colour. `DESIGN.md` has the tokens and components.
+A small isometric world in 3D, made of soft clay in pastel colours, with no outlines. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. The soft shade where parts meet is baked into the models, and Godot's clay shader lights them (`godot/clay.gdshader`). The Hearth's flame and the forest round the village are drawn by Godot itself (`godot/fire.gd`, `godot/forest.gd`). Controls are white cards with round corners and rounded type, with coral as the main action's colour. `DESIGN.md` has the tokens and components.
 
-The models are built by Blender scripts in `tools/art/` from bevelled primitives in one shared palette (`kit.py`), to the rules in `docs/ART.md`: one height scale for every building, where each level is taller than the last and only the highest reaches the cap, standing on a flat patch of trodden ground with a margin of grass inside its tiles, with no part too thin for its outline. The build fails when a model breaks the height or footprint rules. Units hang rigid parts on bones; their Idle, Walk and Attack clips are solved per frame from a walk cycle (`body.py`) and baked as keys. Buildings that repeat come in mirrored and recoloured looks, picked by id. The Hearth is a ring of hearth stones that grows with its level; the game draws its flame. The launcher icon is the Keep-age hall rendered in Blender (`tools/icon/keepwell_icon.py`).
+The models are built by Blender scripts in `tools/art/` from rounded shapes in one shared palette (`kit.py`), to the rules in `docs/ART.md`: one height scale for every building, where each level is taller than the last and only the highest reaches the cap, standing on a flat patch of trodden ground with a margin of grass inside its tiles, with no part too thin to read. The build fails when a model breaks the height or footprint rules. Units hang rigid parts on bones; their Idle, Walk and Attack clips are solved per frame from a walk cycle (`body.py`) and baked as keys. Buildings that repeat come in mirrored and recoloured looks, picked by id. The Hearth is a ring of hearth stones that grows with its level; the game draws its flame. The launcher icon is a clay lantern, drawn from `docs/store/lantern.svg` by `tools/art/store.py`.
 
 ### Motion
 - A new building rises out of its footprint inside a timber scaffold, with the time left and a progress bar over it; an upgrade gets the scaffold.
 - A finished building drops in with a spring.
-- The Hearth's inked flame sways and flickers, throws sparks and lights the ground round it.
+- The Hearth's flame sways and flickers, throws sparks and lights the ground round it.
 - The forest round the village sways in the wind, and a band of it is cleared when the Hearth levels up.
 - Ready troops wander the yards of their army camps and stand round the fire (`core/Camps.kt`).
 - In battle, fighters bob as they walk, lean into each blow and fall over when beaten; a razed building turns to rubble; arrows and hit bars are drawn over the scene.
@@ -202,8 +203,8 @@ Battery: Godot caps its frame rate (`godot/main.gd` `_pace`). The village, the p
 ## 5. Roadmap
 
 1. **First version (this release):** village, three Hearth levels, ten buildings, three troops, forge research, seven targets, defence, habits, reminders, focus.
-2. **Art pass:** modelled buildings, units and sites; walk and attack animations; cel shading and ink outlines in place of the pixel shader.
-3. **Next:** a Glance widget for today's habits, backup and export to a file, sound, a light scheme.
+2. **Art pass:** modelled buildings, units and sites; walk and attack animations. Remade as soft clay in 0.12, together with every screen.
+3. **Done since:** a widget for today's habits, backup and export to a file, sound, a light scheme, gifts and animals.
 4. **Later:** the long-term direction above, then content drops every few weeks. Also seasonal events, implementation-intention reminders ("after coffee, stretch"), tablet layout. Gods and myth powers if the war layer earns them.
 5. **After the review of 2026-12-05:** `docs/REVIEW.md` lists what is thin in the game and where the habit rules reward ticking over keeping; `docs/ROADMAP.md` plans the fixes in four phases (honest rules, the daily loop and routines, army depth, a weekly chronicle).
 

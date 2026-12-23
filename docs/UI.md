@@ -1,9 +1,8 @@
 # UI kit
 
-The Compose kit for the painted look the owner approved: parchment sheets in bronze rims, wood
-headers and tab bars, crimson and gold enamel buttons, a HUD of storage bars and corner tiles over
-the village. The reference is the mockup set in `.impeccable/mocks/hand` (`screens.py`,
-`campaign_ui.py`, `fantasy4.py`). One CSS px there is one dp here, at 390 dp wide.
+The Compose kit for the clean card look: white cards with big round corners on a warm page, plum ink,
+four accents and rounded type. [DESIGN.md](../DESIGN.md) says what each colour and component is for.
+Screens are drawn for 390 dp of width and must hold at 360.
 
 Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. It takes plain values
 (strings, numbers, icons, callbacks), never game state, so a screen maps its state onto it.
@@ -13,11 +12,11 @@ Code: `app/src/main/java/app/keepwell/ui/kit/`. Every screen is built from it. I
 - A screen shows a storage chip only for a resource something on that screen costs or pays. The
   table below is the whole rule; in code it is `BarsOn` in `ui/Bars.kt`, and a new screen or sheet
   gets a line there. When a sheet opens over the village, the chips of the sheet on top show.
-- Food and timber, which habits pay, are large chips with a thin storage line. Embers and iron
-  are a small second row under them, with no line (`Hud` in `ui/Bars.kt`).
+- Gold, dew and iron are large chips that fill with a tint as the store fills. Embers are a small
+  chip under them (`Hud` in `ui/Bars.kt`). In the code dew is `food` and gold is `timber`.
 - Food, timber and embers show from the start: every building costs embers. Iron stays hidden
   until the store holds some or a price on the screen needs it, so a new owner meets it with the
-  first raid or the forge. Its first showing gets a gold rim and a "New: iron" popover for five
+  first raid or the forge. Its first showing gets a coral edge and a "New: iron" popover for five
   seconds, once (`GameState.seen`). Costs that cannot be paid are red anyway.
 - A tap on a storage chip opens `StorePopover` (`ui/Look.kt`) under it: the store against its
   cap, what waits in piles, and the buildings that hold it. `StoreBars` fills its parent, so the
@@ -64,8 +63,8 @@ motion, so a screen built from the kit moves without extra code.
 | Token | ms | Use |
 | --- | --- | --- |
 | `Press` | 90 | a button sinking under the finger |
-| `Fast` | 150 | tab text, toggle knob, a panel leaving, a seal stamped |
-| `Base` | 220 | rows arriving, tablets sliding between tabs, a tab's body swapping, the village foot bar |
+| `Fast` | 150 | tab text, toggle knob, a panel leaving |
+| `Base` | 220 | rows arriving, pills sliding between tabs, a tab's body swapping, the village foot bar |
 | `Slow` | 300 | sheets and screens opening, bars filling, a star filling |
 | `Count` | 420 | a number counting to its new value; longer so the count can be followed |
 | `Flight` | 480 | a resource flying to its bar |
@@ -78,8 +77,10 @@ comes back on a spring with one small overshoot.
 
 - Things arriving use `Enter` and `Base` or `Slow`; things leaving are quicker, with `Exit` and
   `Fast` or `Base`.
+- Holding: `Modifier.kwHold` fills a ring while the finger rests on a habit's medal and keeps the habit
+  when it is full. Lifting early lets the ring drain, and a slide belongs to the row under it.
 - Taps: `Modifier.kwClickable` (or `kwPress` with a shared interaction source) sinks the thing to
-  86 to 98 percent of its size, smaller things deeper. No ripples on painted parts.
+  86 to 98 percent of its size, smaller things deeper. No ripples.
 - Lists: `Modifier.kwAppear` fades a row in and lifts it 10 dp. A sheet provides `AppearOrder`,
   so its rows come one after another. `ListRow`, `TapRow`, `BuildingCard`, `SectionLabel` and
   `EventTray` use it.
@@ -89,7 +90,7 @@ comes back on a spring with one small overshoot.
   storage chip, the number counts up as it lands and the icon bumps. A chip hidden while the
   owner earned counts up from its old value when it shows again. `Flights.bump("Food")` bumps a
   chip without a change in the store, and `Flights.spot("Food")` says where its icon is.
-- Rewards (`KwCelebrate.kt`): a kept habit's seal stamps down, squashes and settles
+- Rewards (`KwCelebrate.kt`): a kept habit's badge stamps down, squashes and settles
   (`kwStamp`), a few sparks or petals in its resource's colours fly off it (`kwBurst`), its
   amount counts up (`countUp`) and pops (`kwPop`), and a gain for a pile flies to the pile's
   bubble (`flightTarget`, `Flights.launchTo`). The last habit of the day or a whole routine glows
@@ -128,58 +129,48 @@ comes back on a spring with one small overshoot.
 
 | File | What |
 | --- | --- |
-| `KwTokens.kt` | `KwColors` (palette by material: bronze, ink, parchment, wood, enamel, wax, coin, glass), `KwFill` (bar fills per resource), `KwSpace`, `KwRadius` |
-| `KwPaint.kt` | `Corners`, `Ring`, `BoxShadow`, `kwFrame` (CSS box-shadow lists: drop shadows, outer rings, fill, inset shadows), `CssRadial` (CSS radial gradients), `KwBrush`, `KwShadow` |
+| `KwTokens.kt` | `KwColors` (grounds, ink and the four accents, each with a deep tone and a tint), `KwFill` (bar fills per resource), `KwSpace`, `KwRadius` |
+| `KwPaint.kt` | `Corners`, `Ring`, `BoxShadow`, `kwFrame` (drop shadows, outer rings, fill), `KwBrush`, `KwShadow` |
 | `KwType.kt` | `KwFonts`, `KwTypography`, `KwTheme`, `Kw.type` |
 | `KwMotion.kt` | `KwMotion` (durations, easing), `kwReducedMotion`, `kwClickable`, `kwPress`, `kwAppear`, `animatedFill` |
 | `KwFlight.kt` | `FlightLayer`, `Flights`: resources flying to their bar or a `flightTarget`, with a sparkle on landing |
 | `KwCelebrate.kt` | rewards: `rememberCheer`, `kwStamp`, `kwBurst`, `BurstAt`, `kwPop`, `countUp`, `kwGlow`, `KwRays`, `KwToast`, `FlameFlare`, `KwFanfare`, `rememberKwHaptics` (light, firm, reject), `CheerColors` |
-| `KwIcon.kt` | The 49 icons, generated |
+| `KwHold.kt` | `kwHold`, `rememberHoldProgress`: press and hold to keep a habit |
+| `KwIcon.kt` | the icons, generated |
 
-Type:
-
-| Face | Use | Styles |
-| --- | --- | --- |
-| Grenze Gotisch | display titles | `hero` 58, `display` 38, `displaySmall` 34, `banner` 24 |
-| Grenze | buttons, titles, numbers | `sheetTitle` 24, `titleLarge` 21, `title` 19, `titleSmall` 17, `button` 21, `buttonSmall` 16, `tile` 17, `amount` 16, `number` 15 |
-| Alegreya SC | small-caps labels | `section` 14, `label` 13, `caption` 11 |
-| Alegreya | running text | `bodyLarge` 15, `body` 14, `bodySmall` 13 |
-
-The fonts come from Google Fonts through the downloadable fonts provider
-(`KwFonts.Downloadable`, certificates in `res/values/kw_font_certs.xml`). Each family lists the
-device serif after the download, so text stays serif until the font arrives, and on phones
-without Play services. `KwTheme` defaults to `KwFonts.Fallback` (serif only); screens pass
-`KwFonts.Downloadable`.
+Type: Fredoka for titles, buttons and numbers, Nunito for running text. Both are variable fonts shipped in
+`res/font`, so text looks the same offline, without Play services and in the screenshot tests. DESIGN.md
+has the sizes.
 
 ## Components
 
 | Component | File | Notes |
 | --- | --- | --- |
-| `FramedPanel` | `KwSurfaces.kt` | parchment or wood card in a bronze rim |
-| `ParchmentSheet` | `KwSurfaces.kt` | wood header, title, `CloseButton`, optional `leading` (`HeaderNote`, or `BackButton` on a pushed page with `closable = false`) and `bottomBar` |
-| `SheetHeader` | `KwSurfaces.kt` | the oak header bar; `floating = true` gives it a bronze rim and rounded corners, for the Focus screen |
-| `SheetTabs`, `SheetFoot` | `KwSurfaces.kt` | the wood bar at a sheet's foot, with tabs or with buttons; `SheetTab(label, note)` reads the label first, the note under it small and muted |
-| `SectionLabel`, `Modifier.rowCard` | `KwSurfaces.kt` | centred small caps; the card rows sit on (plain, selected, live) |
-| `KwButton` | `KwButtons.kt` | tones Crimson, Gold, Ember, Blue, Off (one role each, see DESIGN.md); sizes Small, Regular, Large; leading icon and trailing cost; `enabled = false` paints Off, shows `reason` as a caption line (not on Small) and refuses a tap with a shake and a blocked notice |
-| `GhostButton` | `KwButtons.kt` | quiet text action such as Delete, Not now, End it, Leave early; pass `color = KwColors.InkMuted` on parchment |
-| `CornerTile` | `KwButtons.kt` | Battle, Build, Army tiles with an optional pip or word tag ("Defend") |
-| `StorageChip` | `KwHud.kt` | HUD storage chip, large with a storage line or small; a tap opens `StorePopover` (`ui/Look.kt`) |
-| `KwPopover`, `NewResourceBanner` | `KwHud.kt` | parchment popover with a notch at `notchFromEnd` from its right edge, hung under a chip; the first-sight "New: iron" popover |
-| `KwNotice`, `NoticeHost`, `Notices`, `ProvideNotices` | `KwNotice.kt` | one-line dark smoke notice (Info, Reward, Blocked) with amounts as icons; the host at the app root and the channel `KwButton` reaches through `LocalNotices` |
-| `SmokeTablet` | `KwHud.kt` | dark smoke tablet for light running text over the village |
-| `ProfileBadge`, `FlameMedallion`, `LevelCoin` | `KwHud.kt` | flame medallion, level coin, crimson name banner |
-| `ResourceChip`, `Amount` | `KwHud.kt` | chip on dark glass; icon and amount inline, red when short |
+| `FramedPanel` | `KwSurfaces.kt` | a round card, white (`Card`) or for over the village (`Glass`) |
+| `KwSheet` | `KwSurfaces.kt` | grip, title, `CloseButton`, optional `leading` (`HeaderNote`, or `BackButton` on a pushed page with `closable = false`) and `bottomBar` |
+| `SheetHeader` | `KwSurfaces.kt` | the title line; `floating = true` makes it a card of its own, for the Focus screen |
+| `SheetTabs`, `SheetFoot` | `KwSurfaces.kt` | the bar at a sheet's foot, with tabs or with buttons; `SheetTab(label, note)` reads the label first |
+| `SectionLabel`, `Modifier.rowCard` | `KwSurfaces.kt` | the left-aligned heading of a group; the card rows sit on (plain, selected, live) |
+| `KwButton` | `KwButtons.kt` | tones Coral, Sun, Sky, Off (one role each, see DESIGN.md); sizes Small, Regular, Large; leading icon and trailing cost; `enabled = false` paints Off, shows `reason` as a caption line (not on Small) and refuses a tap with a shake and a blocked notice |
+| `GhostButton` | `KwButtons.kt` | quiet text action such as Delete, Not now, End it, Leave early |
+| `NavTile`, `KwPip` | `KwButtons.kt` | a place in the bar under the home card with a line on how it stands; the coral tag at its shoulder ("Defend") |
+| `StorageChip` | `KwHud.kt` | HUD storage chip, large with a fill or small; a tap opens `StorePopover` (`ui/Look.kt`) |
+| `KwPopover`, `NewResourceBanner` | `KwHud.kt` | a card with a notch at `notchFromEnd` from its right edge, hung under a chip; the first-sight "New: iron" popover |
+| `KwNotice`, `NoticeHost`, `Notices`, `ProvideNotices` | `KwNotice.kt` | one-line white pill (Info, Reward, Blocked) with amounts as icons; the host at the app root and the channel `KwButton` reaches through `LocalNotices` |
+| `GlassTablet` | `KwHud.kt` | white card for running text over the village |
+| `ProfileBadge`, `FlameMedallion`, `LevelCoin` | `KwHud.kt` | the profile pill: the flame on a tinted disc, its level badge, the name and a cog |
+| `ResourceChip`, `Amount` | `KwHud.kt` | white pill over the village; icon and amount inline, red when short |
 | `EventTray` | `KwHud.kt` | collapsible tray under the profile; caller owns `expanded` |
-| `WaxSeal`, `HabitRow`, `ListRow`, `RowText` | `KwRows.kt` | seal states Open, Kept, Missed, Now |
+| `KeptMark`, `HabitRow`, `ListRow`, `RowText` | `KwRows.kt` | mark states Open, Kept, Missed, Now |
 | `BuildingCard` | `KwRows.kt` | thumbnail card; states Ready, Busy (progress fill), Short, Locked |
 | `LockBadge`, `StatTile`, `LabeledProgressBar` | `KwRows.kt` | |
 | `KwToggle`, `KwStepper`, `StepButton` | `KwControls.kt` | |
 | `SegmentedChoice`, `ChoiceCard` | `KwControls.kt` | |
 | `StarRating` | `KwControls.kt` | optional raised middle star for results |
-| `PlaceMarker` | `KwControls.kt` | campaign plaques: Taken, Again, Next |
+| `PlaceMarker` | `KwControls.kt` | campaign tags: Taken, Again, Next |
 | `FieldLabel`, `FieldWell` | `KwControls.kt` | editor labels and the input well |
-| `CoachMark`, `StepDots` | `KwCoach.kt` | a tour step on oak: kicker, title, body, quiet actions and one ember action; dots for the steps |
-| `CoachPointer`, `Modifier.coachTarget` | `KwCoach.kt` | ember ring and bobbing gold arrow at a control tagged by name; it takes no touches |
+| `CoachMark`, `StepDots` | `KwCoach.kt` | a tour step on a white card: kicker, title, body, quiet actions and one main action; dots for the steps |
+| `CoachPointer`, `Modifier.coachTarget` | `KwCoach.kt` | coral ring and bobbing arrow at a control tagged by name; it takes no touches |
 
 `KitSamples.kt` holds one sample per component. It feeds the `@Preview`s, the screenshot tests
 and the contact sheet.
@@ -188,8 +179,8 @@ and the contact sheet.
 
 - No emoji and no symbol characters in text. Arrows, crosses, plus and minus, play marks are
   drawn as vectors or taken from the icon set.
-- Grenze Gotisch only for display titles. Never for anything a player has to read quickly.
-- Every painted surface goes through `kwFrame`, so frames, rings and shadows stay consistent.
+- Every surface goes through `kwFrame`, so corners and shadows stay consistent.
+- No wood, paper, metal or gloss on a control.
 
 ## Icons
 
@@ -197,26 +188,19 @@ and the contact sheet.
 `KwIcon.painter()` returns a Painter for both, so components never care which. `KwIconImage` also
 takes any Painter.
 
-- UI glyphs stay vector: close, back, forward, plus, info, settings, edit, lock, notify, day,
-  focus, today. Their SVG sources are in `tools/ui/icons`.
-- The four resources (food, timber, iron, embers) are flat vectors: bold silhouettes in two or
-  three colours with a dark outline, drawn on a 24 unit grid so they read at 16 dp in cost rows.
-- Other things in the world (items, units, buildings) are 3D renders. `tools/ui/icons3d.py`
-  takes the 256 px PNGs (kept in `tools/ui/icons3d`), writes `kw_icon_<name>.webp` into the
-  density buckets for a 48 dp base (192 px at xxxhdpi), and deletes the vector of that name.
-- Buildings, the wall and the traps are rendered from the game's own models by
-  `tools/ui/building_icons.py` (Blender), with the camera, sun and ink of the troop icons. Those
-  renders are 512 px, and `icons3d.py` installs a render of 512 px or more for a 96 dp base,
-  because the Build sheet draws them at about 96 dp.
-- Any world icon without a render yet stays a vector converted from its SVG.
+- Buildings, troops, spells, traps, walls and the animals are renders of the game's own models, made in the
+  game's own clay light by `godot/dev/icons.gd` (512 px, transparent). `tools/ui/icons3d.py` copies the
+  renders into `tools/ui/icons3d` and writes `kw_icon_<name>.webp` into the density buckets for a 96 dp
+  base, the size the Build sheet draws.
+- Everything else is a flat vector in the kit's colours: the four resources, the habit pictures, the gift
+  and the glyphs. Their SVG sources are in `tools/ui/icons`. `tools/ui/svg2vd.py` converts them into
+  `res/drawable/kw_icon_*.xml` and rewrites `KwIcon.kt`. It skips names that have a WebP.
 
-`tools/ui/svg2vd.py` converts the SVGs into `res/drawable/kw_icon_*.xml` and rewrites `KwIcon.kt`,
-skipping names that have a WebP. It keeps linear and radial gradients (bounding-box units are
-moved to viewport units), fill and stroke opacity, rotations and dashed strokes. Rerun both when
-the art changes, bitmaps first, and never edit a generated drawable:
+Rerun them when the art changes, renders first, and never edit a generated drawable:
 
-    python3 tools/ui/icons3d.py .impeccable/mocks/hand/icons3d
-    python3 tools/ui/svg2vd.py .impeccable/mocks/hand/icons
+    xvfb-run godot --path godot --rendering-driver opengl3 res://dev/icons.tscn -- --out <dir>
+    python3 tools/ui/icons3d.py <dir>
+    python3 tools/ui/svg2vd.py
 
 `KitIconTest` renders every icon; `python3 tools/ui/icon_diff.py sheet.png` compares the vector
 ones with the SVGs rendered by rsvg-convert.
@@ -228,6 +212,4 @@ Goldens are in `app/src/test/screenshots/` (Roborazzi on Robolectric, no device)
     ./gradlew :app:recordRoborazziDebug     # after a deliberate change
     ./gradlew :app:verifyRoborazziDebug     # fails on any changed pixel
 
-The goldens use the serif fallback, because Robolectric cannot reach the font provider. Plain
-`testDebugUnitTest`, which CI runs, renders the samples without comparing them.
-`python3 tools/ui/kit_sheet.py` builds a contact sheet of the goldens beside crops of the mockups.
+Plain `testDebugUnitTest`, which CI runs, renders the samples without comparing them.
