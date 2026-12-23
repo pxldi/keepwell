@@ -208,7 +208,7 @@ private fun CoachLayer(coach: Coach, kicker: String?) {
         val place = when (coach.place) {
             Place.Top -> Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)
             Place.UnderTitle -> Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp)
-            Place.Middle -> Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 250.dp)
+            Place.Middle -> Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 300.dp)
             Place.Bottom -> Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
         }
         // The card swallows its own taps, so none falls through to the village; the clickable comes
@@ -258,8 +258,8 @@ private fun keepCoach(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepSta
             "Tap ${tourName(keep.habit)}", "Tap it once you have kept it today.",
             Place.Top, target = "habit:${keep.habit.id}",
         ) else Coach(
-            "Keep it for today", "Kept ${tourName(keep.habit)}? Open Today and tap it. The tour waits.",
-            target = "today",
+            "Keep it for today", "Did ${tourName(keep.habit)} today? Hold its medal. The tour waits.",
+            target = "habit:${keep.habit.id}",
         )
         is KeepStage.Shut -> Coach(
             if (keep.closed) "${tourName(keep.habit)} closed for today" else "${tourName(keep.habit)} opens at ${clockText(keep.opens)}",

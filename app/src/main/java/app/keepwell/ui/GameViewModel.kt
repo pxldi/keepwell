@@ -57,7 +57,6 @@ import app.keepwell.core.Cairn
 import app.keepwell.core.Cairns
 import app.keepwell.core.Quits
 import app.keepwell.core.Rhythms
-import app.keepwell.core.Morning
 import app.keepwell.core.Evening
 import app.keepwell.core.Piles
 import app.keepwell.core.Rules
@@ -141,6 +140,9 @@ class Fight(val battle: Battle, val target: Target?, val outpost: Target? = null
     /** The defence ladder's step before and after a daily defence was settled. */
     var ladder by mutableStateOf(0 to 0)
 }
+
+/** Habit [habit] was kept just now; [n] tells one keep from the next. */
+data class KeptNow(val habit: String, val n: Int)
 
 /** The game for the UI. State loads from [StateStore] once and is saved after every change. */
 class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
@@ -316,6 +318,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
     /** The trader's cart and anything else the village shows that is not a building. */
     override val props: List<Prop> get() = Props.of(state, today, timeOfDay)
 
+    override var keptNow by mutableStateOf<KeptNow?>(null)
+        private set
+
     override fun checkHabit(id: String) {
         val habit = state.habits.firstOrNull { it.id == id } ?: return
         if (today in habit.doneOn) return
@@ -332,6 +337,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val before = state
         val keeperBefore = Keeper.level(before)
         update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
+        keptNow = KeptNow(id, (keptNow?.n ?: 0) + 1)
         Reminders.dismiss(app, id)
         val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
         val keeperAfter = Keeper.level(state)
@@ -404,11 +410,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
 
     override fun closeNews() = update(WhatsNew.seen(state, BuildConfig.VERSION_CODE))
 
-    // The day's rhythm. Read with timeOfDay, so the line and the close come and go as the clock moves.
-    override val morning: Morning? get() = if (loaded) Rhythms.morning(state, today, timeOfDay) else null
-
-    override fun greet() = update(Rhythms.greet(state, today, LocalTime.now()))
-
+    // The day's rhythm. Read with timeOfDay, so the close comes and goes as the clock moves.
     override val evening: Evening? get() = if (loaded) Rhythms.evening(state, today, timeOfDay) else null
 
     override fun closeEvening() = update(Rhythms.close(state, today, LocalTime.now()))

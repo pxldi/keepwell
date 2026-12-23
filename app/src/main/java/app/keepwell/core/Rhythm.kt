@@ -112,6 +112,24 @@ object Rhythms {
         return Morning(open, "${due(open)} ${promise(s, open, date, at)}")
     }
 
+    /**
+     * The one line over the home board's habits on [date] at [at]: how to keep one, until the owner
+     * has kept their first; then what the best open one brings today ([promise]); then how the day stands.
+     */
+    fun boardLine(s: GameState, date: LocalDate, at: LocalTime): String {
+        if (s.habits.isEmpty()) return "Each habit you keep grows the village."
+        if (s.habits.all { it.doneOn.isEmpty() }) return "Hold a habit to keep it."
+        val open = s.habits.filter { !it.quit && Homes.day(it, date, at) == HabitDay.Open }
+        val today = Rules.forToday(s.habits, date)
+        return when {
+            open.isNotEmpty() -> promise(s, open, date, at)
+            today.isEmpty() -> "No habit is due today."
+            today.all { date in it.doneOn } -> "Every habit kept. A full day."
+            today.any { it.quit && Quits.open(it, date) } -> "Confirm the day in the evening."
+            else -> "Nothing more is due today."
+        }
+    }
+
     /** "Read is due.", "Cook and Read are due.", "Cook, Read and 2 more are due." */
     fun due(open: List<Habit>): String {
         val names = open.map { it.name.trim() }
