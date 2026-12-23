@@ -32,7 +32,7 @@ object DayCall {
         if (away > QUIET_AFTER && away % 7 != 0) return null
         val open = s.habits.filter { !it.quit && Homes.day(it, date, at) == HabitDay.Open }
         val keep = open.filter { it.window == null }.take(BUTTONS)
-        if (away > QUIET_AFTER) return Call("The village is still here", "Nothing was lost. One habit is enough to start again.", keep)
+        if (away > QUIET_AFTER) return Call("The village is still here", if (GiftRules.returning(s, date)) "Nothing was lost. One habit brings a gift." else "Nothing was lost. One habit is enough to start again.", keep)
         return when {
             open.isNotEmpty() -> Call(
                 if (open.size == 1) "${open[0].name.trim()} is still open" else "${open.size} habits still open",

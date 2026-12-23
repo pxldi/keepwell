@@ -47,8 +47,10 @@ class TodayWidget : AppWidgetProvider() {
         fun face(s: GameState, day: LocalDate, at: LocalTime): WidgetFace {
             val shown = Rules.forToday(s.habits, day).filter { !it.quit }
             val kept = shown.count { day in it.doneOn }
-            // The open ones first, so a long list never hides what is left to do.
-            val order = shown.map { it to Homes.day(it, day, at) }.sortedBy { (_, d) -> if (d == HabitDay.Kept) 1 else 0 }
+            // The owner's order, so nothing moves under a tap. A list too long to fit puts the open ones
+            // first and hides none that is left to do.
+            val order = shown.map { it to Homes.day(it, day, at) }
+                .let { l -> if (l.size > MOST) l.sortedBy { (_, d) -> if (d == HabitDay.Kept) 1 else 0 } else l }
             val title = when {
                 shown.isEmpty() -> "Today"
                 kept == shown.size -> "Every habit kept"

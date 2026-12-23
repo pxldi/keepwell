@@ -9,14 +9,17 @@ import java.io.File
 /**
  * Keeps the game in one file in the app's private storage. AtomicFile writes to a side file and
  * renames it, so a crash mid-write leaves the previous save intact.
+ *
+ * The widget and the reminders read the file with stores of their own while the game may be writing
+ * it, and AtomicFile deletes a side file it finds when it reads. So one lock covers them all.
  */
 class StateStore(dir: File) {
     private val file = AtomicFile(File(dir, "keepwell.json"))
 
     /** Null on a first run. A file that cannot be read is kept aside, never overwritten. */
-    fun load(): GameState? {
+    fun load(): GameState? = synchronized(LOCK) {
         if (!file.baseFile.exists()) return null
-        return try {
+        try {
             Save.decode(file.readFully().decodeToString())
         } catch (e: Exception) {
             Log.e("Keepwell", "Save file unreadable, keeping a copy", e)
@@ -25,7 +28,7 @@ class StateStore(dir: File) {
         }
     }
 
-    fun save(state: GameState) {
+    fun save(state: GameState): Unit = synchronized(LOCK) {
         val out = file.startWrite()
         try {
             out.write(Save.encode(state).encodeToByteArray())
@@ -34,5 +37,9 @@ class StateStore(dir: File) {
             file.failWrite(out)
             throw e
         }
+    }
+
+    private companion object {
+        val LOCK = Any()
     }
 }

@@ -68,8 +68,9 @@ class KeptReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                Reminders.refreshCall(context)
-                Reminders.current(context)?.let { TodayWidget.draw(context, it) }
+                val s = Reminders.current(context, kept = id)
+                Reminders.refreshCall(context, s)
+                if (s != null) TodayWidget.draw(context, s)
             } finally {
                 pending.finish()
             }

@@ -8,11 +8,11 @@
     android:clipToOutline="true"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="4dp">
@@ -26,7 +26,7 @@
             android:maxLines="1"
             android:text="Today"
             android:textColor="#FF342C40"
-            android:textSize="16sp" />
+            android:textSize="18sp" />
         <ImageView
             android:id="@+id/widget_gift"
             android:layout_width="26dp"

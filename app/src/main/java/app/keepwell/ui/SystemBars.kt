@@ -9,8 +9,8 @@ import androidx.core.view.WindowCompat
 
 /**
  * Light status bar icons while this is composed, for a screen under a dark layer,
- * like the sky setup. Everywhere else the icons are dark, over the village's pale cloud and the map's
- * sky (MainActivity sets that), and they turn dark again once no such screen is composed.
+ * like the village at night. Everywhere else the icons are dark (MainActivity sets that), and they
+ * turn dark again once no such screen is composed.
  */
 @Composable
 fun LightStatusIcons() {

@@ -33,7 +33,7 @@ class GiftRulesTest {
         var s = keep(keep(village("a", "b"), "a"), "b")
         s = keep(s, "a", day.plusDays(1))
         assertEquals("half a day brings nothing", 2, s.gifts.won)
-        val later = day.plusDays(9)
+        val later = day.plusDays(3)
         s = keep(keep(s, "a", later), "b", later)
         assertEquals("a gap delays the next gift and takes none", 3, s.gifts.won)
     }
@@ -42,6 +42,19 @@ class GiftRulesTest {
         var s = keep(keep(village("a", "b"), "a"), "b")
         s = Actions.saveHabit(s, Habit("c", "c"), day)
         assertEquals("a new habit kept on a full day adds none", 2, keep(s, "c").gifts.won)
+    }
+
+    @Test fun comingBackAfterABreakBringsAGiftForTheFirstHabit() {
+        val s = keep(keep(village("a", "b"), "a"), "b")
+        assertFalse("three days are no break", GiftRules.returning(s, day.plusDays(3)))
+        val back = day.plusDays(GiftRules.RETURN)
+        assertTrue(GiftRules.returning(s, back))
+        val one = keep(s, "a", back)
+        assertEquals("the first habit is enough", 3, one.gifts.won)
+        assertFalse(GiftRules.returning(one, back))
+        assertEquals("the full day brings its own", 4, keep(one, "b", back).gifts.won)
+        assertEquals("the board says so", "Welcome back. One habit brings a gift.", Rhythms.boardLine(s, back, noon))
+        assertFalse("a village that never had one starts with the first", GiftRules.returning(village("a"), back))
     }
 
     @Test fun anOpenedGiftPaysOnceAndWaitsUntilThen() {

@@ -124,7 +124,7 @@ object Rhythms {
         val open = s.habits.filter { !it.quit && Homes.day(it, date, at) == HabitDay.Open }
         val today = Rules.forToday(s.habits, date)
         return when {
-            open.isNotEmpty() -> special(s, open, date, at) ?: giftLine(s, date) ?: promise(s, open, date, at)
+            open.isNotEmpty() -> (if (GiftRules.returning(s, date)) null else special(s, open, date, at)) ?: giftLine(s, date) ?: promise(s, open, date, at)
             today.isEmpty() -> "No habit is due today."
             today.all { date in it.doneOn } -> "Every habit kept. A full day."
             today.any { it.quit && Quits.open(it, date) } -> "Confirm the day in the evening."
@@ -135,6 +135,7 @@ object Rhythms {
     /** How many daily habits stand between [date] and its gift, or null once it came. */
     private fun giftLine(s: GameState, date: LocalDate): String? {
         if (s.gifts.last == date) return null
+        if (GiftRules.returning(s, date)) return "Welcome back. One habit brings a gift."
         val left = s.habits.count { it.schedule == Schedule.Daily && date !in it.doneOn }
         return if (left == 0) null else if (left == 1) "One more for today's gift." else "$left more for today's gift."
     }
@@ -216,7 +217,7 @@ object Rhythms {
         val left = if (today) s.habits.filter { !it.quit && Homes.day(it, day, at) == HabitDay.Open } else emptyList()
         val quits = s.habits.filter { Quits.open(it, day) }
         val open = buildList {
-            if (today && s.defendedOn != day && Defence.blocked(s) == null) add(Open.Defence)
+            if (today && Defence.waits(s, day)) add(Open.Defence)
             if (!s.pile.isEmpty) add(Open.Piles)
         }
         return Evening(day, kept, left, due, built(s, day), open, line(kept.size, due, left.size + quits.size), quits)

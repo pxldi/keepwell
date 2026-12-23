@@ -23,11 +23,11 @@ class TodayWidgetTest {
 
     private fun face(s: app.keepwell.core.GameState) = TodayWidget.face(s, day, noon)
 
-    @Test fun theOpenHabitsComeFirst() {
+    @Test fun theHabitsKeepTheirOrder() {
         val s = Actions.checkHabit(village(Habit("a", "Read"), Habit("b", "Walk")), "a", day, noon)
         val f = face(s)
         assertEquals("Today · 1 of 2", f.title)
-        assertEquals(listOf("b" to HabitDay.Open, "a" to HabitDay.Kept), f.habits.map { (h, d) -> h.id to d })
+        assertEquals(listOf("a" to HabitDay.Kept, "b" to HabitDay.Open), f.habits.map { (h, d) -> h.id to d })
         assertTrue(f.gift)
         assertFalse(face(s.copy(gifts = Gifts(1, 1))).gift)
         assertEquals("Every habit kept", face(Actions.checkHabit(s, "b", day, noon)).title)
@@ -39,9 +39,11 @@ class TodayWidgetTest {
     }
 
     @Test fun aLongListKeepsWhatFits() {
-        val f = face(village(*Array(7) { Habit("h$it", "Habit $it") }))
+        val s = Actions.checkHabit(village(*Array(7) { Habit("h$it", "Habit $it") }), "h0", day, noon)
+        val f = face(s)
+        assertTrue("the open ones come first", f.habits.all { it.second == HabitDay.Open })
         assertEquals(TodayWidget.MOST, f.habits.size)
-        assertEquals("the title counts them all", "Today · 0 of 7", f.title)
+        assertEquals("the title counts them all", "Today · 1 of 7", f.title)
     }
 
     @Test fun anEmptyVillageHasATitle() = assertEquals("Today", face(village()).title)

@@ -57,6 +57,9 @@ object Defence {
      */
     val SHOOTERS = setOf(Kind.Tower, Kind.Mortar)
 
+    /** True while the defence of [day] can still be fought and still pays. */
+    fun waits(s: GameState, day: LocalDate): Boolean = s.defendedOn != day && blocked(s) == null
+
     /** Why the daily defence is not offered, or null. It waits for a finished tower; a site does not count. */
     fun blocked(s: GameState): String? = if (s.buildings.none { it.kind in SHOOTERS }) "Build a tower first" else null
 

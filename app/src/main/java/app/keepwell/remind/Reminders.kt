@@ -84,17 +84,20 @@ object Reminders {
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
-    /** The saved village with the habits kept from outside today and not taken in yet counted as kept. */
-    fun current(context: Context, day: LocalDate = LocalDate.now()): GameState? {
+    /**
+     * The saved village with the habits kept from outside today and not taken in yet counted as kept.
+     * [kept] was kept just now: an app still running may have taken it in and not saved it yet.
+     */
+    fun current(context: Context, day: LocalDate = LocalDate.now(), kept: String? = null): GameState? {
         val s = StateStore(context.filesDir).load() ?: return null
-        val waiting = KeptInbox.waiting(context, day)
+        val waiting = KeptInbox.waiting(context, day) + setOfNotNull(kept)
         return if (waiting.isEmpty()) s else s.copy(habits = s.habits.map { if (it.id in waiting) it.copy(doneOn = it.doneOn + day) else it })
     }
 
     /** Shows the daily reminder, or takes it away when there is nothing left to say. */
-    internal fun showCall(context: Context) {
+    internal fun showCall(context: Context, state: GameState? = current(context)) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        val call = current(context)?.let { DayCall.of(it, LocalDate.now(), LocalTime.now()) }
+        val call = state?.let { DayCall.of(it, LocalDate.now(), LocalTime.now()) }
         if (call == null) { nm.cancel(CALL_ID); return }
         channel(nm)
         val note = Notification.Builder(context, CHANNEL)
@@ -112,9 +115,9 @@ object Reminders {
     }
 
     /** A habit was kept from outside the app, so a daily reminder on screen says what is left now. */
-    internal fun refreshCall(context: Context) {
+    internal fun refreshCall(context: Context, state: GameState?) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (nm.activeNotifications.any { it.id == CALL_ID }) showCall(context)
+        if (nm.activeNotifications.any { it.id == CALL_ID }) showCall(context, state)
     }
 
     fun dismissCall(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(CALL_ID)

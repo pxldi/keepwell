@@ -38,7 +38,7 @@ fun ChronicleSheet(week: Week?, onClose: () -> Unit) {
         SectionLabel("Habits")
         Column {
             for (h in w.habits) TapRow(null, Modifier.padding(vertical = 3.dp)) {
-                Medal(h.habit.yields.icon)
+                Medal(h.habit.picture)
                 RowText(h.habit.name, h.line, Modifier.weight(1f), titleColor = if (h.kept == 0) KwColors.InkFaint else KwColors.Ink)
                 Seals(h.kept, h.asked)
             }
