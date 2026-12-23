@@ -313,7 +313,7 @@ object CampaignMap {
         "stilts" to floatArrayOf(-0.55f, 1.6f, -0.2f, 1f), "nest" to floatArrayOf(0.2f, 1.35f, -0.5f, 1f),
     )
 
-    // A perspective camera from the south, as in the mockup: 41.5 degrees down from 69 units away
+    // A perspective camera from the south: 41.5 degrees down from 69 units away
     // with a vertical field of view of 46.4 degrees (a 28 mm lens on a 24 mm sensor).
     private const val PITCH = 41.5f
     private const val DISTANCE = 69.4f

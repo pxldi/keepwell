@@ -84,6 +84,26 @@ def tree(m, x, z, rnd):
         fir_tree(m, x, z, s)
 
 
+def _stream(z):
+    """Where the middle of the field's stream runs at z."""
+    return -4.9 + 0.08 * z + 0.45 * math.sin(z * 0.33) + 0.2 * math.sin(z * 0.81 + 1)
+
+
+def _ribbon(m, mat, hi, wider, y):
+    """The stream's bed or its water: a flat, winding strip, wider by so much on each side."""
+    bm = bmesh.new()
+    steps = (hi - LO) * 2
+    rows = []
+    for i in range(steps + 1):
+        z = LO + i / 2
+        half = 0.72 + 0.1 * math.sin(z * 0.57 + 2) + wider * (1 + 0.35 * math.sin(z * 1.7))
+        rows.append([bm.verts.new(g2b(_stream(z) + side * half, y, z)) for side in (-1, 0, 1)])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(2):
+            bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    m._add("ribbon", bm, mat, soft=False)
+
+
 def ground(village, seed):
     rnd = random.Random(seed)
     m = Model("ground" if village else "field")
@@ -110,16 +130,17 @@ def ground(village, seed):
         d = max(-x, x - n, -z, z - n)
         if d < 2.6 or rnd.random() > min(1.0, (d - 1.5) / 5):
             continue
+        if not village and abs(x - _stream(z)) < 1.5:
+            continue
         tree(m, x, z, rnd)
         placed += 1
     if not village:
-        # A stream across one corner of the wild ground.
-        for i in range(40):
-            t = i / 39
-            x, z = -6 + t * 4, -14 + t * 50
-            m.box("water", (x, 0.01, z), (1.25, 0.03, 1.45))
-            if i % 3 == 0:
-                m.ball("water_light", (x + rnd.uniform(-0.4, 0.4), 0.03, z), 0.08, squash=(1.6, 0.3, 1))
+        # A stream across one corner of the wild ground, on a bed of sand.
+        _ribbon(m, "sand", HI, 0.2, 0.012)
+        _ribbon(m, "water", HI, 0.0, 0.022)
+        for i in range(14):
+            z = LO + 2 + i * 3.8
+            m.ball("water_light", (_stream(z) + rnd.uniform(-0.4, 0.4), 0.024, z), 0.08, squash=(1, 0.2, 2.2))
     tufts(n, village, random.Random(seed + 1))
     board = m.parts[:2]
     m.join(f"{m.name}.board", board)

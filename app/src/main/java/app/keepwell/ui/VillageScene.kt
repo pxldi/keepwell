@@ -485,7 +485,7 @@ fun pickVillager(spots: FloatArray, count: Int, g: Ground): Int? {
 }
 
 /**
- * A habit's name over its villager, after a tap on it, on the dark smoke the village's chips use.
+ * A habit's name over its villager, after a tap on it, on the white pill the village's chips use.
  * It follows the villager: [x] and [z] read where it stood on the last frame, and [tick] moves on
  * with every frame. It closes itself after a notice's time ([NoticeMs]), or at a tap.
  */

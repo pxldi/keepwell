@@ -393,7 +393,7 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
         VeilLayer(veil)
         // One-time system hints stay visible in their own dismissible banner so snackbars never overwrite them.
         AnimatedVisibility(
-            visible = vm.hintMessage != null && vm.fight == null,
+            visible = vm.hintMessage != null && vm.fight == null && !overlays.gift && vm.present == null,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp, start = 16.dp, end = 16.dp),
             enter = fadeIn(KwMotion.enter(KwMotion.Base)) + slideInVertically(KwMotion.enter(KwMotion.Base)) { -it / 2 },
             exit = fadeOut(KwMotion.exit(KwMotion.Fast)) + slideOutVertically(KwMotion.exit(KwMotion.Fast)) { -it / 2 },

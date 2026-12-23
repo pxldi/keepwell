@@ -448,33 +448,9 @@ class Model:
         bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
         return self._add("strut", bm, mat)
 
-    def fuse(self, parts, name):
-        """Unites overlapping parts into one solid mesh with exact booleans, so parts that only touch
-        by overlap become one connected surface. Each face keeps its part's material."""
-        def box(obs):
-            pts = [o.matrix_world @ Vector(c) for o in obs for c in o.bound_box]
-            return [min(p[i] for p in pts) for i in range(3)] + [max(p[i] for p in pts) for i in range(3)]
-
-        expect = box(parts)
-        base = parts[0]
-        for p in parts[1:]:
-            mod = base.modifiers.new("fuse", "BOOLEAN")
-            mod.operation, mod.solver, mod.object = "UNION", "EXACT", p
-            mod.material_mode = "TRANSFER"
-            bpy.context.view_layer.objects.active = base
-            bpy.ops.object.modifier_apply(modifier=mod.name)
-            self.parts.remove(p)
-            bpy.data.objects.remove(p)
-        base.name = f"{self.name}.{name}"
-        # A failed exact boolean can drop whole parts without an error; the bounds show it.
-        got = box([base])
-        if max(abs(x - y) for x, y in zip(got, expect)) > 1e-3:
-            sys.exit(f"fusing {base.name} lost geometry: bounds {got} instead of {expect}")
-        return base
-
     def join(self, name=None, parts=None):
         """Joins parts (all but the ground patch by default) into one object with one primitive per
-        material. The patch stays apart because it is lit and the rest is cel."""
+        material. The patch stays apart because the ground's light falls on it."""
         parts = parts or [p for p in self.parts if not p.name.endswith(".patch")]
         joined = {id(p) for p in parts}
         keep = [p for p in self.parts if id(p) not in joined]
@@ -488,30 +464,6 @@ class Model:
         ob.name = name or self.name
         self.parts = keep + [ob]
         return ob
-
-
-def islands(ob):
-    """How many separate pieces a mesh falls into, after welding vertices that sit on each other."""
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bm.verts.index_update()
-    seen, count = set(), 0
-    for v in bm.verts:
-        if v.index in seen:
-            continue
-        count += 1
-        stack = [v]
-        seen.add(v.index)
-        while stack:
-            u = stack.pop()
-            for e in u.link_edges:
-                o = e.other_vert(u)
-                if o.index not in seen:
-                    seen.add(o.index)
-                    stack.append(o)
-    bm.free()
-    return count
 
 
 def _clay_material():
@@ -642,20 +594,6 @@ def drop_undersides(below=-0.5):
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if (up @ f.normal).normalized().z < below], context="FACES")
         bm.to_mesh(ob.data)
         bm.free()
-
-
-def round_normals():
-    """Gives every mesh that carries a dome layer (terrain._puff) those normals where the layer is
-    set, so a ragged heap of leaves is lit as the round thing it stands for. Run it last: taking
-    faces away would shift them."""
-    for ob in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
-        me = ob.data
-        dome = me.attributes.get("dome")
-        if dome is None:
-            continue
-        own = [n.vector.copy() for n in me.corner_normals]
-        want = [dome.data[loop.vertex_index].vector for loop in me.loops]
-        me.normals_split_custom_set([w.normalized() if w.length > 0.1 else o for w, o in zip(want, own)])
 
 
 def export(path, animations=False):

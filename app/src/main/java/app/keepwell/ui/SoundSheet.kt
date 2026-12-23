@@ -127,7 +127,7 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
     }
 }
 
-/** A yes-or-no on parchment, for a step that cannot be undone. */
+/** A yes-or-no, for a step that cannot be undone. */
 @Composable
 private fun Confirm(title: String, text: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(

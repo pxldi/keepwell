@@ -231,7 +231,7 @@ private fun KindCard(vm: GameUi, k: Kind, onClose: () -> Unit, modifier: Modifie
 }
 
 /**
- * One thing the shop sells. The icon on its parchment stage leads; the name, a line on what it does
+ * One thing the shop sells. The icon on its tinted stage leads; the name, a line on what it does
  * and the cost (red where the store is short) follow. [foot] replaces the cost when it cannot be
  * bought, with the reason. [wide] lays it out as a row, for a single card that stands alone.
  */

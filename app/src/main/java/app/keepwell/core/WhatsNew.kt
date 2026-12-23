@@ -23,6 +23,14 @@ object WhatsNew {
                 "Hares and robins have moved in. They are shy.",
             ),
         ),
+        Release(
+            15, "0.12", "A new village",
+            listOf(
+                "Your habits are on the home screen now. Hold one to keep it.",
+                "A day with every habit kept brings a gift. Some gifts bring an animal that stays.",
+                "The village, the maps and every screen are drawn new. Everything you built is still there.",
+            ),
+        ),
     )
 
     /**

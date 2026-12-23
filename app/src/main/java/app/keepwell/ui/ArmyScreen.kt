@@ -196,7 +196,7 @@ private fun QueueHeader(s: GameState, k: Kind) {
 /** "3 min", "1 h 20 min": a training time. */
 private fun trainTime(seconds: Int): String = shortTime(seconds * 1000L)
 
-/** A troop's portrait: its own icon on a parchment tile. */
+/** A troop's portrait: its own icon on a quiet tile. */
 @Composable
 fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolean = false) {
     Box(

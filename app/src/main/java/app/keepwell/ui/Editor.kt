@@ -90,7 +90,7 @@ sealed interface Draft {
 }
 
 /**
- * One sheet for adding and editing habits. Saving is the one crimson action; deleting
+ * One sheet for adding and editing habits. Saving is the one main action; deleting
  * needs a second tap, because it cannot be undone (what the habit earned stays either way).
  */
 @Composable
@@ -388,7 +388,7 @@ private fun ColumnScope.WindowRow(w: Window?, onChange: (Window?) -> Unit) {
 }
 
 /**
- * Material's clock picker, in parchment and crimson. It is always 24-hour, like every time in the
+ * Material's clock picker, in the kit's colours. It is always 24-hour, like every time in the
  * game: a 12-hour dial starts on AM, so an 11 picked for the night set an 11:00 reminder.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -423,7 +423,7 @@ private fun TimeDialog(start: LocalTime, onDismiss: () -> Unit, onSet: (LocalTim
     )
 }
 
-/** An editable parchment well, framed like the kit's FieldWell. */
+/** An editable field on the same ground as the kit's FieldWell. */
 @Composable
 private fun EditWell(value: String, placeholder: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
     val style = Kw.type.titleSmall.copy(fontWeight = FontWeight.Bold, color = KwColors.Ink)

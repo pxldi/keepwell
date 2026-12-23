@@ -23,9 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -205,13 +203,4 @@ fun Modifier.rowCard(live: Boolean = false, selected: Boolean = false): Modifier
     live -> kwFrame(Corners(KwRadius.Row), KwBrush.solid(KwColors.CoralTint), rings = listOf(Ring(2.dp, KwColors.Coral)))
     selected -> kwFrame(Corners(KwRadius.Row), KwBrush.solid(KwColors.CoralTint), rings = listOf(Ring(2.dp, KwColors.Coral)))
     else -> kwFrame(Corners(KwRadius.Row), KwBrush.Card, shadows = KwShadow.Row)
-}
-
-/** A hairline just inside a round edge. */
-internal fun Modifier.innerLine(r: Dp, color: androidx.compose.ui.graphics.Color, width: Dp = 1.dp): Modifier = drawBehind {
-    val w = width.toPx()
-    drawRoundRect(
-        color, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w),
-        cornerRadius = CornerRadius(r.toPx() - w / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(w),
-    )
 }
