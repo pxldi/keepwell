@@ -1,5 +1,6 @@
-// The Hearth's flame as the app icon draws it: three nested tongues (outer, middle, core) with
-// side flicks, an ink outline and no shading, swaying and flickering. Drawn on a quad that always
+// The Hearth's flame as the app icon draws it: three nested tongues of glowing clay (outer, middle,
+// core) with side flicks, round at the foot and soft between the colours, swaying and flickering.
+// Drawn on a quad that always
 // faces the camera, anchored at its bottom edge on the fire bed.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
@@ -7,7 +8,6 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 uniform vec3 outer : source_color = vec3(1.0, 0.42, 0.06);
 uniform vec3 middle : source_color = vec3(1.0, 0.72, 0.12);
 uniform vec3 core : source_color = vec3(1.0, 0.95, 0.79);
-uniform vec3 ink : source_color = vec3(0.169, 0.133, 0.188);
 uniform float seed = 0.0;
 // The quad's width over its height; the shape is drawn in units of the quad's height.
 uniform float aspect = 0.8;
@@ -30,7 +30,7 @@ float tongue(vec2 p, float base, float r, float h, float lean, float t, float ph
 		w = sqrt(max(r * r - (q.y - r) * (q.y - r), 0.0));
 	} else {
 		float u = clamp((q.y - r) / (h - r), 0.0, 1.0);
-		w = r * pow(1.0 - u, 1.25) * (1.0 + 0.12 * sin(u * 3.14159));
+		w = r * pow(1.0 - u, 0.95) * (1.0 + 0.2 * sin(u * 3.14159));
 	}
 	if (q.y < 0.0 || q.y > h) {
 		w = -1.0;
@@ -40,7 +40,7 @@ float tongue(vec2 p, float base, float r, float h, float lean, float t, float ph
 
 float flame(vec2 p, float s, float t) {
 	float f = 1.0 + 0.05 * sin(t * 9.0 + seed) + 0.04 * sin(t * 14.3 + seed * 2.0);
-	float main = tongue(p, 0.02, 0.2 * s, 0.94 * s * f, 0.04, t, seed);
+	float main = tongue(p, 0.02, 0.215 * s, 0.86 * s * f, 0.04, t, seed);
 	float left = tongue(p - vec2(-0.13 * s, 0.0), 0.05, 0.1 * s, (0.5 + 0.06 * sin(t * 5.1 + seed)) * s, -0.09 * s, t, seed + 1.7);
 	float right = tongue(p - vec2(0.13 * s, 0.0), 0.04, 0.09 * s, (0.42 + 0.07 * sin(t * 6.3 + seed + 2.0)) * s, 0.1 * s, t, seed + 3.1);
 	return max(main, max(left, right));
@@ -52,11 +52,11 @@ void fragment() {
 	float d_outer = flame(p, 1.0, t);
 	float d_mid = flame(p - vec2(0.0, 0.03), 0.68, t + 0.3);
 	float d_core = flame(p - vec2(0.0, 0.05), 0.4, t + 0.6);
-	float line = 0.04;
 	float aa = max(fwidth(d_outer), 0.0015);
-	vec3 c = mix(ink, outer, smoothstep(-aa, aa, d_outer - line));
-	c = mix(c, middle, smoothstep(-aa, aa, d_mid));
-	c = mix(c, core, smoothstep(-aa, aa, d_core));
+	// The outer tongue is darker at its rim, as a round thing is.
+	vec3 c = mix(outer * vec3(0.96, 0.78, 0.74), outer, smoothstep(0.0, 0.07, d_outer));
+	c = mix(c, middle, smoothstep(-0.012, 0.03, d_mid));
+	c = mix(c, core, smoothstep(-0.012, 0.035, d_core));
 	ALBEDO = c;
 	ALPHA = smoothstep(-aa, aa, d_outer);
 }

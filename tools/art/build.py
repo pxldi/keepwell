@@ -11,12 +11,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import army  # noqa: E402
-import buildings  # noqa: E402
 import campaign  # noqa: E402
 import defence  # noqa: E402
 import habits  # noqa: E402
 import heroes  # noqa: E402
 import landmarks  # noqa: E402
+import lantern  # noqa: E402
 import keepsakes  # noqa: E402
 import kit  # noqa: E402
 import sites  # noqa: E402
@@ -40,15 +40,13 @@ STONE_BAND = {"plaster": "stone", "plaster_shade": "stone_dark", "plaster_rose":
               "stone": "granite", "stone_dark": "granite_dark", "cobble": "granite", "hearth_white": "hearth_flame",
               # The new direction's names: daub turns to field stone, framing and field stone to granite.
               "daub": "fieldstone", "daub_rose": "marble", "oak_dark": "granite_dark", "fieldstone": "granite", "fieldstone_dark": "granite_dark"}
-# Kinds whose older builder in buildings.py drew its own level 4. The builders in REMADE replace
-# all of these below and draw every level themselves.
-OWN_BAND = {"farm", "lumber", "quarry", "library"}
-MODELS = {f"{kind}_{n}": (lambda kind=kind, n=n: getattr(buildings, kind)(n if kind in OWN_BAND else min(n, BAND)))
-          for kind, top in LEVELS.items() for n in range(1, top + 1)}
-# The Hearth is a ring with the game's fire in it (godot/fire.gd), so Flame gets its own grander ring;
-# the stone band still turns it to granite.
-MODELS["hall_4"] = lambda: buildings.hall(4)
-MODELS["hall_5"] = lambda: buildings.hall(5)
+# The village's kinds (docs/ART.md): each builder draws every level of its kind, so a building
+# keeps its style as it grows.
+KINDS = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine, "granary": village.granary,
+         "timberyard": village.timberyard, "emberchest": village.emberchest, "quarry": village.quarry, "library": village.library,
+         "tower": defence.tower, "airpost": defence.airpost, "patrolpost": defence.patrol_post,
+         "camp": army.camp, "barracks": army.barracks, "stoneworks": army.stoneworks, "shrine": army.shrine, "forge": army.forge}
+MODELS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in KINDS.items() for n in range(1, LEVELS[kind] + 1)}
 # Goal buildings (core/Goals.kt), named as core's Models.model names them: the kind in lower case.
 GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "scriptorium": habits.scriptorium,
          "standingstone": habits.standing_stone}
@@ -56,7 +54,7 @@ GOALS = {"belltower": habits.bell_tower, "trainingyard": habits.training_yard, "
 LEVELS.update({kind: 5 for kind in GOALS})
 MODELS.update({f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in GOALS.items() for n in range(1, 6)})
 MODELS.update({
-    "watermill": buildings.watermill, "lantern": buildings.lantern,
+    "watermill": village.watermill, "lantern": lantern.lantern,
     "den": sites.den, "rocks": sites.rocks, "hut": sites.hut, "tent": sites.tent, "bigtent": sites.bigtent,
     "watchtower": sites.watchtower, "storehouse": sites.storehouse, "stonetower": sites.stonetower,
     "mill": sites.mill, "fordtower": sites.fordtower, "keep": sites.keep, "chapel": sites.chapel,
@@ -69,7 +67,7 @@ MODELS.update({
     "bog_spider": units.bog_spider, "bat_swarm": units.bat_swarm, "bog_spiderling": units.bog_spiderling,
     "mire_mother": units.mire_mother, "lantern_wisp": units.lantern_wisp, "stone_ram": units.stone_ram, "keeper": heroes.keeper, "bark_shield": units.bark_shield, "wicker_slinger": units.wicker_slinger,
     "rot_sapper": units.rot_sapper, "bog_hurler": units.bog_hurler,
-    "mortar": buildings.mortar, "outpost": buildings.outpost, "loft": buildings.loft,
+    "mortar": defence.mortar, "outpost": defence.outpost, "loft": army.loft,
 })
 MODELS.update({"trader_cart": habits.trader_cart})
 # One villager per habit, by its goal (villagers.py).
@@ -104,20 +102,6 @@ FIT = {"den", "rocks", "hut", "tent", "bigtent", "watchtower", "storehouse", "st
        "keep", "chapel", "castle", "nest", "rubble_1", "rubble_2", "rubble_3"}
 
 
-# The village's kinds (docs/ART.md): each builder draws every level of its kind, so a building
-# keeps its style as it grows. PILOTS holds these and the single models that replace the older
-# builders of buildings.py in MODELS.
-REMADE = {"hall": village.hall, "house": village.house, "farm": village.farm, "lumber": village.mine, "granary": village.granary,
-          "timberyard": village.timberyard, "emberchest": village.emberchest, "quarry": village.quarry, "library": village.library}
-REMADE.update({"tower": defence.tower, "airpost": defence.airpost, "patrolpost": defence.patrol_post})
-REMADE.update({"camp": army.camp, "barracks": army.barracks, "stoneworks": army.stoneworks, "shrine": army.shrine, "forge": army.forge})
-PILOTS = {f"{kind}_{n}": (lambda f=f, n=n: f(n)) for kind, f in REMADE.items() for n in range(1, LEVELS[kind] + 1)}
-PILOTS.update({"watermill": village.watermill, "loft": army.loft, "mortar": defence.mortar, "outpost": defence.outpost})
-PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("keepsake_", "trader_cart") + tuple(GOALS))})
-PILOTS.update({name: MODELS[name] for name in FIT})
-PILOTS.update({name: MODELS[name] for name in MODELS if name.startswith(("lm_", "map_tree_"))})
-PILOTS.update({name: MODELS[name] for name in ("trap_spike", "trap_spike_sprung", "trap_fire", "trap_fire_sprung")})
-MODELS.update(PILOTS)
 # The woods' trees are baked without light: the game turns each one and lights it (godot/forest.gdshader).
 UNLIT = {f"forest_{k}" for k in terrain.FOREST}
 MODELS.update(walls.models())
@@ -172,10 +156,10 @@ TILES = {
 CAP = 1.6  # the main mass of a building at its highest level ends here
 STEP = 0.2  # each level below the highest is this much lower
 SPAN = 0.25  # a level's main mass ends no further than this below its cap, so levels visibly grow
+SLACK = 0.06  # rounded edges may swell this far past a line
 ACCENT = 0.3  # flags, finials and chimney tops may rise this far over the cap
 ACCENT_AREA = 0.09  # per square tile of footprint: how much surface counts as accents, not main mass
-MARGIN = 0.15  # grass kept inside the footprint edge: nothing but the ground patch reaches past it
-INK_BUILDING, INK_UNIT = 0.03, 0.018
+MARGIN = 0.12  # grass kept inside the footprint edge: nothing but the ground patch reaches past it
 # The Hearth is a ring of stones round a fire the game draws, so it keeps no cap of its own: the
 # ring stays under this height at every level and the flame rises over it (docs/ART.md, Height).
 HEARTH_TOP = 0.75
@@ -228,9 +212,9 @@ def check(name):
         if wide > half + 1e-3:
             bad.append(f"reaches {wide:.2f} from the centre, allowed {half:.2f} on {tiles} tiles")
         return bad
-    if top > cap + ACCENT + 1e-3:
+    if top > cap + ACCENT + SLACK:
         bad.append(f"top {top:.2f} over {cap + ACCENT:.2f}")
-    if mass > cap + 1e-3:
+    if mass > cap + SLACK:
         bad.append(f"main mass ends at {mass:.2f}, over {cap:.2f}")
     if level and mass < cap - SPAN:
         bad.append(f"main mass ends at {mass:.2f}, more than {SPAN} under the level's cap {cap:.2f}")
@@ -268,27 +252,21 @@ def main(argv):
                 broken.append(f"{look}: " + "; ".join(bad))
             if only_check:
                 continue
-            # The ground's board and a building's patch stay lit, so they take shadows; the rest is cel.
-            # The campaign's cloud gets its bands from its own shader (godot/mapcloud.gdshader).
+            # The ground's board and a building's patch are lit by the engine, so they take shadows.
+            # The campaign's cloud has its own shader (godot/mapcloud.gdshader).
             import bpy
             board = tuple(o.name for o in bpy.context.scene.objects
                           if o.name.endswith((".board", ".patch")) or o.name.startswith("cloud_"))
-            kit.cel(upright=name in ANIMATED or name in wilds.CRITTERS, skip=board, planes=True, flat=name in UNLIT)
-            # Map trees and the village's woods are planted about 1.6 times their size, so their
-            # ink is drawn thinner to match.
-            ink = INK_UNIT if name in ANIMATED or name in wilds.CRITTERS else INK_BUILDING / (campaign.TREE_SCALE if name.startswith(("map_tree_", "forest_")) else 1)
-            # A tuft's blades are too thin for a rim (terrain.tuft).
-            blades = tuple(o.name for o in bpy.context.scene.objects if o.name.endswith(".blades"))
-            kit.ink(ink, skip=board + blades)
+            still = name not in ANIMATED and name not in wilds.CRITTERS
+            # A figure's parts swing past each other, so only what lies close shades them. The woods
+            # and the tufts are planted by the hundred, so their long edges are left as they are.
+            planted = name.startswith(("forest_", "map_tree_", "tuft_", "map_puff"))
+            kit.clay(skip=board, reach=0.55 if still else 0.13, shade=1.0 if still else 0.75, fine=0 if planted or not still or name.endswith("ground") else 0.3)
             if name in UNLIT:
                 kit.drop_undersides(-0.75)
-                kit.round_normals()
             kit.export(out / f"{look}.glb", animations=name in ANIMATED)
             if name.endswith("_ground") and name[:-len("_ground")] in campaign.MAPS:
                 campaign.land(name[:-len("_ground")], out / f"{look}.png")
-            if name == "forest_oak":
-                # The leaf pattern the woods' shader lays over every crown (godot/forest.gdshader).
-                terrain.leaves(out / "forest_leaves.png")
             if preview:
                 import preview as pv
                 pv.render(look, preview, animated=name in ANIMATED, size=4.6 if kind_of(name)[0] in TILES else None)

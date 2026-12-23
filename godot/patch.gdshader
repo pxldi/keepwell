@@ -10,7 +10,7 @@ render_mode blend_mix, depth_draw_never, cull_back, specular_disabled;
 #include "res://daylight.gdshaderinc"
 
 // The palette of the ground beneath (main.gd GROUND_PALETTES): its grass, bare earth and soil.
-uniform vec3 turf : source_color = vec3(0.298, 0.541, 0.204);
+uniform vec3 turf : source_color = vec3(0.561, 0.808, 0.447);
 uniform vec3 bare : source_color = vec3(0.478, 0.322, 0.196);
 uniform vec3 soil : source_color = vec3(0.478, 0.322, 0.196);
 // What this footprint is (main.gd PATCHES): the grass tinted by [tone], then mixed towards the

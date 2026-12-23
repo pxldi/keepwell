@@ -24,7 +24,7 @@ var scenes := {}
 var meshes := {}
 var colours := {}
 var fixed := {}
-var cel := ShaderMaterial.new()
+var clay := ShaderMaterial.new()
 ## The models a campaign map's woods and cloud are planted from (_plant), by the part after the map's name.
 const TUFTS := ["tuft_grass_a", "tuft_grass_b", "tuft_flower", "tuft_flower_red", "tuft_white"]
 const PLANTED := {
@@ -40,9 +40,9 @@ const GRASS := ["turf", "turf_dark", "plot", "plot_dark"]
 ## little darker and yellower; a farm's or a lumber yard's dug yard leans to the bare earth; a
 ## raider camp's trampled mud leans to the soil and is darker at the walls.
 const PATCHES := {
-	"patch": {"tone": Vector3(1.06, 0.92, 0.66), "earth": 0.0, "mud": 0.0, "lift": 1.02, "opacity": 0.75, "shade": 0.26},
-	"patch_dirt": {"tone": Vector3(1.0, 1.0, 1.0), "earth": 0.7, "mud": 0.0, "lift": 1.1, "opacity": 0.85, "shade": 0.3},
-	"patch_rot": {"tone": Vector3(1.0, 1.0, 1.0), "earth": 0.0, "mud": 0.6, "lift": 0.75, "opacity": 0.85, "shade": 0.45},
+	"patch": {"tone": Vector3(1.04, 0.97, 0.82), "earth": 0.12, "mud": 0.0, "lift": 1.0, "opacity": 0.7, "shade": 0.16},
+	"patch_dirt": {"tone": Vector3(1.0, 1.0, 1.0), "earth": 0.75, "mud": 0.0, "lift": 1.04, "opacity": 0.85, "shade": 0.18},
+	"patch_rot": {"tone": Vector3(1.0, 1.0, 1.0), "earth": 0.0, "mud": 0.6, "lift": 0.86, "opacity": 0.85, "shade": 0.3},
 }
 ## Corner radius of a square patch, and how far every footprint fades out past its patch, in tiles.
 const PATCH_CORNER := 0.35
@@ -52,38 +52,38 @@ const PATCH_GROW := 0.35
 ## tufts and the trees (ground.gdshaderinc) by foliage_mix; bare is the earth, mud or ash that
 ## breaks through the grass (grass.gdshader); dead is the share of tufts lying withered.
 const GROUND := {
-	"turf": Color("#4c8a34"), "warm": Vector3(1.09, 1.07, 0.88), "cool": Vector3(0.87, 0.93, 1.0),
-	"bare": Color("#7a5232"), "bare_mix": 0.0, "soil": Color("#7a5232"),
-	"foliage": Color("#4f9a35"), "foliage_mix": 0.0, "water": Color.WHITE, "desat": 0.0, "tint": Color.WHITE,
-	"dead": 0.0, "dead_colour": Color("#8c7f62"),
+	"turf": Color("#93c47c"), "warm": Vector3(1.04, 1.02, 0.93), "cool": Vector3(0.93, 0.975, 1.02),
+	"bare": Color("#cba67c"), "bare_mix": 0.0, "soil": Color("#bd9170"),
+	"foliage": Color("#7fc86c"), "foliage_mix": 0.0, "water": Color.WHITE, "desat": 0.0, "tint": Color.WHITE,
+	"dead": 0.0, "dead_colour": Color("#cfc09c"),
 }
 const GROUND_PALETTES := {
 	"meadow": {},
-	# Round the wolf den: deep blue-green grass, moss and leaf litter, dark trees.
+	# Round the wolf den: cool blue-green grass, moss and leaf litter, dark trees.
 	"forest": {
-		"turf": Color("#336a3d"), "warm": Vector3(1.05, 1.08, 0.92), "cool": Vector3(0.8, 0.9, 1.02),
-		"bare": Color("#4d5530"), "bare_mix": 0.3, "soil": Color("#4e3a26"),
-		"foliage": Color("#25603f"), "foliage_mix": 0.8, "tint": Color("#eaf2ef"),
+		"turf": Color("#6fb385"), "warm": Vector3(1.05, 1.05, 0.94), "cool": Vector3(0.88, 0.95, 1.03),
+		"bare": Color("#97976c"), "bare_mix": 0.3, "soil": Color("#977a5c"),
+		"foliage": Color("#52977a"), "foliage_mix": 0.8, "tint": Color("#f0f6f4"),
 	},
 	# The high ground towards the blight: dry golden grass, sandy earth, trees turning.
 	"heath": {
-		"turf": Color("#a59a55"), "warm": Vector3(1.1, 1.05, 0.85), "cool": Vector3(0.9, 0.92, 0.97),
-		"bare": Color("#a2875a"), "bare_mix": 0.5, "soil": Color("#8b6338"),
-		"foliage": Color("#c79a3c"), "foliage_mix": 0.8, "dead": 0.15, "dead_colour": Color("#b49b6a"),
+		"turf": Color("#e3cf82"), "warm": Vector3(1.05, 1.02, 0.9), "cool": Vector3(0.94, 0.95, 0.98),
+		"bare": Color("#dfc193"), "bare_mix": 0.5, "soil": Color("#c99a6b"),
+		"foliage": Color("#f0b45c"), "foliage_mix": 0.8, "dead": 0.15, "dead_colour": Color("#e3cca0"),
 	},
-	# The Drowned Marsh: dark olive grass, mud, murky water, a cooler light.
+	# The Drowned Marsh: sage grass, mud, murky water, a cooler light.
 	"marsh": {
-		"turf": Color("#5c6e3c"), "warm": Vector3(1.05, 1.05, 0.9), "cool": Vector3(0.86, 0.93, 0.98),
-		"bare": Color("#4d4130"), "bare_mix": 0.6, "soil": Color("#463626"),
-		"foliage": Color("#566c39"), "foliage_mix": 0.8, "water": Color("#a09a58"), "tint": Color("#eef2f2"),
-		"dead": 0.12, "dead_colour": Color("#7d7350"),
+		"turf": Color("#a0b57e"), "warm": Vector3(1.04, 1.03, 0.93), "cool": Vector3(0.91, 0.96, 0.99),
+		"bare": Color("#9b8a70"), "bare_mix": 0.6, "soil": Color("#8d7660"),
+		"foliage": Color("#8fae74"), "foliage_mix": 0.8, "water": Color("#d6d8b4"), "tint": Color("#f2f5f5"),
+		"dead": 0.12, "dead_colour": Color("#b9ae88"),
 	},
-	# Where the blight has the land: sick grey-violet grass, ash, grey tufts, many of them dead.
+	# Where the blight has the land: sick lilac grass, ash, grey tufts, many of them dead.
 	"blight": {
-		"turf": Color("#6f6a7c"), "warm": Vector3(1.06, 1.02, 1.04), "cool": Vector3(0.9, 0.9, 1.0),
-		"bare": Color("#86817f"), "bare_mix": 0.5, "soil": Color("#4a4048"),
-		"foliage": Color("#6d6878"), "foliage_mix": 1.0, "water": Color("#a088b8"), "desat": 0.55,
-		"tint": Color("#f2eef6"), "dead": 0.35, "dead_colour": Color("#8f8576"),
+		"turf": Color("#ada3c0"), "warm": Vector3(1.05, 1.01, 1.03), "cool": Vector3(0.93, 0.93, 1.0),
+		"bare": Color("#c2bac0"), "bare_mix": 0.5, "soil": Color("#8b7c8c"),
+		"foliage": Color("#a498b6"), "foliage_mix": 1.0, "water": Color("#d4c0e4"), "desat": 0.4,
+		"tint": Color("#f6f2fa"), "dead": 0.35, "dead_colour": Color("#c5bbb0"),
 	},
 }
 ## The corner and size in tiles of the map of tiles the tufts hide on (_block): the village and
@@ -117,24 +117,21 @@ var daylight: Node3D
 var villagers: Node3D
 var sky: ShaderMaterial
 var reported := false
-## Imported materials by what they draw, so every model shares one ink and one material per colour.
+## Imported materials by what they draw, so every model shares one material per colour.
 var shared := {}
 ## The grass by the colour of the tile material it stands in for.
 var grass := {}
-## The tufts and their ink, swaying (godot/sway.gdshader).
+## The tufts, swaying (godot/sway.gdshader).
 var sway := ShaderMaterial.new()
-var sway_ink := ShaderMaterial.new()
 ## The tufts on a campaign map, which no building hides, so they take no map of tiles.
 var map_sway := ShaderMaterial.new()
-var map_sway_ink := ShaderMaterial.new()
 var blocked := Image.create(int(BLOCKED_AT.z), int(BLOCKED_AT.w), false, Image.FORMAT_R8)
 var blocked_tex: ImageTexture
 ## The battle field's own materials, which take its palette (_ground). The village's ground never
 ## draws with them, so a raid's colours cannot stay on it.
 var field_grass := {}
-var field_cel := ShaderMaterial.new()
+var field_clay := ShaderMaterial.new()
 var field_sway := ShaderMaterial.new()
-var field_sway_ink := ShaderMaterial.new()
 var field_soil: BaseMaterial3D
 ## The footprint materials (PATCHES) by kind and patch size, and the one each patch mesh draws with.
 var patches := {}
@@ -173,16 +170,12 @@ func _exit_tree() -> void:
 
 
 func _stage() -> void:
-	cel.shader = load("res://cel.gdshader")
-	field_cel.shader = load("res://fieldcel.gdshader")
-	for m in [sway, sway_ink, field_sway, field_sway_ink]:
+	clay.shader = load("res://clay.gdshader")
+	field_clay.shader = load("res://fieldclay.gdshader")
+	for m in [sway, field_sway]:
 		m.shader = load("res://sway.gdshader")
 		m.set_shader_parameter("blocked_at", BLOCKED_AT)
-	for m in [sway_ink, field_sway_ink]:
-		m.set_shader_parameter("ink", true)
-	for m in [map_sway, map_sway_ink]:
-		m.shader = sway.shader
-	map_sway_ink.set_shader_parameter("ink", true)
+	map_sway.shader = sway.shader
 	for name in ["terrain", "mapcloud"]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://%s.gdshader" % name)
@@ -209,13 +202,13 @@ func _stage() -> void:
 	layer.add_child(rect)
 	add_child(layer)
 
-	# The sun of the baked cel bands, from the upper left (tools/art/kit.py). It lights the
+	# The sun, from the upper left as in clay.gdshaderinc. It lights the
 	# ground and the building patches and casts every shadow.
 	var sun := DirectionalLight3D.new()
 	sun.light_energy = 0.38
 	sun.shadow_enabled = true
-	sun.shadow_opacity = 0.55
-	sun.shadow_blur = 1.5
+	sun.shadow_opacity = 0.42
+	sun.shadow_blur = 3.0
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -726,7 +719,7 @@ func _block(woods) -> void:
 					blocked.set_pixel(x, z, Color.WHITE)
 	if blocked_tex == null:
 		blocked_tex = ImageTexture.create_from_image(blocked)
-		for m in [sway, sway_ink, field_sway, field_sway_ink]:
+		for m in [sway, field_sway]:
 			m.set_shader_parameter("blocked", blocked_tex)
 	else:
 		blocked_tex.update(blocked)
@@ -758,13 +751,13 @@ func _ground(name: String) -> void:
 		f.set_shader_parameter("turf", p["turf"])
 		f.set_shader_parameter("bare", p["bare"])
 		f.set_shader_parameter("soil", p["soil"])
-	for m in [field_cel, field_sway, field_sway_ink]:
+	for m in [field_clay, field_sway]:
 		m.set_shader_parameter("foliage", p["foliage"])
 		m.set_shader_parameter("foliage_mix", p["foliage_mix"])
 		m.set_shader_parameter("water_tint", p["water"])
 		m.set_shader_parameter("desat", p["desat"])
 		m.set_shader_parameter("tint", p["tint"])
-	for m in [field_sway, field_sway_ink]:
+	for m in [field_sway]:
 		m.set_shader_parameter("dead", p["dead"])
 		m.set_shader_parameter("dead_colour", p["dead_colour"])
 
@@ -917,14 +910,7 @@ func _plant(root: Node, field := false, map := false) -> void:
 			mmi.cast_shadow = (mi as MeshInstance3D).cast_shadow
 			if str(key[1]).begins_with("tuft_"):
 				# Tufts sway, so they draw with their own shader; they are too small to cast a shadow.
-				var m := mm.mesh.surface_get_material(0)
-				var ink := m != null and m.resource_name == "ink"
-				if field:
-					mmi.material_override = field_sway_ink if ink else field_sway
-				elif map:
-					mmi.material_override = map_sway_ink if ink else map_sway
-				else:
-					mmi.material_override = sway_ink if ink else sway
+				mmi.material_override = field_sway if field else map_sway if map else sway
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			key[0].add_child(mmi)
 		tree.free()
@@ -968,10 +954,10 @@ func _land(n: Node, model: String) -> void:
 				mesh.surface_set_material(i, lands[model])
 
 
-## The models are cel-baked: their light is in the vertex colours and their ink hull is flat, so
+## The models light themselves (clay.gdshader) and their glowing parts are flat, so
 ## only the ground and the building patches are lit. Godot's glTF import does not flag every file
 ## the same way, so each material is set once by its name. The battle field's [field] gets its own
-## grass, soil and cel materials, which take the raid's palette (_ground).
+## grass, soil and clay materials, which take the raid's palette (_ground).
 func _fix(n: Node, field := false) -> void:
 	if n is MeshInstance3D and n.mesh != null:
 		var mesh: Mesh = n.mesh
@@ -986,8 +972,8 @@ func _fix(n: Node, field := false) -> void:
 			if m == null:
 				lit = false
 				continue
-			if m.resource_name == "cel":
-				mesh.surface_set_material(i, field_cel if field else cel)
+			if m.resource_name == "clay_body":
+				mesh.surface_set_material(i, field_clay if field else clay)
 				lit = false
 				continue
 			if GRASS.has(m.resource_name):
@@ -1063,20 +1049,17 @@ func _patch(mesh: Mesh, m: BaseMaterial3D) -> ShaderMaterial:
 	return patch_of[mesh]
 
 
-## The one material every model uses for what [m] draws: ink, a glow or a lit colour.
+## The one material every model uses for what [m] draws: a glow or a lit colour.
 func _share(m: BaseMaterial3D) -> BaseMaterial3D:
 	_fix_material(m)
-	var key := "%s|%s|%d" % [m.resource_name if m.resource_name == "ink" else "", m.albedo_color.to_html(), m.shading_mode]
+	var key := "%s|%d" % [m.albedo_color.to_html(), m.shading_mode]
 	if not shared.has(key):
 		shared[key] = m
 	return shared[key]
 
 
 func _fix_material(m: BaseMaterial3D) -> void:
-	if m.resource_name == "ink":
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = false
-	elif m.emission_enabled:
+	if m.emission_enabled:
 		# Glow is flat: the base colour lifted by half its emission.
 		var c := m.albedo_color.srgb_to_linear()
 		var g := m.emission.srgb_to_linear() * m.emission_energy_multiplier
@@ -1084,8 +1067,7 @@ func _fix_material(m: BaseMaterial3D) -> void:
 		m.emission_enabled = false
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = false
-		# Glowing parts are closed shapes, so culling their backs draws the same and lets them
-		# share the ink's shader instead of compiling one of their own.
+		# Glowing parts are closed shapes, so culling their backs draws the same.
 		m.cull_mode = BaseMaterial3D.CULL_BACK
 	else:
 		# The ground and the patches: lit by the sun and the sky, without a shine.

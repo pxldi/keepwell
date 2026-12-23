@@ -9,7 +9,7 @@ render_mode cull_back, specular_disabled;
 
 #include "res://daylight.gdshaderinc"
 
-uniform vec3 base : source_color = vec3(0.298, 0.541, 0.204);
+uniform vec3 base : source_color = vec3(0.561, 0.808, 0.447);
 uniform vec2 wind = vec2(0.8, 0.45);
 // The sunny and the cool tone, as factors on the base.
 uniform vec3 warm = vec3(1.09, 1.07, 0.88);
@@ -42,21 +42,21 @@ void fragment() {
 	float n = noise(p * 0.17) * 0.6 + noise(p * 0.47 + vec2(7.1, 3.3)) * 0.4;
 	// Two tones over the base with narrow soft edges, so the patches read as painted shapes.
 	vec3 c = base;
-	c = mix(c, c * warm, smoothstep(0.56, 0.64, n) * 0.8);
-	c = mix(c, c * cool, (1.0 - smoothstep(0.34, 0.42, n)) * 0.8);
+	c = mix(c, c * warm, smoothstep(0.5, 0.72, n) * 0.8);
+	c = mix(c, c * cool, (1.0 - smoothstep(0.26, 0.48, n)) * 0.8);
 	// Bare patches on a noise of their own, so they do not follow the tones. More of the field
 	// opens as bare_mix rises, and the edge stays soft and ragged.
 	float b = noise(p * 0.29 + vec2(13.7, 2.9)) * 0.75 + noise(p * 1.3 + vec2(4.4, 8.1)) * 0.25;
 	float open = 0.2 + 0.2 * bare_mix;
 	c = mix(c, bare, (1.0 - smoothstep(open - 0.07, open, b)) * step(0.001, bare_mix));
 	// Fine grain at about a fifth of a tile, so the grass does not look like a flat sheet up close.
-	c *= 0.965 + 0.07 * noise(p * 4.3 + vec2(1.7, 9.2));
+	c *= 0.985 + 0.03 * noise(p * 4.3 + vec2(1.7, 9.2));
 	// The wind's bands: long soft streaks across its direction that drift with it.
 	vec2 d = normalize(wind);
 	float along = dot(p, d) - TIME * length(wind);
 	float across = dot(p, vec2(-d.y, d.x));
 	float gust = noise(vec2(along * 0.28, across * 0.09));
-	c = mix(c, c * vec3(1.1, 1.12, 0.94), smoothstep(0.6, 0.85, gust) * 0.5);
+	c = mix(c, c * vec3(1.06, 1.06, 0.97), smoothstep(0.55, 0.9, gust) * 0.3);
 	ALBEDO = daylight_lit(c);
 	ROUGHNESS = 1.0;
 }

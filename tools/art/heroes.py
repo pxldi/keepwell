@@ -19,7 +19,7 @@ import math
 
 from mathutils import Matrix, Vector
 
-from body import Biped, Figure, cycle, rx, ry, rz, through
+from body import Biped, Figure, cycle, eyes, rx, ry, rz, through
 
 # A hero stands this much taller than the troop body it is built on, which puts the top of the
 # Keeper's hood at 1.02 tiles: 1.5 times a clay brute (0.67) and 1.4 times a wicker archer (0.72).
@@ -40,9 +40,8 @@ def joints(B, cape, hem, staff):
     return j
 
 
-def hooded_cloak(fig, j, cloth, dark, trim, glow, face="clay_light"):
-    """A mantle over the shoulders, a pointed hood with the face in its shadow and two glowing
-    eyes, and a cape in two lengths: the upper on the "cape" bone and a swallowtail hem on "hem",
+def hooded_cloak(fig, j, cloth, dark, trim, glow, face="skin"):
+    """A mantle over the shoulders, a round hood with a kind old face in it, and a cape in two lengths: the upper on the "cape" bone and a swallowtail hem on "hem",
     so the cape bends as it swings. trim is the clasp, the crest on the brow and the mark on the
     cape; glow the eyes and the crest's flame."""
     m = fig.m
@@ -52,24 +51,27 @@ def hooded_cloak(fig, j, cloth, dark, trim, glow, face="clay_light"):
         ring = [(0.075 * math.cos(a), ch + 0.215, 0.07 * math.sin(a)) for a in (math.radians(60 * i) for i in range(6))]
         yoke = [(0.2 * math.cos(a), ch + 0.115, 0.125 * math.sin(a)) for a in (math.radians(45 * i) for i in range(8))]
         m.hull(dark, ring + yoke)
-        m.block(trim, (0, ch + 0.15, 0.115), (0.06, 0.05, 0.035), bevel=0.0)
+        m.block(trim, (0, ch + 0.15, 0.115), (0.06, 0.05, 0.035))
     with fig.on("head"):
-        m.block(face, (0, hd + 0.05, 0.04), (0.1, 0.09, 0.1), bevel=0.015)
-        # The hood's shadow lies over the eyes, and the eyes glow out of it.
-        m.block("ash", (0, hd + 0.09, 0.047), (0.105, 0.045, 0.1), bevel=0.0)
+        # A round, kind face in the opening of a big round hood that ends in a soft point.
+        y = hd + 0.125
+        m.ball(face, (0, y - 0.004, 0.03), 0.118, squash=(1.0, 0.95, 0.95))
+        m.ball("skin_dark", (0, y - 0.02, 0.145), 0.017)
+        eyes(m, y + 0.004, 0.137, 0.042, 0.0165)
         for sx in (1, -1):
-            m.block(glow, (sx * 0.026, hd + 0.088, 0.1), (0.028, 0.02, 0.014), bevel=0.0, ink=0.0)
-        hood = [(sx * 0.078, hd + 0.0, 0.05) for sx in (1, -1)] + [(sx * 0.092, hd + 0.11, 0.062) for sx in (1, -1)]
-        hood += [(0, hd + 0.165, 0.08), (0, hd + 0.215, -0.075), (0, hd + 0.11, -0.125), (0, hd - 0.01, -0.1)]
-        hood += [(sx * 0.095, hd - 0.01, -0.04) for sx in (1, -1)] + [(sx * 0.09, hd + 0.12, -0.07) for sx in (1, -1)]
-        m.hull(cloth, hood)
-        # The crest: a gold plate on the brow with a flame point over it, the Hearth's mark.
-        m.block(trim, (0, hd + 0.15, 0.082), (0.06, 0.04, 0.025), bevel=0.0)
-        m.cone(glow, (0, hd + 0.165, 0.088), 0.022, 0.06, n=4)
+            m.ball("blush", (sx * 0.072, y - 0.032, 0.112), 0.02, squash=(1, 0.7, 0.5))
+        m.ball("white", (0, y - 0.085, 0.078), 0.07, squash=(1.15, 0.75, 0.95))
+        m.ball(cloth, (0, y + 0.018, -0.035), 0.15, squash=(1.0, 1.0, 0.95))
+        m.ring(dark, (0, y + 0.012, 0.062), 0.122, 0.028, n=24, rot=(-6, 0, 0))
+        m.capsule(cloth, (0, y + 0.12, -0.08), (0, y + 0.13, -0.2), 0.06)
+        m.ball(dark, (0, y + 0.115, -0.26), 0.036)
+        # The crest: a gold plate on the brow with a flame over it, the Hearth's mark.
+        m.ball(trim, (0, y + 0.137, 0.078), 0.036, squash=(1, 0.9, 0.6))
+        m.cone(glow, (0, y + 0.155, 0.085), 0.024, 0.07)
     with fig.on("cape"):
         m.hull(cloth, [(sx * w, y, z + dz) for dz in (0.0, -0.035) for sx in (1, -1)
                        for w, y, z in ((0.15, cy, cz + 0.01), (0.175, hy - 0.02, cz - 0.02))])
-        m.block(trim, (0, (cy + hy) / 2, cz - 0.03), (0.085, 0.085, 0.03), rot=(-6, 0, 45), bevel=0.0)
+        m.block(trim, (0, (cy + hy) / 2, cz - 0.03), (0.085, 0.085, 0.03), rot=(-6, 0, 45))
     with fig.on("hem"):
         # Two panels that run out to a point each, so the hem is a swallowtail the camera reads
         # from behind and from the side.
@@ -91,7 +93,7 @@ def pauldrons(fig, B, j, mat, dark):
 
 
 def staff(fig, j, grip, length, wood="oak_dark", trim="hearthgold", dark="hearthgold_dark", glow="fire", core="hearth_white",
-          fist="clay_light", rank=0):
+          fist="skin", rank=0):
     """The hero's prop, on the "staff" bone: one shaft from its shod foot to a gold cup, three
     prongs round a flame in the cup, and the closed fist that holds it at grip. The fist is part
     of the staff, so the shaft runs through it in every pose. rank rings the shaft with one gold
@@ -101,16 +103,16 @@ def staff(fig, j, grip, length, wood="oak_dark", trim="hearthgold", dark="hearth
     with fig.on("staff"):
         m.cyl(wood, (x, 0.0, z), 0.022, length, n=6)
         m.cyl(dark, (x, 0.0, z), 0.031, 0.05, n=6)
-        m.block(fist, (x, grip, z), (0.072, 0.066, 0.078), bevel=0.016)
+        m.block(fist, (x, grip, z), (0.072, 0.066, 0.078))
         for i in range(rank):
             m.cyl(trim, (x, grip + 0.09 + 0.05 * i, z), 0.03, 0.022, n=6)
         m.cyl(trim, (x, length - 0.04, z), 0.036, 0.06, r_top=0.07, n=6)
         for i in range(3):
             a = math.radians(90 + 120 * i)
             c, s = math.cos(a), math.sin(a)
-            m.strut(trim, (x + 0.064 * c, length + 0.01, z + 0.064 * s), (x + 0.054 * c, length + 0.13, z + 0.054 * s), 0.038, bevel=0.0)
+            m.strut(trim, (x + 0.064 * c, length + 0.01, z + 0.064 * s), (x + 0.054 * c, length + 0.13, z + 0.054 * s), 0.038)
         m.lathe(glow, (x, length + 0.01, z), [(0.03, 0), (0.052, 0.05), (0.036, 0.11), (0, 0.19)], n=5, turn=18)
-        m.lathe(core, (x, length + 0.03, z), [(0.016, 0), (0.026, 0.035), (0, 0.1)], n=4, ink=0.0)
+        m.lathe(core, (x, length + 0.03, z), [(0.016, 0), (0.026, 0.035), (0, 0.1)], n=4)
 
 
 def solve(B, p, j, grip):
@@ -154,7 +156,7 @@ def keeper():
     glowing out of the hood's shadow, hearth-gold pauldrons and crest, and a staff that carries
     the Hearth's fire in a gold cup. He stands with the staff planted, walks with it upright in
     his fist and strikes by swinging its burning head down in front of him."""
-    B = Biped(ankle=0.035, shin=0.12, thigh=0.12, socket=0.03, belly=0.07, chest=0.18, neck=0.03,
+    B = Biped(ankle=0.035, shin=0.09, thigh=0.09, socket=0.025, belly=0.06, chest=0.17, neck=0.0,
               hip_w=0.065, shoulder_w=0.14, shoulder_drop=0.04, upper=0.12, fore=0.11,
               stride=0.18, lift=0.05, dip=0.012, bob=0.012, sway=0.01, hip_yaw=7.0, foot_x=0.07,
               arm_swing=18.0, arm_out=12.0, elbow=16.0, counter=8.0, lean=5.0)
@@ -162,17 +164,17 @@ def keeper():
     plant = (-0.26, -0.1)
     hip, ch = B.hip, B.hip + B.belly
     j = joints(B, cape=(0, ch + 0.165, -0.105), hem=0.34, staff=(plant[0], 0.0, -plant[1]))
-    fig = Figure("keeper", j)
+    fig = Figure("keeper", j, head=1.0, limb=1.2)
     m = fig.m
     with fig.on("hips"):
         # The robe's skirt flares to the knees.
         m.cyl("embercloth_dark", (0, hip - 0.2, 0), 0.128, 0.22, r_top=0.09, n=8)
         m.cyl("leather_dark", (0, hip - 0.005, 0), 0.098, 0.04, n=8)
-        m.block("hearthgold", (0, hip + 0.015, 0.093), (0.065, 0.055, 0.03), bevel=0.0)
+        m.block("hearthgold", (0, hip + 0.015, 0.093), (0.065, 0.055, 0.03))
     with fig.on("chest"):
         m.cyl("embercloth", (0, ch - 0.01, 0), 0.096, 0.19, r_top=0.125, n=8)
-        m.block("cloth", (0, ch + 0.045, 0.1), (0.085, 0.12, 0.03), bevel=0.0)
-        m.block("amber", (0, ch + 0.06, 0.118), (0.036, 0.036, 0.016), rot=(0, 0, 45), bevel=0.0, ink=0.0)
+        m.block("cloth", (0, ch + 0.045, 0.1), (0.085, 0.12, 0.03))
+        m.block("amber", (0, ch + 0.06, 0.118), (0.036, 0.036, 0.016), rot=(0, 0, 45))
     hooded_cloak(fig, j, "embercloth", "embercloth_dark", "hearthgold", "amber")
     pauldrons(fig, B, j, "hearthgold", "hearthgold_dark")
     for side, sx in (("l", 1), ("r", -1)):
@@ -184,14 +186,14 @@ def keeper():
             m.cyl("embercloth_dark", (x, hand + 0.015, 0), 0.04, B.fore - 0.015, r_top=0.044, n=6)
             if side == "l":
                 # The right fist is the staff's (staff), so the shaft always runs through it.
-                m.block("clay_light", (x, hand - 0.012, 0), (0.07, 0.066, 0.075), bevel=0.016)
+                m.ball("skin", (x, hand - 0.006, 0), 0.04)
         hx = sx * B.hip_w
         with fig.on("thigh_" + side):
             m.cyl("leather_dark", (hx, j["shin_" + side][1], 0), 0.04, B.thigh, n=6)
         with fig.on("shin_" + side):
             m.cyl("leather", (hx, B.ankle, 0), 0.04, B.shin, r_top=0.045, n=6)
         with fig.on("foot_" + side):
-            m.block("leather_dark", (hx, 0.02, 0.022), (0.075, 0.04, 0.125), bevel=0.012)
+            m.block("leather_dark", (hx, 0.02, 0.022), (0.075, 0.04, 0.125))
     staff(fig, j, grip, length)
 
     def idle(u):

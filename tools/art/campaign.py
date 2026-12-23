@@ -20,6 +20,7 @@ import bpy
 from mathutils import Vector, noise
 
 import kit
+import terrain
 from kit import Model, g2b
 
 X0, X1, Z0, Z1 = -30, 30, -46, 62
@@ -353,34 +354,34 @@ def bridge(name):
         x, y, z = deck(t, rnd.uniform(-0.04, 0.04))
         pitch = math.degrees(math.atan(8 * sag * t / length))
         m.block("oak" if i % 3 else "oak_pale", (x, y - 0.05, z), (rnd.uniform(1.42, 1.56), 0.09, length / planks - 0.035),
-                rot=(pitch, yaw + rnd.uniform(-2.5, 2.5), 0), bevel=0.0, ink=0.5)
+                rot=(pitch, yaw + rnd.uniform(-2.5, 2.5), 0))
     posts = 5
     for side in (-1, 1):
         # A beam under each edge of the deck, in straight lengths between the posts.
         for i in range(posts - 1):
             t0, t1 = i / (posts - 1) - 0.5, (i + 1) / (posts - 1) - 0.5
             m.strut("oak_dark", deck(t0 - (0.02 if i == 0 else 0), side * 0.55, -0.14), deck(t1 + (0.02 if i == posts - 2 else 0), side * 0.55, -0.14),
-                    0.13, bevel=0.0)
+                    0.13)
         tops = []
         for i in range(posts):
             t = i / (posts - 1) * 0.96 - 0.48
             x, y, z = deck(t, side * 0.72)
             end = i in (0, posts - 1)
             h = 0.62 if end else 0.5
-            m.block("oak_dark", (x, y + h / 2 - 0.16, z), (0.14, h + 0.16, 0.14), top=(0.86, 0.86), rot=(0, yaw, 0), bevel=0.0)
+            m.block("oak_dark", (x, y + h / 2 - 0.16, z), (0.14, h + 0.16, 0.14), top=(0.86, 0.86), rot=(0, yaw, 0))
             if end:
-                m.block("oak_pale", (x, y + h + 0.02, z), (0.19, 0.06, 0.19), rot=(0, yaw, 0), bevel=0.0, ink=0.5)
+                m.block("oak_pale", (x, y + h + 0.02, z), (0.19, 0.06, 0.19), rot=(0, yaw, 0))
             tops.append((t, h))
         # The top rail and a lower one, post to post, so they follow the deck's sag.
         for (t0, h0), (t1, h1) in zip(tops, tops[1:]):
-            m.strut("oak", deck(t0, side * 0.72, min(h0, 0.5) - 0.06), deck(t1, side * 0.72, min(h1, 0.5) - 0.06), 0.08, bevel=0.0)
-            m.strut("oak_dark", deck(t0, side * 0.72, 0.2), deck(t1, side * 0.72, 0.2), 0.06, bevel=0.0, ink=0.5)
+            m.strut("oak", deck(t0, side * 0.72, min(h0, 0.5) - 0.06), deck(t1, side * 0.72, min(h1, 0.5) - 0.06), 0.08)
+            m.strut("oak_dark", deck(t0, side * 0.72, 0.2), deck(t1, side * 0.72, 0.2), 0.06)
     for t in (-0.18, 0.18):
         x, y, z = deck(t)
         # A pier broad at its foot, turned in eight sides like the village's round stonework.
         m.lathe("fieldstone", (x, -0.9, z), [(0.5, 0), (0.4, y + 0.5), (0.48, y + 0.5), (0.48, y + 0.6), (0, y + 0.6)], n=8, turn=22.5)
         # A cross beam on each pier carries the deck's beams.
-        m.block("oak_dark", (x, y - 0.25, z), (1.6, 0.12, 0.16), rot=(0, yaw, 0), bevel=0.0)
+        m.block("oak_dark", (x, y - 0.25, z), (1.6, 0.12, 0.16), rot=(0, yaw, 0))
 
 
 def near_feature(mp, x, z):
@@ -400,25 +401,15 @@ TREE_SCALE = 1.6
 
 def map_tree(kind):
     """One tree for the woods, at size 1. Godot plants it at every tree_<kind>_<n> of a map's
-    <map>_trees model, so the forest costs one small model per kind. A leafy tree is three rough
-    heaps on a trunk; a pine is three tiers, each a cone over a short skirt."""
+    <map>_trees model, so the forest costs one small model per kind. They are the village's trees
+    (terrain.py)."""
     leafy, seed = TREES[kind]
     rnd = random.Random(seed)
     m = Model(f"map_tree_{kind}")
-    lx, lz = rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05)
     if leafy:
-        h = 0.45
-        m.log((0, 0, 0), (lx, h + 0.2, lz), 0.085, bark="trunk", cut="trunk", n=6)
-        for i in range(3):
-            a = rnd.uniform(0, 2 * math.pi)
-            r = rnd.uniform(0.32, 0.42)
-            off = 0.0 if i == 0 else 0.22
-            m.rock("leaf" if i != 1 else "leaf_dark", (lx + math.cos(a) * off, h + 0.35 + (0.18 if i == 0 else 0), lz + math.sin(a) * off), r,
-                   squash=(1, 0.9, 1), seed=seed * 10 + i, rough=0.14, ink=0.6)
+        terrain.round_tree(m, 0, 0, 1.12, rnd, lumps=3, fine=True)
     else:
-        m.log((0, 0, 0), (0, 0.3, 0), 0.07, bark="trunk", cut="trunk", n=6)
-        for i, (y, r, h) in enumerate(((0.2, 0.42, 0.55), (0.52, 0.33, 0.5), (0.82, 0.22, 0.42))):
-            m.lathe("pine" if i % 2 == 0 else "pine_dark", (lx * i, y, lz * i), [(r * 0.86, 0), (r, 0.07), (0, h)], n=7, turn=25 * i, ink=0.6)
+        terrain.fir_tree(m, 0, 0, 1.12 if seed % 2 else 1.25)
     m.join()
 
 

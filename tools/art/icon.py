@@ -23,8 +23,8 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import buildings  # noqa: E402
 import kit  # noqa: E402
+import lantern  # noqa: E402
 import preview  # noqa: E402
 
 MASTER = 2048
@@ -47,7 +47,7 @@ def aim(pitch):
 
 def build():
     kit.reset()
-    buildings.lantern()
+    lantern.lantern()
     # Harder bands than the game's, so the bronze shows lit and shaded faces at icon size.
     kit.cel(bands=(1.08, 0.74, 0.5))
     # Thin: store.py draws the thick outer outline, and a wide hull pokes through the collars at

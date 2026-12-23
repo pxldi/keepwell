@@ -1,14 +1,14 @@
 extends Node3D
 ## The Hearth's fire. It grows with the level and turns from amber to gold to white, then pale
-## blue at Flame and violet at Blaze (docs/CONTENT.md): the icon's inked flame (flame.gdshader), sparks, a soft glow and a warm
+## blue at Flame and violet at Blaze (docs/CONTENT.md): the icon's flame (flame.gdshader), sparks, a soft glow and a warm
 ## light on the ground round it. The sparks are CPU particles, because the Compatibility renderer
 ## on phones and the emulator's host GPU draw those the same way.
 
 ## Outer tongue, middle tongue and core, by level. Levels past the table keep its last row.
 const COLOURS := [
-	["e8501a", "ff9a1f", "ffd34d"],
-	["ff8a1a", "ffc22e", "fff1c9"],
-	["ffb81f", "ffe58a", "ffffff"],
+	["ff7a45", "ffb04a", "ffe08a"],
+	["ff9a45", "ffcd5a", "fff3d2"],
+	["ffc04a", "ffe79a", "ffffff"],
 	["5b8cff", "8fcbff", "eef8ff"],
 	["7a4dff", "b39bff", "f6f0ff"],
 ]

@@ -105,33 +105,23 @@ def through(keys, u):
 
 # --- The figure --------------------------------------------------------------------------------
 
-class Carved(Model):
-    """A figure's model, drawn as the village is (docs/ART.md): every part is cut in flat faces.
-    A box keeps one chamfer where it is a body mass and none where it is a small part, a round
-    part is turned in six or eight sides, and a ball is a stone of twenty faces. The builders in
-    units.py still say where each part goes and how big it is, so rigs and clips stay as they were."""
-
-    def box(self, mat, at, size, rot=(0, 0, 0), bevel=0.04, seg=2):
-        chamfer = min(bevel, min(size) * 0.3) if min(size) >= 0.07 and bevel else 0.0
-        return self.block(mat, at, size, rot=rot, bevel=chamfer)
-
-    def cyl(self, mat, at, r, h, n=12, rot=(0, 0, 0), bevel=0.03, seg=2, r_top=None):
-        return super().cyl(mat, at, r, h, n=min(n, 8 if r >= 0.06 else 6), rot=rot, bevel=0.0, seg=1, r_top=r_top)
-
-    def cone(self, mat, at, r, h, n=12, rot=(0, 0, 0)):
-        return super().cone(mat, at, r, h, n=min(n, 6), rot=rot)
-
-    def ball(self, mat, at, r, squash=(1, 1, 1), rot=(0, 0, 0), detail=2, smooth=True):
-        return super().ball(mat, at, r, squash=squash, rot=rot, detail=1, smooth=False)
+def eyes(m, y, z, apart, r, mat="eye", shine=True, x=0.0):
+    """Two round eyes at height y on a face whose front lies at z, with a dot of light in each."""
+    for sx in (1, -1):
+        m.ball(mat, (x + sx * apart, y, z), r, squash=(0.9, 1.15, 0.55))
+        if shine:
+            m.ball("white", (x + sx * apart + r * 0.3, y + r * 0.45, z + r * 0.42), r * 0.34, squash=(1, 1, 0.6))
 
 
 class Figure:
     """A model and a flat armature: one bone per rigid part, each a child of nothing, so a bone's
     pose is its part's whole move from rest."""
 
-    def __init__(self, name, joints):
-        """joints: bone -> its pivot at rest, game coordinates."""
-        self.m = Carved(name)
+    def __init__(self, name, joints, head=1.45, limb=1.25):
+        """joints: bone -> its pivot at rest, game coordinates. head and limb are the toy's
+        proportions (toy): how much bigger its head and how much thicker its limbs are than drawn."""
+        self.head, self.limb = head, limb
+        self.m = Model(name)
         self.name = name
         self.rest = {b: Matrix.Translation(g2b(*j)) for b, j in joints.items()}
         bpy.context.scene.render.fps = FPS
@@ -165,11 +155,31 @@ class Figure:
 
         return _On()
 
+    def toy(self, bone, parts):
+        """Gives a bone's parts a clay toy's proportions about the bone's pivot: a big head, big
+        hands and feet, and fat arms and legs. The rig stays as it is, so every clip still fits."""
+        kind = bone.split("_")[0]
+        at = self.rest[bone].translation
+        if kind == "head":
+            k = Vector((self.head,) * 3)
+        elif kind in ("upper", "fore", "thigh", "shin", "lower"):
+            k = Vector((self.limb, self.limb, 1.0))
+        elif kind in ("hand", "foot"):
+            k = Vector((self.limb,) * 3)
+            if kind == "foot":
+                at = Vector((at.x, at.y, 0.0))
+        else:
+            return
+        for ob in parts:
+            for v in ob.data.vertices:
+                v.co = at + (v.co - at) * k
+
     def finish(self):
         """Joins each bone's parts and hangs them on the bone where they are."""
         for bone, parts in self.parts.items():
             if not parts:
                 continue
+            self.toy(bone, parts)
             ob = self.m.join(f"{self.name}.{bone}", parts)
             ob.parent = self.ob
             ob.parent_type = "BONE"
