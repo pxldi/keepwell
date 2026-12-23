@@ -20,6 +20,8 @@ const STRIKE := 0.55
 const WIND_UP := 0.42
 const FOLLOW_THROUGH := 0.45
 
+const Fake := preload("res://dev/stand_in.gd")
+
 var out := "user://battle"
 var only := ""
 var half := 0.0
@@ -34,28 +36,6 @@ var timeline := {}
 ## id -> {m, x, z, yaw, blows: [frames], died: frame, clip}
 var cast := {}
 var marker: MeshInstance3D
-
-
-class Fake:
-	var version := 1
-	var at := {}
-	var cam := PackedFloat32Array()
-	var pose := PackedFloat32Array()
-	var queued := PackedFloat32Array()
-	var up := false
-
-	func sceneVersion() -> int: return version
-	func scene() -> String: return JSON.stringify(at)
-	func camera() -> PackedFloat32Array: return cam
-	func poses() -> PackedFloat32Array: return pose
-	func fx() -> PackedFloat32Array:
-		var f := queued
-		queued = PackedFloat32Array()
-		return f
-	func shown(v: int) -> void: up = up or v >= 1
-	func mark(_s: String) -> void: pass
-	func firstFrame() -> void: pass
-	func problem(t: String) -> void: push_warning(t)
 
 
 func _ready() -> void:

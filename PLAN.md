@@ -171,7 +171,7 @@ Gods and myth powers. App blocking and app limits (they need Accessibility or Us
 
 ## 3. Visual identity
 
-A small isometric world in 3D, made of soft clay in pastel colours, with no outlines. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. The soft shade where parts meet is baked into the models, and Godot's clay shader lights them (`godot/clay.gdshader`). The Hearth's flame and the forest round the village are drawn by Godot itself (`godot/fire.gd`, `godot/forest.gd`). Controls are white cards with round corners and rounded type, with coral as the main action's colour. `DESIGN.md` has the tokens and components.
+A small isometric world in 3D, made of soft clay in pastel colours, with no outlines. The camera is orthographic at yaw 45 degrees and pitch 35 degrees; one finger pans, two pinch. A flick keeps the view gliding, and past the edge of the land it stretches and springs back (`core/Coast.kt`). The soft shade where parts meet is baked into the models, and Godot's clay shader lights them (`godot/clay.gdshader`). The Hearth's flame and the forest round the village are drawn by Godot itself (`godot/fire.gd`, `godot/forest.gd`). Controls are white cards with round corners and rounded type, with coral as the main action's colour. `DESIGN.md` has the tokens and components.
 
 The models are built by Blender scripts in `tools/art/` from rounded shapes in one shared palette (`kit.py`), to the rules in `docs/ART.md`: one height scale for every building, where each level is taller than the last and only the highest reaches the cap, standing on a flat patch of trodden ground with a margin of grass inside its tiles, with no part too thin to read. The build fails when a model breaks the height or footprint rules. Units hang rigid parts on bones; their Idle, Walk and Attack clips are solved per frame from a walk cycle (`body.py`) and baked as keys. Buildings that repeat come in mirrored and recoloured looks, picked by id. The Hearth is a ring of hearth stones that grows with its level; the game draws its flame. The launcher icon is a clay lantern, drawn from `docs/store/lantern.svg` by `tools/art/store.py`.
 
@@ -181,14 +181,14 @@ The models are built by Blender scripts in `tools/art/` from rounded shapes in o
 - The Hearth's flame sways and flickers, throws sparks and lights the ground round it.
 - The forest round the village sways in the wind, and a band of it is cleared when the Hearth levels up.
 - Ready troops wander the yards of their army camps and stand round the fire (`core/Camps.kt`).
-- In battle, fighters bob as they walk, lean into each blow and fall over when beaten; a razed building turns to rubble; arrows and hit bars are drawn over the scene.
+- In battle, fighters bob as they walk, lean into each blow and fall over when beaten; a razed building turns to rubble; arrows, hit bars, spell rings and fog are part of the 3D scene (`godot/marks.gd`).
 
 ## 4. Tech stack
 
 | Concern | Choice | Why |
 |---|---|---|
 | Language/UI | Kotlin, Jetpack Compose, Material 3 | Native, as asked |
-| 3D | Godot 4.7 (Compatibility renderer) embedded as a fragment behind a transparent Compose layer; Kotlin sends the scene, camera and poses through a plugin (`stage/`), and the GLBs ship imported inside Godot's pack | Particles, shaders and cloud fog that Filament made hard; touch and game rules stay in Kotlin |
+| 3D | Godot 4.7 (Compatibility renderer) embedded as a fragment behind a transparent Compose layer; Kotlin sends the scene, camera and poses through a plugin (`stage/`), and the GLBs ship imported inside Godot's pack | Particles, shaders and cloud fog that Filament made hard; touch and game rules stay in Kotlin. Labels that stand on a place in the world are laid out by Compose and drawn by Godot (`ui/WorldPin.kt`), so they never lag behind the camera |
 | Assets | GLB files built by Blender scripts; icon rendered by Blender | Original and GPL-clean |
 | Data | One versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile) | The state is one small aggregate that the pure rules pass around |
 | Reminders | Exact alarms, rescheduled on boot | Survives reboots |
@@ -198,7 +198,7 @@ The models are built by Blender scripts in `tools/art/` from rounded shapes in o
 | Build/release | Gradle, AGP, GitHub Actions builds signed APKs, git-cliff release notes, Conventional Commits | Obtainium reads GitHub Releases |
 | minSdk/target | 33 / 36 (compile 37) | |
 
-Battery: Godot caps its frame rate (`godot/main.gd` `_pace`). The village, the parade ground and the campaign map draw at 30 fps, and at 20 once the camera, the scene and the effects have kept still for 3 s. Battles draw at 60, and so does every scene during a move through the veil (`ui/Veil.kt`). The flame, the grass, the trees and the clouds move by shader time, so they keep their speed at the lower rates. They still move, so no scene stops drawing altogether.
+Battery: Godot caps its frame rate (`godot/main.gd` `_pace`). The village, the parade ground and the campaign map draw at 30 fps, and at 20 once the camera, the scene and the effects have kept still for 3 s. While a finger is down or the camera moves they draw at 60, and go back 0.4 s after it stops. Battles draw at 60, and so does every scene during a move through the veil (`ui/Veil.kt`). The flame, the grass, the trees and the clouds move by shader time, so they keep their speed at the lower rates. They still move, so no scene stops drawing altogether.
 
 ## 5. Roadmap
 

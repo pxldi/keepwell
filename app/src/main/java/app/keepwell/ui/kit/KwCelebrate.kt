@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -291,6 +292,13 @@ fun Modifier.kwStamp(key: Int, from: Float = 1.7f, delay: Int = 0, onLand: (() -
  */
 fun Modifier.kwPop(key: Int, delay: Int = 0, by: Float = 0.22f, growIn: Boolean = true): Modifier = composed {
     if (kwReducedMotion()) return@composed this
+    val s by kwPopScale(key, delay, by, growIn)
+    graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/** The size [kwPop] gives a thing, for one that something else draws (ui/WorldPin.kt). Reduced motion does not skip it. */
+@Composable
+fun kwPopScale(key: Int, delay: Int = 0, by: Float = 0.22f, growIn: Boolean = true): State<Float> {
     val s = remember { Animatable(if (key > 0 && growIn) 0f else 1f) }
     LaunchedEffect(key) {
         if (key == 0) return@LaunchedEffect
@@ -303,7 +311,7 @@ fun Modifier.kwPop(key: Int, delay: Int = 0, by: Float = 0.22f, growIn: Boolean 
         s.animateTo(1f + by, tween(KwMotion.Fast, easing = KwMotion.Enter))
         s.animateTo(1f, KwMotion.release())
     }
-    graphicsLayer { scaleX = s.value; scaleY = s.value }
+    return s.asState()
 }
 
 /**

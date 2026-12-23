@@ -2,6 +2,7 @@ package app.keepwell.ui
 
 import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.kwClickable
+import app.keepwell.ui.kit.kwPressScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,7 +31,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
 import app.keepwell.core.Defence
@@ -56,6 +61,7 @@ import app.keepwell.core.Tour
 import app.keepwell.core.Incursions
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.KwButton
+import app.keepwell.audio.Audio
 import app.keepwell.audio.Sfx
 import app.keepwell.core.GameState
 import app.keepwell.core.Gates
@@ -519,9 +525,9 @@ private fun Plaques(
     val kinds = states + PlaceState.Taken
     Layout(
         {
-            for ((t, state) in open.zip(states)) {
+            for ((t, state) in open.zip(states)) key(t.id) {
                 PlaceMarker(
-                    t.name, state, Modifier.kwClickable(onClickLabel = "Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0,
+                    t.name, state, Modifier.plaque("Show ${t.name}") { onPick(t.id) }, stars = s.stars[t.id] ?: 0,
                     againLabel = if (Incursions.isOne(t.id)) "Until Monday" else "Attack again",
                     // Only the picked place shows its name; the card under the map holds the rest.
                     // The next place only says so, even when picked.
@@ -535,12 +541,13 @@ private fun Plaques(
             }
             PlaceMarker(
                 "Defence", PlaceState.Taken,
-                Modifier.kwClickable(onClickLabel = "Show the defence") { onPick(CampaignMap.SIEGE) }.semantics { contentDescription = said },
+                Modifier.plaque("Show the defence") { onPick(CampaignMap.SIEGE) }.semantics { contentDescription = said },
                 compact = true, glyph = KwIcon.Defend, dull = siege != Siege.Camp,
             )
         },
         Modifier.fillMaxSize(),
     ) { ms, c ->
+        val board = CampaignMap.board(places.firstOrNull()?.campaign ?: 1)
         val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
         layout(c.maxWidth, c.maxHeight) {
             // Every place's marker is kept clear, then each plaque takes the first free spot.
@@ -577,8 +584,21 @@ private fun Plaques(
                     spots.firstOrNull { spot -> taken.none { it.overlaps(spot) } } ?: spots.minBy(::covered)
                 }
                 taken += r
+                (ms[i].layoutId as? WorldPin)?.stand(CampaignMap.top(board.spot(ids[i])), r.topLeft - p, IntSize(pl.width, pl.height))
                 pl.place(r.left.roundToInt(), r.top.roundToInt())
             }
         }
+    }
+}
+
+/** A plaque's tap, and its picture for Godot, which draws it over its place ([WorldPin]). */
+@Composable
+private fun Modifier.plaque(label: String, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val press = kwPressScale(source)
+    val pin = rememberWorldPin(scale = { press.value })
+    return layoutId(pin).then(pin.look).clickable(source, null, onClickLabel = label, role = Role.Button) {
+        onClick()
+        Audio.play(Sfx.Tap)
     }
 }

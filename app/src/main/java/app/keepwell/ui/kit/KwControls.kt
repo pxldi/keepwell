@@ -170,6 +170,8 @@ fun StarRating(
     stampAfter: Int? = null,
     /** Called as each stamped star lands, with its index, for a haptic. */
     onStar: (Int) -> Unit = {},
+    /** Shows the earned stars filled at once, for a rating Godot draws from a picture (WorldPin). */
+    still: Boolean = false,
 ) {
     Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (raisedMiddle) 4.dp else 1.dp)) {
         val reduced = kwReducedMotion()
@@ -199,7 +201,7 @@ fun StarRating(
                     KwIconImage(KwIcon.Star, s, dull = true)
                     if (i < stars) KwIconImage(
                         KwIcon.Star, s,
-                        Modifier.graphicsLayer {
+                        if (still) Modifier else Modifier.graphicsLayer {
                             scaleX = fill.value
                             scaleY = fill.value
                             alpha = fill.value.coerceIn(0f, 1f)
@@ -247,7 +249,7 @@ fun PlaceMarker(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            if (glyph != null) KwIconImage(glyph, 18.dp, dull = dull) else StarRating(stars, size = 13.dp)
+            if (glyph != null) KwIconImage(glyph, 18.dp, dull = dull) else StarRating(stars, size = 13.dp, still = true)
             if (state == PlaceState.Again) KwIconImage(KwIcon.Iron, 14.dp)
         }
         return
@@ -280,7 +282,7 @@ fun PlaceMarker(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BasicText(name, style = Kw.type.number.copy(color = KwColors.Ink))
-            StarRating(stars, size = 14.dp)
+            StarRating(stars, size = 14.dp, still = true)
             if (state == PlaceState.Again) Row(
                 Modifier.padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,

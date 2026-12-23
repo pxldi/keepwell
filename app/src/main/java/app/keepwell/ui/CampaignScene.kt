@@ -3,7 +3,6 @@ package app.keepwell.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,7 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -26,6 +27,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Campaign
+import app.keepwell.core.Coast
 import app.keepwell.core.Defence
 import app.keepwell.core.Incursions
 import app.keepwell.core.GameState
@@ -37,6 +39,8 @@ import app.keepwell.stage.Item
 import app.keepwell.stage.Scene
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.kwReducedMotion
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -101,7 +105,10 @@ fun CampaignScene(
     // The pull starts once Godot shows the map, so it is not spent under the veil while the map loads.
     LaunchedEffect(map) { Feed.awaitShown(owner); pull.animateTo(1f, tween(KwMotion.Travel, easing = KwMotion.Move)) }
     // A newly picked place slides into view; a drag stops the slide.
+    // The map coasting on after a throw. A slide or a finger ends it.
+    val coast = remember(map) { arrayOfNulls<Job>(1) }
     LaunchedEffect(map, picked) {
+        coast[0]?.cancel()
         if (pull.value < 1f) Feed.awaitShown(owner)
         focus.animateTo(board.focus(picked), tween(if (pull.value < 1f) KwMotion.Travel else 600, easing = KwMotion.Move))
     }
@@ -114,16 +121,44 @@ fun CampaignScene(
     LaunchedEffect(owner) {
         snapshotFlow { look() to distance() }.collect { (z, d) -> Feed.camera(owner, CampaignMap.camera(z, d)) }
     }
+    // Where each landmark's top shows now, for plaques that follow the map as it moves. They
+    // come in over the second half of the pull, once the places have settled near their spots.
+    val shown = { (near() * 2f - 1f).coerceIn(0f, 1f) }
+    LaunchedEffect(owner) { snapshotFlow { shown() * (veil?.labels ?: 1f) }.collect { Feed.shade(owner, it) } }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val pick by rememberUpdatedState(onPick)
     Box(
         Modifier.fillMaxSize()
             .onSizeChanged { size = it }
             .pointerInput(map) {
-                detectVerticalDragGestures { _, dy ->
-                    val z = focus.value - dy * CampaignMap.worldPerPixel(size.height)
-                    scope.launch { focus.snapTo(z.coerceIn(board.far, board.near)) }
-                }
+                var caught = false
+                val still = 0.02f
+                detectCamera(
+                    onDown = {
+                        caught = coast[0]?.isActive == true
+                        coast[0]?.cancel()
+                    },
+                    onMove = { _, pan, _ ->
+                        val by = -pan.y * CampaignMap.worldPerPixel(size.height)
+                        val z = if (reduced) (focus.value + by).coerceIn(board.far, board.near) else Coast.drag(focus.value, by, board.far, board.near, CampaignMap.GIVE)
+                        // Undispatched, so two moves in one frame add up.
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { focus.snapTo(z) }
+                    },
+                    onUp = { speed, moved ->
+                        if (!reduced && (moved || caught)) {
+                            val c = Coast(focus.value, -speed.y * CampaignMap.worldPerPixel(size.height), board.far, board.near, still)
+                            coast[0] = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                var last = withFrameNanos { it }
+                                do {
+                                    val now = withFrameNanos { it }
+                                    val going = c.step(((now - last) / 1e9f).coerceAtMost(0.05f))
+                                    last = now
+                                    focus.snapTo(c.at)
+                                } while (going)
+                            }
+                        }
+                    },
+                )
             }
             .pointerInput(map, s, day) {
                 detectTapGestures { p ->
@@ -136,10 +171,8 @@ fun CampaignScene(
                 }
             },
     ) {
-        // Where each landmark's top shows now, for plaques that follow the map as it moves. They
-        // come in over the second half of the pull, once the places have settled near their spots.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (near() * 2f - 1f).coerceIn(0f, 1f) }) {
-            overlay { id -> CampaignMap.screen(board.spot(id), look(), size, distance()) }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }) {
+            CompositionLocalProvider(LocalStageLayer provides owner) { overlay { id -> CampaignMap.screen(board.spot(id), look(), size, distance()) } }
         }
     }
 }
@@ -318,6 +351,8 @@ object CampaignMap {
     private const val PITCH = 41.5f
     private const val DISTANCE = 69.4f
     private const val FOV = 46.4f
+    /** How far past its ends a drag can pull the map, in world units, before it springs back. */
+    const val GIVE = 5f
     /** How close the camera starts when the map opens, near enough to see the village's houses. */
     private const val CLOSE = 28f
 
@@ -334,7 +369,10 @@ object CampaignMap {
         return 2f * DISTANCE * t / height / sin(Math.toRadians(PITCH.toDouble())).toFloat()
     }
 
-    /** Where the top of the landmark at [p] shows on a view of [size] pixels, with the target at z [focus]. */
+    /** The world point over the landmark at [p] its plaque stands by. */
+    fun top(p: Spot) = Spot3(p.x, p.y + p.top * 0.5f * p.scale, p.z)
+
+    /** Where the top of the landmark at [p] ([top]) shows on a view of [size] pixels, with the target at z [focus]. */
     fun screen(p: Spot, focus: Float, size: IntSize, distance: Float = DISTANCE): Offset {
         if (size.height == 0) return Offset(-1e6f, -1e6f)
         val pitch = Math.toRadians(PITCH.toDouble())
@@ -344,9 +382,10 @@ object CampaignMap {
         val ex = 0f
         val ey = distance * sp
         val ez = focus + distance * cp
-        val rx = p.x - ex
-        val ry = p.y + p.top * 0.5f * p.scale - ey
-        val rz = p.z - ez
+        val at = top(p)
+        val rx = at.x - ex
+        val ry = at.y - ey
+        val rz = at.z - ez
         val up = ry * cp - rz * sp
         val depth = -(ry * sp + rz * cp)
         val t = tan(Math.toRadians(FOV / 2.0)).toFloat()

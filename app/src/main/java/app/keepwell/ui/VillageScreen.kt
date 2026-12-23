@@ -294,15 +294,19 @@ private fun NightStatusIcons(vm: GameUi, o: Overlays) {
 
 /** Moves the camera so [b] sits where the Hearth sits on a fresh village. */
 private suspend fun glide(cam: IsoCam, b: Building, reduced: Boolean) {
-    val from = cam.view
     val tx = (b.cx + LOOK_AHEAD).coerceIn(cam.bounds)
     val tz = (b.cz + LOOK_AHEAD).coerceIn(cam.bounds)
-    if (reduced) {
-        cam.view = from.copy(targetX = tx, targetZ = tz)
-        return
-    }
-    animate(0f, 1f, animationSpec = KwMotion.move(KwMotion.Travel + KwMotion.Base)) { f, _ ->
-        cam.view = cam.view.copy(targetX = from.targetX + (tx - from.targetX) * f, targetZ = from.targetZ + (tz - from.targetZ) * f)
+    cam.drive {
+        val from = cam.view
+        // A pinch stretched past its end finishes its way back here, since the glide takes over from its spring.
+        val half = from.halfHeight.coerceIn(cam.minHalf, cam.maxHalf)
+        if (reduced) cam.view = from.copy(targetX = tx, targetZ = tz, halfHeight = half)
+        else animate(0f, 1f, animationSpec = KwMotion.move(KwMotion.Travel + KwMotion.Base)) { f, _ ->
+            cam.view = cam.view.copy(
+                targetX = from.targetX + (tx - from.targetX) * f, targetZ = from.targetZ + (tz - from.targetZ) * f,
+                halfHeight = from.halfHeight + (half - from.halfHeight) * f,
+            )
+        }
     }
 }
 

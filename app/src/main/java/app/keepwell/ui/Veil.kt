@@ -49,6 +49,12 @@ class Veil {
     var lift by mutableFloatStateOf(0f)
         private set
 
+    /**
+     * How much the controls and the labels on the scene show, from 1 to 0 as the cloud comes in:
+     * the camera moves under them then.
+     */
+    val labels: Float get() = 1f - (cover / 0.6f).coerceAtMost(1f)
+
     /** The camera climbs in this move: towards the map. False while it sinks back to the village. */
     var rising by mutableStateOf(true)
         private set

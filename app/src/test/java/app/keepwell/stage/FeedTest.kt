@@ -71,4 +71,54 @@ class FeedTest {
         assertEquals(listOf(Fx.HURT.toFloat(), 2f, 0f, 1f, 0f, 1f), Feed.takeFx().toList())
         assertEquals(0, Feed.takeFx().size)
     }
+
+    /** Godot's side of the pins as godot/marks.gd reads them: the pictures it holds, by pin. */
+    private class Labels {
+        var have = -1
+        val held = HashMap<Int, Pair<Float, ByteArray>>()
+
+        fun frame(): List<Int> {
+            val v = Feed.pinsVersion()
+            val p = Feed.pins()
+            val ids = (0 until p.size / Pin.STRIDE).map { i ->
+                val o = i * Pin.STRIDE
+                val id = p[o].toInt()
+                if (held[id]?.first != p[o + 1]) held[id] = p[o + 1] to Feed.picture(id)
+                assertEquals("the picture fits its size", (p[o + 2] * p[o + 3] * 4).toInt(), held.getValue(id).second.size)
+                id
+            }
+            have = v
+            return ids
+        }
+    }
+
+    @Test fun aPinShowsOnceItHasItsPictureAndLeavesWithItsLayer() {
+        val village = Any().also { owners += it; Feed.open(it) }
+        val godot = Labels()
+        Feed.pin(village, 1, Pin(4f, 1f, 5f, dy = -20f))
+        assertEquals("nothing to draw yet", emptyList<Int>(), godot.frame())
+        Feed.picture(village, 1, 2, 3, ByteArray(24) { 7 })
+        assertEquals(listOf(1), godot.frame())
+        assertEquals(listOf(4f, 1f, 5f, -1f, 0f, -20f, 1f, 1f), Feed.pins().toList().drop(4))
+
+        // Standing still sends nothing; a step and a new picture do.
+        Feed.pin(village, 1, Pin(4f, 1f, 5f, dy = -20f))
+        assertEquals(godot.have, Feed.pinsVersion())
+        Feed.pin(village, 1, Pin(4f, 1f, 6f, dy = -20f))
+        assertEquals(6f, Feed.pins()[6])
+        Feed.picture(village, 1, 1, 1, ByteArray(4) { 9 })
+        godot.frame()
+        assertEquals(9, godot.held.getValue(1).second[0].toInt())
+
+        // A battle over the village hides its labels, and they are back with it.
+        val battle = Any().also { owners += it; Feed.open(it) }
+        assertEquals(emptyList<Int>(), godot.frame())
+        Feed.close(battle)
+        assertEquals(listOf(1), godot.frame())
+        Feed.unpin(village, 1)
+        assertEquals(emptyList<Int>(), godot.frame())
+        // A picture that comes after its pin has gone is dropped.
+        Feed.picture(village, 1, 1, 1, ByteArray(4))
+        assertEquals(emptyList<Int>(), godot.frame())
+    }
 }

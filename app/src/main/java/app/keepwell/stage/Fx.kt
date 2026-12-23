@@ -5,6 +5,7 @@ package app.keepwell.stage
  * shaking under a blow, a collapse in dust, a poof where a fighter falls, a camera shake, a shot in
  * flight, a tower turning to its target, a blow landing, a trap going off. A screen adds them as
  * they happen and IsoStage hands them to [Feed] once a frame, so each one plays once.
+ * The village's sparks and dust ([BURST]) go the same way.
  * Each takes [STRIDE] floats: kind, id, x, y, z, size, u, v, w, t. What they mean is per kind.
  */
 class Fx {
@@ -67,6 +68,21 @@ class Fx {
 
         /** Trap `trap:<id>` went off at (x, z), as wide as size. u is 1 for a fire jar. y 0 keeps the camera still. */
         const val TRAP = 10
+
+        /**
+         * A ring spreads over the ground at (x, y, z) from radius u to size in t seconds and fades.
+         * v is how solid its inside starts, w its colour ([rgb]). id 1 lifts it as it spreads.
+         */
+        const val RING = 11
+
+        /**
+         * Sparks fly from (x, y, z) up to size pixels on screen, over t seconds. id is the style
+         * ([Motes]) times 100 plus how many; u, v and w are their colours ([rgb]).
+         */
+        const val BURST = 12
+
+        /** [argb]'s red, green and blue as one float, which holds 24 bits exactly. */
+        fun rgb(argb: Int): Float = (argb and 0xFFFFFF).toFloat()
     }
 }
 
@@ -79,4 +95,11 @@ object ShotKind {
     const val STONE = 5
     const val WEB = 6
     const val BOULDER = 7
+}
+
+/** How the sparks of an [Fx.BURST] fly, as the kit's bursts of the same names (ui/kit/KwCelebrate.kt). */
+object Motes {
+    const val SPARKS = 0
+    const val PETALS = 1
+    const val DUST = 2
 }

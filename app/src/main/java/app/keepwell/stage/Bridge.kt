@@ -1,5 +1,6 @@
 package app.keepwell.stage
 
+import android.content.res.Resources
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -23,6 +24,26 @@ class Bridge(godot: Godot) : GodotPlugin(godot) {
     @UsedByGodot fun camera(): FloatArray = Feed.camera()
 
     @UsedByGodot fun poses(): FloatArray = Feed.poses()
+
+    /** This frame's shapes on the battlefield ([Marks]). */
+    @UsedByGodot fun marks(): FloatArray = Feed.marks()
+
+    /** How much the marks and the pins show, from 0 to 1. */
+    @UsedByGodot fun shade(): Float = Feed.shade()
+
+    /** The app's own chips and plaques in the world ([Pin]); [pins] is worth reading again once this moves on. */
+    @UsedByGodot fun pinsVersion(): Int = Feed.pinsVersion()
+
+    @UsedByGodot fun pins(): FloatArray = Feed.pins()
+
+    /** Pixels to a dp. */
+    @UsedByGodot fun density(): Float = Resources.getSystem().displayMetrics.density
+
+    /** The RGBA pixels of pin [id], asked for once per picture. */
+    @UsedByGodot fun picture(id: Int): ByteArray = Feed.picture(id)
+
+    /** A finger is on the scene ([Feed.touched]). */
+    @UsedByGodot fun touched(): Boolean = Feed.touched
 
     /** One-off effects to play ([Fx]), each handed over once. */
     @UsedByGodot fun fx(): FloatArray = Feed.takeFx()

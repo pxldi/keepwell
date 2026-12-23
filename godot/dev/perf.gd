@@ -7,6 +7,8 @@ extends Node
 ##   godot --path <proj> --rendering-driver opengl3 --resolution 540x1200 --fixed-fps 60 \
 ##     res://dev/perf.tscn -- --fixture res://dev/fixture_art_hero_defence_far.json
 
+const Fake := preload("res://dev/stand_in.gd")
+
 var main: Node3D
 var fake: Fake
 var frame := -1
@@ -16,28 +18,6 @@ var at := {}
 ## Frames of each stretch: [draw calls, primitives].
 var still := []
 var busy := []
-
-
-class Fake:
-	var version := 1
-	var at := {}
-	var cam := PackedFloat32Array()
-	var pose := PackedFloat32Array()
-	var queued := PackedFloat32Array()
-	var up := false
-
-	func sceneVersion() -> int: return version
-	func scene() -> String: return JSON.stringify(at)
-	func camera() -> PackedFloat32Array: return cam
-	func poses() -> PackedFloat32Array: return pose
-	func fx() -> PackedFloat32Array:
-		var f := queued
-		queued = PackedFloat32Array()
-		return f
-	func shown(v: int) -> void: up = up or v >= 1
-	func mark(_s: String) -> void: pass
-	func firstFrame() -> void: pass
-	func problem(t: String) -> void: push_warning(t)
 
 
 func _ready() -> void:

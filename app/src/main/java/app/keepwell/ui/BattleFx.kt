@@ -1,5 +1,7 @@
 package app.keepwell.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import app.keepwell.audio.BattleSfx
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleEvent
@@ -13,6 +15,7 @@ import app.keepwell.core.TrapKind
 import app.keepwell.core.UnitKind
 import app.keepwell.stage.Fx
 import app.keepwell.stage.ShotKind
+import app.keepwell.ui.kit.KwColors
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -144,8 +147,34 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean) {
                 }
             }
         }
+        for (e in events) when (e) {
+            // A Lantern Wisp mends nearby allies in a rising teal and gold halo.
+            is BattleEvent.Heal -> {
+                ring(now, e.x, e.z, 0.35f, 1.1f, Teal, fill = 0.32f, rise = true)
+                ring(now, e.x, e.z, 0.23f, 0.72f, PaleGold, rise = true)
+            }
+            // A rally rings out gold round the Keeper.
+            is BattleEvent.Rallied -> ring(now, e.x, e.z, 0.4f, 3f, KwColors.Sun)
+            is BattleEvent.Cast -> when (e.spell) {
+                Spell.Burst -> {
+                    ring(now, e.x, e.z, Spells.BURST_RADIUS * 0.4f, Spells.BURST_RADIUS, Flare, fill = 0.55f)
+                    ring(now, e.x, e.z, Spells.BURST_RADIUS, Spells.BURST_RADIUS, PaleGold)
+                }
+                Spell.Rally -> ring(now, e.x, e.z, 1f, 7f, KwColors.Sun)
+                Spell.Lift -> ring(now, e.x, e.z, 1f, 9f, Mist)
+            }
+            else -> {}
+        }
         aim()
     }
+
+    private fun ring(now: Float, x: Float, z: Float, from: Float, to: Float, colour: Color, fill: Float = 0f, rise: Boolean = false) {
+        due += Due(now, Fx.RING, if (rise) 1 else 0, x, if (rise) 0.25f else 0f, z, to, from, fill, Fx.rgb(colour.toArgb()), 0.6f / rate)
+    }
+
+    /** A brief ripple on the grass where a troop lands at ([x], [z]). */
+    fun landed(x: Float, z: Float) =
+        out.add(Fx.RING, 0, x, 0f, z, size = 1f, u = 0.25f, v = 0.18f, w = Fx.rgb(KwColors.Sun.toArgb()), t = 0.45f)
 
     /** Sends [s] to the scene with its shooter, its target and its flight. */
     private fun launch(s: BattleEvent.Shot, now: Float, m: Float) {
@@ -219,6 +248,11 @@ internal class BattleFx(private val b: Battle, private val motion: Boolean) {
     }
 
     companion object {
+        private val Teal = Color(0xFF6CE9CE)
+        private val PaleGold = Color(0xFFFFDF85)
+        private val Flare = Color(0xFFFF8A3D)
+        private val Mist = Color(0xFFDDEBFF)
+
         /** Seconds an arrow, a stone or a bolt is in the air on screen. */
         const val FLIGHT = 0.3f
 

@@ -276,9 +276,8 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     val army = { go(Screen.Army) }
     CompositionLocalProvider(LocalVeil provides veil) { ProvideNotices(notices) { ProvideCoachTargets(targets) { FlightLayer {
         // A battle draws its own scene over everything; the app under it is hidden but stays composed.
-        // The controls fade out as the veil comes in: the camera moves under them, and labels on
-        // the scene would slide off what they name.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) 1f - (veil.cover / 0.6f).coerceAtMost(1f) else 0f }) {
+        // The controls fade out as the veil comes in.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.fight == null) veil.labels else 0f }) {
             // Godot draws every screen's scene under this window, so the window lets it through.
             Box(Modifier.fillMaxSize()) {
                 AnimatedContent(
