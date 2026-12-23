@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.widget.FrameLayout
 import app.keepwell.stage.Feed
+import androidx.activity.addCallback
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -127,15 +128,18 @@ class MainActivity : FragmentActivity() {
     @Volatile private var shown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Godot runs once per process, so an activity the system rebuilt in a living process would
-        // show a black village. The manifest takes most changes itself; for the rest (a new theme
-        // overlay, say) the app starts again in a fresh process, from the save.
-        if (savedInstanceState != null && Stage.started) {
+        // Godot runs once per process, so a second activity in a living process would show a black
+        // village. The manifest takes most changes itself; for the rest (a new theme overlay, say)
+        // the app starts again in a fresh process, from the save.
+        if (Stage.started) {
             super.onCreate(null)
             ProcessPhoenix.triggerRebirth(this)
             return
         }
         super.onCreate(savedInstanceState)
+        // Back in the village leaves the app as Home does. Finished, it would have to start cold.
+        // Every BackHandler of the screens is added later and goes first.
+        onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
         // Dark status bar icons in dark mode too: the village and the map are pale at the top.
         // The dark screens turn them light while they show (ui/SystemBars.kt).
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
