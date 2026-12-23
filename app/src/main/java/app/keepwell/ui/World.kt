@@ -1,5 +1,6 @@
 package app.keepwell.ui
 
+import app.keepwell.ui.kit.KwColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -10,7 +11,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /** The dark ground behind screens with no scene: warm at the centre, near black at the edge. */
-val Backdrop = Brush.radialGradient(listOf(Color(0xFF3A2416), Color(0xFF1A100A), Color(0xFF0C0806)), radius = 1500f)
+val Backdrop = Brush.verticalGradient(listOf(Color(0xFFFFEBD9), KwColors.Page, Color(0xFFEAF5EC)))
 
 /**
  * The world layer behind a screen's HUD: the backdrop and whatever [content] draws, full bleed.

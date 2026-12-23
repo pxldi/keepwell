@@ -1,5 +1,7 @@
 package app.keepwell.ui
 
+import app.keepwell.ui.kit.KwBrush
+import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.LocalFlights
 import app.keepwell.core.aOrAn
@@ -59,14 +61,12 @@ import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.Corners
-import app.keepwell.ui.kit.CssRadial
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwFill
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.LabeledProgressBar
 import app.keepwell.ui.kit.LockBadge
-import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetTab
@@ -145,7 +145,7 @@ private fun ColumnScope.Troops(vm: GameUi) {
         "${Village.used(s)} of ${Village.space(s)} in the camps" + if (queued > 0) " · $queued training" else "", fill = KwFill.Work, height = 24.dp,
     )
     // Said once here, not on every troop it stops.
-    Training.roomNote(s)?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)) }
+    Training.roomNote(s)?.let { Needs(it, Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)) }
     Spacer(Modifier.height(6.dp))
     KeeperRow(vm)
     for (k in Training.TROOP_KINDS) {
@@ -201,7 +201,7 @@ private fun trainTime(seconds: Int): String = shortTime(seconds * 1000L)
 fun Portrait(t: Troop, size: androidx.compose.ui.unit.Dp = 56.dp, locked: Boolean = false) {
     Box(
         Modifier.size(size).alpha(if (locked) 0.6f else 1f)
-            .kwFrame(Corners(12.dp), CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.SelectedHi, 1f to Color(0xFFE8CF9C))), rings = listOf(Ring(1.dp, KwColors.RowLine))),
+            .kwFrame(Corners(KwRadius.Field), KwBrush.Well),
         contentAlignment = Alignment.Center,
     ) { KwIconImage(t.icon, size * 0.72f, dull = locked) }
 }
@@ -219,13 +219,13 @@ private fun TroopRow(vm: GameUi, t: Troop) {
         Column(Modifier.weight(1f)) {
             // Level and health are on the Forge tab; here the role is what helps pick a troop.
             RowText(t.label.capitalised(), role(t).capitalised())
-            if (locked) Warning(trainBlock ?: "", Modifier.padding(top = 2.dp))
+            if (locked) Needs(trainBlock ?: "", Modifier.padding(top = 2.dp))
             else Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 CostRow(t.cost, s.store, iconSize = 15.dp)
                 BasicText(" · ${trainTime(t.seconds)} · ${t.space} space", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
             }
             val saidAbove = Training.roomNote(s) != null && t.space > Training.freeSpace(s)
-            if (!locked && trainBlock != null && !saidAbove) Warning(trainBlock, Modifier.padding(top = 2.dp))
+            if (!locked && trainBlock != null && !saidAbove) Needs(trainBlock, Modifier.padding(top = 2.dp))
         }
         if (locked) LockBadge(null, size = 30.dp)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -248,39 +248,42 @@ private fun KeeperRow(vm: GameUi) {
     val level = Keeper.level(s)
     val nextCost = Keeper.nextGearCost(s)
     val temperBlock = Keeper.blockedTemper(s)
-    TapRow(null, faded = !awake, vertical = 6.dp) {
-        Box(
-            Modifier.size(56.dp).alpha(if (awake) 1f else 0.6f)
-                .kwFrame(Corners(12.dp), CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.SelectedHi, 1f to Color(0xFFE8CF9C))), rings = listOf(Ring(1.dp, KwColors.RowLine))),
-            contentAlignment = Alignment.Center,
-        ) { KwIconImage(KwIcon.Keeper, 40.dp, dull = !awake) }
+    TapRow(null, faded = !awake, vertical = 8.dp) {
         Column(Modifier.weight(1f)) {
-            RowText(
-                if (awake) "The Keeper · level $level" + if (s.keeperGear > 0) " · Iron gear rank ${s.keeperGear}" else "" else "The Keeper",
-                "Joins every attack and defence and rallies troops near him",
-            )
-            val next = Keeper.toNext(s)
-            if (!awake) Warning("Joins at ${Village.hearthTitle(Keeper.HEARTH)}", Modifier.padding(top = 2.dp))
-            else {
-                Note(
-                    "${if (next == 1) "1 more full day" else "$next more full days"} to level ${level + 1}. On a full day, every habit due is kept.",
-                    Modifier.padding(top = 2.dp), small = true,
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(56.dp).alpha(if (awake) 1f else 0.6f)
+                        .kwFrame(Corners(KwRadius.Field), KwBrush.Well),
+                    contentAlignment = Alignment.Center,
+                ) { KwIconImage(KwIcon.Keeper, 40.dp, dull = !awake) }
+                RowText(
+                    if (awake) "The Keeper · level $level" else "The Keeper",
+                    "Joins every attack and defence and rallies troops near him",
+                    Modifier.weight(1f),
                 )
-                if (nextCost == null) Note("Iron gear at highest rank", Modifier.padding(top = 2.dp), small = true)
-                else if (temperBlock != null) Warning(temperBlock, Modifier.padding(top = 2.dp))
             }
-        }
-        if (awake && nextCost != null) {
-            KwButton(
-                "Upgrade",
-                { kw.firm(); vm.temperKeeper() },
-                enabled = temperBlock == null,
-                reason = temperBlock,
-                size = ButtonSize.Small,
-                tone = app.keepwell.ui.kit.ButtonTone.Gold,
-                costIcon = KwIcon.Iron,
-                cost = "${nextCost.iron}",
-            )
+            val next = Keeper.toNext(s)
+            if (!awake) Needs("Joins at ${Village.hearthTitle(Keeper.HEARTH)}", Modifier.padding(top = 6.dp))
+            else Row(
+                Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Note("${if (next == 1) "1 more full day" else "$next more full days"} to level ${level + 1}", small = true)
+                    if (s.keeperGear > 0) Note("Iron gear rank ${s.keeperGear}" + if (nextCost == null) ", the highest" else "", small = true)
+                    if (temperBlock != null && nextCost != null) Needs(temperBlock)
+                }
+                if (nextCost != null) KwButton(
+                    "Upgrade",
+                    { kw.firm(); vm.temperKeeper() },
+                    enabled = temperBlock == null,
+                    reason = temperBlock,
+                    size = ButtonSize.Small,
+                    tone = app.keepwell.ui.kit.ButtonTone.Sun,
+                    costIcon = KwIcon.Iron,
+                    cost = "${nextCost.iron}",
+                )
+            }
         }
     }
 }
@@ -296,7 +299,7 @@ private fun ColumnScope.Shrine(vm: GameUi) {
     SectionLabel(if (shrine == 0) "No ember shrine yet" else "Ember shrine level $shrine · holds ${Spells.capacity(s)}")
     if (shrine == 0) Note("Build an ember shrine to brew spells from embers.", Modifier.padding(horizontal = 4.dp))
     val full = Spells.fullNote(s)
-    full?.let { Warning(it, Modifier.padding(horizontal = 4.dp)) }
+    full?.let { Needs(it, Modifier.padding(horizontal = 4.dp)) }
     if (!q.isEmpty) Note(
         "Brewing ${q.size}: the next is ready in ${shortTime(q.left)}, all in ${shortTime(Training.timeLeft(s, Kind.Shrine))}.",
         Modifier.padding(horizontal = 4.dp), small = true,
@@ -314,10 +317,10 @@ private fun ColumnScope.Shrine(vm: GameUi) {
                     BasicText(" · ${trainTime(sp.seconds)}", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
                 }
                 // A spell the shrine is too low for still says so; a full shrine is said once above.
-                if (block != null && (full == null || shrine < sp.shrine)) Warning(block, Modifier.padding(top = 2.dp))
+                if (block != null && (full == null || shrine < sp.shrine)) Needs(block, Modifier.padding(top = 2.dp))
             }
             if (brewing > 0) StepButton(false, { flights?.refund(); vm.unbrew(sp) }, Modifier.semantics { role = Role.Button; contentDescription = "Stop brewing ${aOrAn(sp.label.lowercase())}" }, size = 26.dp)
-            KwButton("Brew", { kw.light(); vm.brew(sp) }, enabled = block == null, reason = block, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+            KwButton("Brew", { kw.light(); vm.brew(sp) }, enabled = block == null, reason = block, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Sun)
         }
         Spacer(Modifier.height(6.dp))
     }
@@ -344,13 +347,13 @@ private fun ColumnScope.Forge(vm: GameUi) {
                 }
                 when {
                     level >= Village.LEVEL_MULT.size -> Note("Highest level reached", small = true)
-                    gate != null -> Warning(gate)
+                    gate != null -> Needs(gate)
                     else -> CostRow(Village.research(s, t, level), s.store, Modifier.padding(top = 2.dp), iconSize = 15.dp)
                 }
             }
             if (level < Village.LEVEL_MULT.size) {
                 val why = Village.researchGate(s, t, level) ?: shortfall(s.store, Village.research(s, t, level))
-                KwButton("Research", { kw.firm(); vm.research(t) }, enabled = why == null, reason = why, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Gold)
+                KwButton("Research", { kw.firm(); vm.research(t) }, enabled = why == null, reason = why, size = ButtonSize.Small, tone = app.keepwell.ui.kit.ButtonTone.Sun)
             }
         }
         Spacer(Modifier.height(6.dp))

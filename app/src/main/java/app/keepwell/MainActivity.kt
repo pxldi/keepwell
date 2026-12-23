@@ -81,7 +81,6 @@ import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwMotion
-import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.kwClickable
 import app.keepwell.ui.kit.kwReducedMotion
 import app.keepwell.ui.Overlays
@@ -114,7 +113,6 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.graphics.Color
 import androidx.activity.SystemBarStyle
-import app.keepwell.ui.LightStatusIcons
 import app.keepwell.ui.GameUi
 
 class MainActivity : FragmentActivity() {
@@ -349,7 +347,6 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                 pushed = overlays.today,
             )
             if (vm.state.tour == Tour.Welcome) {
-                LightStatusIcons()
                 WelcomeScreen(
                     onPick = { pick ->
                         vm.tourNext()
@@ -371,7 +368,6 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
             NewsCard(vm.news, onClose = vm::closeNews)
         }
         vm.fight?.let { f ->
-            if (f.result != null) LightStatusIcons()
             BattleScreen(battleUi, f, back = if (screen == Screen.Campaign && !(f.tour && f.held)) "Back to the map" else "Back to the village")
         }
         // Over the battle, so the cloud rolls in over its result before the map comes back.
@@ -391,12 +387,11 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
     } } } }
 }
 
-/** A dismissible dark-wood banner for one-time system hints, separate from transient snackbars. */
+/** A dismissible card for one-time system hints, separate from transient snackbars. */
 @Composable
 private fun HintBanner(text: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     FramedPanel(
         modifier.fillMaxWidth().kwClickable(onClickLabel = "Dismiss", onClick = onDismiss),
-        style = PanelStyle.Wood,
         contentPadding = 14.dp,
     ) {
         Row(
@@ -404,8 +399,8 @@ private fun HintBanner(text: String, onDismiss: () -> Unit, modifier: Modifier =
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(text, Modifier.weight(1f), style = Kw.type.body.copy(color = KwColors.LightCream))
-            GhostButton("OK", onClick = onDismiss, color = KwColors.BronzeHi)
+            BasicText(text, Modifier.weight(1f), style = Kw.type.body.copy(color = KwColors.Ink))
+            GhostButton("OK", onClick = onDismiss, color = KwColors.CoralDeep)
         }
     }
 }

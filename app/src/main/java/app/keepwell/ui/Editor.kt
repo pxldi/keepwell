@@ -1,6 +1,7 @@
 package app.keepwell.ui
 
 import androidx.compose.ui.semantics.selected
+import app.keepwell.ui.kit.kwField
 import app.keepwell.ui.kit.kwClickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -53,14 +54,12 @@ import app.keepwell.core.aOrAn
 import app.keepwell.core.Goal
 import app.keepwell.core.Habit
 import app.keepwell.core.HabitKind
-import app.keepwell.ui.kit.SealState
-import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.MarkState
+import app.keepwell.ui.kit.KeptMark
 import app.keepwell.core.Routines
 import app.keepwell.core.Schedule
 import app.keepwell.core.NightWatch
 import app.keepwell.ui.kit.BackButton
-import app.keepwell.ui.kit.BoxShadow
-import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.ChoiceCard
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.FieldLabel
@@ -143,7 +142,7 @@ fun EditorSheet(
             }
         },
     ) {
-        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(KwColors.Crimson, KwColors.Crimson.copy(alpha = 0.3f))) {
+        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(KwColors.Coral, KwColors.Coral.copy(alpha = 0.3f))) {
             if (tip != null) {
                 Spacer(Modifier.height(10.dp))
                 tip()
@@ -197,7 +196,7 @@ private fun ColumnScope.QuitFields(
             Modifier.padding(vertical = 3.dp).semantics { role = Role.RadioButton },
             clickLabel = "Do ${o.name} instead", vertical = 4.dp,
         ) {
-            WaxSeal(if (picked) SealState.Kept else SealState.Open, size = 26.dp)
+            KeptMark(if (picked) MarkState.Kept else MarkState.Open, size = 26.dp)
             RowText(o.name, null, Modifier.weight(1f), titleColor = if (picked) KwColors.Ink else KwColors.InkMuted)
         }
     }
@@ -251,8 +250,8 @@ private fun ColumnScope.PictureField(h: Habit, onChange: (Habit) -> Unit) {
                 Modifier.size(46.dp)
                     .kwClickable(role = Role.RadioButton, onClickLabel = "Pick ${i.label}") { onChange(h.copy(icon = i)) }
                     .kwFrame(
-                        Corners(KwRadius.Field), KwBrush.vertical(if (on) KwColors.SelectedHi else KwColors.RowFill, if (on) KwColors.SelectedLo else KwColors.RowFill),
-                        rings = listOf(Ring(if (on) 2.dp else 1.dp, if (on) KwColors.Bronze else KwColors.RowLine)),
+                        Corners(KwRadius.Field), KwBrush.solid(if (on) KwColors.CoralTint else KwColors.Card),
+                        rings = listOf(Ring(if (on) 2.dp else 1.dp, if (on) KwColors.Coral else KwColors.Line)),
                     )
                     .semantics { contentDescription = i.label; selected = on },
                 contentAlignment = Alignment.Center,
@@ -398,24 +397,24 @@ private fun TimeDialog(start: LocalTime, onDismiss: () -> Unit, onSet: (LocalTim
     val state = rememberTimePickerState(start.hour, start.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = KwColors.Parchment,
-        confirmButton = { TextButton(onClick = { onSet(LocalTime.of(state.hour, state.minute)) }) { Text("Set", color = KwColors.Crimson, style = Kw.type.button) } },
+        containerColor = KwColors.Page,
+        confirmButton = { TextButton(onClick = { onSet(LocalTime.of(state.hour, state.minute)) }) { Text("Set", color = KwColors.CoralDeep, style = Kw.type.button) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = KwColors.InkMuted, style = Kw.type.button) } },
         text = {
             TimePicker(
                 state,
                 colors = TimePickerDefaults.colors(
-                    clockDialColor = KwColors.ParchmentLo,
+                    clockDialColor = KwColors.Well,
                     clockDialSelectedContentColor = Color.White,
                     clockDialUnselectedContentColor = KwColors.Ink,
-                    selectorColor = KwColors.Crimson,
-                    periodSelectorSelectedContainerColor = KwColors.SelectedLo,
-                    periodSelectorUnselectedContainerColor = KwColors.ParchmentHi,
+                    selectorColor = KwColors.Coral,
+                    periodSelectorSelectedContainerColor = KwColors.CoralTint,
+                    periodSelectorUnselectedContainerColor = KwColors.Card,
                     periodSelectorSelectedContentColor = KwColors.Ink,
                     periodSelectorUnselectedContentColor = KwColors.InkMuted,
-                    periodSelectorBorderColor = KwColors.Bronze,
-                    timeSelectorSelectedContainerColor = KwColors.SelectedLo,
-                    timeSelectorUnselectedContainerColor = KwColors.ParchmentHi,
+                    periodSelectorBorderColor = KwColors.Line,
+                    timeSelectorSelectedContainerColor = KwColors.CoralTint,
+                    timeSelectorUnselectedContainerColor = KwColors.Card,
                     timeSelectorSelectedContentColor = KwColors.Ink,
                     timeSelectorUnselectedContentColor = KwColors.InkMuted,
                 ),
@@ -433,16 +432,12 @@ private fun EditWell(value: String, placeholder: String, modifier: Modifier = Mo
         modifier,
         singleLine = true,
         textStyle = style,
-        cursorBrush = SolidColor(KwColors.Crimson),
+        cursorBrush = SolidColor(KwColors.Coral),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().height(42.dp)
-                    .kwFrame(
-                        Corners(KwRadius.Field), KwBrush.vertical(Color(0xD9FFFCF2), Color(0xD9FFFCF2)),
-                        rings = listOf(Ring(1.dp, Color(0x4D7A5320))),
-                        shadows = listOf(BoxShadow(y = 2.dp, blur = 3.dp, color = Color(0x407A5320), inset = true)),
-                    )
+                    .kwField()
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

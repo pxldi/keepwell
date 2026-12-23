@@ -26,13 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Release
+import app.keepwell.ui.kit.KwShadow
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.FramedPanel
 import app.keepwell.ui.kit.Kw
@@ -42,8 +42,6 @@ import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.KwMotion
-import app.keepwell.ui.kit.KwTextShadow
-import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.kwFrame
 
@@ -63,7 +61,7 @@ fun NewsCard(release: Release?, onClose: () -> Unit) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0x99100804))
+                .background(KwColors.Shade.copy(alpha = 0.45f))
                 .clickable(remember { MutableInteractionSource() }, null) {},
             contentAlignment = Alignment.Center,
         ) {
@@ -77,22 +75,21 @@ fun NewsCard(release: Release?, onClose: () -> Unit) {
             ) {
                 Box(
                     Modifier.size(78.dp).kwFrame(
-                        Corners(39.dp), KwBrush.disc(KwColors.CoinHi, KwColors.Coin, KwColors.CoinLo, 0.8f),
-                        rings = listOf(Ring(3.dp, KwColors.Bronze), Ring(4.5.dp, KwColors.Outline)),
+                        Corners.Circle, KwBrush.solid(KwColors.SunTint), rings = listOf(Ring(5.dp, KwColors.Card)), shadows = KwShadow.Card,
                     ),
                     contentAlignment = Alignment.Center,
                 ) { KwIconImage(KwIcon.Star, 46.dp) }
-                FramedPanel(Modifier.padding(top = 14.dp).fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 18.dp) {
+                FramedPanel(Modifier.padding(top = 14.dp).fillMaxWidth(), contentPadding = 20.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        BasicText("New in ${r.version}", style = Kw.type.section.copy(color = KwColors.Soft, textAlign = TextAlign.Center))
+                        BasicText("New in ${r.version}", style = Kw.type.label.copy(color = KwColors.CoralDeep, textAlign = TextAlign.Center))
                         BasicText(
                             r.title, Modifier.padding(top = 2.dp),
-                            style = Kw.type.display.copy(color = KwColors.LightWarm, textAlign = TextAlign.Center, shadow = KwTextShadow.OnDark),
+                            style = Kw.type.display.copy(color = KwColors.Ink, textAlign = TextAlign.Center),
                         )
                         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (line in r.lines) Row {
-                                BasicText("•", Modifier.padding(end = 8.dp), style = Kw.type.body.copy(color = KwColors.BronzeHi))
-                                BasicText(line, style = Kw.type.body.copy(color = KwColors.LightCream))
+                                BasicText("•", Modifier.padding(end = 8.dp), style = Kw.type.body.copy(color = KwColors.Coral))
+                                BasicText(line, style = Kw.type.body.copy(color = KwColors.InkSoft))
                             }
                         }
                         KwButton("Take a look", onClose, Modifier.padding(top = 16.dp).fillMaxWidth())

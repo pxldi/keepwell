@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -140,39 +139,37 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier) {
 }
 
 /**
- * A notice on a dark smoke tablet, in the event tray's family: a gold icon disc, one line, and
- * amounts as icon and number. A reward leads with its amounts; a blocked notice has a crimson rim.
+ * A notice on a white pill: an icon on a tinted disc, one line, and amounts as icon and number. A
+ * reward leads with its amounts; a blocked notice wears the red tint.
  */
 @Composable
 fun KwNotice(n: Notice, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null) {
-    val r = 14.dp
     val blocked = n.kind == NoticeKind.Blocked
     val lead = n.kind == NoticeKind.Reward && n.amounts.isNotEmpty()
     val icon = if (lead) null else n.icon ?: if (blocked) KwIcon.Lock else null
     Row(
         modifier
-            .widthIn(max = 340.dp)
-            .kwFrame(Corners(r), KwBrush.vertical(KwColors.Glass, KwColors.Glass), shadows = listOf(BoxShadow(y = 3.dp, blur = 8.dp, color = Color.Black.copy(alpha = 0.4f))))
-            .glassRing(r, if (blocked) KwColors.CrimsonHi else KwColors.GlassRingStrong, if (blocked) 1.5.dp else 1.dp)
+            .widthIn(max = 350.dp)
+            .kwFrame(Corners.Circle, KwBrush.Card, shadows = KwShadow.Float)
             .then(if (onDismiss != null) Modifier.kwClickable(depth = 0.97f, sound = null, onClick = onDismiss) else Modifier)
             .clearAndSetSemantics {
                 liveRegion = LiveRegionMode.Polite
                 contentDescription = n.spoken
             }
-            .padding(start = if (icon != null) 5.dp else 12.dp, end = 14.dp, top = 5.dp, bottom = 5.dp)
-            .heightIn(min = 30.dp),
+            .padding(start = if (icon != null) 6.dp else 16.dp, end = 18.dp, top = 6.dp, bottom = 6.dp)
+            .heightIn(min = 34.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (icon != null) Box(
-            Modifier.size(30.dp).kwFrame(Corners(9.dp), KwBrush.disc(KwColors.CoinHi, KwColors.Coin, KwColors.Coin, 0.7f)),
+            Modifier.size(34.dp).kwFrame(Corners.Circle, KwBrush.solid(if (blocked) KwColors.BadTint else KwColors.SunTint)),
             contentAlignment = Alignment.Center,
         ) { KwIconImage(icon, 22.dp) }
         if (lead) NoticeAmounts(n.amounts)
         BasicText(
             n.text,
             Modifier.weight(1f, fill = false),
-            style = Kw.type.titleSmall.copy(color = KwColors.LightCream),
+            style = Kw.type.titleSmall.copy(color = KwColors.Ink),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -183,6 +180,6 @@ fun KwNotice(n: Notice, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? 
 @Composable
 private fun NoticeAmounts(amounts: List<NoticeAmount>, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (a in amounts) Amount(a.icon, signed(a.n), iconSize = 22.dp, color = KwColors.LightCream)
+        for (a in amounts) Amount(a.icon, signed(a.n), iconSize = 22.dp)
     }
 }

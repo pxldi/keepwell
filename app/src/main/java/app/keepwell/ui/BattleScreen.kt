@@ -2,6 +2,8 @@ package app.keepwell.ui
 
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import app.keepwell.ui.kit.KwShadow
+import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.kwClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -81,7 +84,6 @@ import app.keepwell.stage.SceneBuilder
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.graphics.Shadow
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
@@ -92,13 +94,11 @@ import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
-import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.StarRating
 import app.keepwell.ui.kit.kwReducedMotion
-import app.keepwell.ui.kit.rowCard
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,9 +106,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import app.keepwell.ui.kit.BoxShadow
 import app.keepwell.ui.kit.Corners
-import app.keepwell.ui.kit.CssRadial
 import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.kwFrame
@@ -521,7 +519,7 @@ private fun Overlay(
             val blockedBoost = if (blockedFlashAt >= 0f && blockedAge in 0f..0.45f) 1f - blockedAge / 0.45f else 0f
             val clearanceAlpha = baseAlpha + (0.22f - baseAlpha) * blockedBoost
             for (s in b.structures) if (s.alive && !s.site.wall) {
-                drawPath(groundRing(s.x, s.z, s.radius + Battle.DEPLOY_CLEARANCE, y = 0f), KwColors.CloseHi.copy(alpha = clearanceAlpha))
+                drawPath(groundRing(s.x, s.z, s.radius + Battle.DEPLOY_CLEARANCE, y = 0f), KwColors.Bad.copy(alpha = clearanceAlpha))
             }
         }
         val unit = size.height / (cam.view.halfHeight * 2f)
@@ -529,13 +527,13 @@ private fun Overlay(
         for (rp in ripples) {
             val k = ((now - rp.at) / 0.45f).coerceIn(0f, 1f)
             val ring = groundRing(rp.x, rp.z, 0.25f + k * 0.75f)
-            drawPath(ring, KwColors.GoldHi.copy(alpha = 0.18f * (1f - k)))
-            drawPath(ring, KwColors.GoldHi.copy(alpha = 0.75f * (1f - k)), style = Stroke(unit * 0.055f))
+            drawPath(ring, KwColors.Sun.copy(alpha = 0.18f * (1f - k)))
+            drawPath(ring, KwColors.Sun.copy(alpha = 0.75f * (1f - k)), style = Stroke(unit * 0.055f))
         }
         // Subtle pulsing ground ring under a held finger while streaming troops.
         if (!b.isDefence && !b.ended && holdAt != null) {
             val pulse = 0.5f + 0.5f * sin(now * 8f)
-            val tint = if (b.canDeploy(holdAt.x, holdAt.z)) KwColors.GoldHi else KwColors.CloseHi
+            val tint = if (b.canDeploy(holdAt.x, holdAt.z)) KwColors.Sun else KwColors.Bad
             val ring = groundRing(holdAt.x, holdAt.z, 0.45f + 0.12f * pulse)
             drawPath(ring, tint.copy(alpha = 0.12f + 0.08f * pulse))
             drawPath(ring, tint.copy(alpha = 0.55f + 0.25f * pulse), style = Stroke(unit * 0.06f))
@@ -557,14 +555,14 @@ private fun Overlay(
             drawPath(fog, FogTint.copy(alpha = 0.5f), style = Stroke(unit * 0.05f))
         }
         for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
-            bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, KwColors.CloseHi)
+            bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, KwColors.Bad)
         }
         // A bar drops when the hit lands on screen, so a shot in the air has not hurt yet (BattleFx.shownHp).
         for (f in b.fighters) if (f.alive && hp(f) < f.maxHp) {
             val tr = tracks[f.id]
             val x = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
             val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
-            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, hp(f).toFloat() / f.maxHp, if (f.side == Side.Attack) Color(0xFFA7D65A) else KwColors.CloseHi)
+            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, hp(f).toFloat() / f.maxHp, if (f.side == Side.Attack) KwColors.Leaf else KwColors.Bad)
         }
         for (fl in flashes) {
             val age = b.time + a * Battle.DT - fl.at
@@ -582,7 +580,7 @@ private fun Overlay(
                 // A rally rings out gold round the Keeper.
                 is BattleEvent.Rallied -> {
                     val k = (age / 0.6f).coerceIn(0f, 1f)
-                    drawCircle(KwColors.BronzeHi.copy(alpha = 0.8f * (1 - k)), unit * (0.4f + k * 2.6f), at(e.x, 0.1f, e.z), style = Stroke(unit * 0.08f))
+                    drawCircle(KwColors.Sun.copy(alpha = 0.8f * (1 - k)), unit * (0.4f + k * 2.6f), at(e.x, 0.1f, e.z), style = Stroke(unit * 0.08f))
                 }
                 is BattleEvent.Cast -> {
                     val k = (age / 0.6f).coerceIn(0f, 1f)
@@ -592,7 +590,7 @@ private fun Overlay(
                             drawCircle(Color(0xFFFF8A3D).copy(alpha = 0.55f * (1 - k)), unit * Spells.BURST_RADIUS * (0.4f + 0.6f * k), p)
                             drawCircle(Color(0xFFFFD27A).copy(alpha = 0.9f * (1 - k)), unit * Spells.BURST_RADIUS, p, style = Stroke(unit * 0.08f))
                         }
-                        Spell.Rally -> drawCircle(KwColors.BronzeHi.copy(alpha = 0.7f * (1 - k)), unit * (1f + k * 6f), p, style = Stroke(unit * 0.1f))
+                        Spell.Rally -> drawCircle(KwColors.Sun.copy(alpha = 0.7f * (1 - k)), unit * (1f + k * 6f), p, style = Stroke(unit * 0.1f))
                         Spell.Lift -> drawCircle(Color(0xFFDDEBFF).copy(alpha = 0.6f * (1 - k)), unit * (1f + k * 8f), p, style = Stroke(unit * 0.14f))
                     }
                 }
@@ -608,23 +606,26 @@ private val FogTint = Color(0xFFB3A6C4)
 private fun DrawScope.bar(centre: Offset, width: Float, share: Float, colour: Color) {
     val h = width * 0.16f
     val tl = Offset(centre.x - width / 2, centre.y - h / 2)
-    drawRect(Color.Black.copy(alpha = 0.6f), tl, Size(width, h))
-    drawRect(colour, tl, Size(width * share.coerceIn(0f, 1f), h))
+    val edge = h * 0.3f
+    val round = CornerRadius(h)
+    drawRoundRect(Color.White, Offset(tl.x - edge, tl.y - edge), Size(width + 2 * edge, h + 2 * edge), round)
+    drawRoundRect(KwColors.Edge, tl, Size(width, h), round)
+    drawRoundRect(colour, tl, Size(width * share.coerceIn(0f, 1f), h), round)
 }
 
 @Composable
 internal fun TopBar(f: Fight, b: Battle, tick: Int, defence: Boolean) {
     @Suppress("UNUSED_EXPRESSION") tick
     val r = b.result()
-    FramedPanel(Modifier.padding(16.dp).fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 12.dp) {
+    FramedPanel(Modifier.padding(16.dp).fillMaxWidth(), style = PanelStyle.Glass, contentPadding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                BasicText(f.target?.name ?: f.outpost?.let { "Defence · ${it.name}" } ?: "Defence", style = Kw.type.title.copy(color = KwColors.LightWarm), maxLines = 1)
+                BasicText(f.target?.name ?: f.outpost?.let { "Defence · ${it.name}" } ?: "Defence", style = Kw.type.title.copy(color = KwColors.Ink), maxLines = 1)
                 val left = (b.limit - b.time).toInt().coerceAtLeast(0)
                 val clock = "${left / 60}:${(left % 60).toString().padStart(2, '0')}"
                 BasicText(
                     if (defence) (if (f.outpost != null) "Hold the outpost" else "Hold the Hearth") + " · $clock" else "${(r.destroyed * 100).toInt()}% destroyed · $clock",
-                    style = Kw.type.bodySmall.copy(color = KwColors.Soft),
+                    style = Kw.type.bodySmall.copy(color = KwColors.InkMuted),
                 )
             }
             if (!defence) StarRating(r.stars, size = 24.dp)
@@ -632,11 +633,11 @@ internal fun TopBar(f: Fight, b: Battle, tick: Int, defence: Boolean) {
     }
 }
 
-/** A line of help over the scene, on dark wood so it reads over grass and cloud. */
+/** A line of help over the scene, on a white card so it reads over grass and cloud. */
 @Composable
 private fun Tip(text: String, modifier: Modifier = Modifier) {
-    FramedPanel(modifier.fillMaxWidth(), style = PanelStyle.Wood, contentPadding = 10.dp) {
-        BasicText(text, style = Kw.type.body.copy(color = KwColors.LightCream))
+    FramedPanel(modifier.fillMaxWidth(), style = PanelStyle.Glass, contentPadding = 14.dp) {
+        BasicText(text, style = Kw.type.body.copy(color = KwColors.Ink))
     }
 }
 
@@ -644,7 +645,7 @@ private fun Tip(text: String, modifier: Modifier = Modifier) {
  * The attack's bar: one small square tile per troop and spell on one row, so most of the field
  * stays in view. Tiles stay big enough to hit mid-battle ([MIN_TILE]); when they do not all fit,
  * the row scrolls, fades out at the edge that has more, and brings the picked tile into view. The
- * picked one is raised in a gold ring and its name shows above the bar for a moment, so a new
+ * picked one is raised in a coral ring and its name shows above the bar for a moment, so a new
  * player learns the icons.
  */
 @Composable
@@ -676,11 +677,11 @@ internal fun DeployBar(
     Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (!started) Tip("Pick a troop and tap the grass, or drag it onto the grass, to send one in. Hold your finger down to keep them coming.", Modifier.padding(bottom = 8.dp))
         AnimatedVisibility(named && name != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(400))) {
-            FramedPanel(Modifier.padding(bottom = 6.dp), style = PanelStyle.Wood, contentPadding = 6.dp) {
-                BasicText(name.orEmpty(), Modifier.padding(horizontal = 6.dp), style = Kw.type.bodySmall.copy(color = KwColors.LightCream))
+            FramedPanel(Modifier.padding(bottom = 6.dp), style = PanelStyle.Glass, contentPadding = 8.dp) {
+                BasicText(name.orEmpty(), Modifier.padding(horizontal = 6.dp), style = Kw.type.bodySmall.copy(color = KwColors.Ink))
             }
         }
-        FramedPanel(Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        FramedPanel(Modifier.fillMaxWidth(), contentPadding = 10.dp) {
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val n = (troops.size + spells.size).coerceAtLeast(1)
                 val split = troops.isNotEmpty() && spells.isNotEmpty()
@@ -702,7 +703,7 @@ internal fun DeployBar(
                             if (left > 0) onPick(t)
                         }
                     }
-                    if (split) Box(Modifier.width(2.dp).height(tile * 0.7f).background(KwColors.RowLine, RoundedCornerShape(1.dp)))
+                    if (split) Box(Modifier.width(2.dp).height(tile * 0.7f).background(KwColors.Line, RoundedCornerShape(1.dp)))
                     for (sp in spells) {
                         val left = b.spells[sp] ?: 0
                         PickTile(
@@ -716,8 +717,8 @@ internal fun DeployBar(
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KwButton(if (started) "End attack" else "Leave", onEnd, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
-                KwButton(speedLabel(fast), onFast, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton(if (started) "End attack" else "Leave", onEnd, Modifier.weight(1f), tone = ButtonTone.Sun, size = ButtonSize.Small)
+                KwButton(speedLabel(fast), onFast, Modifier.weight(1f), tone = ButtonTone.Sun, size = ButtonSize.Small)
             }
         }
     }
@@ -786,7 +787,7 @@ private fun Modifier.fadedEdges(scroll: ScrollState): Modifier =
 
 /**
  * One square tile of the attack's bar: [icon] with how many are [left] on a badge. A picked tile
- * sits raised in a gold ring; an empty one is greyed. [label] is what a screen reader says.
+ * sits raised in a coral ring; an empty one is greyed. [label] is what a screen reader says.
  */
 @Composable
 private fun PickTile(
@@ -844,21 +845,21 @@ private fun PickTile(
         Box(
             Modifier.align(Alignment.BottomStart).padding(bottom = 2.dp).offset(y = -lift).size(size)
                 .kwFrame(
-                    Corners(10.dp),
-                    if (on) KwBrush.Selected else CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.RowFill, 1f to Color(0xFFE8CF9C))),
-                    rings = if (on) listOf(Ring(2.5.dp, KwColors.GoldHi), Ring(1.dp, KwColors.GoldLo)) else listOf(Ring(1.dp, KwColors.RowLine)),
-                    shadows = if (on) listOf(BoxShadow(y = 4.dp, blur = 6.dp, color = Color(0x553A240C))) else emptyList(),
+                    Corners(KwRadius.Field),
+                    KwBrush.solid(if (on) KwColors.CoralTint else KwColors.Well),
+                    rings = if (on) listOf(Ring(2.5.dp, KwColors.Coral)) else emptyList(),
+                    shadows = if (on) KwShadow.Float else emptyList(),
                 ),
             contentAlignment = Alignment.Center,
         ) { KwIconImage(icon, size * 0.78f, dull = left == 0) }
         Box(
             Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = -lift)
                 .kwFrame(
-                    Corners(9.dp),
-                    if (left > 0) KwBrush.vertical(KwColors.WoodHi, KwColors.Wood) else KwBrush.vertical(KwColors.InkFaint, KwColors.InkFaint),
-                    rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)),
+                    Corners.Circle,
+                    KwBrush.solid(if (left > 0) KwColors.Ink else KwColors.InkFaint),
+                    rings = listOf(Ring(1.5.dp, KwColors.Card)),
                 )
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 5.dp),
         ) { BasicText("$left", style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.72f, color = Color.White)) }
     }
 }
@@ -876,8 +877,8 @@ internal fun DefenceBar(b: Battle, tick: Int, fast: Boolean, onFast: () -> Unit,
             Modifier.padding(bottom = 12.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            KwButton("Stop", onLeave, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
-            KwButton(speedLabel(fast), onFast, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small)
+            KwButton("Stop", onLeave, Modifier.weight(1f), tone = ButtonTone.Sun, size = ButtonSize.Small)
+            KwButton(speedLabel(fast), onFast, Modifier.weight(1f), tone = ButtonTone.Sun, size = ButtonSize.Small)
         }
     }
 }
@@ -890,8 +891,7 @@ private fun fell(f: Fight): String? =
 private const val REPAIRED = "The village is already repaired."
 
 /**
- * Under the result's title: one short line, then the details as body text. The short line is
- * small caps, which reads badly over more than a line.
+ * Under the result's title: one short line, then the details as body text.
  */
 internal fun verdict(f: Fight, r: BattleResult): Pair<String, List<String>> {
     val t = f.target
@@ -975,20 +975,19 @@ fun ResultCard(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 title,
                 style = Kw.type.hero.copy(
                     fontSize = Kw.type.hero.fontSize * 0.95f, textAlign = TextAlign.Center,
-                    color = if (won) Color(0xFFFFF3D6) else Color(0xFFF0D2C0),
-                    shadow = Shadow(if (won) Color(0xFF3A1A0A) else Color(0xFF2A0A0A), Offset(0f, 6f), 0f),
+                    color = KwColors.Ink,
                 ),
             )
             val (line, details) = verdict(f, r)
             BasicText(
                 line,
                 Modifier.padding(top = 4.dp),
-                style = Kw.type.section.copy(color = Color(0xFFF2C98A), textAlign = TextAlign.Center),
+                style = Kw.type.section.copy(color = KwColors.CoralDeep, textAlign = TextAlign.Center),
             )
             for (d in details) BasicText(
                 d,
                 Modifier.padding(top = 6.dp, start = 8.dp, end = 8.dp),
-                style = Kw.type.body.copy(color = KwColors.LightCream, textAlign = TextAlign.Center, shadow = KwTextShadow.OnDark),
+                style = Kw.type.body.copy(color = KwColors.InkMuted, textAlign = TextAlign.Center),
             )
             if (t != null) StarRating(
                 r.stars, Modifier.padding(top = 8.dp), size = 58.dp, raisedMiddle = true,

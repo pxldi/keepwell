@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
@@ -64,14 +65,15 @@ import kotlin.random.Random
 // counting up, a group of rows glowing once, rays behind a won battle's banner and the full-screen
 // fanfare for a new Hearth level or a festival. docs/UI.md, under Rewards, has the rules.
 
-/** The warm colours rewards are drawn in. */
+/** The colours rewards are drawn in: confetti in the four accents, not only gold. */
 object CheerColors {
-    val Gold = listOf(KwColors.GoldHi, KwColors.CoinHi, KwColors.EmberHi)
-    val Embers = listOf(KwColors.EmberHi, KwColors.GoldHi, KwColors.EmberPillHi, KwColors.CoinHi)
-    val Dust = listOf(Color(0xFFF2E8D2), Color(0xFFDCCBA6), KwColors.Soft)
+    val Gold = listOf(KwColors.Sun, Color(0xFFFFE08A), KwColors.Coral)
+    val Embers = listOf(KwColors.Coral, KwColors.Sun, Color(0xFFFF9A6B), Color(0xFFFFE08A))
+    val Party = listOf(KwColors.Coral, KwColors.Sun, KwColors.Leaf, KwColors.Sky, Color(0xFFB79AF0))
+    val Dust = listOf(Color(0xFFF7F1E6), Color(0xFFE6DCCB), KwColors.Card)
 
-    /** A resource's sparks: its bar's two colours and a pale gold. */
-    fun of(fill: KwFill) = listOf(fill.top, fill.bottom, KwColors.CoinHi)
+    /** A resource's sparks: its bar's two colours and a pale sun. */
+    fun of(fill: KwFill) = listOf(fill.top, fill.bottom, KwColors.Sun)
 }
 
 /**
@@ -152,7 +154,7 @@ private fun motes(seed: Int, count: Int, colors: List<Color>, style: BurstStyle)
 private fun DrawScope.drawMotes(motes: List<Mote>, style: BurstStyle, p: Float, centre: Offset, reach: Float, dot: Float) {
     if (style == BurstStyle.Sparkle) {
         val out = 1f - (1f - p) * (1f - p)
-        drawCircle(KwColors.CoinHi.copy(alpha = 0.7f * (1f - p)), reach * 0.75f * out, centre, style = Stroke(dot * 0.45f))
+        drawCircle(KwColors.Sun.copy(alpha = 0.7f * (1f - p)), reach * 0.75f * out, centre, style = Stroke(dot * 0.45f))
     }
     for (m in motes) {
         val q = ((p - m.delay) / (1f - m.delay)).coerceIn(0f, 1f)
@@ -341,10 +343,10 @@ fun countUp(target: Int, key: Int, from: Int = 0, delay: Int = 0, ms: Int = KwMo
 }
 
 /**
- * A warm glow round a group of rows each time [key] rises: a soft halo behind it and a gold edge
+ * A warm glow round a group of rows each time [key] rises: a soft halo behind it and a sun-yellow edge
  * over it that come up quickly and fade over [KwMotion.Glow].
  */
-fun Modifier.kwGlow(key: Int, color: Color = KwColors.GoldHi, corner: Dp = 14.dp): Modifier = composed {
+fun Modifier.kwGlow(key: Int, color: Color = KwColors.Sun, corner: Dp = KwRadius.Card): Modifier = composed {
     if (kwReducedMotion()) return@composed this
     val a = remember { Animatable(0f) }
     LaunchedEffect(key) {
@@ -373,7 +375,7 @@ fun Modifier.kwGlow(key: Int, color: Color = KwColors.GoldHi, corner: Dp = 14.dp
  * this canvas's own coordinates; null draws nothing.
  */
 @Composable
-fun KwRays(key: Int, centre: Offset?, modifier: Modifier = Modifier, color: Color = KwColors.GoldHi, rays: Int = 14, radius: Dp = 190.dp) {
+fun KwRays(key: Int, centre: Offset?, modifier: Modifier = Modifier, color: Color = KwColors.Sun, rays: Int = 14, radius: Dp = 190.dp) {
     if (kwReducedMotion() || key == 0) return
     val t = remember { Animatable(0f) }
     LaunchedEffect(key) {
@@ -405,7 +407,7 @@ fun KwRays(key: Int, centre: Offset?, modifier: Modifier = Modifier, color: Colo
 }
 
 /**
- * A one-line toast on dark glass that rises into view each time [key] rises, stays long enough to
+ * A one-line toast on a white pill that rises into view each time [key] rises, stays long enough to
  * read and leaves by itself after [KwMotion.Toast].
  */
 @Composable
@@ -424,14 +426,14 @@ fun KwToast(text: String, icon: KwIcon, key: Int, modifier: Modifier = Modifier)
     ) {
         Row(
             Modifier
-                .kwFrame(Corners(12.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.dp, KwColors.GlassRingStrong)))
+                .kwFrame(Corners.Circle, KwBrush.Card, shadows = KwShadow.Float)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                .padding(start = 8.dp, end = 13.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             KwIconImage(icon, 18.dp)
-            BasicText(text, style = Kw.type.label.copy(color = KwColors.LightCream))
+            BasicText(text, style = Kw.type.label.copy(color = KwColors.Ink))
         }
     }
 }
@@ -516,7 +518,7 @@ fun KwFanfare(f: Fanfare, onDone: () -> Unit, onLand: () -> Unit = {}) {
             val inn = KwMotion.Enter.transform(phase(t, 0f, 300f))
             val out = phase(t, leave, 450f)
             val dim = inn * (1f - out)
-            drawRect(Brush.verticalGradient(0f to Color(0x2E0A0604), 1f to Color(0x8C0A0604)), alpha = dim)
+            drawRect(Brush.verticalGradient(0f to KwColors.Shade.copy(alpha = 0.3f), 1f to KwColors.Shade.copy(alpha = 0.6f)), alpha = dim)
             if (reduced) return@Canvas
             for (e in embers) {
                 val q = phase(t, e.start, e.life)
@@ -555,11 +557,11 @@ fun KwFanfare(f: Fanfare, onDone: () -> Unit, onLand: () -> Unit = {}) {
                         alpha = inn * (1f - out)
                     },
             ) {
-                FramedPanel(style = PanelStyle.Wood, contentPadding = 16.dp) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        BasicText(f.kicker, style = Kw.type.section.copy(color = KwColors.Soft, textAlign = TextAlign.Center))
-                        BasicText(f.title, Modifier.padding(top = 2.dp), style = Kw.type.display.copy(color = KwColors.LightWarm, textAlign = TextAlign.Center, shadow = KwTextShadow.OnDark))
-                        BasicText(f.line, Modifier.padding(top = 6.dp), style = Kw.type.body.copy(color = KwColors.LightCream, textAlign = TextAlign.Center))
+                FramedPanel(contentPadding = 20.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        BasicText(f.kicker, style = Kw.type.label.copy(color = KwColors.CoralDeep, textAlign = TextAlign.Center))
+                        BasicText(f.title, Modifier.padding(top = 3.dp), style = Kw.type.display.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
+                        BasicText(f.line, Modifier.padding(top = 6.dp), style = Kw.type.body.copy(color = KwColors.InkMuted, textAlign = TextAlign.Center))
                     }
                 }
             }

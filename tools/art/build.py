@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import army  # noqa: E402
 import campaign  # noqa: E402
 import defence  # noqa: E402
+import emblems  # noqa: E402
 import habits  # noqa: E402
 import heroes  # noqa: E402
 import landmarks  # noqa: E402
@@ -234,7 +235,9 @@ def main(argv):
     if only_check:
         args.remove("--check")
     out = Path(args[0])
+    # An emblem is only built when it is named: it is an icon, not a model the app ships.
     names = args[1:] or list(MODELS)
+    MODELS.update(emblems.EMBLEMS)
     out.mkdir(parents=True, exist_ok=True)
     broken = []
     for name in names:

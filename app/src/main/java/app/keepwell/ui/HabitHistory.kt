@@ -22,8 +22,8 @@ import app.keepwell.core.Schedule
 import app.keepwell.ui.kit.FieldLabel
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.Kw
-import app.keepwell.ui.kit.SealState
-import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.MarkState
+import app.keepwell.ui.kit.KeptMark
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -72,12 +72,12 @@ fun HabitHistory(h: Habit, today: LocalDate) {
                     val before = h.since != null && d.isBefore(h.since) && d !in h.doneOn
                     if (before) { Spacer(Modifier.size(SealSize)); continue }
                     val state = when {
-                        d in h.doneOn -> SealState.Kept
-                        d == today -> SealState.Now
-                        d.isBefore(today) && times == null -> SealState.Missed
-                        else -> SealState.Open
+                        d in h.doneOn -> MarkState.Kept
+                        d == today -> MarkState.Now
+                        d.isBefore(today) && times == null -> MarkState.Missed
+                        else -> MarkState.Open
                     }
-                    WaxSeal(state, size = SealSize)
+                    KeptMark(state, size = SealSize)
                 }
                 BasicText(
                     "$kept of $goal", Modifier.padding(start = 6.dp),

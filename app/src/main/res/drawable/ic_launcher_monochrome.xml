@@ -1,45 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The themed-icon lantern, drawn by hand from the corner like the coloured one: ring, pyramid roof
-     with its front hip, top collar, the two side posts and the front corner post, the three-tongue
-     flame behind the front post, bottom collar and base plate. Gaps keep the parts apart at small
-     sizes. The face bars are left out, so the flame stays readable. Everything sits inside the
-     66 dp safe circle. -->
+<!-- The themed-icon lantern: ring, roof, posts, flame and foot of docs/store/lantern.svg in one
+     colour, with gaps between the parts so they stay apart at small sizes. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.9"
-        android:scaleY="0.9"
-        android:translateY="-0.6">
-        <!-- Ring and knob -->
+        android:translateX="26"
+        android:translateY="26.6"
+        android:scaleX="0.56"
+        android:scaleY="0.56">
+        <path
+            android:pathData="M50,6.3a7.2,7.2 0,1 1,-0.01 0z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4.6" />
         <path
             android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M54,19.8a5.4,5.4 0,1 1,-0.01 0z M54,23a2.2,2.2 0,1 0,0.01 0z M52.2,29.8h3.6v2.8h-3.6z" />
-        <!-- Roof from its corner, with a gap down the front hip -->
+            android:pathData="M50,17c7,0 11.5,6.2 18.5,11.2C75.5,33.2 85,36 85,42.5c0,5.5 -15.7,8 -35,8s-35,-2.5 -35,-8c0,-6.5 9.5,-9.3 16.5,-14.3C38.5,23.2 43,17 50,17z" />
         <path
             android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M54,32 L70.5,42.6 L54,50.6 L37.5,42.6 Z M53.5,34 L54.5,34 L54.5,49.8 L53.5,49.8 Z" />
-        <!-- Top collar, posts, bottom collar and base plate -->
+            android:pathData="M22.5,53h7.4v23h-7.400z M70.1,53h7.4v23h-7.400z M24,79h52a7,7 0,0 1,0 14h-52a7,7 0,0 1,0 -14z" />
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M37,44.2 L54,52.4 L71,44.2 L71,48.2 L54,56.4 L37,48.2 Z M37.2,47.6 h4.4 v26 h-4.4 z M66.4,47.6 h4.4 v26 h-4.4 z M51.8,55.6 h4.4 v26 h-4.4 z M37,73 L54,81.2 L71,73 L71,77 L54,85.2 L37,77 Z M35.5,78.3 L54,87.2 L72.5,78.3 L72.5,80.3 L54,89.2 L35.5,80.3 Z" />
-    </group>
-    <!-- The flame, clipped round the front post with a gap on each side -->
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.9"
-        android:scaleY="0.9"
-        android:translateY="-0.6">
-        <clip-path android:pathData="M30,50 H50.6 V76 H30 Z M57.4,50 H78 V76 H57.4 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M54.0,71.8 L58.3,71.5 L61.8,69.8 L63.9,66.7 L64.5,63.6 L63.7,60.9 L61.8,57.2 L60.5,60.6 L58.5,62.6 L57.2,60.6 L55.7,57.9 L54.0,54.8 L52.3,57.9 L50.8,60.6 L49.5,62.6 L47.5,60.6 L46.2,57.2 L44.3,60.9 L43.5,63.6 L44.1,66.7 L46.2,69.8 L49.7,71.5 Z" />
+            android:pathData="M50,53.5c1.600,4.300 9.600,7.200 9.600,13.700C59.600,72.500 55.300,76 50,76s-9.600,-3.500 -9.600,-8.800c0,-5.600 7.400,-8.300 9.600,-13.700z" />
     </group>
 </vector>

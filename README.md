@@ -65,11 +65,10 @@ Add `--preview <dir>` to also render each model, and each clip of a unit, from t
 
 The app does not ship the GLBs as they are: Godot imports them into its pack. Any new GLB in that folder reaches the game by its name with no change to `godot/`.
 
-The launcher icon, the splash lantern and the store art come from the lantern model. `icon.py` renders it from the game's camera into a folder, and `store.py` outlines those renders and writes the launcher foregrounds, the splash bitmaps, `docs/store/` and `docs/icon.png`.
+The launcher icon, the splash lantern and the store art are drawn from `docs/store/lantern.svg` and `docs/store/wordmark.svg`. `store.py` writes the launcher foregrounds, the splash bitmaps, `docs/store/` and `docs/icon.png` from them.
 
 ```bash
-blender -b --factory-startup --python tools/art/icon.py -- <render-dir>
-python3 tools/art/store.py <render-dir>
+python3 tools/art/store.py
 ```
 
 Debug builds have shortcuts behind a long press on the Hearth title: more resources, an extra active day, and a jump to Hearth 2 or 3.

@@ -25,8 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +58,6 @@ import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
-import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.LocalCoachTargets
 import app.keepwell.ui.kit.StepDots
 
@@ -104,7 +101,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
     var chosen by remember { mutableIntStateOf(1) }
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.radialGradient(0f to Color(0x33281C14), 0.7f to Color(0xD91A141C), 1f to Color(0xF0141016)))
+            .background(Backdrop)
             // The village under the welcome takes no taps.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
     ) {
@@ -114,10 +111,10 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
         ) {
             Spacer(Modifier.height(28.dp))
             FlameMedallion(null, size = 84.dp)
-            BasicText("Keepwell", Modifier.padding(top = 8.dp), style = Kw.type.hero.copy(color = KwColors.LightCream, shadow = KwTextShadow.Embossed))
+            BasicText("Keepwell", Modifier.padding(top = 8.dp), style = Kw.type.hero.copy(color = KwColors.Ink))
             BasicText(
                 "Keep your habits. The village grows.",
-                style = Kw.type.section.copy(fontSize = Kw.type.section.fontSize * 1.14f, color = Color(0xFFF2C98A), shadow = KwTextShadow.OnDark, textAlign = TextAlign.Center),
+                style = Kw.type.section.copy(color = KwColors.InkMuted, textAlign = TextAlign.Center),
             )
             FramedPanel(Modifier.padding(top = 18.dp).fillMaxWidth(), contentPadding = 12.dp) {
                 BasicText("Pick a first habit", Modifier.fillMaxWidth(), style = Kw.type.sheetTitle.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
@@ -142,7 +139,7 @@ fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSk
             StepDots(Tour.STEPS.size, 0, Modifier.padding(top = 18.dp))
             KwButton(
                 "Start", { onPick(picks[chosen]) }, Modifier.padding(top = 16.dp).fillMaxWidth(),
-                tone = ButtonTone.Ember, size = ButtonSize.Large, icon = KwIcon.Begin,
+                tone = ButtonTone.Coral, size = ButtonSize.Large, icon = KwIcon.Begin,
             )
             Spacer(Modifier.height(16.dp))
         }
