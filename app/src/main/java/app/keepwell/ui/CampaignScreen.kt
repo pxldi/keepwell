@@ -428,7 +428,7 @@ private fun PayBox(label: String, modifier: Modifier, content: @Composable Colum
     }
 }
 
-/** A small enamel tag, such as Next on the place to take next. */
+/** A small tag, such as Next on the place to take next. */
 @Composable
 fun Chip(text: String, hot: Boolean = true) {
     BasicText(

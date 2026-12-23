@@ -204,8 +204,8 @@ def road_dist(mp, p):
 
 
 def step(e, x, soft=0.03):
-    """0 below e and 1 above it, with only a sliver between: the land is laid in flat tones with
-    clean edges, as the models are cel shaded (docs/ART.md, The campaign maps)."""
+    """0 below e and 1 above it, with only a sliver between: the land is laid in tones with
+    clean edges (docs/ART.md, The campaign maps)."""
     return smooth(e - soft, e + soft, x)
 
 

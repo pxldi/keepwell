@@ -228,7 +228,7 @@ fun KitSampleFrame(sample: KitSample) {
 }
 
 @Preview(name = "Framed panel") @Composable private fun PreviewFramedPanel() = KitSampleFrame(KitSamples.named("framed_panel"))
-@Preview(name = "Parchment sheet") @Composable private fun PreviewKwSheet() = KitSampleFrame(KitSamples.named("sheet"))
+@Preview(name = "Sheet") @Composable private fun PreviewKwSheet() = KitSampleFrame(KitSamples.named("sheet"))
 @Preview(name = "Sheet, back and foot") @Composable private fun PreviewSheetFoot() = KitSampleFrame(KitSamples.named("sheet_with_back_and_foot"))
 @Preview(name = "Sheet tabs") @Composable private fun PreviewSheetTabs() = KitSampleFrame(KitSamples.named("sheet_tabs"))
 @Preview(name = "Buttons") @Composable private fun PreviewButtons() = KitSampleFrame(KitSamples.named("buttons"))

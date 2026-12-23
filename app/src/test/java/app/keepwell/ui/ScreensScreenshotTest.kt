@@ -57,7 +57,7 @@ import java.time.LocalTime
 
 /**
  * One golden per screen, in src/test/screenshots/screens, drawn from a fake game with a fixed
- * village and date. The size matches the mockups in .impeccable/review/design (390 x 844 dp at 2x).
+ * village and date. The size is 390 x 844 dp at 2x.
  * Godot does not run here, so a flat sky-and-grass backdrop stands in for the 3D village.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -232,7 +232,7 @@ private fun Village(vm: GameUi = FakeGame(), overlays: Overlays = Overlays(), sh
 
 private fun farm(s: GameState) = s.buildings.first { it.kind == Kind.Farm }
 
-/** One habit's history on parchment, as the editor shows it under the fields. */
+/** One habit's history, as the editor shows it under the fields. */
 @Composable
 private fun History(h: Habit) {
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(app.keepwell.ui.kit.KwColors.Page).padding(16.dp)) { HabitHistory(h, Today) }

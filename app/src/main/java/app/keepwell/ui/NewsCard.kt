@@ -46,7 +46,7 @@ import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.kwFrame
 
 /**
- * The What's new card ([app.keepwell.core.WhatsNew]): a dimmed village with one wood card in the
+ * The What's new card ([app.keepwell.core.WhatsNew]): a dimmed village with one card in the
  * middle, the update's theme and a few lines. It stays until the owner taps its button or goes
  * back, so it is read; a tap beside it does nothing.
  */

@@ -22,9 +22,8 @@ from mathutils import Matrix, Vector
 from body import Biped, Figure, cycle, eyes, rx, ry, rz, through
 
 # A hero stands this much taller than the troop body it is built on, which puts the top of the
-# Keeper's hood at 1.02 tiles: 1.5 times a clay brute (0.67) and 1.4 times a wicker archer (0.72).
-# The whole figure is grown, ink included, so its outline is heavier than a troop's. The game's
-# rules do not read it: core/Village.kt keeps the girth and reach.
+# Keeper's hood at 1.02 tiles: 1.4 times a clay brute (0.71) and 1.3 times a wicker archer (0.78).
+# The game's rules do not read it: core/Village.kt keeps the girth and reach.
 HERO_SCALE = 1.25
 # Where Clips.kt expects an Attack's blow, as in units.py.
 STRIKE = 0.55

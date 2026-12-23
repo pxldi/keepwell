@@ -707,7 +707,7 @@ private fun PlacementBar(vm: GameUi) {
         )
         if (p.moving == null) CostRow(p.kind.levels[0].cost, vm.state.store, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
-        // Cancel is a quiet word, so the one enamel button is the build.
+        // Cancel is a quiet word, so the one filled button is the build.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             GhostButton("Cancel", { vm.placing = null }, color = KwColors.InkMuted)
             KwButton(if (p.moving != null) "Move here" else "Build here", { kw.firm(); vm.confirmPlace() }, Modifier.weight(1f).coachTarget("place"), enabled = vm.placeFits, reason = "Something is in the way")

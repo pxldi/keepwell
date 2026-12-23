@@ -316,6 +316,8 @@ object Showcase {
         val steady = days.filter { Keeper.steady(s, it) }
         return Goals.levelUp(s).copy(
             steady = Steady(steady.size, steady.maxOrNull()),
+            // One gift per full day, all opened, so the animals they brought walk about.
+            gifts = Gifts(steady.size, steady.size, steady.maxOrNull()),
             // This week's chronicle counts as read, so no card covers the village.
             ledger = Ledger(Chronicle.mondayOf(today), buildings.associate { it.id to it.level }, taken, banners),
         )

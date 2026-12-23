@@ -1,7 +1,7 @@
 // The campaign land. Its colours come from the map's land picture (tools/art/campaign.py land()):
 // the land in RGB and the distance to the nearest road in alpha. The roads are cut out of that
 // distance, so their edges stay sharp however close the camera comes; their colour is the mesh's
-// colour attribute, in linear vertex colours like the cel models', which Godot decodes as sRGB, so
+// colour attribute, in linear vertex colours like the models', which Godot decodes as sRGB, so
 // it is encoded back. Unlike the models the land is lit, so the sun shapes the hills and the
 // landmarks cast shadows.
 //
