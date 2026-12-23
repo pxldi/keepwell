@@ -3,9 +3,9 @@ built for the village and not from the Keeper: no hood, no staff, no gold, a tro
 little less, so the Keeper is the one figure that stands out (docs/ART.md, Villagers).
 
 Each goal dresses both bodies in its own colour and adds one thing that says what the habit is: a
-nightcap for sleep, a headband for exercise, a book for study, nothing for the rest. The man wears
-a belted tunic over breeches and boots, and has short hair and a beard; the woman wears a long dress
-with an apron, and her hair is gathered in a bun. A woman's model is the man's name with "_f"
+nightcap for sleep, a headband for exercise, a book for study, nothing for the rest. Both are little
+clay people with a big round head, dot eyes and pink cheeks. The man wears a belted tunic and has a
+round beard; the woman wears a bell of a dress with an apron, and her hair is gathered in a bun. A woman's model is the man's name with "_f"
 (core's Models.villager picks one from the habit's id).
 
 A small lantern hangs from the right fist as a part of its own, named "lantern": the game shows it
@@ -14,13 +14,13 @@ forearm, so it stays when the lantern is hidden.
 
 The clips keep the names and lengths the game plays (godot/main.gd CLIPS): Idle and Sit of 120
 frames, Attack of 54 (a cheer, since villagers never fight) and the Walk the body's stride gives.
-Every part is cut in flat faces by body.Carved and hangs rigidly on one bone.
+Every part hangs rigidly on one bone.
 """
 import math
 
 import bpy
 
-from body import Biped, Figure, through
+from body import Biped, Figure, eyes, through
 
 # model -> (clothes, clothes in shade, what it carries or wears)
 LOOKS = {
@@ -29,40 +29,49 @@ LOOKS = {
     "villager_runner": ("verdigris", "verdigris_dark", "headband"),
     "villager_reader": ("purple", "purple_dark", "book"),
 }
-# The woman is drawn this much smaller than the man. His head tops out at 0.71, about a troop's
-# height (a clay brute 0.67, a wicker archer 0.72), so the Keeper (1.02) stands out.
+# The woman is drawn this much smaller than the man. He stands about 0.6 tiles high, a little less
+# than a troop, so the Keeper stands out.
 WOMAN_SCALE = 0.95
 # The cheer's peak, where Clips.kt expects an Attack's blow.
 STRIKE = 0.55
 
 
 def body():
-    """The build both villagers share. Its stride sets the Walk's length, so it stays as it was."""
-    return Biped(ankle=0.035, shin=0.12, thigh=0.12, socket=0.03, belly=0.07, chest=0.18, neck=0.03,
-                 hip_w=0.065, shoulder_w=0.12, shoulder_drop=0.04, upper=0.12, fore=0.11,
-                 stride=0.18, lift=0.05, dip=0.012, bob=0.012, sway=0.01, hip_yaw=7.0, foot_x=0.065,
-                 arm_swing=18.0, arm_out=10.0, elbow=16.0, counter=8.0, lean=5.0)
+    """The build both villagers share: short legs, a pear of a body and a big head. Its stride sets
+    the Walk's length."""
+    return Biped(ankle=0.03, shin=0.075, thigh=0.075, socket=0.02, belly=0.05, chest=0.15, neck=0.0,
+                 hip_w=0.055, shoulder_w=0.105, shoulder_drop=0.035, upper=0.095, fore=0.085,
+                 stride=0.18, lift=0.045, dip=0.01, bob=0.014, sway=0.012, hip_yaw=8.0, foot_x=0.055,
+                 arm_swing=22.0, arm_out=16.0, elbow=16.0, counter=8.0, lean=4.0)
+
+
+R = 0.125  # the head's radius
 
 
 def _head(fig, j, woman):
     m = fig.m
     hd = j["head"][1]
-    c = (0, hd + 0.06, 0.005)
+    c = (0, hd + R * 0.86, 0.0)
     with fig.on("head"):
-        m.ball("skin", c, 0.058)
-        m.box("skin_dark", (0, hd + 0.05, 0.062), (0.022, 0.026, 0.02), bevel=0.0)
+        m.ball("skin", c, R, squash=(1.0, 0.94, 0.97))
+        m.ball("skin_dark", (0, c[1] - 0.014, R * 0.97), 0.017)
+        eyes(m, c[1] + 0.008, R * 0.93, 0.045, 0.0165)
         for sx in (1, -1):
-            m.box("eye", (sx * 0.022, hd + 0.068, 0.056), (0.014, 0.016, 0.01), bevel=0.0)
+            m.ball("blush", (sx * 0.074, c[1] - 0.024, R * 0.74), 0.021, squash=(1, 0.7, 0.5))
+            m.ball("skin", (sx * R * 0.97, c[1] - 0.008, 0.0), 0.026, squash=(0.6, 1, 0.9))
         # Hair covers the crown down to a line over the brow and the back of the head down to
         # the nape; the woman's falls further at the back and sides.
-        low = -0.055 if woman else -0.03
-        m.hull("hair", [p for p in _shell(c, 0.068) if p[1] - c[1] > 0.032 or (p[2] - c[2] < -0.01 and p[1] - c[1] > low)])
+        low = -0.07 if woman else -0.035
+        m.hull("hair", [p for p in _shell(c, R * 1.09) if p[1] - c[1] > 0.066 or (p[2] - c[2] < -0.012 and p[1] - c[1] > low)])
         if woman:
-            # Gathered in a bun at the back.
-            m.ball("hair", (0, hd + 0.085, -0.08), 0.036)
+            # Gathered in a bun at the top of the back, with a lock on each side of the brow.
+            m.ball("hair", (0, c[1] + 0.115, -0.075), 0.056)
+            for sx in (1, -1):
+                m.ball("hair", (sx * 0.085, c[1] + 0.052, 0.058), 0.042, squash=(0.9, 1.2, 0.9))
         else:
-            # A short beard round the jaw, under the mouth's line.
-            m.hull("hair", [p for p in _shell(c, 0.064) if p[1] - c[1] < -0.012 and p[2] - c[2] > -0.015])
+            # A short round beard under the nose's line, and a tuft that falls over the brow.
+            m.ball("hair", (0, c[1] - 0.077, 0.048), 0.075, squash=(1.1, 0.72, 0.95))
+            m.ball("hair", (0.03, c[1] + 0.098, 0.062), 0.044, squash=(1.5, 0.75, 1))
 
 
 def _shell(c, r, n=10):
@@ -78,76 +87,75 @@ def _shell(c, r, n=10):
 
 def _mark(fig, B, j, mark):
     m = fig.m
-    hd = j["head"][1]
+    y = j["head"][1] + R * 0.86
     if mark == "nightcap":
         with fig.on("head"):
-            # A soft cap that falls back over the head, with a bobble at its tip.
-            m.cyl("nightcloth_dark", (0, hd + 0.09, -0.005), 0.066, 0.035, r_top=0.06, n=8)
-            m.cone("nightcloth", (0, hd + 0.115, -0.015), 0.06, 0.15, n=6, rot=(-55, 0, 12))
-            m.ball("white", (0.028, hd + 0.17, -0.13), 0.03)
+            # A soft cap that flops back over the head, with a bobble at its tip.
+            m.cyl("white", (0, y + 0.052, -0.012), R * 1.1, 0.036, rot=(-10, 0, 0), r_top=R * 1.04)
+            m.ball("nightcloth", (0, y + 0.085, -0.02), R * 0.98, squash=(1, 0.72, 1))
+            m.capsule("nightcloth", (0.01, y + 0.13, -0.05), (0.05, y + 0.13, -0.15), 0.05)
+            m.ball("white", (0.065, y + 0.105, -0.205), 0.042)
     elif mark == "headband":
         with fig.on("head"):
-            m.cyl("white", (0, hd + 0.085, 0.0), 0.066, 0.026, n=8)
+            m.cyl("white", (0, y + 0.035, -0.004), R * 1.12, 0.036, rot=(-8, 0, 0))
             # Its two ends tied at the back.
             for sx in (1, -1):
-                m.box("white", (sx * 0.02, hd + 0.075, -0.075), (0.04, 0.05, 0.02), rot=(20, 0, sx * 20), bevel=0.0)
+                m.capsule("white", (sx * 0.012, y + 0.035, -R * 1.08), (sx * 0.045, y - 0.025, -R * 1.25), 0.017)
     elif mark == "book":
         x, y = B.shoulder_w, j["hand_l"][1]
         with fig.on("hand_l"):
             # A closed book held against the hip, its pages towards the camera.
-            m.box("book", (x + 0.015, y - 0.035, 0.03), (0.045, 0.14, 0.11), bevel=0.0)
-            m.box("white", (x + 0.017, y - 0.035, 0.04), (0.04, 0.124, 0.095), bevel=0.0)
+            m.box("book", (x + 0.015, y - 0.035, 0.03), (0.045, 0.14, 0.11))
+            m.box("white", (x + 0.017, y - 0.035, 0.04), (0.04, 0.124, 0.095))
 
 
 def figure(name, woman):
     clothes, shade, mark = LOOKS[name]
     B = body()
     j = B.joints()
-    fig = Figure("villager", j)
+    fig = Figure("villager", j, head=1.0, limb=1.15)
     m = fig.m
     hip, ch = j["hips"][1], j["chest"][1]
     with fig.on("hips"):
         if woman:
-            # The dress's skirt reaches the ankles, with an apron over its front.
-            m.cyl(shade, (0, 0.075, 0), 0.13, hip - 0.06, r_top=0.088, n=8)
-            m.block("cloth", (0, 0.2, 0.105), (0.1, 0.15, 0.025), top=(0.85, 1.0), rot=(-10, 0, 0), bevel=0.0)
+            # The dress's skirt is a bell to the shins, with an apron over its front.
+            m.lathe(shade, (0, 0.06, 0), [(0.135, 0), (0.14, 0.03), (0.115, hip - 0.04), (0.095, hip - 0.005)], n=20)
+            m.block("cloth", (0, 0.135, 0.12), (0.12, 0.13, 0.03), top=(0.8, 1.0), rot=(-12, 0, 0))
         else:
-            # The tunic's skirt to mid thigh, and a belt.
-            m.cyl(clothes, (0, hip - 0.1, 0), 0.098, 0.12, r_top=0.088, n=8)
-            m.cyl("leather_dark", (0, hip - 0.004, 0), 0.09, 0.032, n=8)
-            m.block("bronze", (0, hip + 0.012, 0.088), (0.04, 0.036, 0.02), bevel=0.0)
+            # The tunic's skirt to the knee, and a belt.
+            m.cyl(clothes, (0, hip - 0.055, 0), 0.115, 0.09, r_top=0.106)
+            m.cyl("leather_dark", (0, hip + 0.012, 0), 0.112, 0.032)
+            m.block("hearthgold", (0, hip + 0.028, 0.108), (0.05, 0.042, 0.022))
     with fig.on("chest"):
-        m.cyl(clothes, (0, ch - 0.01, 0), 0.085, 0.17, r_top=0.098 if woman else 0.104, n=8)
-        # Round the shoulders: a shawl for the woman, the tunic's yoke for the man.
-        m.block(shade, (0, ch + 0.15, -0.005), (0.22 if woman else 0.24, 0.05, 0.15), bevel=0.02)
-        m.cyl("skin", (0, ch + 0.17, 0), 0.035, 0.03, n=6)
+        m.lathe(clothes, (0, ch - 0.02, 0), [(0.104, 0), (0.112, 0.06), (0.092, 0.13), (0.055, 0.17), (0, 0.18)], n=20)
+        # A scarf round the neck in the clothes' darker tone.
+        m.ring(shade, (0, ch + 0.142, 0.004), 0.062, 0.03, rot=(90, 0, 0))
         if not woman:
-            # The open neck of the tunic.
-            m.block("cloth", (0, ch + 0.12, 0.09), (0.05, 0.05, 0.02), rot=(0, 0, 45), bevel=0.0)
+            m.capsule(shade, (0.03, ch + 0.13, 0.072), (0.045, ch + 0.07, 0.108), 0.022)
     _head(fig, j, woman)
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * B.shoulder_w
         el, hand = j["fore_" + side][1], j["hand_" + side][1]
         with fig.on("upper_" + side):
-            m.cyl(clothes, (x, el, 0), 0.037, B.upper + 0.01, n=6)
+            m.capsule(clothes, (x, el, 0), (x, el + B.upper, 0), 0.032)
         with fig.on("fore_" + side):
-            m.cyl(shade, (x, hand + 0.02, 0), 0.034, B.fore - 0.02, r_top=0.037, n=6)
-            m.block("skin", (x, hand - 0.005, 0), (0.05, 0.055, 0.055), bevel=0.012)
+            m.capsule(clothes, (x, hand + 0.02, 0), (x, el, 0), 0.032)
+            m.ball("skin", (x, hand - 0.002, 0), 0.033)
         hx = sx * B.hip_w
         with fig.on("thigh_" + side):
-            m.cyl(shade if woman else "leather", (hx, j["shin_" + side][1], 0), 0.038, B.thigh, n=6)
+            m.capsule(shade if woman else "leather", (hx, j["shin_" + side][1], 0), (hx, j["shin_" + side][1] + B.thigh, 0), 0.036)
         with fig.on("shin_" + side):
-            m.cyl("leather_dark", (hx, B.ankle, 0), 0.034 if woman else 0.04, B.shin, r_top=0.038 if woman else 0.042, n=6)
+            m.capsule("leather_dark", (hx, B.ankle, 0), (hx, B.ankle + B.shin, 0), 0.034)
         with fig.on("foot_" + side):
-            m.block("leather_dark", (hx, 0.018, 0.02), (0.06, 0.036, 0.1), bevel=0.012)
+            m.ball("leather_dark", (hx, 0.026, 0.018), 0.042, squash=(0.9, 0.62, 1.3))
     _mark(fig, B, j, mark)
     with fig.on("hand_r"):
         # A small lantern of the Hearth's fire, hanging from the fist by its ring.
         x, y = -B.shoulder_w, j["hand_r"][1] - 0.04
-        m.block("bronze_dark", (x, y - 0.005, 0.0), (0.06, 0.02, 0.06), bevel=0.0)
-        m.block("fire", (x, y - 0.045, 0.0), (0.05, 0.06, 0.05), bevel=0.0)
-        m.block("bronze_dark", (x, y - 0.083, 0.0), (0.066, 0.02, 0.066), bevel=0.0)
-        m.box("bronze", (x, y + 0.02, 0.0), (0.02, 0.03, 0.02), bevel=0.0)
+        m.block("bronze_dark", (x, y - 0.005, 0.0), (0.06, 0.02, 0.06))
+        m.block("fire", (x, y - 0.045, 0.0), (0.05, 0.06, 0.05))
+        m.block("bronze_dark", (x, y - 0.083, 0.0), (0.066, 0.02, 0.066))
+        m.box("bronze", (x, y + 0.02, 0.0), (0.02, 0.03, 0.02))
 
     def idle(u):
         s = math.sin(2 * math.pi * u)
@@ -160,7 +168,7 @@ def figure(name, woman):
     def cheer(arm, nod, bob):
         return B.stand(hip=(0, 0, B.hip - 0.004 + bob), nod=nod, arm_l=arm, arm_r=arm, **feet)
 
-    down, up = ("swing", 4.0, 10, 20), ("at", 0.06, -0.04, 0.21)
+    down, up = ("swing", 4.0, 10, 20), ("at", 0.09, -0.04, 0.15)
     # Both arms thrown up and a little hop at the peak.
     attack = [(0.0, cheer(down, 0, 0.0)), (0.3, cheer(("at", 0.08, -0.12, -0.02), -2, -0.012)), (STRIKE, cheer(up, -8, 0.02)),
               (0.75, cheer(up, -6, 0.005)), (0.9, cheer(("at", 0.08, -0.1, -0.1), 0, 0.0))]
@@ -180,9 +188,9 @@ def figure(name, woman):
 def _sit(B, u):
     """On the ground at the door, knees up and forearms on them, breathing slowly."""
     s = math.sin(2 * math.pi * u)
-    feet = {"foot_l": ((0.07, -0.17, B.ankle), 0.0, 10.0), "foot_r": ((-0.07, -0.15, B.ankle), 0.0, -10.0)}
-    return B.stand(hip=(0, 0.04, 0.13 + 0.003 * s), lean=10 + 1.5 * s, nod=6 - 2 * s,
-                   arm_l=("at", 0.02, -0.15, -0.16), arm_r=("at", 0.02, -0.15, -0.16), **feet)
+    feet = {"foot_l": ((0.06, -0.12, B.ankle), 0.0, 10.0), "foot_r": ((-0.06, -0.105, B.ankle), 0.0, -10.0)}
+    return B.stand(hip=(0, 0.04, 0.1 + 0.003 * s), lean=10 + 1.5 * s, nod=6 - 2 * s,
+                   arm_l=("at", 0.02, -0.12, -0.12), arm_r=("at", 0.02, -0.12, -0.12), **feet)
 
 
 MODELS = {name: (lambda name=name: figure(name, False)) for name in LOOKS}

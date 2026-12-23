@@ -15,7 +15,7 @@ from body import Carved
 from kit import g2b
 
 
-def _sweep(m, mat, path, radius, ts, n=6, ink=1.0):
+def _sweep(m, mat, path, radius, ts, n=6):
     """One tube along path(t) in the game's x-y plane, radius(t) wide, sampled at ts, with both ends
     capped, turned in n flat sides: a horn or a band cut like the rest of the village."""
     rings = []
@@ -34,7 +34,7 @@ def _sweep(m, mat, path, radius, ts, n=6, ink=1.0):
     bm.faces.new(list(reversed(rings[0])))
     bm.faces.new(rings[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return m._add("sweep", bm, mat, smooth_angle=1, ink=ink)
+    return m._add("sweep", bm, mat)
 
 
 def _span(a, b, k):
@@ -62,7 +62,7 @@ def rally_horn():
     d = (end[0] - before[0], end[1] - before[1])
     k = math.hypot(*d)
     d = (d[0] / k, d[1] / k)
-    _sweep(m, "ash", lambda t: (end[0] + d[0] * t, end[1] + d[1] * t), lambda t: r(1.0) * 0.82, [0.0, 0.012], ink=0.0)
+    _sweep(m, "ash", lambda t: (end[0] + d[0] * t, end[1] + d[1] * t), lambda t: r(1.0) * 0.82, [0.0, 0.012])
 
 
 def ember_burst():
@@ -86,7 +86,7 @@ def fog_lift():
     """Fog parting: two banks of the raiders' fog pushed apart, and a hearth-gold arrow rising out of
     the gap between them."""
     m = Carved("foglift")
-    m.block("hearthgold", (0, 0.38, 0.12), (0.13, 0.5, 0.13), bevel=0.0)
+    m.block("hearthgold", (0, 0.38, 0.12), (0.13, 0.5, 0.13))
     m.cone("hearthgold", (0, 0.62, 0.12), 0.21, 0.28, n=4, rot=(0, 45, 0))
     for side in (-1, 1):
         # Each bank is a heap of round lumps, the big one in front, so it reads as cloud, not stone.

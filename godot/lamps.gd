@@ -105,8 +105,6 @@ func _place(l: Dictionary) -> void:
 func _show(n: Node3D, state: String) -> void:
 	var lantern := n.get_node("lantern")
 	for mi in lantern.find_children("*", "MeshInstance3D", true, false):
-		if str(mi.name).ends_with("_ink"):
-			continue
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
 		# The tongues are the model's glow surfaces, outer to inner, and the only ones main.gd
 		# leaves as plain materials. They are found by order, since main.gd shares glow materials

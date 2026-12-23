@@ -57,8 +57,8 @@ var shake_t := 0.0
 
 
 func _ready() -> void:
-	# The flash draws like the ink: unshaded, flat and back-culled, so it shares the ink's shader
-	# and the first hit of a battle compiles nothing.
+	# The flash draws like a glowing part (main.gd _fix_material), so it shares that shader and the
+	# first hit of a battle compiles nothing.
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	white.albedo_color = Color(1.0, 0.97, 0.92)
 	white.vertex_color_use_as_albedo = false
@@ -75,7 +75,7 @@ func _ready() -> void:
 	dust_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cube.size = Vector3(1, 1, 1)
 	leaf.size = Vector3(1.0, 0.25, 0.7)
-	chunk_mat = main.cel if main != null else null
+	chunk_mat = main.clay if main != null else null
 	_warm()
 
 
@@ -174,8 +174,7 @@ func _hurt(id: int, dir: Vector3, hard: float, move: bool) -> void:
 	var meshes: Array = root.get_meta("fx_meshes") if root.has_meta("fx_meshes") else []
 	if meshes.is_empty():
 		for m in root.find_children("*", "MeshInstance3D", true, false):
-			if not str(m.name).ends_with("_ink"):
-				meshes.append(m)
+			meshes.append(m)
 		root.set_meta("fx_meshes", meshes)
 	# The knock is in the actor's own frame, which apply_poses turns and tips.
 	var local := root.basis.inverse() * dir if move else Vector3.ZERO
@@ -460,7 +459,7 @@ func _chunks(n: int, s: float) -> CPUParticles3D:
 		chunk_shrink.add_point(Vector2(0.0, 1.0))
 		chunk_shrink.add_point(Vector2(0.75, 1.0))
 		chunk_shrink.add_point(Vector2(1.0, 0.0))
-		# Stone grey to timber brown. The cel shader encodes vertex colours to sRGB, so they go in linear.
+		# Stone grey to timber brown. The clay shader encodes vertex colours to sRGB, so they go in linear.
 		stone_mix = Gradient.new()
 		stone_mix.set_color(0, Color("6f6a62").srgb_to_linear())
 		stone_mix.set_color(1, Color("6a4a2e").srgb_to_linear())

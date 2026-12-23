@@ -10,15 +10,15 @@ import random
 from types import SimpleNamespace
 
 from kit import Model, g2b
-from parts import INK_NONE, INK_TRIM, PAD, cone_roof, pad, pennant
+from parts import _slope_at, PAD, cone_roof, pad, pennant
 
 
 def fungus(m, x, y, z, s=1.0, seed=0):
     """Two pink caps on pale stalks."""
     for i, (ox, oz, k) in enumerate(((0.0, 0.0, 1.0), (0.09, 0.05, 0.7))):
         h = 0.09 * s * k
-        m.block("fungus_spot", (x + ox * s, y + h / 2, z + oz * s), (0.05 * s, h, 0.05 * s), bevel=0.0, ink=INK_NONE)
-        m.rock("fungus", (x + ox * s, y + h, z + oz * s), 0.085 * s * k, squash=(1, 0.6, 1), seed=seed + i, rough=0.08, ink=INK_TRIM)
+        m.block("fungus_spot", (x + ox * s, y + h / 2, z + oz * s), (0.05 * s, h, 0.05 * s))
+        m.rock("fungus", (x + ox * s, y + h, z + oz * s), 0.085 * s * k, squash=(1, 0.6, 1), seed=seed + i, rough=0.08)
 
 
 def crystal(m, x, y, z, s=1.0, seed=0):
@@ -27,7 +27,7 @@ def crystal(m, x, y, z, s=1.0, seed=0):
     for i in range(3):
         h = rnd.uniform(0.2, 0.32) * s
         m.block("blight", (x + (i - 1) * 0.06 * s, y + h * 0.45, z + rnd.uniform(-0.03, 0.03) * s), (0.09 * s, h, 0.09 * s), top=(0.15, 0.15),
-                rot=(rnd.uniform(-14, 14), rnd.uniform(0, 90), (i - 1) * -16), bevel=0.0, ink=INK_NONE)
+                rot=(rnd.uniform(-14, 14), rnd.uniform(0, 90), (i - 1) * -16))
 
 
 def bones(m, x, z, y=PAD, seed=0):
@@ -35,8 +35,8 @@ def bones(m, x, z, y=PAD, seed=0):
     a = seed * 37 % 90
     for k in (a, a + 70):
         c, s = math.cos(math.radians(k)) * 0.13, math.sin(math.radians(k)) * 0.13
-        m.strut("bone", (x - c, y + 0.03, z - s), (x + c, y + 0.03, z + s), 0.05, bevel=0.0, ink=INK_TRIM)
-    m.rock("bone", (x + 0.12, y + 0.05, z - 0.08), 0.065, squash=(1, 0.9, 1), seed=seed, rough=0.08, ink=INK_TRIM)
+        m.strut("bone", (x - c, y + 0.03, z - s), (x + c, y + 0.03, z + s), 0.05)
+    m.rock("bone", (x + 0.12, y + 0.05, z - 0.08), 0.065, squash=(1, 0.9, 1), seed=seed, rough=0.08)
 
 
 def rot_pad(m, tiles):
@@ -55,17 +55,45 @@ def lean(parts, rx=0.0, rz=0.0, pivot=(0.0, 0.0, 0.0)):
 
 
 def sag_roof(m, mat, dark, at, w, d, rise, sag=0.1, thick=0.1):
-    """The raiders' roof: two plain slopes whose ridge hangs in the middle. at is the middle of the eaves' underside."""
+    """The raiders' roof: the village's pillow gone soft, its ridge hanging in the middle between two
+    peaks like a wet tent. at is the middle of the eaves' underside."""
+    import bmesh
+    from kit import _place, g2b
     x, y, z = at
-    for side in (-1, 1):
-        ends = ((side * w / 2, rise), (0.0, rise - sag))
-        m.hull(mat, [(xx, yy, zz) for xx, r in ends for yy, zz in ((0, -d / 2), (thick, -d / 2), (r + thick, 0), (thick, d / 2), (0, d / 2))], at=at)
-        m.strut(dark, (x + side * (w / 2 + 0.03), y + rise + thick + 0.01, z), (x, y + rise - sag + thick + 0.01, z), 0.1, bevel=0.0, ink=INK_TRIM)
+    bm = bmesh.new()
+    us, vs = [k / 12 for k in range(13)], [k / 9 for k in range(-9, 10)]
+    lip = min(0.07, thick * 0.85)
+
+    def fall(gap):
+        g = min(1.0, max(0.0, gap) / lip)
+        return lip * (1 - math.sqrt(1 - (1 - g) ** 2))
+
+    def top(u, v):
+        ridge = rise - sag * math.sin(math.pi * u) ** 2
+        return thick + ridge * _slope_at(abs(v)) - fall((0.5 - abs(u - 0.5)) * w) - fall((1 - abs(v)) * d / 2)
+
+    grid = [[bm.verts.new(g2b((u - 0.5) * w, max(top(u, v), thick * 0.35), v * d / 2)) for v in vs] for u in us]
+    for a, b in zip(grid, grid[1:]):
+        for k in range(len(vs) - 1):
+            bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+    rim = [row[0] for row in grid] + grid[-1][1:] + [row[-1] for row in reversed(grid[:-1])] + grid[0][-2:0:-1]
+    foot = [bm.verts.new((v.co.x * 0.96, v.co.y * 0.96, 0.0)) for v in rim]
+    for k in range(len(rim)):
+        o = (k + 1) % len(rim)
+        bm.faces.new((rim[k], rim[o], foot[o], foot[k]))
+    bm.faces.new(foot)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _place(bm, m._o(at), (0, 0, 0))
+    m._add("roof", bm, mat, soft=False)
+    for k in range(4):
+        # The ridge roll in four short lengths, so it hangs with the roof.
+        pts = [(x + (u - 0.5) * w * 0.98, y + thick + rise - sag * math.sin(math.pi * u) ** 2, z) for u in (k / 4, (k + 1) / 4)]
+        m.capsule(dark, *pts, 0.05)
 
 
 def hovel(m, w, d, eave, rise, roof="rot", dark="rot_dark", wall="bog", sag=0.12):
     """A raider house: one wall mass that spreads towards the top under a sagging roof, its ridge along x."""
-    m.block(wall, (0, PAD + (eave - PAD) / 2, 0), (w, eave - PAD, d), top=(1.06, 1.06), bevel=0.02)
+    m.block(wall, (0, PAD + (eave - PAD) / 2, 0), (w, eave - PAD, d), top=(1.06, 1.06))
     sag_roof(m, roof, dark, (0, eave - 0.04, 0), w * 1.06 + 0.12, d * 1.06 + 0.26, rise, sag)
     return SimpleNamespace(top=eave + rise + 0.06, door_x=w / 2 * 1.03, side=d / 2 * 1.03)
 
@@ -73,12 +101,12 @@ def hovel(m, w, d, eave, rise, roof="rot", dark="rot_dark", wall="bog", sag=0.12
 def hole(m, x, y, z, w, h, facing="x"):
     """A raider doorway: a black opening with no door and no outline."""
     size = (0.06, h, w) if facing == "x" else (w, h, 0.06)
-    m.block("black", (x, y + h / 2, z), size, top=(1.0, 0.7) if facing == "x" else (0.7, 1.0), bevel=0.0, ink=INK_NONE)
+    m.block("black", (x, y + h / 2, z), size, top=(1.0, 0.7) if facing == "x" else (0.7, 1.0))
 
 
 def glow(m, x, y, z, w=0.1, h=0.18, facing="z"):
     """A window lit by blight."""
-    m.block("blight", (x, y, z), (w, h, 0.04) if facing == "z" else (0.04, h, w), bevel=0.0, ink=INK_NONE)
+    m.block("blight", (x, y, z), (w, h, 0.04) if facing == "z" else (0.04, h, w))
 
 
 def den():
@@ -88,9 +116,9 @@ def den():
     m.rock("rock", (-0.16, PAD + 0.36, -0.22), 0.62, squash=(1.15, 0.95, 1.0), seed=3, rough=0.16)
     m.rock("rock_dark", (0.46, PAD + 0.2, -0.36), 0.38, squash=(1.0, 0.9, 1.0), seed=5, rough=0.16)
     m.rock("rock_dark", (-0.52, PAD + 0.18, 0.34), 0.34, squash=(1.0, 0.85, 1.0), seed=7, rough=0.16)
-    m.rock("black", (0.12, PAD + 0.12, 0.22), 0.3, squash=(1.0, 0.95, 0.9), seed=9, rough=0.05, ink=INK_NONE)
+    m.rock("black", (0.12, PAD + 0.12, 0.22), 0.3, squash=(1.0, 0.95, 0.9), seed=9, rough=0.05)
     for i, (x, z) in enumerate(((-0.04, 0.47), (0.12, 0.5), (0.29, 0.44))):
-        m.block("bone", (x, PAD + 0.3, z), (0.07, 0.14, 0.07), top=(0.15, 0.15), rot=(180, 0, 0), bevel=0.0, ink=INK_TRIM)
+        m.block("bone", (x, PAD + 0.3, z), (0.07, 0.14, 0.07), top=(0.15, 0.15), rot=(180, 0, 0))
     bones(m, 0.5, 0.56, seed=2)
     crystal(m, -0.2, PAD, 0.66, seed=4)
     fungus(m, 0.62, PAD, 0.1, seed=1)
@@ -136,10 +164,10 @@ def tent():
     foot = [(sx * w / 2, PAD, sz * d / 2) for sx in (-1, 1) for sz in (-1, 1)]
     m.hull("rot", ridge + foot)
     m.hull("rot_light", [(sx * (w / 2 + 0.005), PAD + y, sz * (d / 2 - y * d / (2 * h)) + 0.0) for sx in (-1, 1) for sz in (-1, 1) for y in (0.1, 0.24)]
-           + [(sx * (w / 2 + 0.005), PAD + 0.1, 0) for sx in (-1, 1)], ink=INK_NONE)
-    m.hull("black", [(w / 2 + 0.01, PAD, -0.2), (w / 2 + 0.01, PAD, 0.2), (w / 2 + 0.01, PAD + 0.6, 0), (w / 2 - 0.04, PAD + 0.3, 0)], ink=INK_NONE)
+           + [(sx * (w / 2 + 0.005), PAD + 0.1, 0) for sx in (-1, 1)])
+    m.hull("black", [(w / 2 + 0.01, PAD, -0.2), (w / 2 + 0.01, PAD, 0.2), (w / 2 + 0.01, PAD + 0.6, 0), (w / 2 - 0.04, PAD + 0.3, 0)])
     for sz in (-1, 1):
-        m.strut("bog_dark", (w / 2 + 0.03, PAD, sz * (d / 2 + 0.02)), (w / 2 + 0.03, PAD + h + 0.22, -sz * 0.1), 0.07, bevel=0.0)
+        m.strut("bog_dark", (w / 2 + 0.03, PAD, sz * (d / 2 + 0.02)), (w / 2 + 0.03, PAD + h + 0.22, -sz * 0.1), 0.07)
     bones(m, 0.2, 0.74, seed=3)
     crystal(m, -0.56, PAD, 0.72, s=0.8, seed=8)
     m.join()
@@ -152,11 +180,10 @@ def bigtent():
     rot_pad(m, 2)
     m.lathe(["rot", "rot_light"], (0, PAD, 0), [(0.72, 0), (0.76, 0.44), (0, 0.44)], n=10)
     m.lathe("rot_dark", (0, PAD + 0.4, 0), [(0.82, 0), (0.82, 0.07), (0.46, 0.3), (0.16, 0.74), (0.06, 0.98), (0, 0.98)], n=10)
-    m.strut("bog_dark", (0, PAD + 1.3, 0), (0.02, PAD + 1.62, 0), 0.06, bevel=0.0, ink=INK_TRIM)
-    m.hull("rot_light", [(0.04, PAD + 1.6, z) for z in (0.0, 0.03)] + [(0.3, PAD + 1.52, z) for z in (0.0, 0.03)] + [(0.04, PAD + 1.4, z) for z in (0.0, 0.03)],
-           ink=INK_TRIM)
+    m.strut("bog_dark", (0, PAD + 1.3, 0), (0.02, PAD + 1.62, 0), 0.06)
+    m.hull("rot_light", [(0.04, PAD + 1.6, z) for z in (0.0, 0.03)] + [(0.3, PAD + 1.52, z) for z in (0.0, 0.03)] + [(0.04, PAD + 1.4, z) for z in (0.0, 0.03)])
     a = math.radians(45)
-    m.block("black", (math.cos(a) * 0.7, PAD + 0.19, math.sin(a) * 0.7), (0.3, 0.38, 0.1), top=(0.6, 1.0), rot=(0, -45, 0), bevel=0.0, ink=INK_NONE)
+    m.block("black", (math.cos(a) * 0.7, PAD + 0.19, math.sin(a) * 0.7), (0.3, 0.38, 0.1), top=(0.6, 1.0), rot=(0, -45, 0))
     fungus(m, -0.2, PAD, 0.8, seed=4)
     crystal(m, 0.78, PAD, -0.2, s=0.8, seed=9)
     m.join()
@@ -169,15 +196,15 @@ def watchtower():
     rot_pad(m, 1)
     n0 = len(m.parts)
     for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
-        m.strut("bog_dark", (sx * 0.27, PAD, sz * 0.27), (sx * 0.2, PAD + 0.74, sz * 0.2), 0.09, bevel=0.0)
-    m.strut("bog", (-0.25, PAD + 0.14, 0.27), (0.2, PAD + 0.6, 0.24), 0.06, bevel=0.0, ink=INK_TRIM)
-    m.strut("bog", (0.27, PAD + 0.14, 0.25), (0.24, PAD + 0.6, -0.2), 0.06, bevel=0.0, ink=INK_TRIM)
-    m.block("bog", (0, PAD + 0.76, 0), (0.58, 0.07, 0.58), bevel=0.0)
-    m.block("rot_dark", (0, PAD + 0.92, 0), (0.48, 0.26, 0.48), top=(1.1, 1.1), bevel=0.0)
+        m.strut("bog_dark", (sx * 0.27, PAD, sz * 0.27), (sx * 0.2, PAD + 0.74, sz * 0.2), 0.09)
+    m.strut("bog", (-0.25, PAD + 0.14, 0.27), (0.2, PAD + 0.6, 0.24), 0.06)
+    m.strut("bog", (0.27, PAD + 0.14, 0.25), (0.24, PAD + 0.6, -0.2), 0.06)
+    m.block("bog", (0, PAD + 0.76, 0), (0.58, 0.07, 0.58))
+    m.block("rot_dark", (0, PAD + 0.92, 0), (0.48, 0.26, 0.48), top=(1.1, 1.1))
     glow(m, 0, PAD + 0.93, 0.26, w=0.16, h=0.08)
     glow(m, 0.26, PAD + 0.93, 0, w=0.16, h=0.08, facing="x")
-    cone_roof(m, "rot", "rot_dark", (0, PAD + 1.05, 0), 0.44, 0.44, n=6, skirt=(0.1, 0.03), knob=False)
-    m.block("bone", (0, PAD + 1.62, 0), (0.06, 0.2, 0.06), top=(0.15, 0.15), bevel=0.0, ink=INK_TRIM)
+    cone_roof(m, "rot", "rot_dark", (0, PAD + 1.05, 0), 0.44, 0.44, n=6, knob=False)
+    m.block("bone", (0, PAD + 1.62, 0), (0.06, 0.2, 0.06), top=(0.15, 0.15))
     lean(m.parts[n0:], rx=3, rz=5)
     m.join()
     return m
@@ -193,10 +220,10 @@ def storehouse():
         hole(m, b.door_x, PAD, 0.0, 0.4, 0.44)
     lean(m.parts[n0:], rx=3, rz=-5, pivot=(-0.12, 0, -0.16))
     # The loot: crates, a cask and sacks.
-    m.block("bog", (-0.4, PAD + 0.12, 0.56), (0.26, 0.24, 0.26), rot=(0, 12, 0), bevel=0.0)
-    m.block("bog", (-0.12, PAD + 0.1, 0.62), (0.2, 0.2, 0.2), rot=(0, -8, 0), bevel=0.0)
-    m.lathe("rot_dark", (0.3, PAD, 0.6), [(0.1, 0), (0.12, 0.12), (0.1, 0.24), (0, 0.24)], n=8, ink=INK_TRIM)
-    m.rock("fog", (0.6, PAD + 0.1, 0.36), 0.13, squash=(1, 0.9, 0.9), seed=4, rough=0.08, ink=INK_TRIM)
+    m.block("bog", (-0.4, PAD + 0.12, 0.56), (0.26, 0.24, 0.26), rot=(0, 12, 0))
+    m.block("bog", (-0.12, PAD + 0.1, 0.62), (0.2, 0.2, 0.2), rot=(0, -8, 0))
+    m.lathe("rot_dark", (0.3, PAD, 0.6), [(0.1, 0), (0.12, 0.12), (0.1, 0.24), (0, 0.24)], n=8)
+    m.rock("fog", (0.6, PAD + 0.1, 0.36), 0.13, squash=(1, 0.9, 0.9), seed=4, rough=0.08)
     fungus(m, -0.66, PAD, 0.3, seed=7)
     m.join()
     return m
@@ -214,8 +241,8 @@ def stonetower():
     glow(m, 0.32 * f, PAD + 1.02, 0, w=0.11, h=0.1, facing="x")
     glow(m, 0, PAD + 0.5, 0.275 * f, w=0.07, h=0.16)
     hole(m, 0.29 * f, PAD, 0, 0.16, 0.28)
-    cone_roof(m, "rot", "rot_dark", (0, PAD + 1.1, 0), 0.345, 0.42, n=8, turn=22.5, skirt=(0.08, 0.03), knob=False)
-    m.block("bone", (0, PAD + 1.6, 0), (0.06, 0.18, 0.06), top=(0.15, 0.15), bevel=0.0, ink=INK_TRIM)
+    cone_roof(m, "rot", "rot_dark", (0, PAD + 1.1, 0), 0.345, 0.42, n=8, turn=22.5, knob=False)
+    m.block("bone", (0, PAD + 1.6, 0), (0.06, 0.18, 0.06), top=(0.15, 0.15))
     lean(m.parts[n0:], rx=2, rz=4)
     m.join()
     return m
@@ -231,15 +258,15 @@ def mill():
         hole(m, b.door_x, PAD, 0.0, 0.3, 0.4)
     lean(m.parts[n0:], rx=3, rz=5, pivot=(-0.14, 0, -0.22))
     wz = 0.44
-    m.block("rock_dark", (-0.14, PAD + 0.05, wz), (1.36, 0.1, 0.4), bevel=0.0)
-    m.block("mere", (-0.14, PAD + 0.09, wz), (1.3, 0.05, 0.28), bevel=0.0, ink=INK_NONE)
+    m.block("rock_dark", (-0.14, PAD + 0.05, wz), (1.36, 0.1, 0.4))
+    m.block("mere", (-0.14, PAD + 0.09, wz), (1.3, 0.05, 0.28))
     wx, wy, r = -0.2, PAD + 0.45, 0.4
     n1 = len(m.parts)
-    m.cyl("rot_dark", (wx, wy, wz), r, 0.14, n=12, rot=(90, 0, 0), bevel=0.0)
-    m.cyl("bog_dark", (wx, wy, wz), r - 0.1, 0.17, n=12, rot=(90, 0, 0), bevel=0.0)
+    m.cyl("rot_dark", (wx, wy, wz), r, 0.14, n=12, rot=(90, 0, 0))
+    m.cyl("bog_dark", (wx, wy, wz), r - 0.1, 0.17, n=12, rot=(90, 0, 0))
     for i in (0, 1, 3, 4, 6):
         a = math.radians(i * 45 + 22.5)
-        m.block("bog", (wx + math.cos(a) * r, wy + math.sin(a) * r, wz), (0.1, 0.06, 0.2), rot=(0, 0, math.degrees(a)), bevel=0.0, ink=INK_TRIM)
+        m.block("bog", (wx + math.cos(a) * r, wy + math.sin(a) * r, wz), (0.1, 0.06, 0.2), rot=(0, 0, math.degrees(a)))
     lean(m.parts[n1:], rx=-8, pivot=(wx, 0, wz))
     fungus(m, 0.56, PAD, 0.04, seed=3)
     crystal(m, 0.62, PAD, -0.46, s=0.8, seed=5)
@@ -251,15 +278,15 @@ def fordtower():
     """The tower at the ford: a square keep of fog-grey stone with a toothed top and rot banners, water at its foot."""
     m = Model("fordtower")
     rot_pad(m, 2)
-    m.block("water", (0.5, PAD + 0.005, 0.5), (0.6, 0.02, 0.6), bevel=0.0, ink=INK_NONE)
+    m.block("water", (0.5, PAD + 0.005, 0.5), (0.6, 0.02, 0.6))
     n0 = len(m.parts)
     with m.at(-0.12, 0, -0.12):
         w, h = 0.96, 1.12
-        m.block("rock", (0, PAD + h / 2, 0), (w, h, w), top=(0.9, 0.9), bevel=0.02)
-        m.block("rock_dark", (0, PAD + h + 0.05, 0), (w * 0.96, 0.1, w * 0.96), bevel=0.0)
+        m.block("rock", (0, PAD + h / 2, 0), (w, h, w), top=(0.9, 0.9))
+        m.block("rock_dark", (0, PAD + h + 0.05, 0), (w * 0.96, 0.1, w * 0.96))
         for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
-            m.block("rock_dark", (sx * w * 0.38, PAD + h + 0.2, sz * w * 0.38), (0.22, 0.22, 0.22), bevel=0.0)
-        m.block("rot", (0, PAD + h + 0.12, 0), (w * 0.6, 0.1, w * 0.6), top=(0.3, 0.3), bevel=0.0, ink=INK_TRIM)
+            m.block("rock_dark", (sx * w * 0.38, PAD + h + 0.2, sz * w * 0.38), (0.22, 0.22, 0.22))
+        m.block("rot", (0, PAD + h + 0.12, 0), (w * 0.6, 0.1, w * 0.6), top=(0.3, 0.3))
         hole(m, w / 2 - 0.02, PAD, 0.0, 0.26, 0.42)
         glow(m, -0.18, PAD + 0.66, w * 0.47, w=0.09, h=0.2)
         glow(m, 0.18, PAD + 0.66, w * 0.47, w=0.09, h=0.2)
@@ -274,16 +301,16 @@ def fordtower():
 
 def _turret(m, x, z, r, h, cap=0.44):
     m.lathe(["rock_dark", "rock"], (x, PAD, z), [(r + 0.03, 0), (r - 0.03, h), (0, h)], n=8, turn=22.5)
-    cone_roof(m, "rot", "rot_dark", (x, PAD + h - 0.03, z), r + 0.1, cap, n=8, turn=22.5, skirt=(0.1, 0.03), knob=False)
-    m.rock("bone", (x, PAD + h + cap + 0.06, z), 0.05, squash=(1, 1, 1), seed=1, rough=0.0, ink=INK_TRIM)
+    cone_roof(m, "rot", "rot_dark", (x, PAD + h - 0.03, z), r + 0.1, cap, n=8, turn=22.5, knob=False)
+    m.rock("bone", (x, PAD + h + cap + 0.06, z), 0.05, squash=(1, 1, 1), seed=1, rough=0.0)
 
 
 def keep():
     """A raider keep on three tiles: a stone hall under a rot pyramid between four round turrets, behind a row of stakes."""
     m = Model("keep")
     rot_pad(m, 3)
-    m.block("rock", (0, PAD + 0.46, 0), (1.5, 0.92, 1.5), top=(0.94, 0.94), bevel=0.02)
-    cone_roof(m, "rot", "rot_dark", (0, PAD + 0.88, 0), 1.08, 0.6, n=4, skirt=(0.14, 0.04), knob=False)
+    m.block("rock", (0, PAD + 0.46, 0), (1.5, 0.92, 1.5), top=(0.94, 0.94))
+    cone_roof(m, "rot", "rot_dark", (0, PAD + 0.88, 0), 1.08, 0.6, n=4, knob=False)
     for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
         _turret(m, sx * 0.82, sz * 0.82, 0.3, 1.0 if (sx, sz) != (1, 1) else 0.9)
     hole(m, 0.76, PAD, 0.0, 0.34, 0.5)
@@ -292,7 +319,7 @@ def keep():
     for x in (-0.3, 0.0, 0.3):
         glow(m, x, PAD + 0.56, 0.74, w=0.1, h=0.2)
     for i in range(5):
-        m.block("bog_dark", (-0.4 + i * 0.2, PAD + 0.2, 1.24), (0.12, 0.4, 0.12), top=(0.15, 0.15), rot=(8 * (i % 2 * 2 - 1), 0, 0), bevel=0.0)
+        m.block("bog_dark", (-0.4 + i * 0.2, PAD + 0.2, 1.24), (0.12, 0.4, 0.12), top=(0.15, 0.15), rot=(8 * (i % 2 * 2 - 1), 0, 0))
     crystal(m, 1.2, PAD, 0.3, seed=2)
     bones(m, 0.9, 1.2, seed=6)
     m.join()
@@ -311,13 +338,13 @@ def chapel():
             glow(m, x, PAD + 0.44, b.side, w=0.12, h=0.34)
     lean(m.parts[n0:], rx=2, pivot=(0, 0, -0.3))
     n1 = len(m.parts)
-    m.block("fog", (-0.84, PAD + 0.7, -0.3), (0.56, 1.4, 0.56), top=(0.86, 0.86), bevel=0.02)
+    m.block("fog", (-0.84, PAD + 0.7, -0.3), (0.56, 1.4, 0.56), top=(0.86, 0.86))
     glow(m, -0.84, PAD + 1.1, -0.04, w=0.1, h=0.2)
-    cone_roof(m, "rot", "rot_dark", (-0.84, PAD + 1.36, -0.3), 0.42, 0.36, n=4, skirt=(0.08, 0.03), knob=False)
-    m.block("bone", (-0.84, PAD + 1.78, -0.3), (0.05, 0.12, 0.05), top=(0.2, 0.2), bevel=0.0, ink=INK_TRIM)
+    cone_roof(m, "rot", "rot_dark", (-0.84, PAD + 1.36, -0.3), 0.42, 0.36, n=4, knob=False)
+    m.block("bone", (-0.84, PAD + 1.78, -0.3), (0.05, 0.12, 0.05), top=(0.2, 0.2))
     lean(m.parts[n1:], rz=-4, pivot=(-0.84, 0, -0.3))
     for i, (x, z) in enumerate(((-0.7, 0.8), (-0.3, 0.96), (0.1, 0.78))):
-        m.block("rock_dark", (x, PAD + 0.13, z), (0.2, 0.26, 0.08), top=(0.7, 1.0), rot=(0, 10 * i - 8, 6 * (i - 1)), bevel=0.0)
+        m.block("rock_dark", (x, PAD + 0.13, z), (0.2, 0.26, 0.08), top=(0.7, 1.0), rot=(0, 10 * i - 8, 6 * (i - 1)))
     crystal(m, 0.9, PAD, 0.7, seed=3)
     fungus(m, 0.5, PAD, 1.0, seed=5)
     m.join()
@@ -329,15 +356,15 @@ def castle():
     m = Model("castle")
     pad(m, 3, mat="rot_dark", edge="black")
     for x, z, w, d in ((0, -0.84, 1.7, 0.2), (-0.84, 0, 0.2, 1.7), (0, 0.84, 1.7, 0.2), (0.84, 0, 0.2, 1.7)):
-        m.block("rock_dark", (x, PAD + 0.3, z), (w, 0.6, d), bevel=0.0)
+        m.block("rock_dark", (x, PAD + 0.3, z), (w, 0.6, d))
     hole(m, 0.95, PAD, 0.0, 0.34, 0.44)
     hole(m, 0.0, PAD, 0.95, 0.34, 0.44, facing="z")
     for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
         _turret(m, sx * 0.86, sz * 0.86, 0.29, 0.84, cap=0.4)
-    m.block("rock", (0, PAD + 0.6, 0), (0.86, 1.2, 0.86), top=(0.84, 0.84), bevel=0.02)
-    m.block("rot_dark", (0, PAD + 1.26, 0), (0.84, 0.14, 0.84), top=(1.06, 1.06), bevel=0.0)
-    cone_roof(m, "rot", "rot_dark", (0, PAD + 1.3, 0), 0.62, 0.46, n=4, skirt=(0.1, 0.03), knob=False)
-    m.block("blight", (0, PAD + 1.8, 0), (0.07, 0.12, 0.07), top=(0.2, 0.2), bevel=0.0, ink=INK_NONE)
+    m.block("rock", (0, PAD + 0.6, 0), (0.86, 1.2, 0.86), top=(0.84, 0.84))
+    m.block("rot_dark", (0, PAD + 1.26, 0), (0.84, 0.14, 0.84), top=(1.06, 1.06))
+    cone_roof(m, "rot", "rot_dark", (0, PAD + 1.3, 0), 0.62, 0.46, n=4, knob=False)
+    m.block("blight", (0, PAD + 1.8, 0), (0.07, 0.12, 0.07), top=(0.2, 0.2))
     for y in (0.5, 0.9):
         glow(m, 0, PAD + y, 0.4 - y * 0.04, w=0.1, h=0.2)
         glow(m, 0.4 - y * 0.04, PAD + y, 0, w=0.1, h=0.2, facing="x")
@@ -353,14 +380,14 @@ def rubble(size):
     rnd = random.Random(300 + size)
     m = Model(f"rubble_{size}")
     s = size * 0.85
-    m.block("dirt_dark", (0, 0.02, 0), (s, 0.04, s), bevel=0.0, ink=INK_TRIM)
+    pad(m, size, mat="dirt")
     for i in range(3 * size * size):
         x, z = rnd.uniform(-s / 2.5, s / 2.5), rnd.uniform(-s / 2.5, s / 2.5)
         r = rnd.uniform(0.09, 0.15) * (1 + size * 0.12)
-        m.rock(rnd.choice(["fieldstone", "fieldstone_dark", "crag"]), (x, r * 0.4, z), r, squash=(1, 0.6, 1), seed=i, rough=0.16, ink=INK_TRIM)
+        m.rock(rnd.choice(["fieldstone", "fieldstone_dark", "crag"]), (x, r * 0.4, z), r, squash=(1, 0.6, 1), seed=i, rough=0.16)
     for i in range(size + 1):
         x, z = rnd.uniform(-s / 3, s / 3), rnd.uniform(-s / 3, s / 3)
-        m.block("oak_dark", (x, 0.09, z), (0.09, 0.09, rnd.uniform(0.34, 0.5) * size ** 0.5), rot=(rnd.uniform(-16, 16), rnd.uniform(0, 180), 0), bevel=0.0)
+        m.block("oak_dark", (x, 0.09, z), (0.09, 0.09, rnd.uniform(0.34, 0.5) * size ** 0.5), rot=(rnd.uniform(-16, 16), rnd.uniform(0, 180), 0))
     m.join()
     return m
 
@@ -369,15 +396,22 @@ def nest():
     """The Mire Mother's nest on three tiles: a mossy mound with a black mouth, pale eggs lit from inside, and bones all round."""
     m = Model("nest")
     rot_pad(m, 3)
-    m.rock("bog", (-0.1, PAD + 0.3, -0.1), 1.0, squash=(1.1, 0.62, 1.1), seed=21, rough=0.1)
-    m.rock("bog_dark", (-0.3, PAD + 0.62, -0.3), 0.5, squash=(1.2, 0.4, 1.2), seed=23, rough=0.12, ink=INK_TRIM)
+    # A heap of mossy lumps, the biggest at the back, with roots arched over it.
+    for k, (x, y, z, r) in enumerate(((-0.25, 0.28, -0.25, 0.8), (0.42, 0.18, -0.5, 0.55), (-0.52, 0.16, 0.42, 0.55), (0.2, 0.42, 0.05, 0.55),
+                                      (-0.75, 0.12, -0.7, 0.42))):
+        m.rock("bog_dark" if k % 2 else "bog", (x, PAD + y, z), r, squash=(1.05, 0.85, 1.05), seed=21 + k, rough=0.08)
+    for k, (a0, lift) in enumerate(((20, 0.95), (70, 0.95), (130, 0.75), (-40, 0.75))):
+        c, s = math.cos(math.radians(a0)), math.sin(math.radians(a0))
+        pts = [(c * q, PAD + lift * h, s * q) for q, h in ((-0.3, 1.0), (0.35, 1.02), (0.85, 0.62), (1.15, 0.0))]
+        for a, b in zip(pts, pts[1:]):
+            m.capsule("rot_dark", a, b, 0.06)
     a = math.radians(45)
-    m.rock("black", (math.cos(a) * 0.78, PAD + 0.14, math.sin(a) * 0.78), 0.34, squash=(1.0, 0.9, 1.0), seed=25, rough=0.04, ink=INK_NONE)
+    m.rock("black", (math.cos(a) * 0.72, PAD + 0.16, math.sin(a) * 0.72), 0.34, squash=(1.0, 0.95, 1.0), seed=25, rough=0.04)
     for i, (x, z) in enumerate(((0.3, 0.9), (0.9, 0.3), (0.62, 0.62))):
-        m.block("bone", (x * 0.9, PAD + 0.4 - 0.04 * (i == 2), z * 0.9), (0.08, 0.16, 0.08), top=(0.15, 0.15), rot=(180, 0, 0), bevel=0.0, ink=INK_TRIM)
+        m.block("bone", (x * 0.9, PAD + 0.4 - 0.04 * (i == 2), z * 0.9), (0.08, 0.16, 0.08), top=(0.15, 0.15), rot=(180, 0, 0))
     for i, (x, z, r) in enumerate(((1.0, 0.86, 0.13), (1.16, 0.6, 0.1), (0.74, 1.12, 0.11))):
-        m.rock("fungus_spot", (x, PAD + r * 0.9, z), r, squash=(0.85, 1.15, 0.85), seed=30 + i, rough=0.04, ink=INK_TRIM)
-        m.rock("blight", (x + r * 0.3, PAD + r * 0.9, z + r * 0.3), r * 0.5, squash=(1, 1, 1), seed=40 + i, rough=0.0, ink=INK_NONE)
+        m.rock("fungus_spot", (x, PAD + r * 0.9, z), r, squash=(0.85, 1.15, 0.85), seed=30 + i, rough=0.04)
+        m.rock("blight", (x + r * 0.3, PAD + r * 0.9, z + r * 0.3), r * 0.5, squash=(1, 1, 1), seed=40 + i, rough=0.0)
     bones(m, -0.6, 1.1, seed=3)
     bones(m, 1.1, -0.5, seed=7)
     bones(m, 0.2, 1.2, seed=9)

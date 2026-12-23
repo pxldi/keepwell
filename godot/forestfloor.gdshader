@@ -9,8 +9,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
 uniform float open_half = 10.0;
 uniform vec2 centre = vec2(16.0, 16.0);
-uniform vec3 moss : source_color = vec3(0.24, 0.42, 0.2);
-uniform vec3 deep : source_color = vec3(0.12, 0.25, 0.15);
+uniform vec3 moss : source_color = vec3(0.44, 0.68, 0.40);
+uniform vec3 deep : source_color = vec3(0.27, 0.50, 0.38);
 
 varying vec3 world;
 

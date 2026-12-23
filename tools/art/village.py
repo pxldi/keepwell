@@ -5,9 +5,9 @@ and the stores live here; build.py lists them in REMADE.
 import math
 import random
 
-from buildings import flame_mark
+from lantern import flame_mark
 from kit import Model
-from parts import (INK_NONE, INK_TRIM, PAD, ROOFS, TAPER, banner_pole, cask, cone_roof, daub_walls, finial, gable_wall, hat_roof, ingots, lamp,
+from parts import (PAD, ROOFS, TAPER, banner_pole, cask, cone_roof, daub_walls, finial, gable_wall, hat_roof, ingots, lamp,
                    lit_window, lodge, pad, pennant, plank_door, sack, stack, woodpile)
 
 def house(level):
@@ -51,12 +51,12 @@ def house(level):
         stack(m, -0.24, 1.22, 0, 0.3, 0.42)
         finial(m, rw / 2 - 0.27, y0 + thick + rise + 0.07, 0)
         # A lantern on a bracket by the door.
-        m.strut("oak_dark", (door_x, PAD + 0.56, -0.26), (door_x + 0.13, PAD + 0.56, -0.26), 0.05, bevel=0.0, ink=INK_TRIM)
-        m.block("lamplight", (door_x + 0.11, PAD + 0.46, -0.26), (0.09, 0.12, 0.09), bevel=0.0, ink=INK_NONE)
+        m.strut("oak_dark", (door_x, PAD + 0.56, -0.26), (door_x + 0.13, PAD + 0.56, -0.26), 0.05)
+        m.block("lamplight", (door_x + 0.11, PAD + 0.46, -0.26), (0.09, 0.12, 0.09))
     if tier > 1:
         with m.at(0.3, PAD, d / 2 + 0.2):
-            m.lathe("oak", (0, 0, 0), [(0.1, 0), (0.12, 0.12), (0.1, 0.24), (0, 0.24)], n=8, ink=INK_TRIM)
-            m.lathe("oak_dark", (0, 0.09, 0), [(0.125, 0), (0.125, 0.06)], n=8, ink=INK_NONE)
+            m.lathe("oak", (0, 0, 0), [(0.1, 0), (0.12, 0.12), (0.1, 0.24), (0, 0.24)], n=8)
+            m.lathe("oak_dark", (0, 0.09, 0), [(0.125, 0), (0.125, 0.06)], n=8)
     if level > 3:
         pennant(m, 0.46, eave - 0.09, (d + jut) * 0.95 / 2 + 0.01, h=0.24, w=0.17)
     m.join()
@@ -65,13 +65,13 @@ def house(level):
 
 def _fire_bed(m, y, r, logs, log_r):
     """Ash, embers and logs laid across them; the game draws the flame over it (godot/fire.gd)."""
-    m.lathe("ash", (0, y, 0), [(r, 0), (r - 0.03, 0.05), (0, 0.05)], n=10, ink=INK_TRIM)
+    m.lathe("ash", (0, y, 0), [(r, 0), (r - 0.03, 0.05), (0, 0.05)], n=10)
     m.lathe("ember", (0, y + 0.05, 0), [(r * 0.45, 0), (r * 0.4, 0.03), (0, 0.03)], n=8)
     for i in range(logs):
         a = math.radians(i * 180 / logs + 20)
         run = r * 0.8
         m.log((-math.cos(a) * run, y + 0.05 + log_r, -math.sin(a) * run), (math.cos(a) * run, y + 0.05 + log_r, math.sin(a) * run),
-              log_r, ink=INK_TRIM)
+              log_r)
 
 
 def _bench(m, a, r, length, seat=0.11):
@@ -123,33 +123,32 @@ def hall(level):
                 [(r + 0.05, 0), (r + 0.05, 0.09), (r - 0.07, 0.09), (r - 0.07, 0.04)], n=12)
         bed = y + (0.08 if level < 5 else 0.16)
         if level == 5:
-            m.lathe(["marble"], (0, y, 0), [(r - 0.2, 0), (r - 0.2, 0.16), (0, 0.16)], n=12, ink=INK_NONE)
+            m.lathe(["marble"], (0, y, 0), [(r - 0.2, 0), (r - 0.2, 0.16), (0, 0.16)], n=12)
         _fire_bed(m, bed, r - (0.2 if level < 5 else 0.3), 3, 0.08)
         posts = 8 if grand else 4
         for i in range(posts):
             a = (i + 0.5) / posts * 2 * math.pi
             x, z = math.cos(a) * (r + 0.29), math.sin(a) * (r + 0.29)
-            m.block("fieldstone", (x, y + 0.23, z), (0.22, 0.46, 0.22), top=(0.82, 0.82), rot=(0, 45, 0), bevel=0.03)
+            m.block("fieldstone", (x, y + 0.23, z), (0.22, 0.46, 0.22), top=(0.82, 0.82), rot=(0, 45, 0))
             if level == 5:
                 # Blaze burns in a gold bowl on every post; the fire glows, so it gets no outline.
                 m.lathe("hearthgold", (x, y + 0.46, z), [(0.06, 0), (0.12, 0.07), (0.09, 0.07), (0, 0.04)], n=6, turn=30)
-                m.rock("blaze", (x, y + 0.53, z), 0.065, squash=(1, 1.1, 1), seed=i, rough=0.1, ink=INK_NONE)
+                m.rock("blaze", (x, y + 0.53, z), 0.065, squash=(1, 1.1, 1), seed=i, rough=0.1)
             else:
                 m.lathe("hearthgold", (x, y + 0.46, z), [(0.1, 0), (0.1, 0.05), (0.05, 0.12), (0, 0.12)], n=6, turn=30)
         for a in (180, 270):
             # A stone seat with an oak top, bowed round the far side of the ring.
             half = 22 if not grand else 26
             m.lathe(["fieldstone_dark"], (0, y, 0), [(1.22, 0), (1.22, 0.15), (0.98, 0.15), (0.98, 0)], n=3, turn=a - half, arc=half * 2)
-            m.lathe(["oak"], (0, y + 0.15, 0), [(1.24, 0), (1.24, 0.05), (0.96, 0.05), (0.96, 0)], n=3, turn=a - half - 1, arc=half * 2 + 2,
-                    ink=INK_TRIM)
+            m.lathe(["oak"], (0, y + 0.15, 0), [(1.24, 0), (1.24, 0.05), (0.96, 0.05), (0.96, 0)], n=3, turn=a - half - 1, arc=half * 2 + 2)
         if level == 5:
             # A marble gate on the corner the camera faces, between two posts.
             a = math.pi / 4
             cx, cz, tx, tz = math.cos(a) * (r + 0.2), math.sin(a) * (r + 0.2), -math.sin(a), math.cos(a)
             for side in (-1, 1):
-                m.block("marble", (cx + tx * 0.25 * side, y + 0.25, cz + tz * 0.25 * side), (0.13, 0.5, 0.13), top=(0.9, 0.9), rot=(0, -45, 0), bevel=0.02)
-            m.block("marble", (cx, y + 0.535, cz), (0.15, 0.07, 0.7), rot=(0, -45, 0), bevel=0.02)
-            m.block("hearthgold", (cx, y + 0.545, cz), (0.17, 0.09, 0.12), rot=(0, -45, 0), bevel=0.0, ink=INK_TRIM)
+                m.block("marble", (cx + tx * 0.25 * side, y + 0.25, cz + tz * 0.25 * side), (0.13, 0.5, 0.13), top=(0.9, 0.9), rot=(0, -45, 0))
+            m.block("marble", (cx, y + 0.535, cz), (0.15, 0.07, 0.7), rot=(0, -45, 0))
+            m.block("hearthgold", (cx, y + 0.545, cz), (0.17, 0.09, 0.12), rot=(0, -45, 0))
         # Inside the stone band one banner more per level, hung on the ring where the camera sees it.
         for i in range(level - 3):
             if i == 0:
@@ -192,13 +191,13 @@ def farm(level):
     # The frame: two posts that lean in, and a beam across their heads.
     for side in (-1, 1):
         if big:
-            m.block("fieldstone", (side * span, PAD + pier / 2, back), (0.24, pier, 0.24), top=(0.85, 0.85), bevel=0.03)
-        m.strut("oak_dark", (side * span, PAD, back), (side * (span - 0.07), PAD + post, back), 0.12, bevel=0.0)
-        m.strut("oak_dark", (side * (span + 0.02), PAD, front), (side * (span + 0.02), PAD + 0.26, front - 0.03), 0.1, bevel=0.0, ink=INK_TRIM)
-    m.strut("oak_dark", (-span + 0.02, PAD + post - 0.05, back), (span - 0.02, PAD + post - 0.05, back), 0.1, bevel=0.0, ink=INK_TRIM)
+            m.block("fieldstone", (side * span, PAD + pier / 2, back), (0.24, pier, 0.24), top=(0.85, 0.85))
+        m.strut("oak_dark", (side * span, PAD, back), (side * (span - 0.07), PAD + post, back), 0.12)
+        m.strut("oak_dark", (side * (span + 0.02), PAD, front), (side * (span + 0.02), PAD + 0.26, front - 0.03), 0.1)
+    m.strut("oak_dark", (-span + 0.02, PAD + post - 0.05, back), (span - 0.02, PAD + post - 0.05, back), 0.1)
     # The hood: the village's roof in thatch, hipped at both ends like a straw hat.
     hat_roof(m, *ROOFS["harvest"], (0, PAD + post - 0.03, back - 0.03), span * 2 + 0.34, 0.62, 0.4 if not big else 0.42, hip=0.3, gable=0.0,
-             layers=tier, thick=0.08, skirt=(0.12, 0.06))
+             layers=tier, thick=0.08)
     if tier == 3:
         finial(m, 0, PAD + post + 0.5, back - 0.03)
 
@@ -211,11 +210,11 @@ def farm(level):
     hub = (0.0, 0.56)
     ends = [(-reach, 1.0), (-reach + 0.1, 0.0), (0.0, 0.0), (reach - 0.1, 0.0), (reach, 1.0), (0.0, 1.0)]
     for e in ends:
-        m.strut("silk", on(*hub), on(*e), 0.036, bevel=0.0, ink=INK_NONE)
+        m.strut("silk", on(*hub), on(*e), 0.036)
     for t in ((0.42, 0.8), (0.3, 0.58, 0.86), (0.24, 0.46, 0.68, 0.9))[tier - 1]:
         ring = [(hub[0] + (s_ - hub[0]) * t, hub[1] + (v - hub[1]) * t) for s_, v in ends]
         for a, b in zip(ring, ring[1:] + ring[:1]):
-            m.strut("silk", on(*a), on(*b), 0.03, bevel=0.0, ink=INK_NONE)
+            m.strut("silk", on(*a), on(*b), 0.03)
 
     def bead(s_, v, r):
         x, y, z = on(s_, v)
@@ -228,8 +227,7 @@ def farm(level):
     for k in range(2 if big else 1):
         cask = 1.5 if tier == 3 and k else 1.0
         with m.at(0.66 - 1.32 * k, PAD, 0.1 + 0.4 * (cask - 1)):
-            m.lathe("oak", (0, 0, 0), [(0.085 * cask, 0), (0.105 * cask, 0.16 * cask), (0.08 * cask, 0.16 * cask), (0.08 * cask, 0.12 * cask)], n=8,
-                    ink=INK_TRIM)
+            m.lathe("oak", (0, 0, 0), [(0.085 * cask, 0), (0.105 * cask, 0.16 * cask), (0.08 * cask, 0.16 * cask), (0.08 * cask, 0.12 * cask)], n=8)
             m.lathe("dew", (0, 0.13 * cask, 0), [(0.08 * cask, 0), (0, 0)], n=8)
     if level > 3:
         pennant(m, span + 0.04, PAD + post - 0.14, back + 0.16, facing="x", h=0.26, w=0.17)
@@ -249,7 +247,7 @@ def _bed(m, mat, outline, y0, y1, shrink=0.86, lean=(0.0, 0.0), tilt=0.0, turf=N
     m.hull(mat, foot + top)
     if turf:
         tx, tz = cx + lean[0], cz + lean[1]
-        m.hull(turf, [(tx + (x - tx) * f, y + dy, tz + (z - tz) * f) for x, y, z in top for f, dy in ((0.9, -0.02), (0.72, 0.05))], ink=INK_TRIM)
+        m.hull(turf, [(tx + (x - tx) * f, y + dy, tz + (z - tz) * f) for x, y, z in top for f, dy in ((0.9, -0.02), (0.72, 0.05))])
 
     def on(i, s, t):
         low = [a + (b - a) * s for a, b in zip(foot[i], foot[(i + 1) % n])]
@@ -262,8 +260,8 @@ def _bed(m, mat, outline, y0, y1, shrink=0.86, lean=(0.0, 0.0), tilt=0.0, turf=N
 def _ore(m, at, r, seed):
     """Gold showing in a stone: a lump half sunk in the face, with a bright core towards the camera.
     The core glows, so it gets no outline."""
-    m.rock("gold_ore", at, r, squash=(1.0, 0.9, 1.0), seed=seed, rough=0.2, ink=INK_TRIM)
-    m.rock("gold_bright", (at[0] + r * 0.4, at[1] + r * 0.3, at[2] + r * 0.4), r * 0.45, squash=(1, 1, 1), seed=seed + 1, rough=0.1, ink=INK_NONE)
+    m.rock("gold_ore", at, r, squash=(1.0, 0.9, 1.0), seed=seed, rough=0.2)
+    m.rock("gold_bright", (at[0] + r * 0.4, at[1] + r * 0.3, at[2] + r * 0.4), r * 0.45, squash=(1, 1, 1), seed=seed + 1, rough=0.1)
 
 
 def _seam(m, on, side, path, w, seed):
@@ -278,9 +276,9 @@ def _seam(m, on, side, path, w, seed):
     lumps.append(pts[-1])
     for i, at in enumerate(lumps):
         f = 1.0 - abs(i / (len(lumps) - 1) - 0.5) * 0.9
-        m.rock("gold_ore", at, w * rnd.uniform(0.8, 1.05) * f, squash=(1, 0.9, 1), seed=seed + i, rough=0.22, ink=INK_TRIM)
+        m.rock("gold_ore", at, w * rnd.uniform(0.8, 1.05) * f, squash=(1, 0.9, 1), seed=seed + i, rough=0.22)
     x, y, z = lumps[len(lumps) // 2]
-    m.rock("gold_bright", (x + w * 0.5, y + w * 0.4, z + w * 0.5), w * 0.6, squash=(1, 1, 1), seed=seed + 9, rough=0.1, ink=INK_NONE)
+    m.rock("gold_bright", (x + w * 0.5, y + w * 0.4, z + w * 0.5), w * 0.6, squash=(1, 1, 1), seed=seed + 9, rough=0.1)
 
 
 # The crag's foot, the same at every level: the rock grows up, not out. Side 1 faces +z and holds
@@ -322,17 +320,16 @@ def mine(level):
     mh = 0.56 if not big else 0.62
     post = mh + 0.1
     front = face + (0.07 if not big else 0.22)
-    m.block("black", (mx, PAD + mh / 2 + 0.03, (face - 0.09 + front - 0.04) / 2), (0.62, mh + 0.06, front - 0.04 - face + 0.09), top=(0.84, 1.0), bevel=0.0,
-            ink=INK_NONE)
+    m.block("black", (mx, PAD + mh / 2 + 0.03, (face - 0.09 + front - 0.04) / 2), (0.62, mh + 0.06, front - 0.04 - face + 0.09), top=(0.84, 1.0))
     for side in (-1, 1):
         if level > 1:
             # Stone climbs with the level here too: the posts stand on dressed feet.
-            m.block("fieldstone", (mx + side * 0.36, PAD + 0.08, front), (0.24, 0.16, 0.22), top=(0.85, 0.85), bevel=0.03)
-        m.strut("oak_dark", (mx + side * 0.36, PAD, front), (mx + side * 0.31, PAD + post, front), 0.14, bevel=0.0)
+            m.block("fieldstone", (mx + side * 0.36, PAD + 0.08, front), (0.24, 0.16, 0.22), top=(0.85, 0.85))
+        m.strut("oak_dark", (mx + side * 0.36, PAD, front), (mx + side * 0.31, PAD + post, front), 0.14)
     m.log((mx - 0.5, PAD + post + 0.06, front), (mx + 0.5, PAD + post + 0.06, front), 0.095)
     if big:
         # The porch: a plank wall on the side the camera sees and a straw roof falling to the front.
-        m.block("oak", (mx + 0.33, PAD + 0.42, (face + front) / 2), (0.07, 0.84, front - face + 0.02), bevel=0.0, ink=INK_TRIM)
+        m.block("oak", (mx + 0.33, PAD + 0.42, (face + front) / 2), (0.07, 0.84, front - face + 0.02))
         z0, z1, w, t = 0.08, front + 0.13, 1.0, 0.09
         y1 = PAD + post + 0.1
         y0 = y1 + (z1 - z0) * 0.5
@@ -343,36 +340,36 @@ def mine(level):
     if level > 3:
         banner_pole(m, 0.66, 0.2, 0.72)
     # A lantern under the lintel: the mine is lit from inside the dark.
-    m.block("oak_dark", (mx, PAD + post - 0.05, front), (0.12, 0.05, 0.12), top=(0.5, 0.5), bevel=0.0, ink=INK_TRIM)
-    m.block("lamplight", (mx, PAD + post - 0.14, front), (0.1, 0.12, 0.1), bevel=0.0, ink=INK_NONE)
+    m.block("oak_dark", (mx, PAD + post - 0.05, front), (0.12, 0.05, 0.12), top=(0.5, 0.5))
+    m.block("lamplight", (mx, PAD + post - 0.14, front), (0.1, 0.12, 0.1))
     # Rails and sleepers are colour only: an outline would turn them into a ladder.
     for z in (0.34, 0.5, 0.66, 0.8):
-        m.block("oak_dark", (mx, PAD + 0.02, z), (0.46, 0.04, 0.08), bevel=0.0, ink=INK_NONE)
+        m.block("oak_dark", (mx, PAD + 0.02, z), (0.46, 0.04, 0.08))
     for side in (-1, 1):
-        m.strut("iron", (mx + side * 0.15, PAD + 0.06, face), (mx + side * 0.15, PAD + 0.06, 0.84), 0.055, bevel=0.0, ink=INK_NONE)
+        m.strut("iron", (mx + side * 0.15, PAD + 0.06, face), (mx + side * 0.15, PAD + 0.06, 0.84), 0.055)
     # The cart: a hopper wider at the lip than at the wheels, heaped over the lip with gold.
     cw, ch, cd = (0.4, 0.2, 0.32) if not big else (0.44, 0.23, 0.32)
     # It stands half in the mouth, so the rails show in front of it.
     with m.at(mx, PAD + 0.07, 0.43 if not big else 0.5):
         for sx in (-1, 1):
             for sz in (-1, 1):
-                m.cyl("iron", (sx * 0.15 + 0.025, 0.075, sz * cd * 0.3), 0.075, 0.05, n=8, rot=(0, 0, 90), bevel=0.0)
-        m.block("oak", (0, 0.09 + ch / 2, 0), (cw * 0.86, ch, cd * 0.9), top=(1.16, 1.11), bevel=0.02)
-        m.block("oak_dark", (0, 0.09 + ch, 0), (cw + 0.03, 0.05, cd + 0.03), bevel=0.0, ink=INK_TRIM)
-        m.rock("gold_ore", (0, 0.09 + ch + 0.04, 0), cw * 0.42, squash=(1.05, 0.62, 0.85), seed=91, rough=0.14, ink=INK_TRIM)
+                m.cyl("iron", (sx * 0.15 + 0.025, 0.075, sz * cd * 0.3), 0.075, 0.05, n=8, rot=(0, 0, 90))
+        m.block("oak", (0, 0.09 + ch / 2, 0), (cw * 0.86, ch, cd * 0.9), top=(1.16, 1.11))
+        m.block("oak_dark", (0, 0.09 + ch, 0), (cw + 0.03, 0.05, cd + 0.03))
+        m.rock("gold_ore", (0, 0.09 + ch + 0.04, 0), cw * 0.42, squash=(1.05, 0.62, 0.85), seed=91, rough=0.14)
         for i, (x, y, z) in enumerate([(-0.07, 0.1, 0.06), (0.08, 0.11, 0.02), (0.0, 0.14, -0.05)]):
-            m.rock("gold_bright", (x, 0.09 + ch + y, z), 0.06, squash=(1, 0.9, 1), seed=93 + i, rough=0.15, ink=INK_NONE)
+            m.rock("gold_bright", (x, 0.09 + ch + y, z), 0.06, squash=(1, 0.9, 1), seed=93 + i, rough=0.15)
     # The pile beside the rails: nuggets at level 1, a bigger heap and cast ingots at level 3.
     px, pz = 0.44, 0.56
     heap = [(0.0, 0.06, 0.0, 0.11), (0.14, 0.04, 0.08, 0.075), (-0.06, 0.04, 0.13, 0.065)]
     if big:
         heap = [(0.0, 0.08, 0.0, 0.14), (0.16, 0.05, 0.06, 0.09), (-0.08, 0.05, 0.14, 0.08), (0.08, 0.04, 0.17, 0.065)]
     for i, (x, y, z, r) in enumerate(heap):
-        m.rock("gold_ore", (px + x, PAD + y, pz + z), r, squash=(1.05, 0.8, 1.0), seed=80 + i, rough=0.16, ink=INK_TRIM)
-    m.rock("gold_bright", (px + 0.03, PAD + heap[0][1] + heap[0][3] * 0.6, pz + 0.03), heap[0][3] * 0.45, squash=(1, 0.9, 1), seed=88, rough=0.12, ink=INK_NONE)
+        m.rock("gold_ore", (px + x, PAD + y, pz + z), r, squash=(1.05, 0.8, 1.0), seed=80 + i, rough=0.16)
+    m.rock("gold_bright", (px + 0.03, PAD + heap[0][1] + heap[0][3] * 0.6, pz + 0.03), heap[0][3] * 0.45, squash=(1, 0.9, 1), seed=88, rough=0.12)
     if big:
         for x, y in ((-0.11, 0), (0.11, 0), (0, 1)):
-            m.block("gold_ore", (0.6 + x, PAD + 0.04 + 0.075 * y, 0.3), (0.2, 0.075, 0.11), top=(0.82, 0.72), bevel=0.0, ink=INK_TRIM)
+            m.block("gold_ore", (0.6 + x, PAD + 0.04 + 0.075 * y, 0.3), (0.2, 0.075, 0.11), top=(0.82, 0.72))
     # A loose stone with ore in it on the other side, so the gold is not all on one side of the rails.
     stone = _bed(m, "crag", [(-0.76, 0.5), (-0.62, 0.68), (-0.5, 0.62), (-0.48, 0.46), (-0.64, 0.38)], PAD, 0.24, shrink=0.6, tilt=0.3)
     _ore(m, stone(2, 0.4, 0.6), 0.06, 99)
@@ -391,17 +388,17 @@ def watermill():
         stack(m, -0.24, 1.2, -0.05, 0.24, 0.3)
     # The race: a stone trough with water in it. Water is colour only, like every glow.
     wz = 0.44
-    m.block("fieldstone_dark", (-0.14, PAD + 0.05, wz), (1.36, 0.1, 0.4), bevel=0.0)
-    m.block("water", (-0.14, PAD + 0.09, wz), (1.3, 0.05, 0.28), bevel=0.0, ink=INK_NONE)
-    m.block("water_light", (0.2, PAD + 0.095, wz + 0.03), (0.46, 0.05, 0.09), bevel=0.0, ink=INK_NONE)
+    m.block("fieldstone_dark", (-0.14, PAD + 0.05, wz), (1.36, 0.1, 0.4))
+    m.block("water", (-0.14, PAD + 0.09, wz), (1.3, 0.05, 0.28))
+    m.block("water_light", (0.2, PAD + 0.095, wz + 0.03), (0.46, 0.05, 0.09))
     # The wheel: a dark rim, a paler face, a hub and eight paddles.
     wx, wy, r = -0.2, PAD + 0.47, 0.42
-    m.cyl("oak_dark", (wx, wy, wz), r, 0.16, n=12, rot=(90, 0, 0), bevel=0.0)
-    m.cyl("oak", (wx, wy, wz), r - 0.09, 0.19, n=12, rot=(90, 0, 0), bevel=0.0)
-    m.cyl("oak_dark", (wx, wy, wz), 0.09, 0.26, n=8, rot=(90, 0, 0), bevel=0.0)
+    m.cyl("oak_dark", (wx, wy, wz), r, 0.16, n=12, rot=(90, 0, 0))
+    m.cyl("oak", (wx, wy, wz), r - 0.09, 0.19, n=12, rot=(90, 0, 0))
+    m.cyl("oak_dark", (wx, wy, wz), 0.09, 0.26, n=8, rot=(90, 0, 0))
     for i in range(8):
         a = math.radians(i * 45 + 22.5)
-        m.block("oak_pale", (wx + math.cos(a) * r, wy + math.sin(a) * r, wz), (0.1, 0.06, 0.22), rot=(0, 0, math.degrees(a)), bevel=0.0, ink=INK_TRIM)
+        m.block("oak_pale", (wx + math.cos(a) * r, wy + math.sin(a) * r, wz), (0.1, 0.06, 0.22), rot=(0, 0, math.degrees(a)))
     sack(m, 0.56, PAD, 0.02, seed=3)
     sack(m, 0.62, PAD, -0.44, s=0.9, seed=5)
     m.join()
@@ -427,26 +424,26 @@ def granary(level):
     m.lathe(mats, (0, y, 0), [(r + 0.03, 0), (r, h - y), (r - 0.09, h - y), (r - 0.09, h - y - 0.08)], n=8)
     if tier < 3:
         for hy in (y + 0.07, h - 0.12):
-            m.lathe("oak_dark", (0, hy, 0), [(r + 0.045, 0), (r + 0.04, 0.07)], n=8, ink=INK_NONE)
+            m.lathe("oak_dark", (0, hy, 0), [(r + 0.045, 0), (r + 0.04, 0.07)], n=8)
     else:
-        m.lathe(["hearthgold", "hearthgold_dark"], (0, h - 0.03, 0), [(r + 0.03, 0), (r + 0.03, 0.06), (r - 0.1, 0.06)], n=8, ink=INK_TRIM)
-    m.lathe("dew", (0, h - 0.06, 0), [(r - 0.09, 0), (0, 0)], n=8, ink=INK_NONE)
-    m.lathe("dew_light", (0.12, h - 0.055, 0.12), [(r * 0.36, 0), (0, 0)], n=8, ink=INK_NONE)
+        m.lathe(["hearthgold", "hearthgold_dark"], (0, h - 0.03, 0), [(r + 0.03, 0), (r + 0.03, 0.06), (r - 0.1, 0.06)], n=8)
+    m.lathe("dew", (0, h - 0.06, 0), [(r - 0.09, 0), (0, 0)], n=8)
+    m.lathe("dew_light", (0.12, h - 0.055, 0.12), [(r * 0.36, 0), (0, 0)], n=8)
     for i in range(4):
         a = math.radians(90 * i)
         x, z = math.cos(a) * (r + 0.1), math.sin(a) * (r + 0.1)
         if tier == 3:
-            m.block("fieldstone", (x, PAD + 0.24, z), (0.2, 0.48, 0.2), top=(0.85, 0.85), bevel=0.03)
-        m.strut("oak_dark", (x, PAD, z), (x * 0.96, eave + 0.04, z * 0.96), 0.1, bevel=0.0, ink=INK_TRIM)
+            m.block("fieldstone", (x, PAD + 0.24, z), (0.2, 0.48, 0.2), top=(0.85, 0.85))
+        m.strut("oak_dark", (x, PAD, z), (x * 0.96, eave + 0.04, z * 0.96), 0.1)
     cone_roof(m, *ROOFS["store"], (0, eave, 0), r + 0.2, 0.44, n=8, layers=tier, knob=tier < 3)
     if tier == 3:
         finial(m, 0, eave + 0.5, 0)
     if tier > 1:
         # A spout over a stone bowl on the corner the camera faces.
         bx = (r + 0.2) * 0.72
-        m.strut("hearthgold_dark", (bx - 0.2, h - 0.04, bx - 0.2), (bx, PAD + 0.2, bx), 0.07, bevel=0.0, ink=INK_TRIM)
-        m.lathe(["fieldstone"], (bx, PAD, bx), [(0.15, 0), (0.16, 0.11), (0.1, 0.11), (0.1, 0.07)], n=8, ink=INK_TRIM)
-        m.lathe("dew", (bx, PAD + 0.08, bx), [(0.1, 0), (0, 0)], n=8, ink=INK_NONE)
+        m.strut("hearthgold_dark", (bx - 0.2, h - 0.04, bx - 0.2), (bx, PAD + 0.2, bx), 0.07)
+        m.lathe(["fieldstone"], (bx, PAD, bx), [(0.15, 0), (0.16, 0.11), (0.1, 0.11), (0.1, 0.07)], n=8)
+        m.lathe("dew", (bx, PAD + 0.08, bx), [(0.1, 0), (0, 0)], n=8)
     if level > 3:
         banner_pole(m, -0.62, 0.62, 0.7)
     m.join()
@@ -469,17 +466,17 @@ def timberyard(level):
               wall="oak" if tier < 3 else "fieldstone", posts=tier < 3, attic=False)
     dx = (1.2 + (0.07 if foot else 0.0)) / 2
     dr = (0.19, 0.22, 0.24)[tier - 1]
-    m.cyl("fieldstone_dark", (dx, PAD + dr + 0.07, 0.06), dr + 0.06, 0.07, n=10, rot=(0, 0, 90), bevel=0.0)
-    m.cyl("hearthgold", (dx + 0.03, PAD + dr + 0.07, 0.06), dr, 0.06, n=10, rot=(0, 0, 90), bevel=0.0)
-    m.cyl("iron", (dx + 0.06, PAD + dr + 0.07, 0.06), 0.07, 0.05, n=8, rot=(0, 0, 90), bevel=0.0)
-    m.block("fieldstone_dark", (dx + 0.12, PAD + 0.025, 0.06), (0.2, 0.05, 0.5), bevel=0.0, ink=INK_TRIM)
-    m.cyl("hearthgold", (b.gable_x + 0.035, b.y0 + 0.24, 0), 0.1, 0.05, n=8, rot=(0, 0, 90), bevel=0.0)
+    m.cyl("fieldstone_dark", (dx, PAD + dr + 0.07, 0.06), dr + 0.06, 0.07, n=10, rot=(0, 0, 90))
+    m.cyl("hearthgold", (dx + 0.03, PAD + dr + 0.07, 0.06), dr, 0.06, n=10, rot=(0, 0, 90))
+    m.cyl("iron", (dx + 0.06, PAD + dr + 0.07, 0.06), 0.07, 0.05, n=8, rot=(0, 0, 90))
+    m.block("fieldstone_dark", (dx + 0.12, PAD + 0.025, 0.06), (0.2, 0.05, 0.5))
+    m.cyl("hearthgold", (b.gable_x + 0.035, b.y0 + 0.24, 0), 0.1, 0.05, n=8, rot=(0, 0, 90))
     # The hoard outside, on the side the camera sees.
     z = 0.94 / 2 + 0.2
     ingots(m, -0.2, PAD, z, rows=((2,), (2, 1), (3, 2, 1))[tier - 1])
     if tier > 1:
         ingots(m, 0.32, PAD, z + 0.02, rows=(1,) if tier == 2 else (2, 1), along="z")
-    m.rock("gold_bright", (-0.2, PAD + (0.12, 0.2, 0.27)[tier - 1], z), 0.05, squash=(1, 0.8, 1), seed=4, rough=0.1, ink=INK_NONE)
+    m.rock("gold_bright", (-0.2, PAD + (0.12, 0.2, 0.27)[tier - 1], z), 0.05, squash=(1, 0.8, 1), seed=4, rough=0.1)
     if tier == 3:
         finial(m, b.ridge - 0.02, b.top + 0.04, 0)
     if level > 3:
@@ -496,24 +493,24 @@ def emberchest(level):
     tier = min(level, 3)
     m = Model(f"emberchest_{level}")
     pad(m, 1)
-    m.block("fieldstone_dark", (0, PAD + 0.04, 0), (0.66, 0.08, 0.66), top=(0.95, 0.95), bevel=0.0)
+    m.block("fieldstone_dark", (0, PAD + 0.04, 0), (0.66, 0.08, 0.66), top=(0.95, 0.95))
     y = PAD + 0.08
     eave = (0.74, 0.93, 1.1)[tier - 1]
-    m.block("oak", (0, y + 0.1, 0.02), (0.36, 0.2, 0.26), bevel=0.02)
-    m.block("ember", (0, y + 0.205, 0.02), (0.37, 0.03, 0.27), bevel=0.0, ink=INK_NONE)
-    m.block("oak_dark", (0, y + 0.26, 0.02), (0.38, 0.09, 0.28), top=(0.86, 0.7), bevel=0.0)
+    m.block("oak", (0, y + 0.1, 0.02), (0.36, 0.2, 0.26))
+    m.block("ember", (0, y + 0.205, 0.02), (0.37, 0.03, 0.27))
+    m.block("oak_dark", (0, y + 0.26, 0.02), (0.38, 0.09, 0.28), top=(0.86, 0.7))
     for sx in (-0.11, 0.11):
-        m.block("hearthgold", (sx, y + 0.155, 0.02), (0.06, 0.32, 0.29), top=(1.0, 0.76), bevel=0.0, ink=INK_NONE)
-    m.block("hearthgold_dark", (0, y + 0.17, 0.165), (0.08, 0.1, 0.04), bevel=0.0, ink=INK_TRIM)
+        m.block("hearthgold", (sx, y + 0.155, 0.02), (0.06, 0.32, 0.29), top=(1.0, 0.76))
+    m.block("hearthgold_dark", (0, y + 0.17, 0.165), (0.08, 0.1, 0.04))
     for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
         x, z = sx * 0.26, sz * 0.26
         if tier == 3:
-            m.block("fieldstone", (x, y + (eave - y) / 2, z), (0.13, eave - y, 0.13), top=(0.8, 0.8), bevel=0.02)
+            m.block("fieldstone", (x, y + (eave - y) / 2, z), (0.13, eave - y, 0.13), top=(0.8, 0.8))
         else:
-            m.strut("oak_dark", (x, y, z), (x * 0.94, eave + 0.03, z * 0.94), 0.085, bevel=0.0, ink=INK_TRIM)
+            m.strut("oak_dark", (x, y, z), (x * 0.94, eave + 0.03, z * 0.94), 0.085)
         if tier > 1 and sz > 0:
             lamp(m, x * 0.9, eave - 0.06, z + 0.03, s=0.7)
-    cone_roof(m, *ROOFS["store"], (0, eave, 0), 0.485, 0.42, n=4, layers=tier, skirt=(0.12, 0.06), knob=tier < 3)
+    cone_roof(m, *ROOFS["store"], (0, eave, 0), 0.485, 0.42, n=4, layers=tier, knob=tier < 3)
     if tier == 3:
         finial(m, 0, eave + 0.48, 0)
     if level > 3:
@@ -534,18 +531,18 @@ def quarry(level):
     _bed(m, "crag_dark", foot, PAD, 0.62, shrink=0.88)
     _bed(m, "crag", [(x * 0.8 - 0.06, z * 0.8 - 0.1) for x, z in foot], 0.56, top, shrink=0.74, lean=(-0.05, -0.05), tilt=0.22)
     # The cut steps in the face, paler than the weathered rock.
-    m.block("fieldstone", (0.3, PAD + 0.2, 0.02), (0.6, 0.4, 0.42), bevel=0.02)
-    m.block("fieldstone", (-0.2, PAD + 0.1, 0.2), (0.5, 0.2, 0.3), bevel=0.02)
+    m.block("fieldstone", (0.3, PAD + 0.2, 0.02), (0.6, 0.4, 0.42))
+    m.block("fieldstone", (-0.2, PAD + 0.1, 0.2), (0.5, 0.2, 0.3))
     # Dressed blocks waiting in front.
     for i, (x, yy, z) in enumerate([(0.3, 0, 0.62), (0.55, 0, 0.56), (0.42, 1, 0.6)][:tier + 1]):
-        m.block("fieldstone", (x, PAD + 0.1 + 0.2 * yy, z), (0.22, 0.2, 0.22), rot=(0, 8 * i, 0), bevel=0.02)
+        m.block("fieldstone", (x, PAD + 0.1 + 0.2 * yy, z), (0.22, 0.2, 0.22), rot=(0, 8 * i, 0))
     if tier > 1:
         # The crane: a post, a jib and a block on its rope.
-        m.strut("oak_dark", (-0.5, PAD, 0.5), (-0.5, PAD + 0.95, 0.5), 0.11, bevel=0.0)
-        m.strut("oak_dark", (-0.56, PAD + 0.9, 0.5), (-0.02, PAD + 1.02, 0.5), 0.09, bevel=0.0, ink=INK_TRIM)
-        m.strut("oak_dark", (-0.5, PAD + 0.5, 0.5), (-0.2, PAD + 0.96, 0.5), 0.07, bevel=0.0, ink=INK_TRIM)
-        m.strut("oak_pale", (-0.06, PAD + 1.0, 0.5), (-0.06, PAD + 0.5, 0.5), 0.04, bevel=0.0, ink=INK_NONE)
-        m.block("fieldstone", (-0.06, PAD + 0.4, 0.5), (0.2, 0.2, 0.2), bevel=0.02)
+        m.strut("oak_dark", (-0.5, PAD, 0.5), (-0.5, PAD + 0.95, 0.5), 0.11)
+        m.strut("oak_dark", (-0.56, PAD + 0.9, 0.5), (-0.02, PAD + 1.02, 0.5), 0.09)
+        m.strut("oak_dark", (-0.5, PAD + 0.5, 0.5), (-0.2, PAD + 0.96, 0.5), 0.07)
+        m.strut("oak_pale", (-0.06, PAD + 1.0, 0.5), (-0.06, PAD + 0.5, 0.5), 0.04)
+        m.block("fieldstone", (-0.06, PAD + 0.4, 0.5), (0.2, 0.2, 0.2))
     if tier > 2:
         cask(m, 0.66, PAD, 0.2, s=0.9)
     if level > 3:

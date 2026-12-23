@@ -184,7 +184,7 @@ func _glows(k: Color) -> void:
 	glow_k = k
 	glow_n = main.shared.size()
 	for m: BaseMaterial3D in main.shared.values():
-		if m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or m.resource_name == "ink":
+		if m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
 			continue
 		if not m.has_meta("day"):
 			m.set_meta("day", m.albedo_color)

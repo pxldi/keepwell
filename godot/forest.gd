@@ -66,12 +66,6 @@ func _ready() -> void:
 	tree_mat.shader = load("res://forest.gdshader")
 	tree_mat.set_shader_parameter("wave", WAVE)
 	tree_mat.set_shader_parameter("shake_time", SHAKE)
-	# The crowns' leaf clumps (tools/art/terrain.py leaves), with mipmaps so far crowns do not shimmer.
-	var leaves := "res://models/forest_leaves.png"
-	if ResourceLoader.exists(leaves):
-		var img := (load(leaves) as Texture2D).get_image()
-		img.generate_mipmaps()
-		tree_mat.set_shader_parameter("leaves", ImageTexture.create_from_image(img))
 	floor_mat.shader = load("res://forestfloor.gdshader")
 	floor_mesh = MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -111,9 +105,8 @@ func _set_open(h: float) -> void:
 	floor_mat.set_shader_parameter("open_half", h)
 
 
-## Each kind's mesh for the woods' shader (forest.gdshader). A model comes as two meshes, the tree
-## and its ink hull (kit.ink). They are joined into one surface, the hull's vertices marked by a
-## clear vertex colour, so a block of trees of one kind costs one draw call, not two.
+## Each kind's mesh for the woods' shader (forest.gdshader), as one surface, so a block of trees of
+## one kind costs one draw call.
 func _meshes() -> void:
 	for kind in KINDS:
 		var path := "res://models/%s.glb" % kind
@@ -129,18 +122,13 @@ func _meshes() -> void:
 		var index := PackedInt32Array()
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			var src: Mesh = (mi as MeshInstance3D).mesh
-			var ink := str(mi.name).ends_with("_ink")
 			for i in src.get_surface_count():
 				var a := src.surface_get_arrays(i)
 				var base := verts.size()
 				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 				verts.append_array(v)
 				normals.append_array(a[Mesh.ARRAY_NORMAL])
-				if ink or a[Mesh.ARRAY_COLOR] == null:
-					for j in v.size():
-						colours.append(Color(0, 0, 0, 0))
-				else:
-					colours.append_array(a[Mesh.ARRAY_COLOR])
+				colours.append_array(a[Mesh.ARRAY_COLOR])
 				var idx = a[Mesh.ARRAY_INDEX]
 				if idx == null:
 					idx = range(v.size())

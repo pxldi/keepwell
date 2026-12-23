@@ -9,7 +9,7 @@ import math
 from mathutils import Matrix, Vector
 
 import kit
-from body import Biped, Figure, Quad, through
+from body import Biped, Figure, Quad, eyes, through
 from kit import g2b
 
 STRIKE = 0.55
@@ -45,37 +45,37 @@ def _clay(name, shield=False):
     fig = Figure(name, j)
     m = fig.m
     with fig.on("hips"):
-        m.box("clay_dark", (0, 0.25, 0), (0.2, 0.1, 0.15), bevel=0.04)
-        m.box("granite", (0, 0.235, 0.075), (0.12, 0.08, 0.03), bevel=0.012)
+        m.box("clay_dark", (0, 0.25, 0), (0.2, 0.1, 0.15))
+        m.box("granite", (0, 0.235, 0.075), (0.12, 0.08, 0.03))
     with fig.on("chest"):
         m.ball("clay", (0, 0.43, 0), 0.15, squash=(1.2, 0.85, 0.95))
-        m.cyl("clay_dark", (0, 0.43, 0.105), 0.07, 0.045, n=16, rot=(90, 0, 0), bevel=0.015)
+        m.cyl("clay_dark", (0, 0.43, 0.105), 0.07, 0.045, n=16, rot=(90, 0, 0))
         m.ball("amber", (0, 0.43, 0.15), 0.05, squash=(1, 1, 0.55))
         m.ball("moss", (-0.07, 0.545, -0.04), 0.045, squash=(1.3, 0.6, 1.1))
         m.ball("moss_dark", (-0.11, 0.53, 0.01), 0.03, squash=(1.2, 0.6, 1))
         # The chimney leans back so the camera sees it past the shoulders.
-        m.cyl("clay_dark", (0.03, 0.47, -0.09), 0.038, 0.15, rot=(-22, 0, 0), bevel=0.012)
-        m.cyl("clay", (0.03, 0.6, -0.145), 0.05, 0.03, rot=(-22, 0, 0), bevel=0.01)
+        m.cyl("clay_dark", (0.03, 0.47, -0.09), 0.038, 0.15, rot=(-22, 0, 0))
+        m.cyl("clay", (0.03, 0.6, -0.145), 0.05, 0.03, rot=(-22, 0, 0))
         m.ball("fire", (0.03, 0.64, -0.16), 0.032)
     with fig.on("head"):
-        m.box("clay_light", (0, 0.585, 0.04), (0.13, 0.1, 0.12), bevel=0.035)
-        m.box("clay_dark", (0, 0.545, 0.065), (0.115, 0.03, 0.09), bevel=0.012)
-        m.box("clay_dark", (0, 0.622, 0.1), (0.14, 0.028, 0.035), bevel=0.012)
+        m.ball("clay_light", (0, 0.587, 0.035), 0.078, squash=(1.05, 0.86, 0.95))
+        m.ball("clay", (0, 0.558, 0.07), 0.05, squash=(1.2, 0.62, 0.9))
+        eyes(m, 0.598, 0.104, 0.03, 0.013)
         for sx in (1, -1):
-            m.box("amber", (sx * 0.032, 0.594, 0.1), (0.032, 0.022, 0.02), bevel=0.006)
+            m.ball("clay_dark", (sx * 0.075, 0.59, 0.03), 0.022, squash=(0.6, 1, 1))
         if shield:
             # A moss helm with a bronze rim over the brow.
             m.ball("moss", (0, 0.645, 0.03), 0.08, squash=(1.05, 0.55, 1.0))
-            m.cyl("bronze", (0, 0.632, 0.035), 0.08, 0.018, bevel=0.005, n=16)
+            m.cyl("bronze", (0, 0.632, 0.035), 0.08, 0.018, n=16)
     if shield:
         x, el = B.shoulder_w, j["fore_l"][1]
         with fig.on("fore_l"):
             # Bark planks standing side by side, bound by two bronze bands, held out from the forearm.
             sx0 = x + 0.075
             for k, dz in enumerate((-0.06, 0.0, 0.06)):
-                m.box("darkwood" if k == 1 else "wood", (sx0, el - 0.07, 0.03 + dz), (0.03, 0.3, 0.06), bevel=0.01)
+                m.box("darkwood" if k == 1 else "wood", (sx0, el - 0.07, 0.03 + dz), (0.03, 0.3, 0.06))
             for dy in (-0.14, 0.02):
-                m.box("bronze", (sx0 + 0.005, el - 0.07 + dy, 0.03), (0.036, 0.025, 0.19), bevel=0.006)
+                m.box("bronze", (sx0 + 0.005, el - 0.07 + dy, 0.03), (0.036, 0.025, 0.19))
             m.ball("amber", (sx0 + 0.022, el - 0.06, 0.03), 0.026, squash=(0.5, 1, 1))
             m.ball("moss", (sx0 + 0.01, el + 0.07, -0.02), 0.03, squash=(0.6, 0.7, 1.2))
     for side, sx in (("l", 1), ("r", -1)):
@@ -88,8 +88,8 @@ def _clay(name, shield=False):
         with fig.on("fore_" + side):
             m.ball("clay_dark", (x, el, 0), 0.045)
             m.cyl("clay", (x, el - B.fore + 0.02, 0), 0.05, B.fore - 0.02, r_top=0.045)
-            m.box("clay_dark", (x, el - B.fore - 0.01, 0.005), (0.1, 0.09, 0.1), bevel=0.03)
-            m.box("granite", (x, el - B.fore - 0.04, 0.005), (0.105, 0.035, 0.105), bevel=0.012)
+            m.box("clay_dark", (x, el - B.fore - 0.01, 0.005), (0.1, 0.09, 0.1))
+            m.box("granite", (x, el - B.fore - 0.04, 0.005), (0.105, 0.035, 0.105))
         hx = sx * B.hip_w
         with fig.on("thigh_" + side):
             m.cyl("clay", (hx, j["shin_" + side][1], 0), 0.05, B.thigh)
@@ -97,7 +97,7 @@ def _clay(name, shield=False):
             m.ball("clay_light", (hx, j["shin_" + side][1], 0.012), 0.045)
             m.cyl("clay_dark", (hx, B.ankle, 0), 0.055, B.shin, r_top=0.048)
         with fig.on("foot_" + side):
-            m.box("clay_dark", (hx, 0.022, 0.022), (0.09, 0.045, 0.13), bevel=0.018)
+            m.box("clay_dark", (hx, 0.022, 0.022), (0.09, 0.045, 0.13))
 
     def idle(u):
         s = math.sin(2 * math.pi * u)
@@ -145,9 +145,9 @@ def fog_wolf():
             m.cone("bone", (0, 0.255, z), 0.018, h, rot=(-35, 0, 0))
     with fig.on("head"):
         m.ball("fog_dark", (0, 0.26, 0.19), 0.062)
-        m.box("bone", (0, 0.25, 0.25), (0.07, 0.06, 0.09), bevel=0.02)
-        m.box("rot_dark", (0, 0.218, 0.24), (0.058, 0.024, 0.08), bevel=0.008)
-        m.box("black", (0, 0.252, 0.297), (0.03, 0.02, 0.012), bevel=0.004)
+        m.box("bone", (0, 0.25, 0.25), (0.07, 0.06, 0.09))
+        m.box("rot_dark", (0, 0.218, 0.24), (0.058, 0.024, 0.08))
+        m.box("black", (0, 0.252, 0.297), (0.03, 0.02, 0.012))
         for sx in (1, -1):
             m.ball("blight", (sx * 0.028, 0.272, 0.236), 0.016)
             m.cone("fog_dark", (sx * 0.036, 0.29, 0.165), 0.022, 0.06, rot=(-12, 0, sx * 18))
@@ -191,9 +191,9 @@ def _bow(m, x, y, z, length=0.4, belly=0.085):
         dx, dz = x2 - x1, z2 - z1
         seg = math.hypot(dx, dz)
         yaw = math.degrees(math.atan2(dx, dz))
-        m.cyl("darkwood", (x1, y1, z1), 0.02, seg + 0.008, rot=(90, yaw, 0), bevel=0.0, n=6)
-    m.cyl("cloth", (pts[0][0], y, pts[0][2]), 0.01, length, rot=(90, 0, 0), bevel=0.0, n=6)
-    m.box("leather", (x, y, z), (0.03, 0.05, 0.05), bevel=0.01)
+        m.cyl("darkwood", (x1, y1, z1), 0.02, seg + 0.008, rot=(90, yaw, 0), n=6)
+    m.cyl("cloth", (pts[0][0], y, pts[0][2]), 0.01, length, rot=(90, 0, 0), n=6)
+    m.box("leather", (x, y, z), (0.03, 0.05, 0.05))
 
 
 def wicker_archer():
@@ -211,8 +211,8 @@ def _sling(m, x, y, z):
     """Two cords down from the fist to a leather cradle holding an amber-hot pebble. The pebble is
     big enough to show as a glowing dot on the army sheet's 24 dp icon."""
     for dx in (-0.014, 0.014):
-        m.cyl("cloth", (x + dx, y - 0.12, z), 0.006, 0.12, bevel=0.0, n=6)
-    m.box("leather", (x, y - 0.135, z), (0.07, 0.024, 0.055), bevel=0.008)
+        m.cyl("cloth", (x + dx, y - 0.12, z), 0.006, 0.12, n=6)
+    m.box("leather", (x, y - 0.135, z), (0.07, 0.024, 0.055))
     m.ball("ember", (x, y - 0.11, z), 0.034)
 
 
@@ -226,35 +226,35 @@ def _wicker(name, sling=False):
     m = fig.m
     hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
     with fig.on("hips"):
-        m.cyl("wicker_dark", (0, hip - 0.05, 0), 0.075, 0.08, r_top=0.07, bevel=0.015)
-        m.cyl("wicker", (0, hip - 0.02, 0), 0.08, 0.025, bevel=0.008)
+        m.cyl("wicker_dark", (0, hip - 0.05, 0), 0.075, 0.08, r_top=0.07)
+        m.cyl("wicker", (0, hip - 0.02, 0), 0.08, 0.025)
     with fig.on("chest"):
         # Woven bands, wide at the shoulders.
         for i, (y, r) in enumerate(((ch - 0.005, 0.07), (ch + 0.04, 0.08), (ch + 0.085, 0.09), (ch + 0.125, 0.085))):
-            m.cyl("wicker" if i % 2 == 0 else "wicker_dark", (0, y, 0), r, 0.045, r_top=r + 0.008, bevel=0.012)
+            m.cyl("wicker" if i % 2 == 0 else "wicker_dark", (0, y, 0), r, 0.045, r_top=r + 0.008)
         m.ball("amber", (0, ch + 0.07, 0.083), 0.022, squash=(1, 1, 0.5))
         # The moss cape over the shoulders and down the back.
-        m.box("moss", (0, ch + 0.12, -0.03), (0.2, 0.05, 0.13), bevel=0.02)
-        m.box("moss_dark", (0, ch + 0.04, -0.085), (0.16, 0.16, 0.03), rot=(-8, 0, 0), bevel=0.012)
+        m.box("moss", (0, ch + 0.12, -0.03), (0.2, 0.05, 0.13))
+        m.box("moss_dark", (0, ch + 0.04, -0.085), (0.16, 0.16, 0.03), rot=(-8, 0, 0))
         if sling:
             # A round pouch of pebbles on the back, a few showing at its mouth.
             m.ball("leather", (-0.03, ch + 0.02, -0.12), 0.06, squash=(1, 1.1, 0.8))
-            m.cyl("leather_dark", (-0.03, ch + 0.08, -0.12), 0.04, 0.02, bevel=0.005)
+            m.cyl("leather_dark", (-0.03, ch + 0.08, -0.12), 0.04, 0.02)
             for dx, dz in ((-0.045, -0.11), (-0.015, -0.13), (-0.03, -0.1)):
                 m.ball("granite", (dx, ch + 0.1, dz), 0.016)
         else:
-            m.cyl("leather", (-0.04, ch - 0.01, -0.11), 0.03, 0.2, rot=(-14, 0, 20), bevel=0.008)
+            m.cyl("leather", (-0.04, ch - 0.01, -0.11), 0.03, 0.2, rot=(-14, 0, 20))
             for k, dx in enumerate((-0.03, -0.045, -0.06)):
-                m.cyl("wood", (dx - 0.02, ch + 0.17, -0.14 - 0.008 * k), 0.012, 0.05, rot=(-14, 0, 20), bevel=0.0, n=6)
+                m.cyl("wood", (dx - 0.02, ch + 0.17, -0.14 - 0.008 * k), 0.012, 0.05, rot=(-14, 0, 20), n=6)
                 m.cone("moss", (dx - 0.035, ch + 0.21, -0.15 - 0.008 * k), 0.016, 0.03, rot=(-14, 0, 20))
     with fig.on("head"):
-        m.ball("amber", (0, hd + 0.075, 0.005), 0.05)
-        for y, r in ((hd + 0.02, 0.07), (hd + 0.06, 0.088), (hd + 0.1, 0.082)):
-            m.cyl("wicker", (0, y, 0), r, 0.022, r_top=r, bevel=0.008, n=14)
-        m.cyl("wicker_dark", (0, hd + 0.122, 0), 0.075, 0.02, r_top=0.05, bevel=0.008)
-        m.cone("moss_dark", (0, hd + 0.14, 0), 0.05, 0.05)
-        for sx in (1, -1):
-            m.box("ember", (sx * 0.028, hd + 0.077, 0.082), (0.022, 0.03, 0.012), bevel=0.004)
+        # A round basket woven of three fat rolls, a leaf cap and an ember's two eyes.
+        m.ball("wicker_dark", (0, hd + 0.065, 0), 0.076, squash=(1, 0.95, 1))
+        for y, r in ((hd + 0.03, 0.062), (hd + 0.065, 0.068), (hd + 0.1, 0.056)):
+            m.ring("wicker", (0, y, 0), r, 0.021, n=18, rot=(90, 0, 0))
+        m.ball("moss", (0, hd + 0.122, -0.006), 0.062, squash=(1.1, 0.5, 1.1))
+        m.capsule("moss_dark", (0, hd + 0.14, 0), (0.02, hd + 0.175, -0.015), 0.012)
+        eyes(m, hd + 0.066, 0.084, 0.028, 0.0145)
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * B.shoulder_w
         sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
@@ -269,9 +269,9 @@ def _wicker(name, sling=False):
             m.cyl("wicker", (hx, j["shin_" + side][1], 0), 0.04, B.thigh)
         with fig.on("shin_" + side):
             m.cyl("wicker_dark", (hx, B.ankle, 0), 0.036, B.shin, r_top=0.04)
-            m.cyl("wicker", (hx, B.ankle + 0.05, 0), 0.042, 0.02, bevel=0.006)
+            m.cyl("wicker", (hx, B.ankle + 0.05, 0), 0.042, 0.02)
         with fig.on("foot_" + side):
-            m.box("clay_dark", (hx, 0.017, 0.018), (0.06, 0.034, 0.1), bevel=0.014)
+            m.box("clay_dark", (hx, 0.017, 0.018), (0.06, 0.034, 0.1))
     if sling:
         with fig.on("hand_r"):
             _sling(m, -B.shoulder_w, j["hand_r"][1] - 0.012, 0.0)
@@ -317,18 +317,18 @@ def moss_colossus():
         m.ball("moss_dark", (-0.06, 0.33, 0.1), 0.06, squash=(1, 0.6, 1.1))
         m.rock("granite_dark", (0.09, 0.26, 0.11), 0.05, seed=3)
         m.rock("granite", (-0.09, 0.24, -0.05), 0.05, seed=5)
-        m.cyl("trunk", (0.0, 0.37, -0.02), 0.018, 0.12, rot=(0, 0, -8), bevel=0.0, n=7)
+        m.cyl("trunk", (0.0, 0.37, -0.02), 0.018, 0.12, rot=(0, 0, -8), n=7)
         m.ball("leaf", (0.01, 0.5, -0.02), 0.06)
         m.ball("leaf_dark", (-0.03, 0.47, 0.02), 0.045)
         m.ball("flower", (0.04, 0.37, 0.12), 0.015)
     with fig.on("head"):
         hy, hz = j["head"][1], j["head"][2]
-        m.box("granite", (0, hy + 0.01, hz + 0.05), (0.13, 0.12, 0.13), bevel=0.04)
-        m.box("granite_dark", (0, hy - 0.03, hz + 0.11), (0.11, 0.07, 0.06), bevel=0.025)
-        m.box("moss", (0, hy + 0.075, hz + 0.04), (0.12, 0.03, 0.1), bevel=0.012)
+        m.box("granite", (0, hy + 0.01, hz + 0.05), (0.13, 0.12, 0.13))
+        m.box("granite_dark", (0, hy - 0.03, hz + 0.11), (0.11, 0.07, 0.06))
+        m.box("moss", (0, hy + 0.075, hz + 0.04), (0.12, 0.03, 0.1))
         for sx in (1, -1):
-            m.box("amber", (sx * 0.035, hy + 0.025, hz + 0.115), (0.03, 0.022, 0.012), bevel=0.005)
-            m.cyl("trunk", (sx * 0.06, hy + 0.05, hz + 0.03), 0.02, 0.08, rot=(-30, 0, -sx * 50), r_top=0.012, bevel=0.0)
+            m.box("amber", (sx * 0.035, hy + 0.025, hz + 0.115), (0.03, 0.022, 0.012))
+            m.cyl("trunk", (sx * 0.06, hy + 0.05, hz + 0.03), 0.02, 0.08, rot=(-30, 0, -sx * 50), r_top=0.012)
             m.cone("trunk", (sx * 0.12, hy + 0.09, hz + 0.0), 0.013, 0.06, rot=(-60, 0, -sx * 20))
     with fig.on("tail"):
         ty, tz = j["tail"][1], j["tail"][2]
@@ -339,7 +339,7 @@ def moss_colossus():
             m.cyl("granite_dark", (x, top - Q.upper, z), 0.05, Q.upper + 0.02, r_top=0.065)
         with fig.on("lower_" + leg):
             m.cyl("granite", (x, Q.paw, z), 0.045, Q.lower, r_top=0.05)
-            m.box("granite_dark", (x, Q.paw, z + 0.01), (0.1, 0.04, 0.11), bevel=0.016)
+            m.box("granite_dark", (x, Q.paw, z + 0.01), (0.1, 0.04, 0.11))
             m.ball("moss", (x, Q.paw + Q.lower - 0.005, z), 0.05, squash=(1, 0.5, 1))
 
     def idle(u):
@@ -371,32 +371,32 @@ def stone_ram():
     fig = Figure("stone_ram", j)
     m = fig.m
     with fig.on("body"):
-        m.box("granite", (0, 0.24, 0.0), (0.24, 0.17, 0.36), bevel=0.05)
-        m.box("granite_dark", (0, 0.17, 0.0), (0.26, 0.05, 0.38), bevel=0.02)
+        m.box("granite", (0, 0.24, 0.0), (0.24, 0.17, 0.36))
+        m.box("granite_dark", (0, 0.17, 0.0), (0.26, 0.05, 0.38))
         # The fleece: a few big moss tufts, not a field of curls.
         m.ball("moss", (0, 0.33, 0.02), 0.13, squash=(0.95, 0.45, 1.3))
         m.ball("moss_dark", (0.06, 0.34, -0.08), 0.06, squash=(1, 0.6, 1.1))
         m.ball("moss_dark", (-0.05, 0.345, 0.09), 0.055, squash=(1, 0.6, 1.1))
         # A glowing seam down each flank: the hearth fire that wakes it.
         for sx in (1, -1):
-            m.box("amber", (sx * 0.121, 0.24, 0.0), (0.012, 0.025, 0.24), bevel=0.0)
-            m.box("iron", (sx * 0.125, 0.24, 0.15), (0.02, 0.15, 0.04), bevel=0.012)
-            m.box("iron", (sx * 0.125, 0.24, -0.15), (0.02, 0.15, 0.04), bevel=0.012)
+            m.box("amber", (sx * 0.121, 0.24, 0.0), (0.012, 0.025, 0.24))
+            m.box("iron", (sx * 0.125, 0.24, 0.15), (0.02, 0.15, 0.04))
+            m.box("iron", (sx * 0.125, 0.24, -0.15), (0.02, 0.15, 0.04))
     with fig.on("head"):
         hy, hz = j["head"][1], j["head"][2]
         # The brow is the ram: a heavy block banded in iron with a gold boss.
-        m.box("granite", (0, hy, hz + 0.06), (0.17, 0.16, 0.16), bevel=0.045)
-        m.box("granite_dark", (0, hy - 0.055, hz + 0.13), (0.12, 0.06, 0.06), bevel=0.02)
-        m.box("iron", (0, hy + 0.01, hz + 0.145), (0.185, 0.05, 0.03), bevel=0.012)
-        m.cyl("gold", (0, hy + 0.01, hz + 0.165), 0.03, 0.025, n=10, rot=(90, 0, 0), bevel=0.008)
+        m.box("granite", (0, hy, hz + 0.06), (0.17, 0.16, 0.16))
+        m.box("granite_dark", (0, hy - 0.055, hz + 0.13), (0.12, 0.06, 0.06))
+        m.box("iron", (0, hy + 0.01, hz + 0.145), (0.185, 0.05, 0.03))
+        m.cyl("gold", (0, hy + 0.01, hz + 0.165), 0.03, 0.025, n=10, rot=(90, 0, 0))
         for sx in (1, -1):
-            m.box("amber", (sx * 0.045, hy + 0.035, hz + 0.141), (0.03, 0.02, 0.012), bevel=0.004)
+            m.box("amber", (sx * 0.045, hy + 0.035, hz + 0.141), (0.03, 0.02, 0.012))
             # A curled horn: clay knots winding back and down round the side of the head.
             for k in range(6):
                 a = math.radians(70 - k * 62)
                 r = 0.075 - k * 0.006
                 m.ball("clay" if k % 2 == 0 else "clay_dark", (sx * (0.11 + k * 0.006), hy + 0.02 + r * math.sin(a), hz + 0.02 - r * math.cos(a)),
-                       0.045 - k * 0.004, detail=1)
+                       0.045 - k * 0.004)
     with fig.on("tail"):
         ty, tz = j["tail"][1], j["tail"][2]
         m.ball("moss_dark", (0, ty, tz - 0.01), 0.04)
@@ -406,7 +406,7 @@ def stone_ram():
             m.cyl("granite_dark", (x, top - Q.upper, z), 0.045, Q.upper + 0.02, r_top=0.06)
         with fig.on("lower_" + leg):
             m.cyl("granite", (x, Q.paw, z), 0.04, Q.lower, r_top=0.045)
-            m.box("clay_dark", (x, Q.paw, z + 0.01), (0.085, 0.04, 0.095), bevel=0.016)
+            m.box("clay_dark", (x, Q.paw, z + 0.01), (0.085, 0.04, 0.095))
 
     def idle(u):
         s = math.sin(2 * math.pi * u)
@@ -448,32 +448,32 @@ def _imp(name, keg=False):
     cap, spot = ("rot_dark", "bone") if keg else ("fungus", "fungus_spot")
     with fig.on("hips"):
         m.ball("rot_dark", (0, hip - 0.01, 0), 0.065, squash=(1.1, 0.8, 1))
-        m.box("bog_dark", (0, hip - 0.035, 0.03), (0.1, 0.06, 0.05), rot=(10, 0, 0), bevel=0.012)
+        m.box("bog_dark", (0, hip - 0.035, 0.03), (0.1, 0.06, 0.05), rot=(10, 0, 0))
     with fig.on("chest"):
         m.ball("rot", (0, ch + 0.05, 0), 0.08, squash=(1, 1.05, 0.9))
         m.ball("rot_light", (0, ch + 0.03, 0.04), 0.05, squash=(1, 1, 0.6))
-        m.box("bog_dark", (0, ch + 0.09, 0), (0.15, 0.025, 0.1), rot=(0, 0, 8), bevel=0.01)
+        m.box("bog_dark", (0, ch + 0.09, 0), (0.15, 0.025, 0.1), rot=(0, 0, 8))
     with fig.on("head"):
         m.ball("rot", (0, hd + 0.055, 0.015), 0.07)
-        m.box("rot_light", (0, hd + 0.03, 0.07), (0.05, 0.03, 0.03), bevel=0.012)
+        m.box("rot_light", (0, hd + 0.03, 0.07), (0.05, 0.03, 0.03))
         for sx in (1, -1):
-            m.ball("blight", (sx * 0.028, hd + 0.065, 0.07), 0.017)
             m.cone("rot", (sx * 0.065, hd + 0.06, 0.0), 0.022, 0.08, rot=(0, 0, -sx * 75))
             m.cone("bone", (sx * 0.018, hd + 0.012, 0.075), 0.007, 0.018, rot=(180, 0, 0))
-        m.ball(cap, (0, hd + 0.115, 0.0), 0.1, squash=(1, 0.5, 1))
-        m.cyl(spot, (0, hd + 0.085, 0), 0.06, 0.03, bevel=0.01)
+        eyes(m, hd + 0.062, 0.078, 0.029, 0.016, mat="blight")
+        m.ball(cap, (0, hd + 0.115, 0.0), 0.11, squash=(1, 0.62, 1))
+        m.cyl(spot, (0, hd + 0.085, 0), 0.06, 0.03)
         for x, z in ((0.05, 0.04), (-0.045, 0.05), (0.0, -0.06), (0.065, -0.03), (-0.06, -0.035), (0.0, 0.075)):
-            m.ball(spot, (x, hd + 0.145, z), 0.016, squash=(1, 0.5, 1))
+            m.ball(spot, (x, hd + 0.166 - 5.5 * (x * x + z * z), z), 0.019, squash=(1, 0.5, 1))
     if keg:
         with fig.on("chest"):
             # A keg of blight on the back, nearly as big as the imp, banded in iron and glowing at the bung.
             kz = -0.1
-            m.cyl("darkwood", (0, ch + 0.0, kz), 0.075, 0.16, n=12, bevel=0.02)
-            m.cyl("wood", (0, ch + 0.0, kz), 0.08, 0.06, n=12, bevel=0.01)
+            m.cyl("darkwood", (0, ch + 0.0, kz), 0.075, 0.16, n=12)
+            m.cyl("wood", (0, ch + 0.0, kz), 0.08, 0.06, n=12)
             for y in (0.012, 0.142):
-                m.cyl("iron", (0, ch + y, kz), 0.079, 0.018, n=12, bevel=0.004)
-            m.cyl("blight", (0, ch + 0.16, kz), 0.035, 0.02, n=8, bevel=0.006)
-            m.box("leather_dark", (0, ch + 0.07, -0.03), (0.13, 0.025, 0.02), rot=(0, 0, 30), bevel=0.006)
+                m.cyl("iron", (0, ch + y, kz), 0.079, 0.018, n=12)
+            m.cyl("blight", (0, ch + 0.16, kz), 0.035, 0.02, n=8)
+            m.box("leather_dark", (0, ch + 0.07, -0.03), (0.13, 0.025, 0.02), rot=(0, 0, 30))
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * B.shoulder_w
         sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
@@ -488,15 +488,15 @@ def _imp(name, keg=False):
         with fig.on("shin_" + side):
             m.cyl("rot", (hx, B.ankle, 0), 0.028, B.shin, r_top=0.032)
         with fig.on("foot_" + side):
-            m.box("rot_dark", (hx, 0.015, 0.02), (0.05, 0.03, 0.08), bevel=0.012)
+            m.box("rot_dark", (hx, 0.015, 0.02), (0.05, 0.03, 0.08))
     with fig.on("hand_r"):
         x, y = -B.shoulder_w, j["hand_r"][1]
-        m.cyl("leather_dark", (x, y - 0.035, 0), 0.014, 0.05, bevel=0.0, n=6)
+        m.cyl("leather_dark", (x, y - 0.035, 0), 0.014, 0.05, n=6)
         if keg:
             # A lit fuse: a short stick with a spark of blight at the end.
-            m.cyl("darkwood", (x, y - 0.1, 0), 0.01, 0.08, bevel=0.0, n=6)
-            m.ball("blight", (x, y - 0.11, 0), 0.022, detail=1)
-            m.ball("ember", (x, y - 0.115, 0), 0.012, detail=1)
+            m.cyl("darkwood", (x, y - 0.1, 0), 0.01, 0.08, n=6)
+            m.ball("blight", (x, y - 0.11, 0), 0.022)
+            m.ball("ember", (x, y - 0.115, 0), 0.012)
         else:
             m.cone("bone", (x, y - 0.03, 0), 0.022, 0.1, rot=(180, 0, 0))
 
@@ -547,15 +547,15 @@ def _bog(name, hurler=False):
     with fig.on("chest"):
         m.ball("bog", (0, ch + 0.07, 0), 0.12, squash=(1.05, 0.95, 0.95))
         m.ball("mire", (0, ch + 0.04, 0.05), 0.08, squash=(1, 0.9, 0.7))
-        m.box("rot_dark", (0, ch + 0.06, 0.112), (0.1, 0.03, 0.02), bevel=0.008)
+        m.box("rot_dark", (0, ch + 0.06, 0.112), (0.1, 0.03, 0.02))
         for sx in (1, -1):
             m.ball("bog", (sx * 0.05, ch + 0.15, 0.06), 0.035)
-            m.ball("blight", (sx * 0.05, ch + 0.155, 0.088), 0.017)
+            m.ball("blight", (sx * 0.05, ch + 0.157, 0.088), 0.021, squash=(1, 1, 0.6))
         for k, (x, z, lean) in enumerate(((0.0, -0.02, 0), (0.05, -0.04, 18), (-0.05, -0.03, -18), (0.02, 0.03, 8),
                                           (-0.03, 0.02, -10))):
-            m.cyl("bog_dark", (x, ch + 0.15, z), 0.014, 0.11 - 0.012 * k, rot=(-10, 0, lean), bevel=0.0, n=6)
-        m.cyl("darkwood", (0.012, ch + 0.25, -0.04), 0.016, 0.045, rot=(-10, 0, 0), bevel=0.006, n=8)
-        m.cyl("darkwood", (-0.05, ch + 0.23, -0.05), 0.014, 0.04, rot=(-10, 0, -18), bevel=0.006, n=8)
+            m.cyl("bog_dark", (x, ch + 0.15, z), 0.014, 0.11 - 0.012 * k, rot=(-10, 0, lean), n=6)
+        m.cyl("darkwood", (0.012, ch + 0.25, -0.04), 0.016, 0.045, rot=(-10, 0, 0), n=8)
+        m.cyl("darkwood", (-0.05, ch + 0.23, -0.05), 0.014, 0.04, rot=(-10, 0, -18), n=8)
     for side, sx in (("l", 1), ("r", -1)):
         x = sx * B.shoulder_w
         sh, el, hand = j["upper_" + side][1], j["fore_" + side][1], j["hand_" + side][1]
@@ -570,23 +570,23 @@ def _bog(name, hurler=False):
         with fig.on("shin_" + side):
             m.cyl("bog", (hx, B.ankle, 0), 0.032, B.shin, r_top=0.036)
         with fig.on("foot_" + side):
-            m.box("bog_dark", (hx, 0.015, 0.025), (0.07, 0.03, 0.1), bevel=0.012)
+            m.box("bog_dark", (hx, 0.015, 0.025), (0.07, 0.03, 0.1))
     with fig.on("hand_r"):
         x, y = -B.shoulder_w, j["hand_r"][1]
         if hurler:
             # The staff sling: a long pole up from the fist, leaning forward and out so it shows beside
             # the body, with a leather cradle and a stone at its top.
-            m.cyl("darkwood", (x, y - 0.03, 0), 0.013, 0.3, rot=(25, 0, -20), bevel=0.0, n=6)
+            m.cyl("darkwood", (x, y - 0.03, 0), 0.013, 0.3, rot=(25, 0, -20), n=6)
             m.ball("leather_dark", (x - 0.103, y + 0.226, 0.119), 0.04, squash=(1, 0.6, 1))
             m.ball("rock", (x - 0.103, y + 0.246, 0.119), 0.036)
         else:
-            m.cyl("leather", (x, y - 0.1, 0), 0.012, 0.1, bevel=0.0, n=6)
+            m.cyl("leather", (x, y - 0.1, 0), 0.012, 0.1, n=6)
             m.ball("leather_dark", (x, y - 0.11, 0), 0.026, squash=(1, 0.7, 1))
             m.ball("soil", (x, y - 0.1, 0), 0.022)
     if hurler:
         with fig.on("chest"):
             # A wicker basket of stones on the back, so it reads as the one that throws far.
-            m.cyl("wicker_dark", (0, ch + 0.02, -0.14), 0.07, 0.12, n=10, r_top=0.08, bevel=0.012)
+            m.cyl("wicker_dark", (0, ch + 0.02, -0.14), 0.07, 0.12, n=10, r_top=0.08)
             for dx, dz in ((0.03, -0.13), (-0.03, -0.15), (0.0, -0.11)):
                 m.ball("rock", (dx, ch + 0.15, dz), 0.03)
 
@@ -638,19 +638,19 @@ def mire_troll():
     hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
     with fig.on("hips"):
         m.ball("mire_dark", (0, hip, 0), 0.12, squash=(1.1, 0.75, 1))
-        m.box("leather_dark", (0, hip - 0.03, 0.06), (0.16, 0.1, 0.06), rot=(8, 0, 0), bevel=0.02)
+        m.box("leather_dark", (0, hip - 0.03, 0.06), (0.16, 0.1, 0.06), rot=(8, 0, 0))
     with fig.on("chest"):
         m.ball("mire", (0, ch + 0.13, -0.02), 0.19, squash=(1.1, 0.85, 0.85))
         m.ball("mire_dark", (0, ch + 0.07, 0.06), 0.12, squash=(1.1, 0.85, 0.75))
         m.ball("moss_dark", (0, ch + 0.21, -0.08), 0.15, squash=(1.2, 0.5, 0.9))
         m.ball("bog", (0.08, ch + 0.22, -0.02), 0.06, squash=(1, 0.5, 1))
         for x, z, r in ((0.12, -0.06, 0.05), (-0.1, -0.1, 0.04), (0.02, -0.15, 0.035)):
-            m.cyl("fungus_spot", (x, ch + 0.2, z), r * 0.3, 0.04, bevel=0.0, n=6)
+            m.cyl("fungus_spot", (x, ch + 0.2, z), r * 0.3, 0.04, n=6)
             m.ball("fungus", (x, ch + 0.24, z), r, squash=(1, 0.5, 1))
     with fig.on("head"):
-        m.box("mire", (0, hd - 0.01, 0.1), (0.15, 0.12, 0.13), bevel=0.045)
-        m.box("mire_dark", (0, hd + 0.045, 0.14), (0.16, 0.03, 0.05), bevel=0.012)
-        m.box("mire_dark", (0, hd - 0.055, 0.12), (0.13, 0.04, 0.11), bevel=0.015)
+        m.ball("mire", (0, hd - 0.005, 0.1), 0.083, squash=(1.0, 0.85, 0.95))
+        m.capsule("mire_dark", (-0.045, hd + 0.042, 0.155), (0.045, hd + 0.042, 0.155), 0.018)
+        m.ball("mire_dark", (0, hd - 0.05, 0.115), 0.066, squash=(1.05, 0.55, 0.95))
         m.ball("mire", (0, hd + 0.0, 0.18), 0.032)
         for sx in (1, -1):
             m.ball("blight", (sx * 0.038, hd + 0.02, 0.165), 0.017)
@@ -672,10 +672,10 @@ def mire_troll():
         with fig.on("shin_" + side):
             m.cyl("mire", (hx, B.ankle, 0), 0.06, B.shin, r_top=0.055)
         with fig.on("foot_" + side):
-            m.box("mire_dark", (hx, 0.022, 0.03), (0.1, 0.045, 0.15), bevel=0.02)
+            m.box("mire_dark", (hx, 0.022, 0.03), (0.1, 0.045, 0.15))
     with fig.on("hand_r"):
         x, y = -B.shoulder_w, j["hand_r"][1]
-        m.cyl("trunk", (x, y - 0.26, 0), 0.055, 0.28, r_top=0.03, bevel=0.012)
+        m.cyl("trunk", (x, y - 0.26, 0), 0.055, 0.28, r_top=0.03)
         m.rock("granite_dark", (x + 0.03, y - 0.21, 0.02), 0.028, seed=2)
         m.ball("moss", (x - 0.02, y - 0.24, -0.02), 0.03, squash=(1, 0.6, 1))
 
@@ -728,45 +728,45 @@ def _blight_lord(name, boss):
     m = fig.m
     hip, ch, hd = j["hips"][1], j["chest"][1], j["head"][1]
     with fig.on("hips"):
-        m.cyl("rot_dark", (0, hip - 0.07, 0), 0.1, 0.1, r_top=0.085, bevel=0.015, n=10)
-        m.box("iron", (0, hip + 0.01, 0), (0.18, 0.035, 0.14), bevel=0.012)
-        m.box("purple_dark", (0, hip - 0.09, 0.075), (0.09, 0.14, 0.02), bevel=0.008)
+        m.cyl("rot_dark", (0, hip - 0.07, 0), 0.1, 0.1, r_top=0.085, n=10)
+        m.box("iron", (0, hip + 0.01, 0), (0.18, 0.035, 0.14))
+        m.box("purple_dark", (0, hip - 0.09, 0.075), (0.09, 0.14, 0.02))
         if boss:
             # A skirt of fog puffs round the hips, light above and dark below.
             for i in range(9):
                 a = i / 9 * 2 * math.pi
                 r = 0.15 + 0.02 * (i % 2)
                 m.ball("fog_dark" if i % 2 else "fog", (math.sin(a) * r, hip - 0.13 - 0.02 * (i % 3), math.cos(a) * r),
-                       0.065 + 0.01 * (i % 3), squash=(1.2, 0.8, 1.2), detail=1)
-            m.box("gold_dark", (0, hip + 0.01, 0.075), (0.07, 0.05, 0.02), bevel=0.01)
+                       0.065 + 0.01 * (i % 3), squash=(1.2, 0.8, 1.2))
+            m.box("gold_dark", (0, hip + 0.01, 0.075), (0.07, 0.05, 0.02))
     with fig.on("chest"):
-        m.cyl("rot_dark", (0, ch, 0), 0.1, 0.18, r_top=0.14, bevel=0.03, n=10)
-        m.box("purple_dark", (0, ch + 0.1, 0.085), (0.15, 0.14, 0.04), bevel=0.02)
-        m.box("bone", (0, ch + 0.12, 0.105), (0.03, 0.1, 0.012), bevel=0.005)
+        m.cyl("rot_dark", (0, ch, 0), 0.1, 0.18, r_top=0.14, n=10)
+        m.box("purple_dark", (0, ch + 0.1, 0.085), (0.15, 0.14, 0.04))
+        m.box("bone", (0, ch + 0.12, 0.105), (0.03, 0.1, 0.012))
         m.ball("blight", (0, ch + 0.07, 0.11), 0.018)
-        m.cyl("iron", (0, ch + 0.17, 0), 0.12, 0.04, r_top=0.09, bevel=0.012, n=10)
+        m.cyl("iron", (0, ch + 0.17, 0), 0.12, 0.04, r_top=0.09, n=10)
         # The cape hangs behind from the shoulders.
         if boss:
             # A heavy mantle: wider and longer, with a fog-grey collar.
-            m.box("rot", (0, ch - 0.02, -0.14), (0.34, 0.4, 0.03), rot=(-8, 0, 0), bevel=0.012)
-            m.box("rot_light", (0, ch - 0.22, -0.17), (0.32, 0.05, 0.025), rot=(-8, 0, 0), bevel=0.008)
-            m.ball("fog_dark", (0, ch + 0.17, -0.06), 0.13, squash=(1.3, 0.45, 0.9), detail=1)
+            m.box("rot", (0, ch - 0.02, -0.14), (0.34, 0.4, 0.03), rot=(-8, 0, 0))
+            m.box("rot_light", (0, ch - 0.22, -0.17), (0.32, 0.05, 0.025), rot=(-8, 0, 0))
+            m.ball("fog_dark", (0, ch + 0.17, -0.06), 0.13, squash=(1.3, 0.45, 0.9))
         else:
-            m.box("rot", (0, ch + 0.02, -0.13), (0.26, 0.3, 0.025), rot=(-6, 0, 0), bevel=0.01)
-            m.box("rot_light", (0, ch - 0.13, -0.15), (0.24, 0.04, 0.02), rot=(-6, 0, 0), bevel=0.008)
+            m.box("rot", (0, ch + 0.02, -0.13), (0.26, 0.3, 0.025), rot=(-6, 0, 0))
+            m.box("rot_light", (0, ch - 0.13, -0.15), (0.24, 0.04, 0.02), rot=(-6, 0, 0))
     with fig.on("head"):
         m.cone("blight", (0, hd, 0), 0.07, 0.17, n=8)
         m.cone("purple", (0.03, hd, 0.01), 0.05, 0.11, n=7, rot=(0, 0, -10))
         m.cone("blight", (-0.03, hd, -0.01), 0.04, 0.12, n=6, rot=(0, 0, 14))
-        m.cyl("bone", (0, hd + 0.08, 0), 0.075, 0.035, r_top=0.085, bevel=0.008, n=10)
+        m.cyl("bone", (0, hd + 0.08, 0), 0.075, 0.035, r_top=0.085, n=10)
         if boss:
             # A tall crown: five long bone points, each with a blight gem, over a gold band.
-            m.cyl("gold_dark", (0, hd + 0.075, 0), 0.088, 0.03, r_top=0.09, bevel=0.008, n=10)
+            m.cyl("gold_dark", (0, hd + 0.075, 0), 0.088, 0.03, r_top=0.09, n=10)
             for a in range(0, 360, 72):
                 r = math.radians(a)
                 x, z = 0.08 * math.sin(r), 0.08 * math.cos(r)
                 m.cone("bone", (x, hd + 0.11, z), 0.022, 0.1, n=5)
-                m.ball("blight", (x * 1.05, hd + 0.13, z * 1.05), 0.014, detail=1)
+                m.ball("blight", (x * 1.05, hd + 0.13, z * 1.05), 0.014)
         else:
             for a in range(0, 360, 60):
                 r = math.radians(a)
@@ -782,7 +782,7 @@ def _blight_lord(name, boss):
             m.cyl("iron", (x, el, 0), 0.042, B.upper)
         with fig.on("fore_" + side):
             m.cyl("rot_dark", (x, hand + 0.01, 0), 0.05, B.fore - 0.01, r_top=0.044)
-            m.box("iron", (x, hand - 0.01, 0), (0.07, 0.06, 0.07), bevel=0.02)
+            m.box("iron", (x, hand - 0.01, 0), (0.07, 0.06, 0.07))
         hx = sx * B.hip_w
         with fig.on("thigh_" + side):
             m.cyl("iron", (hx, j["shin_" + side][1], 0), 0.048, B.thigh)
@@ -790,13 +790,13 @@ def _blight_lord(name, boss):
             m.ball("purple_dark", (hx, j["shin_" + side][1], 0.02), 0.045)
             m.cyl("rot_dark", (hx, B.ankle, 0), 0.05, B.shin, r_top=0.046)
         with fig.on("foot_" + side):
-            m.box("iron", (hx, 0.022, 0.025), (0.08, 0.045, 0.13), bevel=0.016)
+            m.box("iron", (hx, 0.022, 0.025), (0.08, 0.045, 0.13))
     with fig.on("hand_r"):
         x, y = -B.shoulder_w, j["hand_r"][1]
-        m.cyl("leather_dark", (x, y - 0.03, 0), 0.016, 0.07, bevel=0.0, n=6)
-        m.box("bone", (x, y - 0.04, 0), (0.13, 0.025, 0.035), bevel=0.008)
-        m.box("iron", (x, y - 0.23, 0), (0.06, 0.36, 0.018), bevel=0.008)
-        m.box("blight", (x, y - 0.23, 0), (0.014, 0.3, 0.022), bevel=0.003)
+        m.cyl("leather_dark", (x, y - 0.03, 0), 0.016, 0.07, n=6)
+        m.box("bone", (x, y - 0.04, 0), (0.13, 0.025, 0.035))
+        m.box("iron", (x, y - 0.23, 0), (0.06, 0.36, 0.018))
+        m.box("blight", (x, y - 0.23, 0), (0.014, 0.3, 0.022))
         m.ball("blight", (x, y + 0.01, 0), 0.02)
 
     def idle(u):
@@ -840,8 +840,8 @@ def _spider(name, scale=1.0, swaps=None, mother=False):
         # The abdomen: a big round sack behind, mottled, with the blight's mark on its back.
         m.ball(M("bog"), (0, 0.2, -0.13), 0.13, squash=(1.05, 0.85, 1.15))
         m.ball(M("bog_dark"), (0, 0.24, -0.2), 0.07, squash=(1.2, 0.6, 1))
-        m.box(M("blight"), (0, 0.31, -0.12), (0.05, 0.02, 0.09), rot=(-15, 0, 0), bevel=0.008)
-        m.box(M("blight"), (0, 0.305, -0.12), (0.09, 0.02, 0.03), rot=(-15, 0, 0), bevel=0.008)
+        m.box(M("blight"), (0, 0.31, -0.12), (0.05, 0.02, 0.09), rot=(-15, 0, 0))
+        m.box(M("blight"), (0, 0.305, -0.12), (0.09, 0.02, 0.03), rot=(-15, 0, 0))
         m.ball(M("fungus"), (0.07, 0.27, -0.2), 0.03, squash=(1, 0.6, 1))
     with fig.on("head"):
         m.ball(M("bog_dark"), (0, 0.16, 0.11), 0.055, squash=(1, 0.8, 1))
@@ -868,12 +868,9 @@ def _spider(name, scale=1.0, swaps=None, mother=False):
             for k, dz in ((0, 0.035), (1, -0.035)):
                 kz = z + dz + (0.05 if front else -0.05) * (k == 0 if front else k == 1)
                 knee = (x + sx * 0.13, top + 0.08, kz)
-                mid = ((x + knee[0]) / 2, (top + knee[1]) / 2, (z + kz) / 2)
-                m.box(M("bog_dark"), mid, (0.15, 0.04, 0.04), rot=(0, 0, sx * 32), bevel=0.012)
-                foot = (x + sx * 0.22, 0.04, kz + dz * 0.6)
-                low = ((knee[0] + foot[0]) / 2, (knee[1] + foot[1]) / 2, (knee[2] + foot[2]) / 2)
-                m.box(M("rot_dark"), low, (0.17, 0.04, 0.04), rot=(0, 0, -sx * 62), bevel=0.012)
-                m.ball(M("bog"), knee, 0.026)
+                foot = (x + sx * 0.21, 0.02, kz + dz * 0.6)
+                m.capsule(M("bog_dark"), (x, top + 0.02, z + dz * 0.5), knee, 0.022)
+                m.capsule(M("rot_dark"), knee, foot, 0.017)
 
     def idle(u):
         s = math.sin(2 * math.pi * u)
@@ -921,19 +918,19 @@ def bat_swarm():
     m = fig.m
     for i, (x, y, z, k) in enumerate(bats):
         with fig.on(f"bat{i}"):
-            m.ball("rot_dark", (x, y, z), 0.06 * k, squash=(0.9, 1.05, 1))
-            m.ball("rot", (x, y - 0.02 * k, z + 0.03 * k), 0.04 * k)
+            m.ball("rot_dark", (x, y, z), 0.075 * k, squash=(1, 0.98, 1))
+            m.ball("rot_light", (x, y - 0.022 * k, z + 0.036 * k), 0.046 * k)
             for sx in (1, -1):
                 m.cone("rot_dark", (x + sx * 0.03 * k, y + 0.04 * k, z), 0.022 * k, 0.07 * k, n=5, rot=(0, 0, -sx * 18))
-                m.ball("blight", (x + sx * 0.022 * k, y + 0.012 * k, z + 0.052 * k), 0.013)
+                m.ball("blight", (x + sx * 0.026 * k, y + 0.022 * k, z + 0.066 * k), 0.015)
             m.cone("bone", (x, y - 0.04 * k, z + 0.05 * k), 0.008, 0.02, n=4, rot=(180, 0, 0))
         for side, sx in (("l", 1), ("r", -1)):
             wx = x + sx * 0.05 * k
             with fig.on(f"wing{i}_{side}"):
-                # A leather wing: a broad panel and its finger bones, thick enough for the ink.
-                m.box("rot", (wx + sx * 0.09 * k, y + 0.01, z - 0.01), (0.18 * k, 0.04, 0.12 * k), rot=(0, 0, sx * 8), bevel=0.012)
-                m.box("rot_light", (wx + sx * 0.16 * k, y + 0.02, z + 0.04 * k), (0.06 * k, 0.04, 0.05 * k), bevel=0.01)
-                m.box("rot_dark", (wx + sx * 0.09 * k, y + 0.035, z + 0.045 * k), (0.18 * k, 0.04, 0.04), rot=(0, 0, sx * 8), bevel=0.01)
+                # A soft wing: three scallops hung from one arm.
+                for dx, dz, r in ((0.05, 0.0, 0.055), (0.11, -0.012, 0.05), (0.165, -0.004, 0.038)):
+                    m.ball("rot", (wx + sx * dx * k, y + 0.01 + dx * 0.14, z + dz * k), r * k, squash=(1, 0.3, 1.25))
+                m.capsule("rot_dark", (wx, y + 0.015, z + 0.045 * k), (wx + sx * 0.18 * k, y + 0.045, z + 0.035 * k), 0.014)
     fig.finish()
 
     def pose(u, beat, swoop):
@@ -969,20 +966,20 @@ def lantern_wisp():
     m = fig.m
     with fig.on("body"):
         # The wicker cage: a cap, a base and four ribs round the flame.
-        m.cyl("wicker", (0, y + 0.1, 0), 0.075, 0.05, n=10, r_top=0.04, bevel=0.015)
-        m.cyl("wicker", (0, y - 0.1, 0), 0.06, 0.04, n=10, bevel=0.015)
+        m.cyl("wicker", (0, y + 0.1, 0), 0.075, 0.05, n=10, r_top=0.04)
+        m.cyl("wicker", (0, y - 0.1, 0), 0.06, 0.04, n=10)
         for i in range(4):
             a = i / 4 * 2 * math.pi + math.pi / 4
-            m.box("wicker_dark", (math.cos(a) * 0.065, y, math.sin(a) * 0.065), (0.035, 0.2, 0.035), bevel=0.01)
-        m.ball("hearth_flame", (0, y + 0.01, 0), 0.06, squash=(1, 1.4, 1), detail=2)
-        m.ball("hearth_white", (0, y - 0.01, 0), 0.03, detail=1)
+            m.box("wicker_dark", (math.cos(a) * 0.065, y, math.sin(a) * 0.065), (0.035, 0.2, 0.035))
+        m.ball("hearth_flame", (0, y + 0.01, 0), 0.06, squash=(1, 1.4, 1))
+        m.ball("hearth_white", (0, y - 0.01, 0), 0.03)
         m.cone("wicker_dark", (0, y + 0.15, 0), 0.03, 0.06, n=6)
         # A short tail of flame below, so it reads as alight from above.
         m.cone("hearth_flame", (0, y - 0.12, 0), 0.03, 0.08, n=6, rot=(180, 0, 0))
     for side, sx in (("l", 1), ("r", -1)):
         with fig.on(f"leaf_{side}"):
-            m.box("moss", (sx * 0.15, y + 0.06, -0.02), (0.16, 0.035, 0.09), rot=(0, 0, sx * 18), bevel=0.012)
-            m.box("moss_dark", (sx * 0.15, y + 0.075, -0.02), (0.14, 0.02, 0.02), rot=(0, 0, sx * 18), bevel=0.006)
+            m.box("moss", (sx * 0.15, y + 0.06, -0.02), (0.16, 0.035, 0.09), rot=(0, 0, sx * 18))
+            m.box("moss_dark", (sx * 0.15, y + 0.075, -0.02), (0.14, 0.02, 0.02), rot=(0, 0, sx * 18))
     fig.finish()
 
     def pose(u, beat, lift, tilt):

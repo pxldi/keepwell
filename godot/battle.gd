@@ -63,9 +63,7 @@ var marks := []
 var snaps := []
 
 var heads := {}
-var inks := {}
 var head_mats := {}
-var ink_mat := StandardMaterial3D.new()
 var trail_box := BoxMesh.new()
 var smoke_mat := StandardMaterial3D.new()
 var fire_mat := StandardMaterial3D.new()
@@ -82,9 +80,6 @@ var web_ramp: Gradient
 
 
 func _ready() -> void:
-	ink_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink_mat.albedo_color = Color("2b2230")
-	ink_mat.cull_mode = BaseMaterial3D.CULL_FRONT
 	trail_box.size = Vector3.ONE
 	for m in [smoke_mat, fire_mat]:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -310,7 +305,6 @@ func _launch(who: int, kind: int, from: Vector3, to: Vector3, time: float, targe
 	var head: MeshInstance3D = s.head
 	head.mesh = heads[kind]
 	head.material_override = head_mats[kind]
-	(s.ink as MeshInstance3D).mesh = inks[kind]
 	s.node.visible = false
 	s.trail.visible = kind != SHELL and kind != BOULDER and kind != STONE
 	var tint: Color = Color(0.78, 0.6, 1.0, 0.45) if kind == WEB else Color(1.0, 0.97, 0.9, 0.5 if kind == BOLT else 0.35)
@@ -574,10 +568,6 @@ func _shot() -> Dictionary:
 	var head := MeshInstance3D.new()
 	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(head)
-	var ink := MeshInstance3D.new()
-	ink.material_override = ink_mat
-	ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	head.add_child(ink)
 	var trail := MeshInstance3D.new()
 	trail.mesh = trail_box
 	var tm := StandardMaterial3D.new()
@@ -605,44 +595,35 @@ func _shot() -> Dictionary:
 	smoke.color_ramp = smoke_ramp
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(smoke)
-	return {"node": n, "head": head, "ink": ink, "trail": trail, "trail_mat": tm, "smoke": smoke, "on": false,
+	return {"node": n, "head": head, "trail": trail, "trail_mat": tm, "smoke": smoke, "on": false,
 		"kind": 0, "from": Vector3.ZERO, "to": Vector3.ZERO, "target": -1, "t": 0.0, "time": 1.0, "apex": 0.0, "move": false}
 
 
-## The flying part of each kind of shot, and its ink hull. A stick lies along -z, the way a
+## The flying part of each kind of shot. A stick lies along -z, the way a
 ## node looks, so it flies point first.
 func _head(kind: int) -> void:
 	var colour := Color("cfa672")
 	var mesh: Mesh
-	var hull: Mesh
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	match kind:
 		TOWER_ARROW, ARROW:
 			# The tower archer's arrow (tools/art/defence.py): a pale oak shaft and a steel point,
 			# with red fletching so it reads as an arrow on the grass.
-			mesh = _arrow(0.36, 0.01, 0.028, 0.07, 0.034, 0.09, Color("cfa672"), Color("c9d3db"), Color("f2706a"), 0.0)
-			hull = _arrow(0.36, 0.01, 0.028, 0.07, 0.0, 0.0, Color(), Color(), Color(), 0.012)
+			mesh = _arrow(0.38, 0.016, 0.04, 0.09, 0.04, 0.1, Color("ecd0a6"), Color("c9d3db"), Color("f2706a"))
 		BOLT:
 			# The air post's bolt: shorter and heavier for its length, with a steel head as big as the
 			# one on the crossbow.
-			mesh = _arrow(0.46, 0.017, 0.045, 0.1, 0.05, 0.12, Color("9c6b40"), Color("c9d3db"), Color("ece3c8"), 0.0)
-			hull = _arrow(0.46, 0.017, 0.045, 0.1, 0.0, 0.0, Color(), Color(), Color(), 0.015)
+			mesh = _arrow(0.48, 0.024, 0.058, 0.12, 0.055, 0.13, Color("c58f63"), Color("c9d3db"), Color("ece3c8"))
 		_:
 			var r := {SHELL: 0.13, STONE: 0.07, WEB: 0.08, BOULDER: 0.12}.get(kind, 0.08) as float
-			colour = {SHELL: Color("3e4048"), STONE: Color("9a8f7c"), WEB: Color("c4a0f8"), BOULDER: Color("5d6b3c")}.get(kind, colour)
+			colour = {SHELL: Color("6b6474"), STONE: Color("bfb4a7"), WEB: Color("d8c2fb"), BOULDER: Color("8fa069")}.get(kind, colour)
 			var s := SphereMesh.new()
 			s.radius = r
 			s.height = r * 2.0
-			s.radial_segments = 8
-			s.rings = 4
-			var h := SphereMesh.new()
-			h.radius = r + 0.025
-			h.height = (r + 0.025) * 2.0
-			h.radial_segments = 8
-			h.rings = 4
+			s.radial_segments = 14
+			s.rings = 7
 			mesh = s
-			hull = h
 	if mesh is ArrayMesh:
 		# The fletching is two flat fins, seen from both sides.
 		m.vertex_color_use_as_albedo = true
@@ -651,23 +632,21 @@ func _head(kind: int) -> void:
 	else:
 		m.albedo_color = colour
 	heads[kind] = mesh
-	inks[kind] = hull
 	head_mats[kind] = m
 
 
 ## An arrow [length] long from nock to point along -z, centred on its middle: a square shaft of
 ## half width [r], a four-sided point [head_r] wide at its base and [head_len] long, and two crossed
-## fins [fin] out from the shaft along its last [fin_len]. With [grow] above 0 it is the ink hull:
-## the shaft and the point grown by that much and no fins, as the fins are too thin to ink.
+## fins [fin] out from the shaft along its last [fin_len].
 func _arrow(length: float, r: float, head_r: float, head_len: float, fin: float, fin_len: float,
-		shaft: Color, point: Color, feather: Color, grow: float) -> ArrayMesh:
+		shaft: Color, point: Color, feather: Color) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var c := PackedColorArray()
-	var tail := length * 0.5 + grow
+	var tail := length * 0.5
 	var neck := -length * 0.5 + head_len
-	var tip := -length * 0.5 - grow * 2.0
-	var w := r + grow
-	var b := head_r + grow
+	var tip := -length * 0.5
+	var w := r
+	var b := head_r
 	var corners := [Vector2(w, w), Vector2(-w, w), Vector2(-w, -w), Vector2(w, -w)]
 	# The shaft: four sides and the nock's end; the point covers its front end.
 	for i in 4:
@@ -697,7 +676,7 @@ func _arrow(length: float, r: float, head_r: float, head_len: float, fin: float,
 
 
 ## Adds polygon [p] (a triangle or a flat quad) in colour [col], wound so that its front faces away
-## from [inside]: Godot draws clockwise faces as fronts, and the ink hull culls them.
+## from [inside]: Godot draws clockwise faces as fronts.
 func _face(v: PackedVector3Array, c: PackedColorArray, p: Array, inside: Vector3, col: Color) -> void:
 	for i in range(1, p.size() - 1):
 		var a: Vector3 = p[0]
