@@ -1,11 +1,16 @@
 """The animals that move into the village with the gifts of full days (core/Gifts.kt, Friend).
 
 Each stands on the ground facing +z and is built like a toy: a big round head on a small body, dark
-bead eyes and rosy cheeks. They are a little larger than the hare and the robin of wilds.py, so the
-owner can tell them apart from the village's usual camera."""
+bead eyes and rosy cheeks. They are drawn at the size of the hare and the robin of wilds.py and then
+grow by GROW, so the owner can tell them apart from the village's usual camera."""
 import math
 
+from mathutils import Matrix
+
 from kit import Model as Clay
+
+
+GROW = 1.7
 
 
 class Model(Clay):
@@ -13,6 +18,12 @@ class Model(Clay):
 
     def ball(self, mat, at, r, squash=(1, 1, 1), rot=(0, 0, 0), fine=False):
         super().ball(mat, at, r, squash, rot, fine or r > 0.03)
+
+    def join(self, name=None, parts=None):
+        ob = super().join(name, parts)
+        ob.data.transform(Matrix.Scale(GROW, 4) @ ob.matrix_world)
+        ob.matrix_world = Matrix.Identity(4)
+        return ob
 
 
 def _face(m, y, z, wide, r=0.017, cheeks=True, nose="eye", snout=0.0):

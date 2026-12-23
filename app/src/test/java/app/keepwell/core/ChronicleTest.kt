@@ -33,7 +33,8 @@ class ChronicleTest {
         assertNotNull(Chronicle.due(s, monday.plusDays(2)))
         val closed = Chronicle.close(s, monday.plusDays(2))
         assertNull(Chronicle.due(closed, monday.plusDays(4)))
-        assertNotNull(Chronicle.due(closed, monday.plusDays(7)))
+        val kept = closed.copy(habits = closed.habits.map { it.copy(doneOn = it.doneOn + monday.plusDays(1)) })
+        assertNotNull(Chronicle.due(kept, monday.plusDays(7)))
     }
 
     @Test fun itCountsWhatEachHabitAskedFor() {
@@ -43,7 +44,7 @@ class ChronicleTest {
         assertEquals(3 to 3, byId.getValue("gym").let { it.kept to it.asked })
         assertTrue("every day it was due" in byId.getValue("gym").line)
         assertTrue("on 5 of 7 days" in byId.getValue("read").line)
-        assertTrue("not kept this week" in byId.getValue("walk").line)
+        assertTrue("Open again" in byId.getValue("walk").line)
         // Read was kept on the five days before Monday in a row.
         assertEquals("read" to 5, w.longest!!.let { it.first.id to it.second })
     }
@@ -80,5 +81,15 @@ class ChronicleTest {
     @Test fun aBuildingNameTakesTheRightArticle() {
         assertEquals("an ember shrine", aOrAn("ember shrine"))
         assertEquals("a farm", aOrAn("farm"))
+    }
+
+    @Test fun aWeekWithNothingKeptIsPassedOver() {
+        val monday = LocalDate.of(2026, 12, 14)
+        val s = GameState(habits = listOf(Habit("a", "Read"), Habit("b", "Walk")), tour = Tour.Done, ledger = Ledger(monday.minusDays(14)))
+        assertNull(Chronicle.due(s, monday))
+        val one = s.copy(habits = listOf(s.habits[0], s.habits[1].copy(doneOn = setOf(monday.minusDays(2)))))
+        val w = Chronicle.due(one, monday)!!
+        assertEquals("the kept ones come first", listOf("Walk", "Read"), w.habits.map { it.habit.name })
+        assertEquals("Open again this week.", w.habits.last().line)
     }
 }

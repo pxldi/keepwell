@@ -287,7 +287,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         for (e in kept) s = Actions.checkHabit(s, e.habitId, e.day, e.at, e.millis)
         if (s == state) return
         update(s)
-        Reminders.dismissCall(app)
+        Reminders.refreshCall(app, state)
         Audio.play(Sfx.HabitKept)
         // The village turns to the last one's home, so a keep from outside is seen as well.
         kept.lastOrNull { e -> state.habits.any { it.id == e.habitId } }?.let { keptNow = KeptNow(it.habitId, (keptNow?.n ?: 0) + 1) }

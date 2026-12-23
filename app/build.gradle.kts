@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import javax.inject.Inject
 
@@ -83,12 +84,16 @@ abstract class GodotPack : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
     @get:Internal abstract val projectDir: DirectoryProperty
     @get:OutputDirectory abstract val outDir: DirectoryProperty
+    @get:Input abstract val engine: Property<String>
     @get:Inject abstract val exec: ExecOperations
 
     @TaskAction fun export() {
         val out = outDir.get().asFile.apply { deleteRecursively(); mkdirs() }
         val godot = System.getenv("GODOT") ?: "godot"
         val dir = projectDir.get().asFile.path
+        // The library cannot open a pack from a newer editor, and the app would only say so on the phone.
+        val version = ByteArrayOutputStream().also { o -> exec.exec { commandLine(godot, "--version"); standardOutput = o } }.toString().trim()
+        check(version.startsWith(engine.get())) { "$godot is Godot $version, but the app embeds ${engine.get()}. Point GODOT at that editor." }
         exec.exec { commandLine(godot, "--headless", "--path", dir, "--import") }
         exec.exec { commandLine(godot, "--headless", "--path", dir, "--export-pack", "Android", File(out, "keepwell.pck").path) }
     }
@@ -106,6 +111,7 @@ val godotPack = tasks.register<GodotPack>("godotPack") {
     projectDir = layout.buildDirectory.dir("godot/project")
     sources.from(godotStage)
     outDir = layout.buildDirectory.dir("generated/godot")
+    engine = libs.versions.godot
 }
 // The music is licensed and may not sit in this public repo. It lives in the private
 // keepwell-audio repo, and the build copies its music/*.ogg into the APK's assets. Point

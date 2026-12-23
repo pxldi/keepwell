@@ -40,6 +40,8 @@ data class Present(val number: Int, val stock: Stock, val friend: Friend?)
  * very first habit ever kept brings one too, so a new village meets its first animal in its first
  * minute. Each gift holds something for the store, and some bring an animal that moves in.
  *
+ * Whoever comes back after [RETURN] days or more gets one for the first habit kept ([returning]).
+ *
  * Gifts count full days and not days in a row. A missed day delays the next one and takes nothing
  * away, and a gift waits until it is opened. The playthrough never opens one, so the approved
  * pacing does not move.
@@ -47,6 +49,9 @@ data class Present(val number: Int, val stock: Stock, val friend: Friend?)
 object GiftRules {
     /** Every gift with a number that this divides is a big one and holds twice as much. */
     const val BIG = 7
+
+    /** After this many days without a keep the first habit kept brings a gift by itself. */
+    const val RETURN = 4L
 
     /** What the gifts hold at Spark, in turn. The Hearth's level scales it as it does finds ([Wilds.SCALE]). */
     val HOLDS = listOf(
@@ -58,12 +63,20 @@ object GiftRules {
         Stock(food = 15, timber = 15, embers = 3),
     )
 
-    /** After a habit was kept on [day]: a gift comes for the first keep ever, and for each day that is full. */
+    /** True on [day] when the owner is back after [RETURN] days or more and has kept nothing yet. */
+    fun returning(s: GameState, day: LocalDate): Boolean =
+        s.gifts.won > 0 && s.habits.none { day in it.doneOn } && back(s, day)
+
+    private fun back(s: GameState, day: LocalDate): Boolean =
+        s.activeDays.filter { it.isBefore(day) }.maxOrNull()?.let { !it.isAfter(day.minusDays(RETURN)) } ?: false
+
+    /** After a habit was kept on [day]: a gift comes for the first keep ever, for the first after a long break, and for each day that is full. */
     fun kept(s: GameState, day: LocalDate): GameState {
         val g = s.gifts
         val full = Keeper.steady(s, day)
         return when {
             g.won == 0 -> s.copy(gifts = Gifts(won = 1, last = if (full) day else null))
+            back(s, day) && s.habits.count { day in it.doneOn } == 1 -> s.copy(gifts = g.copy(won = g.won + 1, last = if (full) day else g.last))
             full && g.last != day && (g.last == null || g.last.isBefore(day)) -> s.copy(gifts = g.copy(won = g.won + 1, last = day))
             else -> s
         }

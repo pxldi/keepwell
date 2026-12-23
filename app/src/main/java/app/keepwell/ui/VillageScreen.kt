@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.DayPhase
+import java.time.ZoneId
+import java.time.LocalDateTime
+import app.keepwell.core.Sun
 import app.keepwell.core.Weather
 import app.keepwell.core.Actions
 import app.keepwell.core.Building
@@ -167,7 +171,9 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
         }
         shownHearth = hearth
     }
-    val cam = rememberIsoCam(centre = Village.SIZE / 2f + LOOK_AHEAD, half = 12f, reach = Village.open(Village.hearth(s)) / 2f + 2f)
+    NightStatusIcons(vm, overlays)
+    // A young village is small, so the camera starts closer to it.
+    val cam = rememberIsoCam(centre = Village.SIZE / 2f + LOOK_AHEAD, half = START_HALF.getOrElse(Village.hearth(s) - 1) { 12f }, reach = Village.open(Village.hearth(s)) / 2f + 2f)
     val held = remember { HeldFinger() }
     // The tour turns to the first habit's home as it is kept and again at its farewell.
     val home = tourHome(vm, overlays.today)
@@ -271,6 +277,20 @@ private const val LOOK_AHEAD = 2.5f
 
 /** Seconds a kept habit's villager waits at its door while the camera turns to it. */
 private const val WALK_LEAD = 0.7f
+
+/** The camera's half height as the app opens, by the Hearth's level. */
+private val START_HALF = listOf(9f, 10f, 11f)
+
+/** Turns the status bar icons light while the village behind them is dark and nothing pale covers it. */
+@Composable
+private fun NightStatusIcons(vm: GameUi, o: Overlays) {
+    val now by produceState(LocalDateTime.now()) {
+        while (true) { kotlinx.coroutines.delay(60_000L); value = LocalDateTime.now() }
+    }
+    val forced = vm.debugSky.phase
+    val sun = (if (forced != null) Sun.light(Sun.middle(forced), Sun.FIXED) else Sun.light(now, ZoneId.systemDefault(), vm.sky?.sky)).sun
+    if (sun < 0.6f && !o.gift && vm.present == null && vm.state.tour != Tour.Welcome) LightStatusIcons()
+}
 
 /** Moves the camera so [b] sits where the Hearth sits on a fresh village. */
 private suspend fun glide(cam: IsoCam, b: Building, reduced: Boolean) {
@@ -563,7 +583,7 @@ private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle
         // The tag says today's defence still pays, in the word the map's Defend button uses.
         // No tag while the defence waits for a tower, since the map would only refuse it.
         // When today's defence is done, it says a weekly blight camp waits.
-        val defend = s.defendedOn != vm.today && Defence.blocked(s) == null
+        val defend = Defence.waits(s, vm.today)
         val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
         if (Village.meetsRaiders(s)) NavTile(
             "Battle", if (s.taken.isEmpty()) "Map" else "${s.taken.size} taken", KwIcon.Battle, onBattle,

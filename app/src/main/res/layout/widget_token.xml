@@ -8,21 +8,21 @@
     android:gravity="center_horizontal"
     android:orientation="vertical">
     <FrameLayout
-        android:layout_width="56dp"
-        android:layout_height="54dp">
+        android:layout_width="66dp"
+        android:layout_height="64dp">
         <ImageView
             android:id="@+id/token_disc"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
+            android:layout_width="62dp"
+            android:layout_height="62dp"
             android:layout_gravity="center"
             android:background="@drawable/widget_disc"
             android:importantForAccessibility="no"
-            android:padding="9dp"
+            android:padding="11dp"
             android:src="@drawable/kw_icon_habit_walk" />
         <ImageView
             android:id="@+id/token_check"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:layout_gravity="bottom|end"
             android:importantForAccessibility="no"
             android:src="@drawable/kw_icon_seal"
@@ -32,12 +32,12 @@
         android:id="@+id/token_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
         android:paddingHorizontal="2dp"
         android:text="Walk"
         android:textColor="#FF342C40"
-        android:textSize="12sp" />
+        android:textSize="13sp" />
 </LinearLayout>

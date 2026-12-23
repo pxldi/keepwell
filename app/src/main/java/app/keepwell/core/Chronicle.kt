@@ -42,7 +42,8 @@ data class Week(
 /**
  * The weekly chronicle (roadmap phase D): on the first open of a week, one card lists the habits
  * kept the week before, the longest run, what was built and taken, and a line per habit in the
- * words of its goal. One tap closes it. A village's first week only starts the ledger.
+ * words of its goal. One tap closes it. A village's first week only starts the ledger, and a week
+ * with nothing kept is passed over, so nobody comes back to a list of misses.
  */
 object Chronicle {
     fun mondayOf(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -52,7 +53,7 @@ object Chronicle {
         val last = s.ledger.monday ?: return null
         val monday = mondayOf(today)
         if (!last.isBefore(monday) || s.tour != Tour.Done || s.habits.isEmpty()) return null
-        return week(s, monday)
+        return week(s, monday).takeIf { w -> w.habits.any { it.kept > 0 } }
     }
 
     /** True when the ledger has never been started: the first open after this update or a new village. */
@@ -68,7 +69,7 @@ object Chronicle {
                 is Schedule.TimesPerWeek -> sc.times
             }
             HabitWeek(h, kept, asked, line(h, kept, asked))
-        }
+        }.sortedBy { it.kept == 0 }
         // A quit habit counts its days in all, never a run ([Quits]).
         val longest = s.habits.filter { !it.quit }.map { h -> h to run(h, monday.minusDays(1)) }.filter { it.second >= 2 }.maxByOrNull { it.second }
         val l = s.ledger
@@ -99,8 +100,8 @@ object Chronicle {
     fun line(h: Habit, kept: Int, asked: Int): String {
         val share = if (kept >= asked) "every day it was due" else "on $kept of $asked days"
         return when {
-            h.quit -> if (kept == 0) "${h.name}: no days without this week." else "${h.name}: $kept ${if (kept == 1) "day" else "days"} without this week."
-            kept == 0 -> "${h.name} was not kept this week."
+            h.quit -> if (kept == 0) "Open again this week." else "${h.name}: $kept ${if (kept == 1) "day" else "days"} without this week."
+            kept == 0 -> "Open again this week."
             else -> "You kept ${h.name} $share."
         }
     }

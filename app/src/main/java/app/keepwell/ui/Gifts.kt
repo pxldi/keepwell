@@ -128,13 +128,13 @@ fun GiftLayer(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
         if (present != null) shown = present
         Box(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xF2FFE3D3), Color(0xF2FFF3DC), Color(0xF2DDF4EA))))
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFE3D3), Color(0xFFFFF3DC), Color(0xFFDDF4EA))))
                 .pointerInput(Unit) { detectTapGestures { if (shown == null) vm.openGift() } },
             contentAlignment = Alignment.Center,
         ) {
             Rays(Modifier.fillMaxSize())
             val p = shown
-            if (p == null) Closed(vm.state.gifts.opened == 0, onOpen = vm::openGift) else Opened(vm, p, close)
+            if (p == null) Closed(vm.state.gifts.opened == 0, full = vm.state.gifts.last == vm.today, onOpen = vm::openGift) else Opened(vm, p, close)
         }
     }
 }
@@ -165,16 +165,16 @@ private fun Rays(modifier: Modifier) {
 }
 
 @Composable
-private fun Closed(first: Boolean, onOpen: () -> Unit) {
+private fun Closed(first: Boolean, full: Boolean, onOpen: () -> Unit) {
     val still = kwReducedMotion()
     val rock = if (still) 0f else {
         val t = rememberInfiniteTransition(label = "gift")
         t.animateFloat(-1f, 1f, infiniteRepeatable(tween(620, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "rock").value
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        BasicText(if (first) "Your first gift" else "A full day", style = Kw.type.hero.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
+        BasicText(if (first) "Your first gift" else if (full) "A full day" else "A gift", style = Kw.type.hero.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
         BasicText(
-            if (first) "The village noticed." else "Every habit of the day is kept.",
+            if (first) "The village noticed." else if (full) "Every habit of the day is kept." else "It waited here for you.",
             Modifier.padding(top = 4.dp), style = Kw.type.bodyLarge.copy(color = KwColors.InkSoft, textAlign = TextAlign.Center),
         )
         Box(

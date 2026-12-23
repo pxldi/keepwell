@@ -97,10 +97,12 @@ import app.keepwell.ui.CairnSheet
 import app.keepwell.ui.UrgeSheet
 import app.keepwell.ui.WallSheet
 import app.keepwell.ui.HabitTip
+import app.keepwell.ui.MapCard
 import app.keepwell.ui.MomentLayer
 import app.keepwell.ui.TourLayer
 import app.keepwell.ui.GiftLayer
 import app.keepwell.ui.FriendsSheet
+import app.keepwell.core.Defence
 import app.keepwell.core.Habit
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableIntStateOf
@@ -288,7 +290,11 @@ private fun App(vm: GameViewModel, onShown: () -> Unit) {
                         Screen.Village -> VillageScreen(vm, overlays, onArmy = army, onFocus = focus, onBattle = map)
                         Screen.Focus -> FocusScreen(vm, onBack = home, onBuild = { overlays.building = true; go(Screen.Village) }, onTrain = army)
                         Screen.Army -> ArmyScreen(vm, onClose = home)
-                        Screen.Campaign -> CampaignScreen(vm, onBack = home, onArmy = army)
+                        // With no troops the defence is all there is to do, so the map opens on it.
+                        Screen.Campaign -> CampaignScreen(
+                            vm, onBack = home, onArmy = army,
+                            card = if (Defence.waits(vm.state, vm.today) && vm.state.army.isEmpty()) MapCard.Home else MapCard.Place,
+                        )
                     }
                 }
             }
