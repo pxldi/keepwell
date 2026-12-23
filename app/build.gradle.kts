@@ -20,8 +20,8 @@ android {
         // 29 keeps older phones in; shader effects switch on from 33 (RuntimeShader).
         minSdk = 33
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.11.0"
+        versionCode = 15
+        versionName = "0.12.0"
     }
 
     // CI signs releases with the key in the WARDIAN_* secrets, so every release carries the same
