@@ -25,7 +25,7 @@ Keepwell puts your habits on the home screen, with a small clay village behind t
 - **Full days bring gifts.** Ten animals can move in, from a hedgehog to a bear cub. Gifts count full days and not days in a row.
 - **Focus helps your builders.** Building takes real time, and builders work 5 times faster while a focus session runs. Each minute also pays an ember. Locking the phone is fine; switching to another app ends the session early at half the embers.
 - **Battles are yours to start.** Two campaign maps have seven places each, from a wolf den to the Mire Mother's nest. You drop your troops on the field and watch them fight. Once a day you can defend your own village.
-- **Quiet by default.** One reminder a day for the whole village if you want it, and one for a single habit where you set it. A widget keeps habits from the phone's home screen.
+- **Few reminders.** One a day for the whole village, at a time you pick on the first screen, or none. A single habit can have its own. A widget keeps habits from the phone's home screen.
 
 Your village is never lost: a defence repairs everything, win or lose. Troops you send into an attack are spent, and the ones you keep back stay in camp. A missed day takes away nothing you built, and coming back after a break brings a gift.
 
