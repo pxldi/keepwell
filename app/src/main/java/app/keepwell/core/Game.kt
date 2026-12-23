@@ -211,6 +211,8 @@ data class GameState(
     val newsSeen: Int = 0,
     /** Wild things grown into the village from the forest, waiting to be cleared ([Wilds]). */
     val finds: Finds = Finds(),
+    /** The gifts of full days, and with them the animals that live here ([GiftRules]). */
+    val gifts: Gifts = Gifts(),
 )
 
 /**
@@ -405,7 +407,8 @@ object Actions {
         val habits = s.habits.map { if (it.id == habitId) it.copy(doneOn = it.doneOn + day) else it }
         val paid = Piles.receive(markActive(s, day), reward).copy(habits = habits)
         val kept = if (due) Deeds.gain(Training.hurry(if (now != null) Training.advance(paid, now) else paid, Training.HABIT_MS)) else paid
-        return Routines.kept(s, Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day), habit, day), day), habitId, day, at, now)
+        val counted = GiftRules.kept(Keeper.kept(NightWatch.kept(Goals.kept(kept, habit, day), habit, day), day), day)
+        return Routines.kept(s, counted, habitId, day, at, now)
     }
 
     /** A second start while one runs is ignored, so a double tap cannot reset the clock. */

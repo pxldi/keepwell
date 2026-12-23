@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.keepwell.core.Habit
 import app.keepwell.core.HabitDay
 import app.keepwell.core.HabitIcon
@@ -112,10 +113,11 @@ private val TokenGap = 4.dp
 /**
  * The home board: today's habits as big medals at the foot of the village. Holding a medal keeps its
  * habit, and the village answers above it: the camera turns to the habit's home, its villager goes
- * to work and a find grows. A tap on a medal or on the head opens the whole list ([TodaySheet]).
+ * to work and a find grows. A tap on a medal or on the head opens the whole list ([TodaySheet]). The
+ * ring round the gift fills with the day's habits, and a full day brings the gift ([GiftToken]).
  */
 @Composable
-fun HomeBoard(vm: GameUi, modifier: Modifier = Modifier, onOpen: () -> Unit, onAdd: () -> Unit) {
+fun HomeBoard(vm: GameUi, modifier: Modifier = Modifier, onOpen: () -> Unit, onAdd: () -> Unit, onGift: () -> Unit = {}) {
     val s = vm.state
     val today = vm.today
     val counted = Rules.forToday(s.habits, today)
@@ -129,7 +131,7 @@ fun HomeBoard(vm: GameUi, modifier: Modifier = Modifier, onOpen: () -> Unit, onA
             Modifier.fillMaxWidth()
                 .kwClickable(onClickLabel = "Open today", depth = 0.98f, onClick = onOpen)
                 .coachTarget("today")
-                .padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 2.dp),
+                .padding(start = 14.dp, end = 12.dp, top = 11.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -145,10 +147,14 @@ fun HomeBoard(vm: GameUi, modifier: Modifier = Modifier, onOpen: () -> Unit, onA
             }
             Amount(
                 KwIcon.Seal, "${s.deeds}",
-                Modifier.coachTarget("deeds").kwPop(rememberCheer(s.deeds), delay = KwMotion.Stamp).padding(horizontal = 6.dp)
+                Modifier.coachTarget("deeds").kwPop(rememberCheer(s.deeds), delay = KwMotion.Stamp).padding(horizontal = 10.dp)
                     .clearAndSetSemantics { contentDescription = "${s.deeds} deeds. Each kept habit gives one." },
             )
-            KwIconImage(KwIcon.Forward, 18.dp)
+            val daily = s.habits.filter { it.schedule == Schedule.Daily }
+            GiftToken(
+                if (daily.isEmpty()) 0f else daily.count { today in it.doneOn }.toFloat() / daily.size, s.gifts.waiting, onGift,
+                Modifier.coachTarget("gift").kwPop(rememberCheer(s.gifts.won)),
+            )
         }
         val scroll = rememberScrollState()
         // The board opens on the first habit still to keep, so nobody scrolls past what is done.
@@ -252,8 +258,8 @@ private fun HabitToken(vm: GameUi, h: Habit, onOpen: () -> Unit) {
         }
         BasicText(
             h.name.trim(), Modifier.fillMaxWidth().padding(top = 1.dp),
-            style = Kw.type.bodySmall.copy(color = if (quiet) KwColors.InkFaint else KwColors.Ink, textAlign = TextAlign.Center),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = Kw.type.bodySmall.copy(lineHeight = 15.sp, color = if (quiet) KwColors.InkFaint else KwColors.Ink, textAlign = TextAlign.Center),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }

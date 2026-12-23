@@ -7,10 +7,23 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** A kind of small animal in the village, with its model, how long one hop takes and how high it goes. */
-enum class CritterKind(val model: String, val hop: Float, val height: Float, val hops: Int, val rest: Float) {
-    Hare("critter_hare", 0.32f, 0.22f, 3, 4.5f),
-    Robin("critter_robin", 0.14f, 0.07f, 4, 2.4f),
+/**
+ * A kind of small animal in the village, with its model, how long one hop takes and how high it goes.
+ * A [tame] one came with a gift ([Friend]): a tap makes it hop for joy where a wild one runs off.
+ */
+enum class CritterKind(val model: String, val hop: Float, val height: Float, val hops: Int, val rest: Float, val tame: Boolean = true) {
+    Hare("critter_hare", 0.32f, 0.22f, 3, 4.5f, tame = false),
+    Robin("critter_robin", 0.14f, 0.07f, 4, 2.4f, tame = false),
+    Hedgehog("friend_hedgehog", 0.26f, 0.03f, 8, 5f),
+    Squirrel("friend_squirrel", 0.2f, 0.16f, 5, 3f),
+    Fox("friend_fox", 0.24f, 0.08f, 6, 5f),
+    Duckling("friend_duckling", 0.2f, 0.04f, 8, 3f),
+    Cat("friend_cat", 0.26f, 0.05f, 6, 9f),
+    Owl("friend_owl", 0.45f, 0.4f, 3, 7f),
+    Badger("friend_badger", 0.3f, 0.04f, 7, 5f),
+    Lamb("friend_lamb", 0.3f, 0.18f, 4, 4f),
+    Fawn("friend_fawn", 0.32f, 0.2f, 4, 5f),
+    Bear("friend_bear", 0.34f, 0.07f, 6, 6f),
 }
 
 /**
@@ -23,15 +36,19 @@ data class Critter(val kind: CritterKind, val spots: List<Pair<Float, Float>>, v
 data class CritterPose(val x: Float, val z: Float, val y: Float, val facing: Float, val tilt: Float, val visible: Boolean = true)
 
 /**
- * The village's hares and robins. They are scenery and keep no state: a hare comes for each berry
+ * The village's animals. The hares and robins are scenery and keep no state: a hare comes for each berry
  * bush and a robin for each fallen log and mushroom ring, besides one hare and two robins that
- * live about the Hearth anyway. They hop from free tile to free tile and rest between. A tap
- * makes one flee: a hare bounds off to the forest, a robin flies up and away, and each comes back
- * after a while.
+ * live about the Hearth anyway. The tame ones came with gifts and live near the Hearth too
+ * ([GiftRules.friends]). All of them hop from free tile to free tile and rest between. A tap
+ * makes a wild one flee: a hare bounds off to the forest, a robin flies up and away, and each comes back
+ * after a while. A tame one hops on the spot and stays.
  */
 object Critters {
-    /** The most animals at once, so a village full of finds does not turn into a farmyard. */
-    const val MAX = 7
+    /** The most wild animals at once, so a village full of finds does not turn into a farmyard. */
+    const val WILD = 7
+
+    /** The most animals there can be, the tame ones included. */
+    val MAX = WILD + Friend.entries.size
 
     /** The animals without a find live on one of this many open tiles nearest the Hearth, in view. */
     private const val AROUND = 30
@@ -41,6 +58,12 @@ object Critters {
 
     /** Seconds a flight or a run takes before the animal is out of sight. */
     const val FLEE = 1.6f
+
+    /** Seconds a tame animal hops for joy after a tap. */
+    const val JOY = 1.35f
+
+    /** Seconds after a tap until [k] can be tapped again. */
+    fun busy(k: CritterKind): Float = if (k.tame) JOY else AWAY
 
     /** The animals of the village [s], the same for the same village. */
     fun of(s: GameState): List<Critter> {
@@ -58,10 +81,18 @@ object Critters {
             val (x, z) = open[rnd.nextInt(open.size)]
             homes += k to (x + 0.5f to z + 0.5f)
         }
-        return homes.take(MAX).map { (k, home) ->
+        val wild = homes.take(WILD).map { (k, home) ->
             val seed = (home.first * 7f + home.second * 13f).toInt()
             Critter(k, spots(s, home, Random(seed)), seed)
         }
+        // Each tame one has a seed of its own, so a new arrival moves nobody who was here before.
+        val tame = if (open.isEmpty()) emptyList() else GiftRules.friends(s).map { f ->
+            val own = Random(f.at * 977 + Village.hearth(s) * 131 + s.buildings.size)
+            val (x, z) = open[own.nextInt(open.size)]
+            val seed = f.at * 5 + 3
+            Critter(f.critter, spots(s, x + 0.5f to z + 0.5f, Random(seed)), seed)
+        }
+        return wild + tame
     }
 
     // Up to five free tiles within two of home, the home itself first, each a little off its middle.
@@ -93,6 +124,7 @@ object Critters {
             val peck = when (k) {
                 CritterKind.Robin -> if (sin(local * 5f) > 0.75f) 28f else 0f
                 CritterKind.Hare -> if (sin(local * 1.7f) > 0.6f) 14f else 0f
+                else -> if (sin(local * 1.1f) > 0.8f) 8f else 0f
             }
             val back = c.spots[Math.floorMod((n - 1) * 3 + c.seed, c.spots.size)]
             val facing = if (a == back) PI.toFloat() / 4 else atan2(a.first - back.first, a.second - back.second)
@@ -108,9 +140,17 @@ object Critters {
         }
         if (fled == null || t < fled) return base
         val since = t - fled
+        if (k.tame) return if (since >= JOY) base else joy(base, since)
         if (since >= AWAY) return base
         if (since >= FLEE) return base.copy(visible = false)
         return flee(c, base, since)
+    }
+
+    // Three hops on the spot, turned to the camera.
+    private fun joy(from: CritterPose, since: Float): CritterPose {
+        val hop = since / (JOY / 3f)
+        val arc = sin((hop - hop.toInt()) * PI.toFloat())
+        return from.copy(y = 0.28f * arc, facing = PI.toFloat() / 4, tilt = -8f * arc)
     }
 
     // Away from the camera and out: a hare in long bounds along the ground, a robin up into the sky.
@@ -125,7 +165,7 @@ object Critters {
                 val d = since * 4.5f
                 CritterPose(from.x + dx * d, from.z + dz * d, 0.35f * arc, facing, -18f * arc)
             }
-            CritterKind.Robin -> {
+            else -> {
                 val d = since * 3.2f
                 CritterPose(from.x + dx * d, from.z + dz * d, 0.2f + since * since * 2.2f, facing, -30f)
             }

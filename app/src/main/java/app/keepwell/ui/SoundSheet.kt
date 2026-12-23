@@ -57,6 +57,7 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
         }
         SectionLabel("Your day")
         DayStartsRow(Rhythms.starts(vm.state), vm::setDayStarts)
+        CallRow(vm.state.rhythm.call, vm::setCall)
         vm.sky?.let {
             SectionLabel("Sky")
             SkySetting(it)

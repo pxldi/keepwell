@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import app.keepwell.core.Actions
 import app.keepwell.core.GameState
+import app.keepwell.core.GiftRules
 import app.keepwell.core.Goal
 import app.keepwell.core.Habit
 import app.keepwell.core.Onboarding
@@ -75,10 +76,11 @@ class TourCoachTest(private val name: String) {
         private fun habit(h: Habit) = Actions.saveHabit(Onboarding.start().copy(tour = Tour.Keep), h, day)
 
         private val kept = Actions.checkHabit(habit(long), long.id, day, evening)
-        private val build = Onboarding.next(kept)
+        private val gift = Onboarding.next(kept)
+        private val build = Onboarding.advance(GiftRules.open(gift)!!.first)
         private val spot = Village.freeSpot(build, Onboarding.BUILD)!!
         private val site = Onboarding.quick(Actions.build(build, Onboarding.BUILD, spot.first, spot.second, 0L)!!)
-        private val defend = Onboarding.advance(Actions.advance(site, Onboarding.QUICK_MS))
+        private val farewell = Onboarding.advance(Actions.advance(site, Onboarding.QUICK_MS))
 
         private fun on(s: GameState, at: LocalTime = evening, overlays: Overlays = Overlays(), screen: TourScreen = TourScreen.Village): () -> Triple<GameUi, Overlays, TourScreen> =
             { Triple(At(s, day, at), overlays, screen) }
@@ -91,14 +93,13 @@ class TourCoachTest(private val name: String) {
             "after its window" to on(habit(wake), LocalTime.of(20, 0)),
             "kept" to on(kept),
             "kept before the day starts" to on(Actions.checkHabit(habit(long), long.id, day, LocalTime.of(2, 0)), LocalTime.of(2, 0)),
+            "gift" to on(gift),
             "build" to on(build),
             "build sheet" to on(build, overlays = Overlays().apply { building = true }),
             "placing" to { Triple(At(build, day, evening).apply { placing = Placement(Onboarding.BUILD, spot.first, spot.second) }, Overlays(), TourScreen.Village) },
             "site" to on(site),
-            "defend" to on(defend),
-            "defend on the map" to on(defend, screen = TourScreen.Campaign),
             "away on the army" to on(build, screen = TourScreen.Army),
-            "farewell" to on(Onboarding.next(Onboarding.defended(defend, held = true))),
+            "farewell" to on(farewell),
         )
 
         @JvmStatic

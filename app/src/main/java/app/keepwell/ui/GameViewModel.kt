@@ -69,6 +69,10 @@ import app.keepwell.core.TrapKind
 import app.keepwell.core.Keepsake
 import app.keepwell.core.Keepsakes
 import app.keepwell.core.Earned
+import app.keepwell.core.DayCall
+import app.keepwell.core.GiftRules
+import app.keepwell.core.Present
+import app.keepwell.core.Starter
 import app.keepwell.core.Trap
 import app.keepwell.core.Traps
 import app.keepwell.core.Target
@@ -85,6 +89,7 @@ import app.keepwell.screen.ScreenTime
 import app.keepwell.screen.ScreenTimeModel
 import app.keepwell.sky.SkyModel
 import app.keepwell.remind.Reminders
+import app.keepwell.widget.TodayWidget
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.Notice
 import app.keepwell.ui.kit.NoticeAmount
@@ -126,9 +131,9 @@ data class WallDraft(val start: Pair<Int, Int>? = null, val end: Pair<Int, Int>?
 
 /**
  * A battle on screen. [target] is null for a defence; [outpost] is the place whose outpost is
- * defended; [tour] marks the first-run tour's defence ([Onboarding.defence]), which pays nothing.
+ * defended.
  */
-class Fight(val battle: Battle, val target: Target?, val outpost: Target? = null, val tour: Boolean = false) {
+class Fight(val battle: Battle, val target: Target?, val outpost: Target? = null) {
     var result by mutableStateOf<BattleResult?>(null)
     /** What the battle paid, set when it is settled: the store and the piles together. */
     var paid by mutableStateOf(Stock())
@@ -171,7 +176,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             tick()
             takeKept()
             // Sets every alarm on each launch, which also covers a fresh install or an update.
-            withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits) }
+            withContext(Dispatchers.IO) { Reminders.sync(app, emptyList(), state.habits); Reminders.syncCall(app, state) }
             resumeFocus()
             resumeUrge()
             ScreenTime.publish(app, state, today)
@@ -205,10 +210,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val newDay = next.activeDays.size > state.activeDays.size
         val yielded = Actions.arrival(state, today)
         val piled = !(next.pile - state.pile).isEmpty
+        val before = state
         state = next
         saves.trySend(next)
         // The lock service reads the day's habits from here, so a kept habit banks its minutes at once.
         ScreenTime.publish(app, next, today)
+        if (next.habits != before.habits || next.gifts != before.gifts) viewModelScope.launch(Dispatchers.Default) { TodayWidget.draw(app, next) }
         if (newDay && !yielded.isEmpty) {
             dayNotice = Notice(NoticeKind.Reward, "A new day", KwIcon.Day, gains(yielded))
             Audio.playLater(Sfx.Coins, 700)
@@ -280,6 +287,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         for (e in kept) s = Actions.checkHabit(s, e.habitId, e.day, e.at, e.millis)
         if (s == state) return
         update(s)
+        Reminders.dismissCall(app)
+        Audio.play(Sfx.HabitKept)
+        // The village turns to the last one's home, so a keep from outside is seen as well.
+        kept.lastOrNull { e -> state.habits.any { it.id == e.habitId } }?.let { keptNow = KeptNow(it.habitId, (keptNow?.n ?: 0) + 1) }
         say(if (names.size == 1) "${clip(names[0])} kept" else "${names.size} habits kept", KwIcon.Seal)
     }
 
@@ -339,6 +350,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         update(Actions.checkHabit(state, id, today, at, System.currentTimeMillis()))
         keptNow = KeptNow(id, (keptNow?.n ?: 0) + 1)
         Reminders.dismiss(app, id)
+        Reminders.dismissCall(app)
         val grown = state.buildings.firstOrNull { b -> before.buildings.any { it.id == b.id && it.level < b.level } }
         val keeperAfter = Keeper.level(state)
         val keeperUp = keeperAfter > keeperBefore
@@ -425,6 +437,34 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         val id = suggestion?.habitId ?: return
         update(Growth.decline(state, id, today))
         say("Kept as it is", KwIcon.Seal)
+    }
+
+    override fun setCall(t: LocalTime?) {
+        update(DayCall.set(state, t))
+        Reminders.syncCall(app, state)
+    }
+
+    // Gifts.
+
+    override var present by mutableStateOf<Present?>(null)
+        private set
+
+    override fun openGift() {
+        if (present != null) return
+        val (next, got) = GiftRules.open(state) ?: return
+        present = got
+        update(next)
+        Audio.play(if (got.friend != null) Sfx.Festival else Sfx.Streak)
+        Audio.playLater(Sfx.Coins, 350)
+    }
+
+    override fun closePresent() { present = null }
+
+    override fun begin(picks: List<Starter>, call: LocalTime?) {
+        if (picks.isEmpty()) return
+        update(DayCall.set(Onboarding.begin(state, picks.map { Onboarding.habit(newId(), it) }, today), call))
+        Reminders.syncCall(app, state)
+        Audio.play(Sfx.BuildDone)
     }
 
     override fun buyOffer() {
@@ -1000,11 +1040,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
         if (fight != null) return
         tick()
         Defence.blocked(state)?.let { fail(it); return }
-        fight = if (state.tour == Tour.Defend) {
-            Fight(Onboarding.defence(state, seed = System.nanoTime()), null, tour = true)
-        } else {
-            Fight(Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay()), null)
-        }
+        fight = Fight(Campaign.defence(state, seed = System.nanoTime(), day = today.toEpochDay()), null)
         Audio.play(Sfx.RaidersHorn)
     }
 
@@ -1025,7 +1061,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app), GameUi {
             f.firstToday = before.defendedOn != today
             update(
                 when {
-                    f.tour -> Onboarding.defended(before, today, f.battle)
                     f.outpost != null -> Outposts.settle(before, today, f.held, standing = Defence.outcome(f.battle).standing)
                     else -> Actions.settleDefence(before, today, f.battle)
                 },

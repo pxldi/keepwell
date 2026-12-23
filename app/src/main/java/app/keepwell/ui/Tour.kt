@@ -1,11 +1,15 @@
 package app.keepwell.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Building
@@ -42,11 +48,15 @@ import app.keepwell.core.Kind
 import app.keepwell.core.Lamp
 import app.keepwell.core.Onboarding
 import app.keepwell.core.Rhythms
+import app.keepwell.core.DayCall
+import app.keepwell.core.Schedule
 import app.keepwell.core.Starter
+import app.keepwell.core.Theme
 import app.keepwell.core.Tour
 import app.keepwell.core.Troop
 import app.keepwell.core.Villagers
 import java.time.LocalDateTime
+import java.time.LocalTime
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.ChoiceCard
@@ -58,6 +68,17 @@ import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
+import app.keepwell.ui.kit.KwIconImage
+import app.keepwell.ui.kit.Corners
+import app.keepwell.ui.kit.GhostButton
+import app.keepwell.ui.kit.KwBrush
+import app.keepwell.ui.kit.KwRadius
+import app.keepwell.ui.kit.KwShadow
+import app.keepwell.ui.kit.Ring
+import app.keepwell.ui.kit.SegmentedChoice
+import app.keepwell.ui.kit.kwClickable
+import app.keepwell.ui.kit.kwFrame
+import app.keepwell.ui.kit.rememberKwHaptics
 import app.keepwell.ui.kit.LocalCoachTargets
 import app.keepwell.ui.kit.StepDots
 
@@ -82,66 +103,98 @@ fun tourHome(vm: GameUi, todayOpen: Boolean): Building? {
     return if (show) Onboarding.home(s) else null
 }
 
-/** A new habit as the welcome's [pick] suggests it; null is "My own", a blank one. */
-fun starterHabit(id: String, pick: Starter?): Habit =
-    if (pick == null) Habit(id, "") else Habit(id, pick.name, yields = pick.goal.pays, goal = pick.goal)
-
 private fun kicker(t: Tour) = "${t.title} · ${t.number} of ${Tour.STEPS.size}"
 
 /** A habit's name short enough that a coach mark's title stays on one line and its body on two. */
 internal fun tourName(h: Habit, max: Int = 14): String = h.name.trim().let { if (it.length > max) it.take(max - 1).trimEnd() + "…" else it }
 
 /**
- * The first screen of a new game, after the mockup welcome-coc: the Hearth's flame, the name, the
- * idea in one line, and a first habit to pick. "Start" opens the editor with the pick.
+ * The first screen of a new game: the name, and habits to start with in four groups. The owner picks
+ * up to [Onboarding.MOST], says when the daily reminder should come, and the village starts with them.
+ * Whoever has a habit of their own in mind writes it instead ([onOwn]).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WelcomeScreen(onPick: (Starter?) -> Unit, @Suppress("UNUSED_PARAMETER") onSkip: () -> Unit = {}) {
-    val picks: List<Starter?> = Onboarding.STARTERS + listOf(null)
-    var chosen by remember { mutableIntStateOf(1) }
-    Box(
+fun WelcomeScreen(onStart: (List<Starter>, LocalTime?) -> Unit, onOwn: () -> Unit, chosen: List<Starter> = emptyList()) {
+    var picks by remember { mutableStateOf(chosen) }
+    var call by remember { mutableIntStateOf(2) }
+    val ask = rememberNotifyAsk()
+    val kw = rememberKwHaptics()
+    Column(
         Modifier.fillMaxSize()
             .background(Backdrop)
-            // The village under the welcome takes no taps.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
+            // The village under the welcome takes no taps. A clickable here would read as one big button.
+            .pointerInput(Unit) { detectTapGestures {} }
+            .statusBarsPadding(),
     ) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(28.dp))
-            FlameMedallion(null, size = 84.dp)
-            BasicText("Keepwell", Modifier.padding(top = 8.dp), style = Kw.type.hero.copy(color = KwColors.Ink))
-            BasicText(
-                "Keep your habits. The village grows.",
-                style = Kw.type.section.copy(color = KwColors.InkMuted, textAlign = TextAlign.Center),
-            )
-            FramedPanel(Modifier.padding(top = 18.dp).fillMaxWidth(), contentPadding = 12.dp) {
-                BasicText("Pick a first habit", Modifier.fillMaxWidth(), style = Kw.type.sheetTitle.copy(color = KwColors.Ink, textAlign = TextAlign.Center))
-                BasicText(
-                    "Each habit you keep brings in a share of the harvest. Its goal adds a building of its own.",
-                    Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 10.dp, start = 8.dp, end = 8.dp),
-                    style = Kw.type.body.copy(color = KwColors.InkMuted, textAlign = TextAlign.Center),
-                )
-                for (row in picks.indices.chunked(3)) {
-                    Row(Modifier.fillMaxWidth().padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        for (i in row) {
-                            val p = picks[i]
-                            ChoiceCard(
-                                p?.goal?.kind?.icon ?: KwIcon.Plus, p?.name ?: "My own", chosen == i, { chosen = i },
-                                Modifier.weight(1f).semantics { role = Role.RadioButton },
-                                detail = p?.goal?.kind?.label?.lowercase() ?: "you choose",
-                            )
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+            Row(Modifier.padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                FlameMedallion(null, size = 62.dp)
+                Column {
+                    BasicText("Keepwell", style = Kw.type.display.copy(color = KwColors.Ink))
+                    BasicText("Keep a habit and a small village grows.", style = Kw.type.body.copy(color = KwColors.InkSoft))
+                }
+            }
+            BasicText("What do you want to keep?", Modifier.padding(top = 26.dp), style = Kw.type.sheetTitle.copy(color = KwColors.Ink))
+            BasicText("Two or three are plenty to begin with. You can change them any time.", Modifier.padding(top = 2.dp), style = Kw.type.body.copy(color = KwColors.InkMuted))
+            for (theme in Theme.entries) {
+                BasicText(theme.label, Modifier.padding(top = 18.dp, bottom = 8.dp, start = 2.dp), style = Kw.type.section.copy(color = KwColors.InkSoft))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (s in Onboarding.STARTERS.filter { it.theme == theme }) {
+                        val on = s in picks
+                        PickChip(s.icon.icon, s.name, weekly(s), on) {
+                            if (on) picks = picks - s
+                            else if (picks.size < Onboarding.MOST) { kw.light(); picks = picks + s }
+                            else kw.reject()
                         }
                     }
                 }
             }
-            StepDots(Tour.STEPS.size, 0, Modifier.padding(top = 18.dp))
+            GhostButton("Write my own instead", onOwn, Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp, bottom = 10.dp))
+        }
+        Column(
+            Modifier.fillMaxWidth().kwFrame(Corners.top(KwRadius.Sheet), KwBrush.Card, shadows = KwShadow.Card)
+                .navigationBarsPadding().padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 16.dp),
+        ) {
+            BasicText("One reminder a day", Modifier.padding(start = 4.dp, bottom = 8.dp), style = Kw.type.titleSmall.copy(color = KwColors.InkSoft))
+            SegmentedChoice(listOf("None", "At ${clockText(DayCall.MORNING)}", "At ${clockText(DayCall.EVENING)}"), call, { call = it })
             KwButton(
-                "Start", { onPick(picks[chosen]) }, Modifier.padding(top = 16.dp).fillMaxWidth(),
-                tone = ButtonTone.Coral, size = ButtonSize.Large, icon = KwIcon.Begin,
+                when (picks.size) {
+                    0 -> "Start"
+                    1 -> "Start with 1 habit"
+                    else -> "Start with ${picks.size} habits"
+                },
+                {
+                    if (call > 0) ask()
+                    onStart(picks, listOf(null, DayCall.MORNING, DayCall.EVENING)[call])
+                },
+                Modifier.padding(top = 12.dp).fillMaxWidth(),
+                size = ButtonSize.Large, enabled = picks.isNotEmpty(), reason = if (picks.isEmpty()) "Pick a habit first" else null,
             )
-            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** "3 times a week" for a starter that is not daily. */
+private fun weekly(s: Starter): String? = (s.schedule as? Schedule.TimesPerWeek)?.let { "${it.times} times a week" }
+
+/** One habit to pick: its picture and name in a pill that turns coral. */
+@Composable
+private fun PickChip(icon: KwIcon, name: String, detail: String?, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.kwClickable(depth = 0.95f, role = Role.Checkbox, onClick = onClick)
+            .semantics(mergeDescendants = true) { stateDescription = if (on) "Picked" else "Not picked" }
+            .kwFrame(
+                Corners(KwRadius.Row), KwBrush.solid(if (on) KwColors.CoralTint else KwColors.Card),
+                rings = listOf(Ring(2.dp, if (on) KwColors.Coral else KwColors.Line)),
+            )
+            .padding(start = 9.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        KwIconImage(icon, 28.dp)
+        Column {
+            BasicText(name, style = Kw.type.titleSmall.copy(color = if (on) KwColors.CoralDeep else KwColors.Ink))
+            if (detail != null) BasicText(detail, style = Kw.type.caption.copy(color = KwColors.InkMuted))
         }
     }
 }
@@ -184,10 +237,6 @@ private class Coach(
 fun TourLayer(vm: GameUi, overlays: Overlays, screen: TourScreen, onNewHabit: () -> Unit) {
     val s = vm.state
     if (s.tour == Tour.Done || s.tour == Tour.Welcome || vm.fight != null) return
-    if (s.tour == Tour.Sky && screen == TourScreen.Village) {
-        SkyStep(vm.sky, kicker(Tour.Sky), onDone = vm::tourNext)
-        return
-    }
     val keep = if (s.tour == Tour.Keep) Onboarding.keep(s, vm.today, vm.timeOfDay) else null
     // Once the habit is kept, the Today sheet closes so the store it went to is in view.
     LaunchedEffect(keep is KeepStage.Kept) { if (keep is KeepStage.Kept) overlays.today = false }
@@ -223,7 +272,7 @@ private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStag
     val sheet = o.today || o.building || o.trading || o.growth || vm.selected != null || vm.selectedWall != null
     // The rest of the tour happens in the village; on the army or the map a mark leads back.
     val away = screen == TourScreen.Army || screen == TourScreen.Campaign
-    if (away && !(s.tour == Tour.Defend && screen == TourScreen.Campaign) && s.tour != Tour.Habit) {
+    if (away && s.tour != Tour.Habit) {
         return Coach("Back to the village", "The tour goes on there.", if (screen == TourScreen.Army) Place.Bottom else Place.UnderTitle)
     }
     return when (s.tour) {
@@ -233,11 +282,17 @@ private fun coachFor(vm: GameUi, o: Overlays, screen: TourScreen, keep: KeepStag
             action = "Make a habit", onAction = onNewHabit,
         )
         Tour.Keep -> keepCoach(vm, o, screen, keep)
+        Tour.Gift -> if (screen != TourScreen.Village || sheet || o.editing != null || o.gift) null else Coach(
+            "It brought a gift", "Every full day brings one. Tap the box.", target = "gift",
+        )
         Tour.Build -> buildCoach(vm, o, screen, sheet)
-        Tour.Defend -> defendCoach(o, screen, sheet)
         Tour.Farewell -> if (screen != TourScreen.Village || sheet) null else Coach(
             "Until tomorrow",
-            s.habits.firstOrNull()?.let { "Keep ${tourName(it)} again and its villager goes back to work." } ?: "Keep a habit and the village grows.",
+            when {
+                s.habits.isEmpty() -> "Keep a habit and the village grows."
+                s.habits.size == 1 -> "Keep ${tourName(s.habits[0])} again and the next gift comes."
+                else -> "Keep all ${s.habits.size} on one day and the next gift comes."
+            },
             target = TOUR_HOME, pointed = false, action = "To the village", onAction = vm::tourNext,
         )
         else -> null
@@ -304,13 +359,6 @@ private fun buildCoach(vm: GameUi, o: Overlays, screen: TourScreen, sheet: Boole
     }
 }
 
-private fun defendCoach(o: Overlays, screen: TourScreen, sheet: Boolean): Coach? = when {
-    o.editing != null -> null
-    screen == TourScreen.Campaign -> Coach("Defend the Hearth", "Tap Defend and watch your tower.", Place.UnderTitle, target = "defend")
-    screen != TourScreen.Village || sheet -> null
-    else -> Coach("Raiders come once a day", "Your tower holds them off. Tap Battle.", target = "battle")
-}
-
 /** The building a first-time moment asks for, which the build sheet puts on top while it shows. */
 fun momentBuild(h: Hint?): Kind? = when (h) {
     Hint.Camp -> Kind.Camp
@@ -348,7 +396,7 @@ val DEN_ATTACK = "attack:${Hints.DEN.id}"
  */
 private fun momentCoach(vm: GameUi, o: Overlays, screen: TourScreen, h: Hint, first: Boolean, onDone: () -> Unit): Coach? {
     val title = h.title ?: return null
-    val covered = o.today || o.building || o.trading || o.growth || o.sound || o.screen || o.apps || o.evening || o.editing != null ||
+    val covered = o.today || o.building || o.trading || o.growth || o.sound || o.screen || o.apps || o.evening || o.gift || o.friends || o.editing != null ||
         vm.selected != null || vm.selectedWall != null || vm.selectedTrap != null || vm.selectedKeepsake != null ||
         vm.wallDraft != null || vm.trapping != null || vm.placingKeepsake != null || vm.chronicle != null || vm.news != null
     // Build and Battle get no arrow: at a corner tile it would lie on the chips above the tile.

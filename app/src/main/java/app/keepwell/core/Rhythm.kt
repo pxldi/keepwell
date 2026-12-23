@@ -23,7 +23,7 @@ data class DayStart(
 /**
  * The owner's daily rhythm. [starts] is the hour their day starts ("My day starts at"); [greeted]
  * is the last day whose morning line was put away, [closed] the last whose evening close was
- * opened and closed, and [start] the village as the last day began.
+ * opened and closed, [start] the village as the last day began and [call] the time of the daily reminder.
  */
 @Serializable
 data class Rhythm(
@@ -31,6 +31,8 @@ data class Rhythm(
     val greeted: LocalDate? = null,
     val closed: LocalDate? = null,
     val start: DayStart = DayStart(),
+    /** The time of the one daily reminder ([DayCall]), or null for none. */
+    val call: LocalTime? = null,
 )
 
 /** The morning line: the habits still open today and what keeping one of them brings. */
@@ -122,12 +124,19 @@ object Rhythms {
         val open = s.habits.filter { !it.quit && Homes.day(it, date, at) == HabitDay.Open }
         val today = Rules.forToday(s.habits, date)
         return when {
-            open.isNotEmpty() -> promise(s, open, date, at)
+            open.isNotEmpty() -> special(s, open, date, at) ?: giftLine(s, date) ?: promise(s, open, date, at)
             today.isEmpty() -> "No habit is due today."
             today.all { date in it.doneOn } -> "Every habit kept. A full day."
             today.any { it.quit && Quits.open(it, date) } -> "Confirm the day in the evening."
             else -> "Nothing more is due today."
         }
+    }
+
+    /** How many daily habits stand between [date] and its gift, or null once it came. */
+    private fun giftLine(s: GameState, date: LocalDate): String? {
+        if (s.gifts.last == date) return null
+        val left = s.habits.count { it.schedule == Schedule.Daily && date !in it.doneOn }
+        return if (left == 0) null else if (left == 1) "One more for today's gift." else "$left more for today's gift."
     }
 
     /** "Read is due.", "Cook and Read are due.", "Cook, Read and 2 more are due." */
@@ -146,11 +155,15 @@ object Rhythms {
      * village so the line never promises what the rules would not give: a goal building's next level,
      * a whole routine's event, a keepsake, or a run worth marking. Otherwise the deed itself.
      */
-    fun promise(s: GameState, open: List<Habit>, date: LocalDate, at: LocalTime): String {
+    fun promise(s: GameState, open: List<Habit>, date: LocalDate, at: LocalTime): String =
+        special(s, open, date, at) ?: if (open.size == 1) "It brings a deed." else "Each one brings a deed."
+
+    /** The best of what [promise] looks for, or null when every one of [open] brings only its deed. */
+    private fun special(s: GameState, open: List<Habit>, date: LocalDate, at: LocalTime): String? {
         // Compared by kind and habit id: the kept copy of a habit is a different value.
         val had = Keepsakes.forSale(s, date).map { it.kind to it.habit?.id }.toSet()
         val found = open.mapNotNull { h -> gain(s, h, date, at, had)?.let { h to it } }
-        val best = found.minByOrNull { it.second.rank } ?: return if (open.size == 1) "It brings a deed." else "Each one brings a deed."
+        val best = found.minByOrNull { it.second.rank } ?: return null
         return "${best.first.name.trim()} ${best.second.text}."
     }
 

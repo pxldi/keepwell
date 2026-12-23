@@ -31,7 +31,9 @@ import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
+import app.keepwell.core.DayCall
 import app.keepwell.ui.kit.KwStepper
+import app.keepwell.ui.kit.KwToggle
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.MarkState
 import app.keepwell.ui.kit.SectionLabel
@@ -159,5 +161,24 @@ fun DayStartsRow(starts: LocalTime, onChange: (LocalTime) -> Unit) {
             canDecrement = i > 0,
             canIncrement = i < Rhythms.STARTS.lastIndex,
         )
+    }
+}
+
+/** The one daily reminder in the settings ([app.keepwell.core.DayCall]): off, or an hour of the day. */
+@Composable
+fun CallRow(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
+    val ask = rememberNotifyAsk()
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).rowCard().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                BasicText("One reminder a day", style = Kw.type.title.copy(color = KwColors.Ink))
+                BasicText("Only when a habit is open or a gift waits.", style = Kw.type.body.copy(color = KwColors.InkSoft))
+            }
+            KwToggle(at != null, { on -> if (on) { ask(); onChange(DayCall.EVENING) } else onChange(null) })
+        }
+        if (at != null) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("At", Modifier.weight(1f), style = Kw.type.body.copy(color = KwColors.InkSoft))
+            KwStepper(clockText(at), onDecrement = { onChange(at.minusHours(1)) }, onIncrement = { onChange(at.plusHours(1)) }, canDecrement = true, canIncrement = true)
+        }
     }
 }

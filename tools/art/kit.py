@@ -68,6 +68,11 @@ PALETTE = {
     "plank": "#ad7350",
     # The village's small animals (wilds.py): a brown hare and a robin.
     "fur": "#cda881", "fur_dark": "#a5856e", "fur_light": "#f1e6cf",
+    # The animals that move in with the gifts (friends.py).
+    "cream": "#fdf0dc", "spine": "#a07860", "spine_tip": "#c79c7c", "squirrel": "#e08a55", "squirrel_tip": "#f7b483",
+    "fox": "#ff9a58", "fox_sock": "#7d5748", "duck": "#ffdf6b", "duck_dark": "#f7c84e", "bill": "#ff9d42",
+    "cat": "#a7a3c4", "cat_dark": "#837fa5", "owl": "#c69a78", "owl_dark": "#a67c5e", "badger": "#a3a4b4", "badger_dark": "#5b566b",
+    "wool": "#fff8ec", "lamb_face": "#f3d3bd", "lamb_leg": "#d9b19b", "fawn": "#d99e6c", "bear": "#b98763", "bear_light": "#f0d2b2",
 }
 # Glowing materials: windows at dusk, fire, magic, luminous dew and gleaming gold highlights.
 EMISSIVE = {"glass": 0.6, "fire": 2.0, "ember": 2.0, "hearth_amber": 1.1, "hearth_gold": 1.1, "hearth_white": 1.5, "hearth_flame": 1.6, "amber": 2.5, "blight": 2.5, "rune": 1.8, "blaze": 2.0, "blaze_white": 2.0, "dew": 0.65, "dew_light": 1.15, "gold_bright": 0.6,
@@ -314,9 +319,10 @@ class Model:
         _place(bm, self._o(at), rot)
         return self._add("cone", bm, mat)
 
-    def ball(self, mat, at, r, squash=(1, 1, 1), rot=(0, 0, 0)):
+    def ball(self, mat, at, r, squash=(1, 1, 1), rot=(0, 0, 0), fine=False):
+        """A ball, pressed flat or long by squash. fine rounds a small one for a close look."""
         bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=2 if r < 0.2 else 3, radius=r)
+        bmesh.ops.create_icosphere(bm, subdivisions=3 if fine or r >= 0.2 else 2, radius=r)
         _place(bm, self._o(at), rot, squash)
         return self._add("ball", bm, mat, soft=False)
 

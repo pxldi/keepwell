@@ -109,14 +109,12 @@ fun SkyPanel(
     onYes: () -> Unit,
     onNo: () -> Unit,
     modifier: Modifier = Modifier,
-    kicker: String? = null,
     query: String = "",
     onQuery: (String) -> Unit = {},
     onFind: () -> Unit = {},
     onPick: (Town) -> Unit = {},
 ) {
     Column(modifier) {
-        if (kicker != null) BasicText(kicker, style = Kw.type.label.copy(color = KwColors.Label))
         val title = when (stage) {
             SkyStage.Ask -> "Use the sky where you are?"
             SkyStage.Locating -> "Finding where you are"
@@ -206,7 +204,7 @@ private fun TownField(value: String, onChange: (String) -> Unit, onDone: () -> U
  * or no location leads to typing a town. [onDone] says whether the sky is on at the end.
  */
 @Composable
-fun SkySetup(sky: SkyUi, onDone: (Boolean) -> Unit, modifier: Modifier = Modifier, kicker: String? = null) {
+fun SkySetup(sky: SkyUi, onDone: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     var stage by remember { mutableStateOf<SkyStage>(SkyStage.Ask) }
     var query by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -233,44 +231,11 @@ fun SkySetup(sky: SkyUi, onDone: (Boolean) -> Unit, modifier: Modifier = Modifie
         onYes = { if (sky.allowed()) locate() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
         onNo = { job?.cancel(); onDone(false) },
         modifier = modifier,
-        kicker = kicker,
         query = query,
         onQuery = { query = it },
         onFind = ::find,
         onPick = { sky.use(it); onDone(true) },
     )
-}
-
-/**
- * The tour's step for the local sky: the opt-in on parchment over the dimmed village. It answers
- * "Yes" or "Not now" and then moves the tour on. A sky already on, as after a replayed tour, skips it.
- */
-@Composable
-fun SkyStep(sky: SkyUi?, kicker: String, onDone: () -> Unit) {
-    // Read once: the sky turning on inside the step must not count as "already on" and move the tour twice.
-    val skip = remember { sky == null || sky.sky != null }
-    var done by remember { mutableStateOf(false) }
-    val finish = { if (!done) { done = true; onDone() } }
-    if (skip || sky == null) {
-        LaunchedEffect(Unit) { finish() }
-        return
-    }
-    LightStatusIcons()
-    Box(
-        Modifier.fillMaxSize()
-            .background(KwColors.Shade.copy(alpha = 0.45f))
-            // The village under the step takes no taps.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
-        ) {
-            FramedPanel(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                SkySetup(sky, { finish() }, kicker = kicker)
-            }
-        }
-    }
 }
 
 /** The settings row for the local sky: a switch, and the opt-in in a dialog when it is turned on. */

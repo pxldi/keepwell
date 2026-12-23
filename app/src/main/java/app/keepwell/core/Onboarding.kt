@@ -3,7 +3,6 @@ package app.keepwell.core
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.LocalTime
-import kotlin.math.abs
 
 /**
  * The steps of the first-run tour, in order. The names are part of the save format: never rename
@@ -12,31 +11,40 @@ import kotlin.math.abs
  */
 @Serializable
 enum class Tour(val title: String) {
+    /** The welcome, where the first habits are picked. */
     Welcome("Welcome"),
+    /** Only for an owner who writes the first habit instead of picking one. */
     Habit("First habit"),
     Keep("First keep"),
+    /** The gift the very first keep brought, and the animal in it ([GiftRules]). */
+    Gift("First gift"),
     /** A tower, paid with the deed the keep gave. */
     Build("First build"),
-    Defend("First defence"),
-    /** The opt-in to the local sky ([LocalSky]); it waits for "Yes" or "Not now" and can sit anywhere in the tour. */
-    Sky("Your sky"),
     Farewell("Well kept"),
     Done("");
 
-    /** The step's place in the tour, from 1, as the coach marks count it. */
-    val number: Int get() = ordinal + 1
+    /** The step's place in the tour, from 1, as the coach marks count it. Writing a habit is part of the welcome. */
+    val number: Int get() = STEPS.indexOf(if (this == Habit) Welcome else this) + 1
 
     companion object {
-        /** The steps the player sees; [Done] is not one of them. */
-        val STEPS = entries.filter { it != Done }
+        /** The steps the player counts. */
+        val STEPS = entries.filter { it != Done && it != Habit }
 
         /** Steps older versions saved, by the step that now stands in their place. */
-        val RENAMED = mapOf("Fight" to Build.name)
+        val RENAMED = mapOf("Fight" to Build.name, "Defend" to Farewell.name, "Sky" to Farewell.name)
     }
 }
 
-/** A habit the welcome screen offers to start with. [goal] is preset in the editor and can be changed there. */
-data class Starter(val name: String, val goal: Goal)
+/** What a starter habit is about, as the welcome groups them. */
+enum class Theme(val label: String) {
+    Move("Move"),
+    Rest("Sleep and morning"),
+    Phone("Less phone"),
+    Learn("Learn and focus"),
+}
+
+/** A habit the welcome offers to start with. The editor can change all of it later. */
+data class Starter(val name: String, val goal: Goal, val theme: Theme, val icon: HabitIcon, val schedule: Schedule = Schedule.Daily)
 
 /** Where the keep step stands: the habit can be kept now, its window is shut, or it was kept and brought in [Kept.amount]. */
 sealed interface KeepStage {
@@ -46,47 +54,59 @@ sealed interface KeepStage {
 }
 
 /**
- * The first-run tour teaches the habit loop: welcome, a first habit, keeping it and seeing its
- * villager and lamp in the village, spending the deed it gave on a tower, a first defence, the
- * local sky's opt-in, and a farewell at the habit's home. The step is saved, so a restart resumes
- * it. A step ends by what the player did in the game, so the tour reads the state after each
- * action; only the keep step, the sky and the farewell wait for a tap.
+ * The first-run tour teaches the habit loop: picking a few habits, keeping one and seeing its
+ * villager and lamp in the village, opening the gift it brought, spending its deed on a tower, and a
+ * farewell at the habit's home. The step is saved, so a restart resumes it. A step ends by what the
+ * player did in the game, so the tour reads the state after each action; only the keep step and the
+ * farewell wait for a tap.
  *
- * The tour has no Skip, so no step may wait for something the village cannot do: a build step
- * with no deed or gold left for a tower moves on without one, past the defence.
+ * The tour has no Skip, so no step may wait for something the village cannot do: a gift step with
+ * nothing to open moves on, and so does a build step with no deed or gold left for a tower.
  *
- * Rule changes the tour needs, all only while it runs:
- * - Its tower is built in [QUICK_MS] instead of 15 minutes, and troops train in [Training.QUICK_MS] each.
- * - Its defence is a small fixed wave ([defence]) that pays nothing and takes nothing: the ladder,
- *   the day's paid defence and the night watch's wisp are left for the real one.
+ * Rule changes the tour needs, all only while it runs: its tower is built in [QUICK_MS] instead of
+ * 15 minutes, and troops train in [Training.QUICK_MS] each.
  */
 object Onboarding {
     val STARTERS = listOf(
-        Starter("Wake up", Goal.Sleep),
-        Starter("Walk", Goal.Exercise),
-        Starter("Cook", Goal.Other),
-        Starter("Read", Goal.Study),
-        Starter("Stretch", Goal.Exercise),
+        Starter("Walk", Goal.Exercise, Theme.Move, HabitIcon.Walk),
+        Starter("Stretch", Goal.Exercise, Theme.Move, HabitIcon.Stretch),
+        Starter("Workout", Goal.Exercise, Theme.Move, HabitIcon.Lift, Schedule.TimesPerWeek(3)),
+        Starter("Run", Goal.Exercise, Theme.Move, HabitIcon.Run, Schedule.TimesPerWeek(2)),
+        Starter("Up on time", Goal.Sleep, Theme.Rest, HabitIcon.Wake),
+        Starter("Bed on time", Goal.Sleep, Theme.Rest, HabitIcon.Sleep),
+        Starter("Drink water", Goal.Other, Theme.Rest, HabitIcon.Water),
+        Starter("Make the bed", Goal.Other, Theme.Rest, HabitIcon.Clean),
+        Starter("No phone in bed", Goal.Sleep, Theme.Phone, HabitIcon.Phone),
+        Starter("No morning scroll", Goal.Other, Theme.Phone, HabitIcon.Star),
+        Starter("Quiet minutes", Goal.Other, Theme.Phone, HabitIcon.Mind),
+        Starter("Read", Goal.Study, Theme.Learn, HabitIcon.Read),
+        Starter("Study", Goal.Study, Theme.Learn, HabitIcon.Study),
+        Starter("Deep work", Goal.Study, Theme.Learn, HabitIcon.Code),
+        Starter("Write", Goal.Study, Theme.Learn, HabitIcon.Write),
     )
 
-    /** The building the tour has the player build: the first defence waits for it ([Defence.blocked]). */
+    /** The most habits the welcome lets a new owner start with. More can be added any time after. */
+    const val MOST = 4
+
+    /** The habit [pick] stands for, with the id [id]. */
+    fun habit(id: String, pick: Starter): Habit =
+        Habit(id, pick.name, schedule = pick.schedule, yields = pick.goal.pays, goal = pick.goal, icon = pick.icon)
+
+    /**
+     * Starts the village with the [habits] picked at the welcome on [day]. The weekly ones go last, so
+     * the keep step is about one that is due every day.
+     */
+    fun begin(s: GameState, habits: List<Habit>, day: LocalDate): GameState {
+        if (s.tour != Tour.Welcome || habits.isEmpty()) return s
+        val made = habits.sortedBy { it.schedule != Schedule.Daily }.fold(s) { a, h -> Actions.saveHabit(a, h, day) }
+        return next(made)
+    }
+
+    /** The building the tour has the player build: the daily defence waits for it ([Defence.blocked]). */
     val BUILD = Kind.Tower
 
     /** How long the tour's tower takes to build, in milliseconds of real time. */
     const val QUICK_MS = 10_000L
-
-    /**
-     * The tour's raiders: three fog wolves, one at a time, at half strength. One tower anywhere
-     * in the open ground drives them off before they reach the Hearth (OnboardingTest).
-     */
-    val WAVES = listOf(
-        Wave(1f, listOf(UnitKind.Wolf)),
-        Wave(7f, listOf(UnitKind.Wolf)),
-        Wave(13f, listOf(UnitKind.Wolf)),
-    )
-
-    /** How strong the tour's raiders are against a level-1 wolf. */
-    const val STRENGTH = 0.5f
 
     /** A new game: the usual village with the tour at its first step. */
     fun start(): GameState = Start.village().copy(tour = Tour.Welcome)
@@ -105,22 +125,18 @@ object Onboarding {
             (Deeds.blocked(s) != null || !s.store.covers(BUILD.levels[0].cost) || Village.count(s, BUILD) >= Village.maxCount(s, BUILD))
 
     /**
-     * Moves the tour on for every step whose goal [s] already meets: a habit made, a tower
-     * standing. A keep step with no habit to keep is passed over, and so are the build and the
-     * defence when no tower can be had.
+     * Moves the tour on for every step whose goal [s] already meets: a habit made, the gift opened, a
+     * tower standing. A keep step with no habit to keep is passed over, and so is the build when no
+     * tower can be had.
      */
     fun advance(s: GameState): GameState {
         var t = s.tour
         while (true) {
             val next = when (t) {
                 Tour.Habit -> if (s.habits.isNotEmpty()) Tour.Keep else t
-                Tour.Keep -> if (s.habits.isEmpty()) Tour.Build else t
-                Tour.Build -> when {
-                    towered(s) -> Tour.Defend
-                    noTower(s) -> Tour.Sky
-                    else -> t
-                }
-                Tour.Defend -> if (!towered(s)) Tour.Sky else t
+                Tour.Keep -> if (s.habits.isEmpty()) Tour.Gift else t
+                Tour.Gift -> if (s.gifts.waiting == 0) Tour.Build else t
+                Tour.Build -> if (towered(s) || noTower(s)) Tour.Farewell else t
                 else -> t
             }
             if (next == t) break
@@ -165,41 +181,5 @@ object Onboarding {
         val h = s.habits.firstOrNull() ?: return null
         val id = Homes.of(s)[h.id] ?: return null
         return s.buildings.firstOrNull { it.id == id }
-    }
-
-    /**
-     * The tour's defence: the village's own buildings against [WAVES], out of the fog on the side
-     * nearest its tower and level with it, so the tower meets the raiders wherever the player put it.
-     */
-    fun defence(s: GameState, seed: Long): Battle {
-        val tower = s.buildings.filter { it.kind in Defence.SHOOTERS }.minByOrNull { it.id }
-        val mid = Village.SIZE / 2f
-        val dx = (tower?.cx ?: mid) - mid
-        val dz = (tower?.cz ?: mid) - mid
-        val eastWest = abs(dx) >= abs(dz)
-        val edge = if (eastWest) (if (dx < 0) 0 else 1) else (if (dz < 0) 2 else 3)
-        return Battle(
-            Campaign.villageSites(s), emptyList(), waves = WAVES, seed = seed, field = Village.SIZE,
-            ring = Village.openStart(Village.hearth(s)), edges = listOf(edge), strength = STRENGTH,
-            along = (if (eastWest) tower?.cz else tower?.cx) ?: mid,
-        )
-    }
-
-    /**
-     * After the tour's defence: a held one moves the tour on and marks the defence hint seen, since
-     * the tour just taught it. A lost or stopped one waits for another try.
-     */
-    fun defended(s: GameState, held: Boolean): GameState =
-        if (s.tour != Tour.Defend || !held) s else next(Hints.seen(s, Hint.Defence))
-
-    /**
-     * The tour's defence [b] fought on [day]. A held one is also the day's first defence, so it pays
-     * as any other does; otherwise the Battle tile would still ask for a defence the player just won.
-     * A lost or stopped one takes nothing.
-     */
-    fun defended(s: GameState, day: LocalDate, b: Battle): GameState {
-        val held = b.holding && !b.retreated
-        if (s.tour != Tour.Defend || !held) return s
-        return defended(Actions.settleDefence(s, day, b), held = true)
     }
 }

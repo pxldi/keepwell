@@ -234,7 +234,7 @@ class FirstMomentsUiTest {
         val vm = start(s)
         ringOn("army")
         card("Train your first troops", "The workshop trains them, even while you are away. Tap Army.")
-        tapLabel("Open the army")
+        rule.onNode(hasText("Army") and hasClickAction()).performClick()
         ringOn("train:${Troop.Warden.name}")
         rule.onAllNodesWithText("Train your first troops").assertCountEquals(0)
         rule.onNodeWithContentDescription("Train a clay brute").performClick()
