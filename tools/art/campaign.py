@@ -82,9 +82,9 @@ class Vale:
     SIEGE = (5.0, 29.0)
     # The village's greens, warm stone and dirt (docs/ART.md, Palette): the meadow is the village's
     # turf a step lighter for the distance, the rock is crag and the roads are trodden dirt.
-    COLOURS = {"g1": "#5c9a3c", "g2": "#4c8a34", "g3": "#79ab48", "road": "#c39a66", "road_edge": "#8a6440",
-               "bed": "#3e6670", "rock": "#84796c", "cliff": "#a39a8c", "snow": "#f2ece0", "sand": "#d8c091",
-               "haze": "#b9c6d6"}
+    COLOURS = {"g1": "#9ad074", "g2": "#86c26a", "g3": "#b4dd86", "road": "#e6c99c", "road_edge": "#b8936c",
+               "bed": "#6fa9b8", "rock": "#b5aba4", "cliff": "#cbc1b8", "snow": "#fbf7f0", "sand": "#f2e0b4",
+               "haze": "#d3dcec"}
     HOME_FLAT = 7
     WATER_COLOUR = "river"
 
@@ -133,9 +133,9 @@ class Marsh(Vale):
     ]
     BRIDGE = ((-0.6, 0.6), (-1.4, -6.6))
     SIEGE = (5.0, 28.5)
-    COLOURS = {"g1": "#5d8540", "g2": "#4b7136", "g3": "#7a9050", "road": "#a8875a", "road_edge": "#654528",
-               "bed": "#2f5352", "rock": "#776d61", "cliff": "#948a7b", "snow": "#ece6da", "sand": "#a39c5c",
-               "haze": "#b4b8c8"}
+    COLOURS = {"g1": "#93bf8c", "g2": "#7fae80", "g3": "#aecb92", "road": "#d3bb94", "road_edge": "#96795c",
+               "bed": "#5f938f", "rock": "#a89fa0", "cliff": "#bdb3b0", "snow": "#f5f0ea", "sand": "#cbc792",
+               "haze": "#cdd2e2"}
     HOME_FLAT = 3
     WATER_COLOUR = "mere"
 

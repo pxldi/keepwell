@@ -1,7 +1,6 @@
 // The Hearth's flame as the app icon draws it: three nested tongues of glowing clay (outer, middle,
 // core) with side flicks, round at the foot and soft between the colours, swaying and flickering.
-// Drawn on a quad that always
-// faces the camera, anchored at its bottom edge on the fire bed.
+// Drawn on a quad that always faces the camera, anchored at its bottom edge on the fire bed.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
@@ -52,7 +51,8 @@ void fragment() {
 	float d_outer = flame(p, 1.0, t);
 	float d_mid = flame(p - vec2(0.0, 0.03), 0.68, t + 0.3);
 	float d_core = flame(p - vec2(0.0, 0.05), 0.4, t + 0.6);
-	float aa = max(fwidth(d_outer), 0.0015);
+	// The distance jumps where a tongue ends; without the upper limit that jump drew a faint line.
+	float aa = clamp(fwidth(d_outer), 0.0015, 0.015);
 	// The outer tongue is darker at its rim, as a round thing is.
 	vec3 c = mix(outer * vec3(0.96, 0.78, 0.74), outer, smoothstep(0.0, 0.07, d_outer));
 	c = mix(c, middle, smoothstep(-0.012, 0.03, d_mid));

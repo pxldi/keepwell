@@ -20,14 +20,14 @@ const SHADOW_OPACITY := 0.55
 const SUN_TRAVEL := Vector3(0.45, -1.0, -0.75)
 ## The colour the world takes at night, and towards which the low sun pulls it at dawn and in the
 ## golden hour.
-const NIGHT := Color(0.36, 0.43, 0.66)
+const NIGHT := Color(0.46, 0.51, 0.74)
 const DAWN := Color(1.0, 0.86, 0.86)
 const GOLDEN := Color(1.0, 0.85, 0.66)
 ## The rose of dusk, which the golden light turns to as the sun goes down.
 const DUSK := Color(0.92, 0.76, 0.86)
 ## The darkest the world gets, as luma of the tint, so the village stays readable at night and in a
 ## storm; the lamps and the Hearth's glow carry the rest.
-const DARKEST := 0.4
+const DARKEST := 0.47
 ## How low the sun stands at rising and setting, in degrees; it is highest at noon, where the
 ## baked bands of the models have it.
 const LOW_SUN := 24.0
