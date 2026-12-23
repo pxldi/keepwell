@@ -15,6 +15,13 @@ boot_splash/bg_color=Color(0.031, 0.102, 0.082, 1)
 
 window/handheld/orientation=1
 
+[importer_defaults]
+
+; A second mesh for the shadow pass doubles a clay model's size and saves nothing, since its vertices are shared already.
+scene={
+"meshes/create_shadow_meshes": false
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
