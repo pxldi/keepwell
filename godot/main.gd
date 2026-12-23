@@ -10,6 +10,7 @@ const Battle := preload("res://battle.gd")
 const Lamps := preload("res://lamps.gd")
 const Daylight := preload("res://daylight.gd")
 const Villagers := preload("res://villagers.gd")
+const Marks := preload("res://marks.gd")
 
 ## Clip names by the number the app sends in a pose.
 const CLIPS := ["Idle", "Walk", "Attack", "Sit"]
@@ -115,6 +116,8 @@ var lamps: Node3D
 var daylight: Node3D
 ## The villager of each habit (villagers.gd), from the scene's "villagers".
 var villagers: Node3D
+## The bars, rings, sparks and labels in the world (marks.gd).
+var marks: Node
 var sky: ShaderMaterial
 var reported := false
 ## Imported materials by what they draw, so every model shares one material per colour.
@@ -145,6 +148,11 @@ var palette := ""
 const CALM_FPS := 30
 const REST_FPS := 20
 const REST_AFTER := 3.0
+## The rate while a finger is on the scene or the camera moves, and for MOVE_HOLD seconds after. A
+## map dragged at CALM_FPS visibly stutters under the finger.
+const MOVE_FPS := 60
+const MOVE_HOLD := 0.4
+var moving := 0.0
 var scene_fps := 0
 ## The scene is a battle (stage/Scene.kt battle): battle.gd moves the towers only then.
 var in_battle := false
@@ -247,6 +255,10 @@ func _stage() -> void:
 	villagers = Villagers.new()
 	villagers.main = self
 	add_child(villagers)
+	marks = Marks.new()
+	marks.main = self
+	fx.marks = marks
+	add_child(marks)
 
 
 var warm_queue: Array[String] = []
@@ -281,7 +293,9 @@ func _process(delta: float) -> void:
 			var c: PackedFloat32Array = bridge.camera()
 			if c != last_camera:
 				last_camera = c
-				still = 0.0
+				moving = MOVE_HOLD
+			if bridge.touched():
+				moving = MOVE_HOLD
 			apply_camera(c)
 			fx.shake(cam)
 			apply_poses(bridge.poses())
@@ -289,6 +303,13 @@ func _process(delta: float) -> void:
 			if not f.is_empty():
 				still = 0.0
 			fx.play(f)
+			var pinned: int = marks.have
+			marks.take(bridge)
+			if marks.have != pinned:
+				still = 0.0
+			if marks.busy():
+				moving = maxf(moving, delta)
+			marks.show_all(delta)
 			_prewarm()
 	_springs(delta)
 	_pace(delta)
@@ -315,7 +336,12 @@ func _pace(delta: float) -> void:
 	still += delta
 	if not actors.is_empty() or items.values().any(func(e): return e.drop > 0.0):
 		still = 0.0
+	if moving > 0.0:
+		still = 0.0
 	var fps := scene_fps if scene_fps > 0 else REST_FPS if still >= REST_AFTER else CALM_FPS
+	if moving > 0.0:
+		fps = maxi(fps, MOVE_FPS)
+	moving = maxf(moving - delta, 0.0)
 	if Engine.max_fps != fps:
 		Engine.max_fps = fps
 

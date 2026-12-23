@@ -2,7 +2,7 @@ extends Node3D
 ## The battle's one-off effects, as the app sends them (stage/Fx.kt): a unit that is hurt flashes
 ## white and is knocked back a little, a building that is hit shakes, one that falls crumbles in
 ## dust and chunks and shakes the camera, and a fighter that falls goes down in a small poof.
-## Shots, tower aims, blows and traps go to battle.gd. The dust and chunks are one-shot CPU
+## Shots, tower aims, blows and traps go to battle.gd, rings and the village's sparks to marks.gd. The dust and chunks are one-shot CPU
 ## particles, as in fire.gd, kept in pools (pooled) and fired again for each new moment.
 
 ## Floats per effect: kind, id, x, y, z, size, u, v, w, t.
@@ -17,6 +17,8 @@ const SHOT := 7
 const AIM := 8
 const STRIKE := 9
 const TRAP := 10
+const RING := 11
+const BURST := 12
 ## How many of one kind of burst can play at once; the oldest is fired again past that.
 const POOL := 4
 ## Seconds a hurt unit draws white.
@@ -28,6 +30,8 @@ const KICK := 0.2
 var main: Node3D
 ## battle.gd, which plays the shots, aims, blows and traps.
 var battle: Node3D
+## marks.gd, which draws the rings and the sparks.
+var marks: Node
 var white := StandardMaterial3D.new()
 var dust_mat := StandardMaterial3D.new()
 var chunk_mat: Material
@@ -104,6 +108,8 @@ func play(f: PackedFloat32Array) -> void:
 			SHOT, AIM, STRIKE, TRAP:
 				if battle != null:
 					battle.play(f, o)
+			RING, BURST:
+				marks.play(f, o, int(f[o]) == RING)
 
 
 ## Shakes the camera by [amp] world units for [length] seconds, unless a bigger shake is on.

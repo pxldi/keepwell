@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -42,15 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Battle
 import app.keepwell.core.BattleResult
@@ -73,11 +67,12 @@ import app.keepwell.core.Terrain
 import app.keepwell.core.Models
 import app.keepwell.core.Side
 import app.keepwell.core.Troop
-import app.keepwell.core.Spells
 import app.keepwell.core.Spell
 import app.keepwell.core.Village
 import app.keepwell.stage.Actor
 import app.keepwell.stage.Forest
+import app.keepwell.stage.Fx
+import app.keepwell.stage.Marks
 import app.keepwell.stage.Poses
 import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
@@ -119,6 +114,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import kotlin.math.abs
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -128,7 +124,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
-import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -140,12 +135,6 @@ import app.keepwell.ui.kit.kwPop
 import app.keepwell.ui.kit.kwHold
 import app.keepwell.ui.kit.kwStamp
 import app.keepwell.ui.kit.rememberKwHaptics
-
-/** An arrow or a blow on screen, born at [at] seconds of battle time. */
-private class Flash(val e: BattleEvent, val at: Float)
-
-/** A brief ground ripple where a troop was deployed, born at [at] seconds of wall time. */
-private class DeployRipple(val x: Float, val z: Float, val at: Float)
 
 /** Where every fighter stood before the last tick, so frames between ticks can be smoothed. */
 private class Track(var px: Float, var pz: Float, var diedAt: Float = -1f)
@@ -163,8 +152,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
     val defence = f.target == null
     val cam = rememberIsoCam(centre = b.field / 2f, half = if (defence) 15f else 11f, minHalf = 6f, maxHalf = 24f, reach = b.field / 2f - b.ring + 1f)
     val tracks = remember { HashMap<Int, Track>() }
-    val flashes = remember { ArrayList<Flash>() }
-    val ripples = remember { ArrayList<DeployRipple>() }
+    val marks = remember { Marks() }
     val wallTime = remember { floatArrayOf(0f) }
     val blockedFlashAt = remember { floatArrayOf(-1f) }
     val razed = remember { mutableStateMapOf<Int, Boolean>() }
@@ -230,7 +218,6 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                     // A cast acts between ticks, so what it did is shown here rather than in the frame loop.
                     sounds.heard(b.events, b.time)
                     for (e in b.events) when (e) {
-                        is BattleEvent.Cast -> flashes += Flash(e, b.time)
                         is BattleEvent.Razed -> razed[e.id] = true
                         is BattleEvent.Fell -> tracks[e.id]?.diedAt = fx.fallsAt(e.id)
                         else -> {}
@@ -252,7 +239,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 hint = null
                 val fi = b.fighters.last()
                 tracks[fi.id] = Track(fi.x, fi.z)
-                ripples += DeployRipple(fi.x, fi.z, wallTime[0])
+                fx.landed(fi.x, fi.z)
                 count = b.fighters.size
                 if ((b.reserve[t] ?: 0) == 0) {
                     pick = Troop.entries.firstOrNull { (b.reserve[it] ?: 0) > 0 }
@@ -327,8 +314,8 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                             when (e) {
                                 is BattleEvent.Razed -> razed[e.id] = true
                                 is BattleEvent.Fell -> tracks[e.id]?.diedAt = fx.fallsAt(e.id)
-                                is BattleEvent.Sprung -> { sprung[e.index] = true; flashes += Flash(e, b.time) }
-                                else -> flashes += Flash(e, b.time)
+                                is BattleEvent.Sprung -> sprung[e.index] = true
+                                else -> {}
                             }
                         }
                         if (b.fighters.size != count) count = b.fighters.size
@@ -347,8 +334,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 fx.frame(simTime + a * Battle.DT)
                 sounds.frame(simTime + a * Battle.DT)
                 for (i in 0 until minOf(count, b.fighters.size)) b.fighters[i].let { place(poses, it, tracks[it.id], a, simTime, t, a * Battle.DT) }
-                flashes.removeAll { simTime - it.at > 0.6f }
-                ripples.removeAll { wallTime[0] - it.at > 0.45f }
+                mark(marks, b, holdAt[0] ?: carryAt?.let(::fieldAt), wallTime[0], blockedFlashAt[0], started, fx::shownHp)
                 tick++
             },
             onTap = { _, _, g -> send(g, streaming = false) },
@@ -367,7 +353,7 @@ fun BattleScreen(vm: GameUi, f: Fight, back: String = "Back to the village") {
                 }
             },
             fx = fx.out,
-            overlay = { size -> Overlay(b, cam, size, tracks, flashes, ripples, holdAt[0] ?: carryAt?.let(::fieldAt), wallTime[0], blockedFlashAt[0], tick, started, ::alpha, fx::shownHp) },
+            marks = marks,
         )
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -483,135 +469,43 @@ private const val STRIKE = 0.55f
 private const val WIND_UP = 0.42f
 private const val FOLLOW_THROUGH = 0.45f
 
-@Composable
-private fun Overlay(
-    b: Battle,
-    cam: IsoCam,
-    size: IntSize,
-    tracks: Map<Int, Track>,
-    flashes: List<Flash>,
-    ripples: List<DeployRipple>,
-    holdAt: Ground?,
-    now: Float,
-    blockedFlashAt: Float,
-    tick: Int,
-    started: Boolean,
-    alpha: () -> Float,
-    hp: (Fighter) -> Int,
-) {
-    Canvas(Modifier.fillMaxSize()) {
-        @Suppress("UNUSED_EXPRESSION") tick
-        val a = if (b.ended) 1f else alpha()
-        fun at(x: Float, y: Float, z: Float) = cam.screen(x, y, z, size)
-        fun groundRing(cx: Float, cz: Float, r: Float, y: Float = 0.04f, segs: Int = 24): Path {
-            val path = Path()
-            for (i in 0..segs) {
-                val ang = i.toFloat() / segs * 2f * Math.PI.toFloat()
-                val p = at(cx + cos(ang) * r, y, cz + sin(ang) * r)
-                if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
-            }
-            return path
-        }
-        // Where troops may not land, until the owner has sent some in.
-        if (!b.isDefence && !b.ended) {
-            val baseAlpha = if (started) 0.05f else 0.13f
-            val blockedAge = now - blockedFlashAt
-            val blockedBoost = if (blockedFlashAt >= 0f && blockedAge in 0f..0.45f) 1f - blockedAge / 0.45f else 0f
-            val clearanceAlpha = baseAlpha + (0.22f - baseAlpha) * blockedBoost
-            for (s in b.structures) if (s.alive && !s.site.wall) {
-                drawPath(groundRing(s.x, s.z, s.radius + Battle.DEPLOY_CLEARANCE, y = 0f), KwColors.Bad.copy(alpha = clearanceAlpha))
-            }
-        }
-        val unit = size.height / (cam.view.halfHeight * 2f)
-        // Brief expanding ground ripples where troops deploy.
-        for (rp in ripples) {
-            val k = ((now - rp.at) / 0.45f).coerceIn(0f, 1f)
-            val ring = groundRing(rp.x, rp.z, 0.25f + k * 0.75f)
-            drawPath(ring, KwColors.Sun.copy(alpha = 0.18f * (1f - k)))
-            drawPath(ring, KwColors.Sun.copy(alpha = 0.75f * (1f - k)), style = Stroke(unit * 0.055f))
-        }
-        // Subtle pulsing ground ring under a held finger while streaming troops.
-        if (!b.isDefence && !b.ended && holdAt != null) {
+/**
+ * Puts this frame's shapes on the field into [marks]: where troops may not land, the ring under a
+ * finger at [holdAt] that sends or carries troops, the fog of a raider with an aura, and the health
+ * bars. [now] and [blockedFlashAt], when a troop was last turned away, are seconds of wall time.
+ */
+internal fun mark(marks: Marks, b: Battle, holdAt: Ground?, now: Float, blockedFlashAt: Float, started: Boolean, hp: (Fighter) -> Int) {
+    if (!b.isDefence && !b.ended) {
+        // Faint once the owner has sent some in, and stronger for a moment when one is turned away.
+        val rest = if (started) 0.05f else 0.13f
+        val age = now - blockedFlashAt
+        val boost = if (blockedFlashAt >= 0f && age in 0f..0.45f) 1f - age / 0.45f else 0f
+        for (s in b.structures) if (s.alive && !s.site.wall) marks.ring(s.x, s.z, s.radius + Battle.DEPLOY_CLEARANCE, Bad, fill = rest + (0.22f - rest) * boost)
+        if (holdAt != null) {
             val pulse = 0.5f + 0.5f * sin(now * 8f)
-            val tint = if (b.canDeploy(holdAt.x, holdAt.z)) KwColors.Sun else KwColors.Bad
-            val ring = groundRing(holdAt.x, holdAt.z, 0.45f + 0.12f * pulse)
-            drawPath(ring, tint.copy(alpha = 0.12f + 0.08f * pulse))
-            drawPath(ring, tint.copy(alpha = 0.55f + 0.25f * pulse), style = Stroke(unit * 0.06f))
+            marks.ring(
+                holdAt.x, holdAt.z, 0.45f + 0.12f * pulse, if (b.canDeploy(holdAt.x, holdAt.z)) Sun else Bad,
+                fill = 0.12f + 0.08f * pulse, rim = 0.55f + 0.25f * pulse, width = 0.06f,
+            )
         }
-        // The fog round a raider with an aura, such as the Blight King: troops inside it are slowed.
-        for (f in b.fighters) if (f.alive && f.kind.aura > 0f) {
-            val tr = tracks[f.id]
-            val cx = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
-            val cz = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
-            val fog = Path()
-            for (i in 0..32) {
-                val ang = i / 32f * 2 * Math.PI.toFloat()
-                // A slow wobble on the rim, so it reads as cloud rather than a ring.
-                val r = f.kind.aura * (1f + 0.05f * sin(ang * 5f + b.time * 0.8f))
-                val p = at(cx + cos(ang) * r, 0.05f, cz + sin(ang) * r)
-                if (i == 0) fog.moveTo(p.x, p.y) else fog.lineTo(p.x, p.y)
-            }
-            drawPath(fog, FogTint.copy(alpha = 0.26f))
-            drawPath(fog, FogTint.copy(alpha = 0.5f), style = Stroke(unit * 0.05f))
-        }
-        for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
-            bar(at(s.x, if (s.site.wall) 0.9f else 2.1f, s.z), unit * s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, KwColors.Bad)
-        }
-        // A bar drops when the hit lands on screen, so a shot in the air has not hurt yet (BattleFx.shownHp).
-        for (f in b.fighters) if (f.alive && hp(f) < f.maxHp) {
-            val tr = tracks[f.id]
-            val x = if (tr == null) f.x else tr.px + (f.x - tr.px) * a
-            val z = if (tr == null) f.z else tr.pz + (f.z - tr.pz) * a
-            bar(at(x, Models.height(f.kind) + 0.3f, z), unit * 0.5f, hp(f).toFloat() / f.maxHp, if (f.side == Side.Attack) KwColors.Leaf else KwColors.Bad)
-        }
-        for (fl in flashes) {
-            val age = b.time + a * Battle.DT - fl.at
-            when (val e = fl.e) {
-                // Shots, blows and traps are drawn in the scene (godot/battle.gd).
-                // A Lantern Wisp mends nearby allies in a rising teal-gold halo.
-                is BattleEvent.Heal -> {
-                    val k = (age / 0.6f).coerceIn(0f, 1f)
-                    val p = at(e.x, 0.25f + k * 0.85f, e.z)
-                    val r = unit * (0.35f + k * 0.75f)
-                    drawCircle(Color(0xFF5EEAD4).copy(alpha = 0.32f * (1f - k)), r * 0.85f, p)
-                    drawCircle(Color(0xFF7CE8C8).copy(alpha = 0.85f * (1f - k)), r, p, style = Stroke(unit * 0.07f))
-                    drawCircle(Color(0xFFFFDF85).copy(alpha = 0.75f * (1f - k)), r * 0.65f, p, style = Stroke(unit * 0.045f))
-                }
-                // A rally rings out gold round the Keeper.
-                is BattleEvent.Rallied -> {
-                    val k = (age / 0.6f).coerceIn(0f, 1f)
-                    drawCircle(KwColors.Sun.copy(alpha = 0.8f * (1 - k)), unit * (0.4f + k * 2.6f), at(e.x, 0.1f, e.z), style = Stroke(unit * 0.08f))
-                }
-                is BattleEvent.Cast -> {
-                    val k = (age / 0.6f).coerceIn(0f, 1f)
-                    val p = at(e.x, 0.1f, e.z)
-                    when (e.spell) {
-                        Spell.Burst -> {
-                            drawCircle(Color(0xFFFF8A3D).copy(alpha = 0.55f * (1 - k)), unit * Spells.BURST_RADIUS * (0.4f + 0.6f * k), p)
-                            drawCircle(Color(0xFFFFD27A).copy(alpha = 0.9f * (1 - k)), unit * Spells.BURST_RADIUS, p, style = Stroke(unit * 0.08f))
-                        }
-                        Spell.Rally -> drawCircle(KwColors.Sun.copy(alpha = 0.7f * (1 - k)), unit * (1f + k * 6f), p, style = Stroke(unit * 0.1f))
-                        Spell.Lift -> drawCircle(Color(0xFFDDEBFF).copy(alpha = 0.6f * (1 - k)), unit * (1f + k * 8f), p, style = Stroke(unit * 0.14f))
-                    }
-                }
-                else -> {}
-            }
-        }
+    }
+    // The fog round a raider with an aura, such as the Blight King: troops inside it are slowed.
+    for (f in b.fighters) if (f.alive && f.kind.aura > 0f) marks.fog(f.id, f.kind.aura, FogTint, fill = 0.26f, rim = 0.5f, width = 0.05f)
+    for (s in b.structures) if (s.alive && s.hp < s.site.hp) {
+        marks.bar(s.x, if (s.site.wall) 0.9f else 2.1f, s.z, s.site.size * 0.7f, s.hp.toFloat() / s.site.hp, Bad)
+    }
+    // A bar drops when the hit lands on screen, so a shot in the air has not hurt yet (BattleFx.shownHp).
+    for (f in b.fighters) if (f.alive && hp(f) < f.maxHp) {
+        marks.bar(0f, Models.height(f.kind) + 0.3f, 0f, 0.5f, hp(f).toFloat() / f.maxHp, if (f.side == Side.Attack) Leaf else Bad, actor = f.id)
     }
 }
 
-/** The grey-lavender of the blight fog (docs/CONTENT.md, the fog edge). */
-private val FogTint = Color(0xFFB3A6C4)
+private val Bad = Fx.rgb(KwColors.Bad.toArgb())
+private val Sun = Fx.rgb(KwColors.Sun.toArgb())
+private val Leaf = Fx.rgb(KwColors.Leaf.toArgb())
 
-private fun DrawScope.bar(centre: Offset, width: Float, share: Float, colour: Color) {
-    val h = width * 0.16f
-    val tl = Offset(centre.x - width / 2, centre.y - h / 2)
-    val edge = h * 0.3f
-    val round = CornerRadius(h)
-    drawRoundRect(Color.White, Offset(tl.x - edge, tl.y - edge), Size(width + 2 * edge, h + 2 * edge), round)
-    drawRoundRect(KwColors.Edge, tl, Size(width, h), round)
-    drawRoundRect(colour, tl, Size(width * share.coerceIn(0f, 1f), h), round)
-}
+/** The grey-lavender of the blight fog (docs/CONTENT.md, the fog edge). */
+private val FogTint = Fx.rgb(0xB3A6C4)
 
 @Composable
 internal fun TopBar(f: Fight, b: Battle, tick: Int, defence: Boolean) {

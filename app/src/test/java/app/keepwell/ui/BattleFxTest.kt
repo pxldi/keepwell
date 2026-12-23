@@ -8,6 +8,7 @@ import app.keepwell.core.BattleEvent
 import app.keepwell.core.Campaign
 import app.keepwell.core.Troop
 import app.keepwell.stage.Fx
+import app.keepwell.stage.Marks
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -96,5 +97,28 @@ class BattleFxTest {
         while (now <= 2f) { sounds.frame(now); now += 0.01f }
         assertEquals(BattleFx.MORTAR_FLIGHT, out.last().second, 0.011f)
         assertTrue(out.last().first == Sfx.MortarBoom || out.last().first == Sfx.MortarBoom2)
+    }
+
+    @Test fun theFieldIsMarkedWithBarsAndWhereNoTroopMayLand() {
+        val t = Campaign.target("mill")!!
+        val b = Battle(t.sites, t.posts, mapOf(Troop.Warden to 8), seed = 3, field = Campaign.FIELD)
+        val marks = Marks()
+        fun kinds(): Map<Int, List<FloatArray>> {
+            marks.clear()
+            mark(marks, b, holdAt = null, now = 1f, blockedFlashAt = -1f, started = true) { it.hp }
+            val m = marks.toArray()
+            return (0 until m.size / Marks.STRIDE).map { m.copyOfRange(it * Marks.STRIDE, (it + 1) * Marks.STRIDE) }.groupBy { it[0].toInt() }
+        }
+        assertEquals("nobody is hurt yet", null, kinds()[Marks.BAR])
+        assertEquals(b.structures.count { !it.site.wall }, kinds()[Marks.RING]!!.size)
+        repeat(8) { b.deploy(Troop.Warden, -1f, 6f + it * 0.6f) }
+        while (!b.ended) {
+            b.step()
+            val bars = kinds()[Marks.BAR].orEmpty()
+            val hurt = b.fighters.filter { it.alive && it.hp < it.maxHp }
+            assertEquals("a bar follows each hurt fighter", hurt.map { it.id }, bars.map { it[1].toInt() }.filter { it >= 0 })
+            assertEquals("and stands over each hurt building", b.structures.count { it.alive && it.hp < it.site.hp }, bars.count { it[1] < 0f })
+            assertTrue(bars.all { it[6] in 0f..1f })
+        }
     }
 }

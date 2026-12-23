@@ -4,6 +4,8 @@ extends Node
 ##   godot --path <proj> --rendering-driver opengl3 --resolution 540x1200 --fixed-fps 30 \
 ##     res://dev/fx_shot.tscn -- --out <dir>
 
+const Fake := preload("res://dev/stand_in.gd")
+
 var out := "user://fx"
 var main: Node3D
 var fake: Fake
@@ -11,29 +13,6 @@ var frame := -1
 ## Frames after the scene is up to save, by name.
 var saves := {}
 var end := 0
-
-
-## Answers main.gd's calls as stage/Bridge.kt does, from the timeline below.
-class Fake:
-	var version := 1
-	var at := {}
-	var cam := PackedFloat32Array()
-	var pose := PackedFloat32Array()
-	var queued := PackedFloat32Array()
-	var up := false
-
-	func sceneVersion() -> int: return version
-	func scene() -> String: return JSON.stringify(at)
-	func camera() -> PackedFloat32Array: return cam
-	func poses() -> PackedFloat32Array: return pose
-	func fx() -> PackedFloat32Array:
-		var f := queued
-		queued = PackedFloat32Array()
-		return f
-	func shown(v: int) -> void: up = up or v >= 1
-	func mark(_s: String) -> void: pass
-	func firstFrame() -> void: pass
-	func problem(t: String) -> void: push_warning(t)
 
 
 func _ready() -> void:

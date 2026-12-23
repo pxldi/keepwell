@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.keepwell.core.Homes
@@ -52,7 +51,9 @@ import app.keepwell.core.Cairn
 import app.keepwell.core.Cairns
 import app.keepwell.core.Habit
 import app.keepwell.core.Quits
+import app.keepwell.stage.Fx
 import app.keepwell.stage.Item
+import app.keepwell.stage.Motes
 import androidx.compose.runtime.produceState
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -77,8 +78,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,16 +105,13 @@ import app.keepwell.stage.Scene
 import app.keepwell.stage.SceneBuilder
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwColors
-import app.keepwell.ui.kit.BurstAt
-import app.keepwell.ui.kit.BurstStyle
 import app.keepwell.ui.kit.CheerColors
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.flightTarget
-import app.keepwell.ui.kit.kwPop
+import app.keepwell.ui.kit.kwPopScale
 import app.keepwell.ui.kit.kwReducedMotion
 import app.keepwell.ui.kit.rememberCheer
 import app.keepwell.ui.kit.rememberKwHaptics
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -213,8 +212,10 @@ fun VillageScene(
     val spots = remember { FloatArray(MAX_WALKERS * 2) }
     var named by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val tick = remember { mutableFloatStateOf(0f) }
+    val fx = remember { Fx() }
     IsoStage(
         cam, scene, modifier,
+        fx = fx,
         onFrame = { nanos, poses ->
             if (clock[0] < 0) clock[0] = nanos
             clock[1] = nanos
@@ -245,9 +246,9 @@ fun VillageScene(
         onGrab = onGrab,
         overlay = { size ->
             for (c in s.sites) key(c.id, c.upgrade) { SiteChip(cam, size, s, c, s.focus != null, placing?.moving == c.id) }
-            BuildPuffs(cam, size, s)
-            FindBurst(cam, size, cleared)
-            CairnMoments(cam, size, s, covered, onCairnMark)
+            BuildPuffs(cam, size, s, fx)
+            FindBurst(cam, size, cleared, fx)
+            CairnMoments(s, covered, onCairnMark, fx)
             if (placing == null) for (k in s.keepsakes) {
                 val lifted = carried?.keepsake == k
                 if (k.kind == KeepsakeKind.Statue && k.name != null && k.placed && !lifted) key("plaque", k.x, k.z) { StatuePlaque(cam, size, k) }
@@ -255,7 +256,7 @@ fun VillageScene(
             named?.let { (id, n) ->
                 val i = roster.indexOfFirst { it.habit.id == id }
                 if (i >= 0) key("named", n) {
-                    VillagerName(cam, size, roster[i].habit.name, { spots[i * 2] }, { spots[i * 2 + 1] }, tick) { if (named?.second == n) named = null }
+                    VillagerName(cam, size, roster[i].habit.name, { spots[i * 2] }, { spots[i * 2 + 1] }, tick, VILLAGER_ID_BASE + i) { if (named?.second == n) named = null }
                 }
             }
             if (onCollect != null && placing == null) {
@@ -264,7 +265,7 @@ fun VillageScene(
                     val here = Res.entries.filter { Piles.spot(s, it) == b.kind }
                     for ((i, r) in here.withIndex()) key("pile", b.id, r) {
                         PileChip(cam, size, b, r, Piles.at(s, b.kind, r), onCollect, stack = i)
-                        CollectFly(cam, size, b, r, collected)
+                        CollectFly(cam, size, b, r, collected, fx)
                     }
                 }
             }
@@ -487,27 +488,25 @@ fun pickVillager(spots: FloatArray, count: Int, g: Ground): Int? {
 /**
  * A habit's name over its villager, after a tap on it, on the white pill the village's chips use.
  * It follows the villager: [x] and [z] read where it stood on the last frame, and [tick] moves on
- * with every frame. It closes itself after a notice's time ([NoticeMs]), or at a tap.
+ * with every frame. Godot draws it over [actor], so it does not trail behind the walk. It closes
+ * itself after a notice's time ([NoticeMs]), or at a tap.
  */
 @Composable
-fun VillagerName(cam: IsoCam, size: IntSize, name: String, x: () -> Float, z: () -> Float, tick: State<Float>, onDone: () -> Unit) {
+fun VillagerName(cam: IsoCam, size: IntSize, name: String, x: () -> Float, z: () -> Float, tick: State<Float>, actor: Int = -1, onDone: () -> Unit) {
     if (size.width == 0) return
     LaunchedEffect(Unit) {
         delay(NoticeMs)
         onDone()
     }
+    val stands = { tick.value; Spot3(x(), FIGURE + 0.2f, z()) }
     BasicText(
         name, maxLines = 1, overflow = TextOverflow.Ellipsis,
         style = Kw.type.label.copy(color = KwColors.Ink),
         modifier = Modifier
-            .layout { m, c ->
-                val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 160.dp.roundToPx()))
-                layout(p.width, p.height) {
-                    tick.value
-                    val at = cam.screen(x(), FIGURE + 0.2f, z(), size)
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height).toInt())
-                }
-            }
+            .pinned(
+                rememberWorldPin(), cam, size, if (actor < 0) stands else { { Spot3(0f, FIGURE + 0.2f, 0f) } },
+                fit = { it.copy(maxWidth = 160.dp.roundToPx()) }, actor = actor, follow = stands,
+            ) { p -> above(p) }
             .clip(RoundedCornerShape(8.dp))
             .background(KwColors.Glass)
             .border(1.dp, KwColors.GlassLine, RoundedCornerShape(8.dp))
@@ -701,8 +700,17 @@ private fun site(g: SceneBuilder, c: Construction) {
     }
 }
 
-/** The screen point over the top of [b], where its bubbles float. */
-private fun IsoCam.over(b: Building, size: IntSize) = screen(b.cx, minOf(heightOf(b.kind, b.level), 2.6f) + 0.3f, b.cz, size)
+/** The point over the top of [b], where its bubbles float. */
+private fun over(b: Building) = Spot3(b.cx, minOf(heightOf(b.kind, b.level), 2.6f) + 0.3f, b.cz)
+
+/** Where a label of size [p] starts when it stands centred on top of its point. */
+private fun above(p: IntSize) = Offset(-p.width / 2f, -p.height.toFloat())
+
+/** Lets [count] sparks of [colours] fly up to [reach] pixels from [at], drawn in the scene (godot/marks.gd). */
+private fun Fx.burst(at: Spot3, colours: List<Color>, style: Int, count: Int, reach: Float, ms: Int = KwMotion.Burst) {
+    fun c(i: Int) = Fx.rgb(colours[i % colours.size].toArgb())
+    add(Fx.BURST, style * 100 + count, at.x, at.y, at.z, reach, c(0), c(1), c(2), ms / 1000f)
+}
 
 /**
  * A bubble over a farm or a lumber camp with what waits in its pile. It bobs so the eye finds it, and
@@ -717,18 +725,13 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
     val bob by rememberInfiniteTransition(label = "pile").animateFloat(
         0f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
     )
+    val pop = if (kwReducedMotion()) null else kwPopScale(grew, delay = KwMotion.Flight - 80)
     Row(
         Modifier
-            .layout { m, k ->
-                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
-                layout(p.width, p.height) {
-                    val at = cam.over(b, size)
-                    val gap = stack * 6.dp.toPx()
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height * (1 + stack) - gap - bob * 6.dp.toPx()).toInt())
-                }
+            .pinned(rememberWorldPin(scale = { pop?.value ?: 1f }), cam, size, { over(b) }) { p ->
+                Offset(-p.width / 2f, -p.height * (1f + stack) - stack * 6.dp.toPx() - bob * 6.dp.toPx())
             }
             .flightTarget("pile:${r.name}")
-            .kwPop(grew, delay = KwMotion.Flight - 80)
             .clip(RoundedCornerShape(50))
             .background(KwColors.Glass)
             .border(1.dp, KwColors.Sun, RoundedCornerShape(50))
@@ -745,25 +748,20 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
 
 /** "+12" rising from a yard and fading after each collect. */
 @Composable
-private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Collect?) {
+private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Collect?, fx: Fx) {
     if (c == null || size.width == 0) return
     val amount = c.got[r]
     if (amount <= 0) return
     // The bubble bursts as its pile is taken; the icons fly to the chips from the tap (StorageChip).
-    if (!kwReducedMotion()) key(c.n) { BurstAt(c.n * 31 + r.ordinal, CheerColors.of(r.fill), BurstStyle.Sparks, count = 8, reach = 30.dp) { cam.over(b, size) } }
+    val reduced = kwReducedMotion()
+    val density = LocalDensity.current
+    LaunchedEffect(c.n) { if (!reduced) with(density) { fx.burst(over(b), CheerColors.of(r.fill), Motes.SPARKS, 8, 30.dp.toPx()) } }
     val t = remember(c.n) { Animatable(0f) }
     LaunchedEffect(c.n) { t.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing)) }
     if (t.value >= 1f) return
+    val pin = rememberWorldPin(scale = { 1f + 0.25f * (1f - t.value) }, alpha = { 1f - t.value * t.value })
     Row(
-        Modifier
-            .layout { m, k ->
-                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
-                layout(p.width, p.height) {
-                    val at = cam.over(b, size)
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height - t.value * 70.dp.toPx()).toInt())
-                }
-            }
-            .graphicsLayer { alpha = 1f - t.value * t.value; scaleX = 1f + 0.25f * (1f - t.value); scaleY = scaleX },
+        Modifier.pinned(pin, cam, size, { over(b) }) { p -> above(p) - Offset(0f, t.value * 70.dp.toPx()) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(r.icon.painter(), null, Modifier.size(20.dp))
@@ -776,33 +774,27 @@ private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Colle
  * each amount rising with its icon. The icons fly on to the chips from the tap (StorageChip).
  */
 @Composable
-private fun FindBurst(cam: IsoCam, size: IntSize, c: Cleared?) {
+private fun FindBurst(cam: IsoCam, size: IntSize, c: Cleared?, fx: Fx) {
     if (c == null || size.width == 0) return
     val x = c.find.x + 0.5f
     val z = c.find.z + 0.5f
     val got = Res.entries.filter { c.got[it] > 0 }
-    if (!kwReducedMotion()) key(c.n) {
+    val reduced = kwReducedMotion()
+    val density = LocalDensity.current
+    LaunchedEffect(c.n) {
+        if (reduced) return@LaunchedEffect
         val leafy = c.find.kind == FindKind.Berries || c.find.kind == FindKind.Mushrooms
-        BurstAt(c.n * 29 + 1, if (leafy) LeafColors else CheerColors.Dust, if (leafy) BurstStyle.Petals else BurstStyle.Dust, count = 12, reach = 40.dp) {
-            cam.screen(x, 0.15f, z, size)
-        }
-        BurstAt(c.n * 29 + 3, got.firstOrNull()?.let { CheerColors.of(it.fill) } ?: CheerColors.Gold, BurstStyle.Sparks, count = 9, reach = 32.dp) {
-            cam.screen(x, 0.4f, z, size)
+        with(density) {
+            fx.burst(Spot3(x, 0.15f, z), if (leafy) LeafColors else CheerColors.Dust, if (leafy) Motes.PETALS else Motes.DUST, 12, 40.dp.toPx())
+            fx.burst(Spot3(x, 0.4f, z), got.firstOrNull()?.let { CheerColors.of(it.fill) } ?: CheerColors.Gold, Motes.SPARKS, 9, 32.dp.toPx())
         }
     }
     val t = remember(c.n) { Animatable(0f) }
     LaunchedEffect(c.n) { t.animateTo(1f, tween(1300, easing = LinearOutSlowInEasing)) }
     if (t.value >= 1f) return
+    val pin = rememberWorldPin(scale = { 1f + 0.25f * (1f - t.value) }, alpha = { 1f - t.value * t.value })
     Column(
-        Modifier
-            .layout { m, k ->
-                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
-                layout(p.width, p.height) {
-                    val at = cam.screen(x, 0.6f, z, size)
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height - t.value * 70.dp.toPx()).toInt())
-                }
-            }
-            .graphicsLayer { alpha = 1f - t.value * t.value; scaleX = 1f + 0.25f * (1f - t.value); scaleY = scaleX },
+        Modifier.pinned(pin, cam, size, { Spot3(x, 0.6f, z) }) { p -> above(p) - Offset(0f, t.value * 70.dp.toPx()) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         for (r in got) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -821,32 +813,24 @@ private val LeafColors = listOf(Color(0xFF8ECB6A), Color(0xFF5FA85B), Color(0xFF
  * plays the chime.
  */
 @Composable
-private fun BuildPuffs(cam: IsoCam, size: IntSize, s: GameState) {
+private fun BuildPuffs(cam: IsoCam, size: IntSize, s: GameState, fx: Fx) {
     val haptics = rememberKwHaptics()
     val reduced = kwReducedMotion()
-    val puffs = remember { mutableStateListOf<Pair<Int, Int>>() }
+    val density = LocalDensity.current
     var sites by remember { mutableStateOf(s.sites) }
-    var n by remember { mutableIntStateOf(0) }
     LaunchedEffect(s.sites) {
         val done = sites
             .filter { c -> s.sites.none { it.id == c.id && it.upgrade == c.upgrade } }
-            .filter { c -> s.buildings.any { it.id == c.id && it.level == c.level } }
+            .mapNotNull { c -> s.buildings.firstOrNull { it.id == c.id && it.level == c.level } }
         sites = s.sites
         if (done.isEmpty()) return@LaunchedEffect
         haptics.firm()
-        if (!reduced) for (c in done) puffs += c.id to n++
-    }
-    if (size.width == 0) return
-    val shown = puffs.mapNotNull { p -> s.buildings.firstOrNull { it.id == p.first }?.let { p to it } }
-    for ((puff, b) in shown) key(puff.second) {
-        // The dust reaches about the building's own width on screen.
-        val reach = with(LocalDensity.current) {
-            (cam.screen(b.x + b.kind.size.toFloat(), 0f, b.cz, size).x - cam.screen(b.x.toFloat(), 0f, b.cz, size).x).toDp() * 0.75f
+        if (!reduced && size.width > 0) for (b in done) {
+            // The dust reaches about the building's own width on screen.
+            val reach = (cam.screen(b.x + b.kind.size.toFloat(), 0f, b.cz, size).x - cam.screen(b.x.toFloat(), 0f, b.cz, size).x) * 0.75f
+            fx.burst(Spot3(b.cx, 0.05f, b.cz), CheerColors.Dust, Motes.DUST, 12, reach, KwMotion.Burst + KwMotion.Base)
+            fx.burst(over(b), CheerColors.Gold, Motes.SPARKS, 7, with(density) { 30.dp.toPx() })
         }
-        BurstAt(puff.second * 17 + 3, CheerColors.Dust, BurstStyle.Dust, count = 12, reach = reach, ms = KwMotion.Burst + KwMotion.Base, onDone = { puffs.remove(puff) }) {
-            cam.screen(b.cx, 0.05f, b.cz, size)
-        }
-        BurstAt(puff.second * 17 + 5, CheerColors.Gold, BurstStyle.Sparks, count = 7, reach = 30.dp) { cam.over(b, size) }
     }
 }
 
@@ -857,17 +841,15 @@ private fun BuildPuffs(cam: IsoCam, size: IntSize, s: GameState) {
  * so a moment waits while [covered] is true; a mark then calls [onMark] to bring its cairn into view.
  */
 @Composable
-private fun CairnMoments(cam: IsoCam, size: IntSize, s: GameState, covered: Boolean, onMark: (Cairn) -> Unit) {
+private fun CairnMoments(s: GameState, covered: Boolean, onMark: (Cairn) -> Unit, fx: Fx) {
     val haptics = rememberKwHaptics()
     val reduced = kwReducedMotion()
+    val density = LocalDensity.current
     // Habit id and true for a mark or false for an urge held, waiting for the village to show.
     val waiting = remember { mutableStateListOf<Pair<String, Boolean>>() }
-    // The same, with a running number for the key, while its burst plays.
-    val playing = remember { mutableStateListOf<Triple<String, Boolean, Int>>() }
     val day = Rhythms.day(s, java.time.LocalDate.now(), java.time.LocalTime.now())
     val now = s.habits.filter { it.quit }.associate { it.id to (Quits.stage(it) to Quits.held(it, day)) }
     var seen by remember { mutableStateOf(now) }
-    var n by remember { mutableIntStateOf(0) }
     LaunchedEffect(now) {
         val before = seen
         seen = now
@@ -888,22 +870,13 @@ private fun CairnMoments(cam: IsoCam, size: IntSize, s: GameState, covered: Bool
             delay(KwMotion.Travel.toLong())
             haptics.firm()
         } else haptics.light()
-        if (!reduced) for ((id, m) in due) playing += Triple(id, m, n++)
-    }
-    if (size.width == 0) return
-    for (m in playing.toList()) {
-        val c = Cairns.of(s, m.first)
-        if (c == null) { playing.remove(m); continue }
-        key(m.third) {
-            if (m.second) {
-                BurstAt(m.third * 13 + 7, CheerColors.Gold, BurstStyle.Sparks, count = 10, reach = 44.dp, ms = KwMotion.Burst + KwMotion.Base, onDone = { playing.remove(m) }) {
-                    cam.screen(c.cx, 0.6f, c.cz, size)
-                }
-                BurstAt(m.third * 13 + 9, CheerColors.Gold, BurstStyle.Petals, count = 8, reach = 36.dp) { cam.screen(c.cx, 0.9f, c.cz, size) }
-            } else {
-                BurstAt(m.third * 13 + 11, CheerColors.Embers, BurstStyle.Sparks, count = 6, reach = 24.dp, onDone = { playing.remove(m) }) {
-                    cam.screen(c.cx + 0.33f, 0.3f, c.cz + 0.67f, size)
-                }
+        if (!reduced) for ((id, isMark) in due) {
+            val c = Cairns.of(s, id) ?: continue
+            with(density) {
+                if (isMark) {
+                    fx.burst(Spot3(c.cx, 0.6f, c.cz), CheerColors.Gold, Motes.SPARKS, 10, 44.dp.toPx(), KwMotion.Burst + KwMotion.Base)
+                    fx.burst(Spot3(c.cx, 0.9f, c.cz), CheerColors.Gold, Motes.PETALS, 8, 36.dp.toPx())
+                } else fx.burst(Spot3(c.cx + 0.33f, 0.3f, c.cz + 0.67f), CheerColors.Embers, Motes.SPARKS, 6, 24.dp.toPx())
             }
         }
     }
@@ -925,15 +898,11 @@ fun shortTime(ms: Long): String {
 private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, focusing: Boolean, hidden: Boolean) {
     if (hidden || size.width == 0) return
     val top = minOf(heightOf(c.kind, c.level), 2.6f) + 0.35f
+    val left = shortTime(Actions.timeLeft(s, c, focusing)) + if (focusing) " ×${Village.FOCUS_BUILD_SPEED}" else ""
+    val pin = rememberWorldPin()
     Column(
         Modifier
-            .layout { m, k ->
-                val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
-                layout(p.width, p.height) {
-                    val at = cam.screen(c.x + c.kind.size / 2f, top, c.z + c.kind.size / 2f, size)
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height).toInt())
-                }
-            }
+            .pinned(pin, cam, size, { Spot3(c.x + c.kind.size / 2f, top, c.z + c.kind.size / 2f) }) { p -> above(p) }
             .clip(RoundedCornerShape(8.dp))
             .background(KwColors.Glass)
             .border(1.dp, KwColors.GlassLine, RoundedCornerShape(8.dp))
@@ -941,7 +910,7 @@ private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BasicText(
-            shortTime(Actions.timeLeft(s, c, focusing)) + if (focusing) " ×${Village.FOCUS_BUILD_SPEED}" else "",
+            left,
             style = Kw.type.label.copy(color = if (focusing) KwColors.CoralDeep else KwColors.Ink),
         )
         Spacer(Modifier.height(3.dp))
@@ -952,7 +921,7 @@ private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, 
 }
 
 /**
- * The habit's name on a statue's plinth, as if cut into its gold plaque: the 3D scene draws no text,
+ * The habit's name on a statue's plinth, as if cut into its gold plaque: the models carry no text,
  * so the name sits over the plaque on the plinth's front face.
  */
 @Composable
@@ -965,13 +934,9 @@ private fun StatuePlaque(cam: IsoCam, size: IntSize, k: Keepsake) {
         name, maxLines = 1, overflow = TextOverflow.Ellipsis,
         style = Kw.type.caption.copy(color = KwColors.SunDeep, fontSize = 9.sp, lineHeight = 10.sp),
         modifier = Modifier
-            .layout { m, c ->
-                val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 64.dp.roundToPx()))
-                layout(p.width, p.height) {
-                    // The plaque's middle: the plinth's front face, a quarter of a tile up.
-                    val at = cam.screen(x + 0.5f, 0.27f, z + 0.74f, size)
-                    p.place((at.x - p.width / 2).toInt(), (at.y - p.height / 2).toInt())
-                }
+            // The plaque's middle: the plinth's front face, a quarter of a tile up.
+            .pinned(rememberWorldPin(), cam, size, { Spot3(x + 0.5f, 0.27f, z + 0.74f) }, fit = { it.copy(maxWidth = 64.dp.roundToPx()) }) { p ->
+                Offset(-p.width / 2f, -p.height / 2f)
             }
             .clip(RoundedCornerShape(2.dp))
             .background(KwColors.Sun)

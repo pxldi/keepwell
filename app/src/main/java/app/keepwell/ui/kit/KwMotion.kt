@@ -16,6 +16,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -99,6 +101,13 @@ fun kwReducedMotion(): Boolean {
  * still shows the whole press, because the release waits for the press to finish.
  */
 fun Modifier.kwPress(source: MutableInteractionSource, depth: Float = 0.94f): Modifier = composed {
+    val scale by kwPressScale(source, depth)
+    graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
+/** The size [kwPress] gives a thing, for one that something else draws (ui/WorldPin.kt). */
+@Composable
+fun kwPressScale(source: MutableInteractionSource, depth: Float = 0.94f): State<Float> {
     val scale = remember { Animatable(1f) }
     LaunchedEffect(source) {
         var down: Job? = null
@@ -112,7 +121,7 @@ fun Modifier.kwPress(source: MutableInteractionSource, depth: Float = 0.94f): Mo
             }
         }
     }
-    graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+    return scale.asState()
 }
 
 /**

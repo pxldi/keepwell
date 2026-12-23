@@ -14,6 +14,18 @@ object Feed {
         var camera = FloatArray(0)
         var poses = FloatArray(0)
         var fx = FloatArray(0)
+        var marks = FloatArray(0)
+        var shade = 1f
+        /** The pins in the order they came, which is the order they are drawn in. */
+        val pins = LinkedHashMap<Int, Pinned>()
+    }
+
+    /** A pin with its picture: [pixels] are [w] times [h] RGBA with premultiplied alpha, and [n] counts the pictures. */
+    private class Pinned(var at: Pin) {
+        var pixels = ByteArray(0)
+        var w = 0
+        var h = 0
+        var n = 0
     }
 
     private const val EMPTY = "{}"
@@ -21,11 +33,18 @@ object Feed {
     private val layers = ArrayList<Layer>()
     private var version = 0
     private var shown = 0
+    private var pinned = 0
+    /** Counts every picture, so Godot never takes a new one for one it has. */
+    private var pictures = 0
     /** When [version] last changed, in nanoseconds, for the log of how long Godot took to show it. */
     private var sent = 0L
 
+    /** A finger is on the scene, so Godot draws at its full rate before anything has moved. */
+    @Volatile var touched = false
+
     private fun bump() {
         version++
+        pinned++
         sent = System.nanoTime()
     }
 
@@ -64,6 +83,40 @@ object Feed {
         if (l.owner !== owner || f.isEmpty()) return
         // A cap, in case Godot stops pulling while it loads; old effects are worth nothing late.
         l.fx = if (l.fx.size + f.size > FX_CAP) f.copyOf() else l.fx + f
+    }
+
+    /** The shapes on the battlefield for this frame ([Marks]). */
+    @Synchronized fun marks(owner: Any, m: FloatArray) {
+        layers.lastOrNull { it.owner === owner }?.marks = m
+    }
+
+    /** How much [owner]'s marks and pins show, from 0 to 1. */
+    @Synchronized fun shade(owner: Any, a: Float) {
+        layers.lastOrNull { it.owner === owner }?.shade = a
+    }
+
+    /** Stands pin [id] at [at], or moves it there. It shows once it has a [picture]. */
+    @Synchronized fun pin(owner: Any, id: Int, at: Pin) {
+        val l = layers.lastOrNull { it.owner === owner } ?: return
+        val p = l.pins[id]
+        if (p?.at == at) return
+        if (p == null) l.pins[id] = Pinned(at) else p.at = at
+        pinned++
+    }
+
+    /** Gives pin [id] its picture, [w] times [h] RGBA pixels with premultiplied alpha. */
+    @Synchronized fun picture(owner: Any, id: Int, w: Int, h: Int, pixels: ByteArray) {
+        require(pixels.size == w * h * 4) { "${pixels.size} bytes for $w x $h pixels" }
+        val p = layers.lastOrNull { it.owner === owner }?.pins?.get(id) ?: return
+        p.pixels = pixels
+        p.w = w
+        p.h = h
+        p.n = ++pictures
+        pinned++
+    }
+
+    @Synchronized fun unpin(owner: Any, id: Int) {
+        if (layers.lastOrNull { it.owner === owner }?.pins?.remove(id) != null) pinned++
     }
 
     /** The effects queued since Godot last asked, which it plays once. */
@@ -111,6 +164,29 @@ object Feed {
     @Synchronized fun scene(): String = layers.lastOrNull()?.scene ?: EMPTY
 
     @Synchronized fun camera(): FloatArray = layers.lastOrNull()?.camera ?: FloatArray(0)
+
+    @Synchronized fun marks(): FloatArray = layers.lastOrNull()?.marks ?: FloatArray(0)
+
+    @Synchronized fun shade(): Float = layers.lastOrNull()?.shade ?: 0f
+
+    /** Moves on whenever [pins] would answer differently. */
+    @Synchronized fun pinsVersion(): Int = pinned
+
+    /** The top layer's pins that have a picture, [Pin.STRIDE] floats each. */
+    @Synchronized fun pins(): FloatArray {
+        val show = layers.lastOrNull()?.pins?.filterValues { it.n > 0 } ?: return FloatArray(0)
+        val out = FloatArray(show.size * Pin.STRIDE)
+        for ((i, e) in show.entries.withIndex()) {
+            val (id, p) = e
+            val at = p.at
+            floatArrayOf(id.toFloat(), p.n.toFloat(), p.w.toFloat(), p.h.toFloat(), at.x, at.y, at.z, at.actor.toFloat(), at.dx, at.dy, at.scale, at.alpha)
+                .copyInto(out, i * Pin.STRIDE)
+        }
+        return out
+    }
+
+    /** The pixels of pin [id]'s picture, empty when it has gone. */
+    @Synchronized fun picture(id: Int): ByteArray = layers.lastOrNull()?.pins?.get(id)?.pixels ?: ByteArray(0)
 
     @Synchronized fun poses(): FloatArray = layers.lastOrNull()?.poses ?: FloatArray(0)
 }

@@ -102,6 +102,19 @@ comes back on a spring with one small overshoot.
   (`CheerColors`), no shake outside battle, haptics through `rememberKwHaptics`, sounds only from
   the `Sfx` catalog. Each modifier takes a count from `rememberCheer`, so a thing already earned
   when it first shows stays still.
+- The camera (`IsoCam` in `ui/IsoStage.kt`, `ui/CameraTouch.kt`, `core/Coast.kt`): a drag moves the
+  ground with the finger, and a flick lets it glide on and slow down. Past the edge the view
+  follows less and less and springs back when the finger lifts; a pinch does the same at the
+  closest and widest zoom. A finger put down stops a glide. The campaign map does this in one
+  direction. Under reduced motion there is no glide and no stretch.
+- Things that stand on a place in the world: a label (a site's time, a pile's bubble, a camp's
+  plaque) is a normal composable with `Modifier.pinned` and a `rememberWorldPin` (`ui/WorldPin.kt`).
+  Compose lays it out and keeps its taps and its TalkBack text, and Godot draws its picture at the
+  spot in the same frame as the ground (`godot/marks.gd`). Drawn by Compose it would trail the ground
+  while the camera moves. Its press and pop go through `kwPressScale` and `kwPopScale`, because
+  Godot has to draw those too. Health bars, spell rings and bursts of sparks or petals go to
+  Godot as numbers (`stage/Marks.kt`, `Fx.BURST`). Without Godot, in previews and screenshot
+  tests, Compose draws the labels itself.
 - Between Godot scenes: a move between the village and the campaign map, and a battle closed over
   the map, passes through `Veil` (`ui/Veil.kt`). To the map the camera climbs: the village's (or
   the battle's) view widens and steepens while wisps of cloud stream down the window and thicken
@@ -132,9 +145,9 @@ comes back on a spring with one small overshoot.
 | `KwTokens.kt` | `KwColors` (grounds, ink and the four accents, each with a deep tone and a tint), `KwFill` (bar fills per resource), `KwSpace`, `KwRadius` |
 | `KwPaint.kt` | `Corners`, `Ring`, `BoxShadow`, `kwFrame` (drop shadows, outer rings, fill), `KwBrush`, `KwShadow` |
 | `KwType.kt` | `KwFonts`, `KwTypography`, `KwTheme`, `Kw.type` |
-| `KwMotion.kt` | `KwMotion` (durations, easing), `kwReducedMotion`, `kwClickable`, `kwPress`, `kwAppear`, `animatedFill` |
+| `KwMotion.kt` | `KwMotion` (durations, easing), `kwReducedMotion`, `kwClickable`, `kwPress`, `kwPressScale`, `kwAppear`, `animatedFill` |
 | `KwFlight.kt` | `FlightLayer`, `Flights`: resources flying to their bar or a `flightTarget`, with a sparkle on landing |
-| `KwCelebrate.kt` | rewards: `rememberCheer`, `kwStamp`, `kwBurst`, `BurstAt`, `kwPop`, `countUp`, `kwGlow`, `KwRays`, `KwToast`, `FlameFlare`, `KwFanfare`, `rememberKwHaptics` (light, firm, reject), `CheerColors` |
+| `KwCelebrate.kt` | rewards: `rememberCheer`, `kwStamp`, `kwBurst`, `BurstAt`, `kwPop`, `kwPopScale`, `countUp`, `kwGlow`, `KwRays`, `KwToast`, `FlameFlare`, `KwFanfare`, `rememberKwHaptics` (light, firm, reject), `CheerColors` |
 | `KwHold.kt` | `kwHold`, `rememberHoldProgress`: press and hold to keep a habit |
 | `KwIcon.kt` | the icons, generated |
 
