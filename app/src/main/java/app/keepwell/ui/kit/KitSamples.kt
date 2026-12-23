@@ -21,11 +21,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** What a sample sits on: the dark village under its mist, or a parchment sheet. */
+/** What a sample sits on: the green of the village, the page of a sheet, or a dimmed screen. */
 enum class Backdrop(val brush: Brush) {
-    Village(Brush.verticalGradient(listOf(Color(0xFF2E3B26), Color(0xFF3F6A2C), Color(0xFF2A3A20)))),
-    Sheet(KwBrush.Parchment),
-    Night(Brush.radialGradient(listOf(Color(0xFF3A2416), Color(0xFF0C0806)))),
+    Village(Brush.verticalGradient(listOf(Color(0xFF9AD36C), Color(0xFF8CC47A)))),
+    Sheet(KwBrush.Page),
+    Night(Brush.verticalGradient(listOf(Color(0xFF6D627E), Color(0xFF4A4157)))),
 }
 
 /**
@@ -43,26 +43,26 @@ object KitSamples {
                 FramedPanel(Modifier.fillMaxWidth()) {
                     RowText("Stone and slate", "Hearth, houses, towers and walls can reach level 4.")
                 }
-                FramedPanel(Modifier.fillMaxWidth(), style = PanelStyle.Wood) {
-                    BasicText("Trader at the hearth", style = Kw.type.title.copy(color = KwColors.LightWarm))
-                    BasicText("Wake by 7:00, 12 min left", style = Kw.type.bodySmall.copy(color = KwColors.Soft))
+                FramedPanel(Modifier.fillMaxWidth(), style = PanelStyle.Glass) {
+                    BasicText("Trader at the hearth", style = Kw.type.title.copy(color = KwColors.Ink))
+                    BasicText("Wake by 7:00, 12 min left", style = Kw.type.bodySmall.copy(color = KwColors.InkMuted))
                 }
             }
         },
-        KitSample("parchment_sheet", 390.dp, Backdrop.Village) {
-            ParchmentSheet(
+        KitSample("sheet", 390.dp, Backdrop.Village) {
+            KwSheet(
                 "Today",
                 onClose = noop,
                 bottomBar = { SheetTabs(listOf(SheetTab("Habits", "1/4 kept"), SheetTab("Focus", "25 min")), 0, {}) },
             ) {
                 SectionLabel("Habits, 1 of 4 kept")
-                HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", SealState.Kept, noop)
+                HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", MarkState.Kept, noop)
                 Spacer(Modifier.height(6.dp))
-                HabitRow("Walk", "Every day, 2 days running", KwIcon.Timber, "+15", SealState.Open, noop)
+                HabitRow("Walk", "Every day, 2 days running", KwIcon.Timber, "+15", MarkState.Open, noop)
             }
         },
         KitSample("sheet_with_back_and_foot", 390.dp, Backdrop.Village) {
-            ParchmentSheet(
+            KwSheet(
                 "Edit habit",
                 leading = { BackButton(noop) },
                 bottomBar = {
@@ -81,25 +81,28 @@ object KitSamples {
         },
         KitSample("buttons", 360.dp, Backdrop.Sheet) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                KwButton("Attack", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Crimson, size = ButtonSize.Large, icon = KwIcon.Battle)
-                KwButton("Onward", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
-                KwButton("Light the hearth", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Ember, icon = KwIcon.Begin)
+                KwButton("Attack", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Coral, size = ButtonSize.Large, icon = KwIcon.Battle)
+                KwButton("Onward", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Sun)
+                KwButton("Light the hearth", noop, Modifier.fillMaxWidth(), tone = ButtonTone.Coral, icon = KwIcon.Begin)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     KwButton("Raise", noop, Modifier.weight(1f), costIcon = KwIcon.Embers, cost = "30", enabled = false, reason = "Needs 12 more embers")
-                    KwButton("Trader", noop, tone = ButtonTone.Gold, icon = KwIcon.Trader)
+                    KwButton("Trader", noop, tone = ButtonTone.Sun, icon = KwIcon.Trader)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KwButton("60", noop, tone = ButtonTone.Gold, size = ButtonSize.Small, icon = KwIcon.Food)
-                    KwButton("Defend", noop, tone = ButtonTone.Blue, size = ButtonSize.Small)
-                    KwButton("Keep it now", noop, Modifier.weight(1f), tone = ButtonTone.Ember, size = ButtonSize.Small)
+                    KwButton("60", noop, tone = ButtonTone.Sun, size = ButtonSize.Small, icon = KwIcon.Food)
+                    KwButton("Defend", noop, tone = ButtonTone.Sky, size = ButtonSize.Small)
+                    KwButton("Keep it now", noop, Modifier.weight(1f), tone = ButtonTone.Coral, size = ButtonSize.Small)
                 }
             }
         },
-        KitSample("corner_tiles", 260.dp, Backdrop.Village) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                CornerTile("Battle", KwIcon.Battle, TileTone.Battle, noop, pipIcon = KwIcon.Flame)
-                CornerTile("Build", KwIcon.Build, TileTone.Build, noop)
-                CornerTile("12/14", KwIcon.Army, TileTone.Army, noop, pipCount = 2)
+        KitSample("nav_tiles", 380.dp, Backdrop.Village) {
+            FramedPanel(Modifier.fillMaxWidth(), contentPadding = 4.dp) {
+                Row {
+                    NavTile("Battle", "3 taken", KwIcon.Battle, noop, Modifier.weight(1f), pip = "Defend")
+                    NavTile("Army", "12 ready", KwIcon.Army, noop, Modifier.weight(1f))
+                    NavTile("Focus", "25 min", KwIcon.Focus, noop, Modifier.weight(1f))
+                    NavTile("Build", "1 free", KwIcon.Build, noop, Modifier.weight(1f))
+                }
             }
         },
         KitSample("storage_chips", 180.dp, Backdrop.Village) {
@@ -130,15 +133,15 @@ object KitSamples {
         },
         KitSample("habit_rows", 360.dp, Backdrop.Sheet) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", SealState.Kept, noop)
-                HabitRow("Walk", "Every day, 2 days running", KwIcon.Timber, "+15", SealState.Open, noop)
+                HabitRow("Cook", "Kept, 4 days running", KwIcon.Food, "+19", MarkState.Kept, noop)
+                HabitRow("Walk", "Every day, 2 days running", KwIcon.Timber, "+15", MarkState.Open, noop)
                 ListRow(noop, live = true) {
-                    WaxSeal(SealState.Now, size = 40.dp)
+                    KeptMark(MarkState.Now, size = 40.dp)
                     RowText("Wake by 7:00", "Open 6:45 to 7:15, 12 min left", Modifier.weight(1f), large = true)
                     Amount(KwIcon.Stone, "+19")
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    SealState.entries.forEach { WaxSeal(it, size = 30.dp) }
+                    MarkState.entries.forEach { KeptMark(it, size = 30.dp) }
                 }
             }
         },
@@ -225,7 +228,7 @@ fun KitSampleFrame(sample: KitSample) {
 }
 
 @Preview(name = "Framed panel") @Composable private fun PreviewFramedPanel() = KitSampleFrame(KitSamples.named("framed_panel"))
-@Preview(name = "Parchment sheet") @Composable private fun PreviewParchmentSheet() = KitSampleFrame(KitSamples.named("parchment_sheet"))
+@Preview(name = "Parchment sheet") @Composable private fun PreviewKwSheet() = KitSampleFrame(KitSamples.named("sheet"))
 @Preview(name = "Sheet, back and foot") @Composable private fun PreviewSheetFoot() = KitSampleFrame(KitSamples.named("sheet_with_back_and_foot"))
 @Preview(name = "Sheet tabs") @Composable private fun PreviewSheetTabs() = KitSampleFrame(KitSamples.named("sheet_tabs"))
 @Preview(name = "Buttons") @Composable private fun PreviewButtons() = KitSampleFrame(KitSamples.named("buttons"))

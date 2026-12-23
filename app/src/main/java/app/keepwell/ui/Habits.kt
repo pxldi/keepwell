@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -45,22 +44,16 @@ import app.keepwell.core.Schedule
 import app.keepwell.core.Trader
 import app.keepwell.core.Window
 import app.keepwell.ui.kit.Amount
-import app.keepwell.ui.kit.Corners
-import app.keepwell.ui.kit.CssRadial
-import app.keepwell.ui.kit.HeaderNote
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
-import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
-import app.keepwell.ui.kit.SealState
+import app.keepwell.ui.kit.MarkState
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetTab
 import app.keepwell.ui.kit.SheetTabs
-import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.KeptMark
 import app.keepwell.audio.Sfx
-import app.keepwell.ui.kit.kwClickable
-import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.BurstStyle
 import app.keepwell.ui.kit.CheerColors
 import app.keepwell.ui.kit.FlameFlare
@@ -404,8 +397,8 @@ private fun HabitLine(
             modifier = Modifier.coachTarget("habit:${h.id}").padding(start = if (indent) 14.dp else 0.dp),
         ) {
             Box {
-                WaxSeal(
-                    if (done) SealState.Kept else SealState.Open,
+                KeptMark(
+                    if (done) MarkState.Kept else MarkState.Open,
                     Modifier
                         .kwBurst(cheer, CheerColors.of(h.yields.fill), if (h.yields.organic) BurstStyle.Petals else BurstStyle.Sparks, delay = KwMotion.Stamp)
                         .let { if (done && cheered) it.kwStamp(cheer) else it },
@@ -456,11 +449,11 @@ fun QuitLine(vm: GameUi, h: Habit, onUrge: (String) -> Unit, modifier: Modifier 
             faded = done || slipped, vertical = 6.dp,
             modifier = Modifier.coachTarget("habit:${h.id}"),
         ) {
-            WaxSeal(if (done) SealState.Kept else if (slipped) SealState.Missed else SealState.Open)
+            KeptMark(if (done) MarkState.Kept else if (slipped) MarkState.Missed else MarkState.Open)
             RowText(h.name, quitMeta(n, done, slipped, evening), Modifier.weight(1f), titleColor = if (done || slipped) KwColors.InkFaint else KwColors.Ink)
             KwButton(
                 if (urge != null) "%d:%02d".format(urge / 60, urge % 60) else "Urge", { onUrge(h.id) },
-                Modifier.semantics { role = Role.Button }, tone = ButtonTone.Gold, size = ButtonSize.Small,
+                Modifier.semantics { role = Role.Button }, tone = ButtonTone.Sun, size = ButtonSize.Small,
             )
         }
         if (!done && !slipped) Row(
@@ -469,7 +462,7 @@ fun QuitLine(vm: GameUi, h: Habit, onUrge: (String) -> Unit, modifier: Modifier 
         ) {
             if (evening) KwButton(
                 "Not today", { kw.light(); vm.confirmQuit(h.id) },
-                Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Gold, size = ButtonSize.Small,
+                Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Sun, size = ButtonSize.Small,
             ) else Spacer(Modifier.weight(1f))
             GhostButton("I slipped", { vm.slipQuit(h.id) }, Modifier.semantics { role = Role.Button }, color = KwColors.InkMuted)
         }
@@ -545,15 +538,15 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WaxSeal(SealState.Now, size = 40.dp)
+            KeptMark(MarkState.Now, size = 40.dp)
             KwButton(
                 "Keep it now", { kw.light(); onKeep(); vm.checkHabit(h.id) },
-                Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Ember,
+                Modifier.weight(1f).semantics { role = Role.Button }, tone = ButtonTone.Coral,
             )
         }
         if (Trader.here(vm.state, at)) {
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(KwColors.RowLine))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(KwColors.Line))
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open the trader", onClick = onTrader).padding(top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -30,6 +30,7 @@ import java.time.ZoneId
 import app.keepwell.core.Piles
 import app.keepwell.core.HabitDay
 import app.keepwell.core.Villager
+import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.NoticeMs
 import androidx.compose.runtime.State
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -497,7 +498,7 @@ fun VillagerName(cam: IsoCam, size: IntSize, name: String, x: () -> Float, z: ()
     }
     BasicText(
         name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = Kw.type.label.copy(color = KwColors.LightCream),
+        style = Kw.type.label.copy(color = KwColors.Ink),
         modifier = Modifier
             .layout { m, c ->
                 val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 160.dp.roundToPx()))
@@ -508,8 +509,8 @@ fun VillagerName(cam: IsoCam, size: IntSize, name: String, x: () -> Float, z: ()
                 }
             }
             .clip(RoundedCornerShape(8.dp))
-            .background(KwColors.GlassDeep)
-            .border(1.dp, KwColors.GlassRing, RoundedCornerShape(8.dp))
+            .background(KwColors.Glass)
+            .border(1.dp, KwColors.GlassLine, RoundedCornerShape(8.dp))
             .clickable(onClickLabel = "Close") { onDone() }
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
@@ -729,8 +730,8 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
             .flightTarget("pile:${r.name}")
             .kwPop(grew, delay = KwMotion.Flight - 80)
             .clip(RoundedCornerShape(50))
-            .background(KwColors.GlassDeep)
-            .border(1.dp, KwColors.GoldHi.copy(alpha = 0.7f), RoundedCornerShape(50))
+            .background(KwColors.Glass)
+            .border(1.dp, KwColors.Sun, RoundedCornerShape(50))
             .clickable(onClickLabel = "Collect") { haptics.performHapticFeedback(HapticFeedbackType.Confirm); onCollect() }
             .semantics { contentDescription = "$amount ${r.label} in the pile. Tap to collect." }
             .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
@@ -738,7 +739,7 @@ private fun PileChip(cam: IsoCam, size: IntSize, b: Building, r: Res, amount: In
     ) {
         Image(r.icon.painter(), null, Modifier.size(22.dp))
         Spacer(Modifier.width(4.dp))
-        BasicText("$amount", style = Kw.type.label.copy(color = KwColors.LightCream))
+        BasicText("$amount", style = Kw.type.label.copy(color = KwColors.Ink))
     }
 }
 
@@ -766,7 +767,7 @@ private fun CollectFly(cam: IsoCam, size: IntSize, b: Building, r: Res, c: Colle
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(r.icon.painter(), null, Modifier.size(20.dp))
-        BasicText("+$amount", style = Kw.type.label.copy(color = KwColors.GoldHi))
+        BasicText("+$amount", style = Kw.type.title.copy(color = KwColors.OnDark, shadow = KwTextShadow.OnScene))
     }
 }
 
@@ -806,13 +807,13 @@ private fun FindBurst(cam: IsoCam, size: IntSize, c: Cleared?) {
     ) {
         for (r in got) Row(verticalAlignment = Alignment.CenterVertically) {
             Image(r.icon.painter(), null, Modifier.size(20.dp))
-            BasicText("+${c.got[r]}", style = Kw.type.label.copy(color = KwColors.GoldHi))
+            BasicText("+${c.got[r]}", style = Kw.type.title.copy(color = KwColors.OnDark, shadow = KwTextShadow.OnScene))
         }
     }
 }
 
 /** The greens of a bush or a ring of grass as it is cleared. */
-private val LeafColors = listOf(Color(0xFF7FA650), Color(0xFF55803A), Color(0xFFB7CF7A))
+private val LeafColors = listOf(Color(0xFF8ECB6A), Color(0xFF5FA85B), Color(0xFFC7E68A))
 
 /**
  * A puff of dust round each building the builders just finished, and a few gold sparks over it,
@@ -934,18 +935,18 @@ private fun SiteChip(cam: IsoCam, size: IntSize, s: GameState, c: Construction, 
                 }
             }
             .clip(RoundedCornerShape(8.dp))
-            .background(KwColors.GlassDeep)
-            .border(1.dp, KwColors.GlassRing, RoundedCornerShape(8.dp))
+            .background(KwColors.Glass)
+            .border(1.dp, KwColors.GlassLine, RoundedCornerShape(8.dp))
             .padding(horizontal = 7.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BasicText(
             shortTime(Actions.timeLeft(s, c, focusing)) + if (focusing) " ×${Village.FOCUS_BUILD_SPEED}" else "",
-            style = Kw.type.label.copy(color = if (focusing) KwColors.GoldHi else KwColors.LightCream),
+            style = Kw.type.label.copy(color = if (focusing) KwColors.CoralDeep else KwColors.Ink),
         )
         Spacer(Modifier.height(3.dp))
         Box(Modifier.width(46.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.Black.copy(alpha = 0.5f))) {
-            Box(Modifier.fillMaxWidth(c.progress).height(4.dp).background(KwColors.EmberHi))
+            Box(Modifier.fillMaxWidth(c.progress).height(4.dp).background(KwColors.Coral))
         }
     }
 }
@@ -962,7 +963,7 @@ private fun StatuePlaque(cam: IsoCam, size: IntSize, k: Keepsake) {
     val z = k.z ?: return
     BasicText(
         name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = Kw.type.caption.copy(color = KwColors.GoldHi, fontSize = 9.sp, lineHeight = 10.sp),
+        style = Kw.type.caption.copy(color = KwColors.SunDeep, fontSize = 9.sp, lineHeight = 10.sp),
         modifier = Modifier
             .layout { m, c ->
                 val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = 64.dp.roundToPx()))
@@ -973,7 +974,7 @@ private fun StatuePlaque(cam: IsoCam, size: IntSize, k: Keepsake) {
                 }
             }
             .clip(RoundedCornerShape(2.dp))
-            .background(KwColors.GoldLo.copy(alpha = 0.92f))
+            .background(KwColors.Sun)
             .padding(horizontal = 3.dp, vertical = 1.dp)
             .semantics { contentDescription = "Statue of $name" },
     )

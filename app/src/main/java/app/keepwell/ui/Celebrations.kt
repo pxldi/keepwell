@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.keepwell.core.Feast
 import app.keepwell.core.Festivals
 import app.keepwell.core.Village
+import app.keepwell.ui.kit.KwShadow
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.FlameMedallion
 import app.keepwell.ui.kit.Fanfare
@@ -85,13 +86,12 @@ fun Celebrations(vm: GameUi) {
     }
 }
 
-/** The festival's sign on a gold tablet, as the event tray shows it, larger. */
+/** The festival's sign on a white disc, as the event tray shows it, larger. */
 @Composable
 private fun FeastBadge(f: Feast) {
     Box(
         Modifier.size(84.dp).kwFrame(
-            Corners(22.dp), KwBrush.disc(KwColors.CoinHi, KwColors.Coin, KwColors.CoinLo, 0.8f),
-            rings = listOf(Ring(3.dp, KwColors.Bronze), Ring(4.5.dp, KwColors.Outline)),
+            Corners.Circle, KwBrush.solid(KwColors.SunTint), rings = listOf(Ring(5.dp, KwColors.Card)), shadows = KwShadow.Card,
         ),
         contentAlignment = Alignment.Center,
     ) {

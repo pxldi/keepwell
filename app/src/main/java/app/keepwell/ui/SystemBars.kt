@@ -8,8 +8,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 /**
- * Light status bar icons while this is composed, for a screen with a dark top: the battle results
- * and the welcome. Everywhere else the icons are dark, over the village's pale cloud and the map's
+ * Light status bar icons while this is composed, for a screen under a dark layer,
+ * like the sky setup. Everywhere else the icons are dark, over the village's pale cloud and the map's
  * sky (MainActivity sets that), and they turn dark again once no such screen is composed.
  */
 @Composable

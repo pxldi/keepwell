@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The status bar icon: a keep with battlements and a door. -->
+<!-- The status bar icon: the lantern with its flame. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineJoin="round"
-        android:pathData="M4,21V7H7V9.5H10.5V7H13.5V9.5H17V7H20V21Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineJoin="round"
-        android:pathData="M10,21V16.5A2,2 0,0 1,14,16.5V21" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.3"
+        android:pathData="M12,1.500a1.700,1.700 0,1 1,-0.01 0z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4.500c1.800,0 2.900,1.500 4.700,2.800C18.500,8.500 20.500,9 20.500,10.600c0,1.300 -3.800,1.900 -8.500,1.900s-8.500,-0.600 -8.500,-1.900c0,-1.600 2,-2.100 3.800,-3.300C9.100,6 10.200,4.500 12,4.500z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M5.300,13.200h1.900v5h-1.900z M16.800,13.200h1.900v5h-1.900z M5.700,19.200h12.600a1.600,1.600 0,0 1,0 3.300h-12.600a1.600,1.600 0,0 1,0 -3.300z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,13.300c0.400,1 2.200,1.600 2.200,3.100C14.200,17.600 13.200,18.300 12,18.300s-2.200,-0.700 -2.200,-1.900c0,-1.300 1.700,-1.900 2.200,-3.100z" />
 </vector>

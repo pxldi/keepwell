@@ -17,11 +17,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import app.keepwell.core.Tour
+import app.keepwell.ui.kit.KwShadow
+import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.kwReducedMotion
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import app.keepwell.ui.kit.kwClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -54,7 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -101,7 +101,6 @@ import app.keepwell.ui.kit.NavTile
 import app.keepwell.core.Habit
 import app.keepwell.core.Homes
 import app.keepwell.ui.kit.Corners
-import app.keepwell.ui.kit.FlameMedallion
 import app.keepwell.ui.kit.FramedPanel
 import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.Kw
@@ -111,20 +110,17 @@ import app.keepwell.ui.kit.ReasonFits
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.EventTray
 import app.keepwell.ui.kit.KwFill
-import app.keepwell.ui.kit.SealState
-import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.MarkState
+import app.keepwell.ui.kit.KeptMark
 import app.keepwell.ui.kit.rowCard
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.LabeledProgressBar
 import app.keepwell.ui.kit.LevelCoin
 import app.keepwell.ui.kit.ProfileBadge
-import app.keepwell.ui.kit.ResourceChip
-import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetFoot
-import app.keepwell.ui.kit.TileTone
 import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rememberKwHaptics
 import java.time.LocalDate
@@ -553,8 +549,8 @@ private enum class Foot { Tiles, Place, Wall, Trap, Keepsake }
 private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle: () -> Unit, onBuild: () -> Unit) {
     val s = vm.state
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            .kwFrame(Corners(KwRadius.Card), KwBrush.Glass, shadows = KwShadow.Float).padding(horizontal = 6.dp),
     ) {
         // The tag says today's defence still pays, in the word the map's Defend button uses.
         // No tag while the defence waits for a tower, since the map would only refuse it.
@@ -562,7 +558,7 @@ private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle
         val defend = s.defendedOn != vm.today && Defence.blocked(s) == null
         val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
         NavTile(
-            "Battle", if (s.taken.isEmpty()) "Map" else "${s.taken.size} taken", KwIcon.Battle, TileTone.Battle, onBattle,
+            "Battle", if (s.taken.isEmpty()) "Map" else "${s.taken.size} taken", KwIcon.Battle, onBattle,
             Modifier.weight(1f).coachTarget("battle").semantics {
                 role = Role.Button
                 when {
@@ -588,16 +584,16 @@ private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle
                 Training.busy(s) -> "$ready, brewing"
                 else -> "$ready"
             },
-            KwIcon.Army, TileTone.Army, onArmy, Modifier.weight(1f).coachTarget("army").semantics { role = Role.Button },
+            KwIcon.Army, onArmy, Modifier.weight(1f).coachTarget("army").semantics { role = Role.Button },
         )
         val left = vm.focusSecondsLeft
         NavTile(
             "Focus", if (left != null) "%d:%02d".format(left / 60, left % 60) else "${vm.focusPlanned} min",
-            KwIcon.Focus, TileTone.Focus, onFocus, Modifier.weight(1f).coachTarget("focus").semantics { role = Role.Button },
+            KwIcon.Focus, onFocus, Modifier.weight(1f).coachTarget("focus").semantics { role = Role.Button },
         )
         val free = Village.buildersFree(s)
         NavTile(
-            "Build", if (free > 0) "$free free" else "All busy", KwIcon.Build, TileTone.Build, onBuild,
+            "Build", if (free > 0) "$free free" else "All busy", KwIcon.Build, onBuild,
             Modifier.weight(1f).coachTarget("build").semantics {
                 role = Role.Button
                 stateDescription = "$free of ${Village.builders(s)} builders free"
@@ -624,30 +620,30 @@ internal fun Profile(vm: GameUi, modifier: Modifier, onSound: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((label, act) in listOf("+ all" to vm::debugGrant, "+ day" to vm::debugAddDay, "H2" to { vm.debugJump(2) }, "H3" to { vm.debugJump(3) })) {
-                    KwButton(label, act, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                    KwButton(label, act, tone = ButtonTone.Sun, size = ButtonSize.Small)
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Replay starts a new village at the tour's first step, as a fresh install does.
-                KwButton("Replay tour", { tools = false; vm.replayTour() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
-                KwButton("Samples", vm::debugSamples, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton("Replay tour", { tools = false; vm.replayTour() }, tone = ButtonTone.Sun, size = ButtonSize.Small)
+                KwButton("Samples", vm::debugSamples, tone = ButtonTone.Sun, size = ButtonSize.Small)
                 // Screenshots for the README and the store leave out Android's own bars.
-                KwButton(if (bare) "Bars" else "No bars", { bare = !bare; systemBars(view, shown = !bare) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton(if (bare) "Bars" else "No bars", { bare = !bare; systemBars(view, shown = !bare) }, tone = ButtonTone.Sun, size = ButtonSize.Small)
             }
             Spacer(Modifier.height(8.dp))
             // Each tap moves to the next part of the day or weather, then back to the clock and the sky.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val sky = vm.debugSky
-                KwButton("Time: ${sky.phase?.name ?: "Clock"}", { vm.debugSky = sky.copy(phase = next(DayPhase.entries, sky.phase)) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
-                KwButton("Weather: ${sky.weather?.name ?: "Sky"}", { vm.debugSky = sky.copy(weather = next(Weather.entries, sky.weather)) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                KwButton("Time: ${sky.phase?.name ?: "Clock"}", { vm.debugSky = sky.copy(phase = next(DayPhase.entries, sky.phase)) }, tone = ButtonTone.Sun, size = ButtonSize.Small)
+                KwButton("Weather: ${sky.weather?.name ?: "Sky"}", { vm.debugSky = sky.copy(weather = next(Weather.entries, sky.weather)) }, tone = ButtonTone.Sun, size = ButtonSize.Small)
             }
             Spacer(Modifier.height(8.dp))
             // Hand-laid villages for screenshots; three full labels would not fit on one row.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BasicText("Showcase:", style = Kw.type.label.copy(color = KwColors.LightCream))
+                BasicText("Showcase:", style = Kw.type.label.copy(color = KwColors.Ink))
                 for (stage in Showcase.Stage.entries) {
-                    KwButton(stage.label.replaceFirstChar { it.uppercase() }, { tools = false; vm.debugShowcase(stage) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                    KwButton(stage.label.replaceFirstChar { it.uppercase() }, { tools = false; vm.debugShowcase(stage) }, tone = ButtonTone.Sun, size = ButtonSize.Small)
                 }
             }
         }
@@ -679,7 +675,7 @@ private fun PlacementBar(vm: GameUi) {
         RowText(if (p.moving != null) "Move the ${p.kind.label.lowercase()}" else "Place the ${p.kind.label.lowercase()}", null)
         Note(
             if (vm.placeFits) "Drag it or tap the ground to move it." else "Something is in the way. Drag it or tap a free spot.",
-            color = if (vm.placeFits) KwColors.InkMuted else KwColors.Short,
+            color = if (vm.placeFits) KwColors.InkMuted else KwColors.Bad,
         )
         if (p.moving == null) CostRow(p.kind.levels[0].cost, vm.state.store, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
@@ -707,12 +703,12 @@ private fun WallBar(vm: GameUi) {
                 blocked != null -> blocked
                 else -> "Tap where it ends. $new tiles, ${s.walls.size + new} of ${Walls.max(s)} allowed."
             },
-            color = if (blocked != null) KwColors.Short else KwColors.InkMuted,
+            color = if (blocked != null) KwColors.Bad else KwColors.InkMuted,
         )
         if (new > 0) CostRow(Walls.cost(s, tiles), s.store, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            KwButton("Done", { vm.wallDraft = null }, Modifier.weight(1f), tone = ButtonTone.Gold)
+            KwButton("Done", { vm.wallDraft = null }, Modifier.weight(1f), tone = ButtonTone.Sun)
             KwButton("Build wall", { kw.firm(); vm.confirmWalls() }, Modifier.weight(1.3f), enabled = new > 0 && blocked == null, reason = blocked ?: "Tap the ground first")
         }
     }
@@ -732,7 +728,7 @@ private fun TrapBar(vm: GameUi) {
         )
         CostRow(k.cost, s.store, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
-        KwButton("Done", { vm.trapping = null }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+        KwButton("Done", { vm.trapping = null }, Modifier.fillMaxWidth(), tone = ButtonTone.Sun)
     }
 }
 
@@ -747,7 +743,7 @@ private fun KeepsakeBar(vm: GameUi) {
             color = KwColors.InkMuted,
         )
         Spacer(Modifier.height(12.dp))
-        KwButton("Later", { vm.placingKeepsake = null }, Modifier.fillMaxWidth(), tone = ButtonTone.Gold)
+        KwButton("Later", { vm.placingKeepsake = null }, Modifier.fillMaxWidth(), tone = ButtonTone.Sun)
     }
 }
 
@@ -761,7 +757,7 @@ fun KeepsakeSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: ()
         visible, onClose, keepsakeName(k.kind, k.name),
         bottomBar = {
             SheetFoot {
-                KwButton("Move", { vm.moveKeepsake(k.x!!, k.z!!); onClose() }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                KwButton("Move", { vm.moveKeepsake(k.x!!, k.z!!); onClose() }, Modifier.weight(1f), tone = ButtonTone.Sun)
                 GhostButton("Put away", { vm.putAwayKeepsake(k.x!!, k.z!!); onClose() }, Modifier.semantics { role = Role.Button })
             }
         },
@@ -837,7 +833,7 @@ private fun BuildingSheet(vm: GameUi, b: Building, visible: Boolean, onClose: ()
         visible, onClose, b.kind.label,
         bottomBar = {
             SheetFoot {
-                KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Sun)
                 if (canRise) {
                     val why = blocked ?: shortfall(s.store, b.kind.levels[b.level].cost)
                     KwButton("Upgrade", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = why == null, reason = why)
@@ -858,7 +854,7 @@ private fun BuildingSheet(vm: GameUi, b: Building, visible: Boolean, onClose: ()
                 CostRow(next.cost, s.store)
             }
             // The Upgrade button says why it is blocked; a reason too long for its second line also shows here.
-            if (blocked != null && blocked.length > ReasonFits) Warning(blocked, Modifier.padding(top = 6.dp, start = 4.dp))
+            if (blocked != null && blocked.length > ReasonFits) Needs(blocked, Modifier.padding(top = 6.dp, start = 4.dp))
         } else {
             SectionLabel("Top level")
             Note(
@@ -877,8 +873,8 @@ private fun SiteSheet(vm: GameUi, c: Construction, visible: Boolean, onClose: ()
         visible, onClose, c.kind.label,
         bottomBar = {
             SheetFoot {
-                KwButton("Move", { vm.beginMove(c.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
-                if (vm.state.focus == null) KwButton("Focus", onFocus, Modifier.weight(1.3f), tone = ButtonTone.Ember, icon = KwIcon.Focus)
+                KwButton("Move", { vm.beginMove(c.id) }, Modifier.weight(1f), tone = ButtonTone.Sun)
+                if (vm.state.focus == null) KwButton("Focus", onFocus, Modifier.weight(1.3f), tone = ButtonTone.Coral, icon = KwIcon.Focus)
             }
         },
     ) {
@@ -894,7 +890,7 @@ private fun Hero(kind: Kind, level: Int?, title: String, detail: String) {
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(76.dp)) {
             Box(
-                Modifier.size(72.dp).kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(3.dp, KwColors.Bronze), Ring(4.5.dp, KwColors.Outline))),
+                Modifier.size(72.dp).kwFrame(Corners.Circle, KwBrush.solid(KwColors.SunTint)),
                 contentAlignment = Alignment.Center,
             ) { KwIconImage(kind.icon, 50.dp) }
             if (level != null) LevelCoin(level, Modifier.align(Alignment.BottomEnd), size = 28.dp)
@@ -960,12 +956,12 @@ fun WallSheet(vm: GameUi, at: Pair<Int, Int>?, visible: Boolean, onClose: () -> 
                     }
                     val why = Walls.blockedUpgrade(s, row) ?: shortfall(s.store, Walls.upgradeCost(row))
                     KwButton(
-                        "Upgrade ${row.size}", { vm.upgradeWalls(row) }, tone = ButtonTone.Gold, size = ButtonSize.Small,
+                        "Upgrade ${row.size}", { vm.upgradeWalls(row) }, tone = ButtonTone.Sun, size = ButtonSize.Small,
                         enabled = why == null, reason = why,
                     )
                 }
             }
-            Walls.blockedUpgrade(s, listOf(w))?.takeIf { it.length > ReasonFits }?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
+            Walls.blockedUpgrade(s, listOf(w))?.takeIf { it.length > ReasonFits }?.let { Needs(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
         }
         Note("Taking a wall down pays nothing back.", Modifier.padding(top = 10.dp, start = 4.dp), small = true)
     }
@@ -1024,12 +1020,12 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
         visible, onClose, b.kind.label,
         bottomBar = {
             SheetFoot {
-                if (moveInFoot) KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Gold)
+                if (moveInFoot) KwButton("Move", { vm.beginMove(b.id) }, Modifier.weight(1f), tone = ButtonTone.Sun)
                 if (raise) {
                     val why = Village.blockedUpgrade(s, b) ?: shortfall(s.store, next.cost)
                     KwButton("Upgrade", { vm.upgrade(b.id); onClose() }, Modifier.weight(1.3f), enabled = why == null, reason = why, costIcon = KwIcon.Embers, cost = "${next.cost.embers}")
                 }
-                if (trader) KwButton("Trader", { onClose(); onTrader() }, Modifier.weight(1f), tone = ButtonTone.Gold, icon = KwIcon.Trader)
+                if (trader) KwButton("Trader", { onClose(); onTrader() }, Modifier.weight(1f), tone = ButtonTone.Sun, icon = KwIcon.Trader)
             }
         },
     ) {
@@ -1042,14 +1038,14 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
         Row(Modifier.fillMaxWidth().rowCard().padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             for (d in week) {
                 val state = when {
-                    habits.any { d in it.doneOn } -> SealState.Kept
-                    d != vm.today -> SealState.Missed
-                    habits.any { h -> h.window?.contains(vm.timeOfDay) == true } -> SealState.Now
-                    else -> SealState.Open
+                    habits.any { d in it.doneOn } -> MarkState.Kept
+                    d != vm.today -> MarkState.Missed
+                    habits.any { h -> h.window?.contains(vm.timeOfDay) == true } -> MarkState.Now
+                    else -> MarkState.Open
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BasicText(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = Kw.type.section.copy(color = KwColors.InkMuted))
-                    WaxSeal(state, size = 30.dp)
+                    KeptMark(state, size = 30.dp)
                 }
             }
         }
@@ -1096,7 +1092,7 @@ private fun GoalSheet(vm: GameUi, b: Building, g: Goal, visible: Boolean, onClos
                         if (b.level >= need) "Done. Every goal building needs this level." else "Every goal building needs this level first.",
                         Modifier.weight(1f),
                     )
-                    WaxSeal(if (b.level >= need) SealState.Kept else SealState.Open, size = 30.dp)
+                    KeptMark(if (b.level >= need) MarkState.Kept else MarkState.Open, size = 30.dp)
                 }
             }
         }
@@ -1152,9 +1148,9 @@ fun TraderSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit) {
                 RowText(o.label, o.blurb)
                 CostRow(o.cost, s.store, Modifier.padding(top = 4.dp), iconSize = 15.dp)
             }
-            KwButton("Buy", vm::buyOffer, tone = ButtonTone.Gold, size = ButtonSize.Small, enabled = blocked == null, reason = blocked)
+            KwButton("Buy", vm::buyOffer, tone = ButtonTone.Sun, size = ButtonSize.Small, enabled = blocked == null, reason = blocked)
         }
-        blocked?.let { Warning(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
+        blocked?.let { Needs(it, Modifier.padding(top = 6.dp, start = 4.dp)) }
         Row(Modifier.padding(top = 14.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KwIconImage(KwIcon.Info, 22.dp)
             Note("Keeping a timed habit in its window pays ${Rules.TIMED_EMBERS} embers. The trader brings a new offer each day.", small = true)

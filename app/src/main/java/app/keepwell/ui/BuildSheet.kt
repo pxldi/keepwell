@@ -37,15 +37,15 @@ import app.keepwell.core.Traps
 import app.keepwell.core.Village
 import app.keepwell.core.Walls
 import app.keepwell.core.describe
+import app.keepwell.ui.kit.fadedCard
+import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.Corners
-import app.keepwell.ui.kit.CssRadial
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.LockBadge
-import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetTab
 import app.keepwell.ui.kit.SheetTabs
@@ -259,7 +259,7 @@ private fun ShopCard(
 ) {
     val card = modifier
         .kwAppear()
-        .then(if (faded && !live) Modifier.kwFrame(Corners(14.dp), KwBrush.vertical(Color(0x66FFFAEC), Color(0x59FFFAEC)), rings = listOf(Ring(1.dp, KwColors.RowLine))) else Modifier.rowCard(live = live))
+        .then(if (faded && !live) Modifier.fadedCard() else Modifier.rowCard(live = live))
         .kwClickable(onClickLabel = clickLabel, depth = 0.97f, sound = if (blocked) null else Sfx.Tap, onClick = onClick)
         .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(name, line, count, foot).joinToString(". ") }
         .padding(8.dp)
@@ -267,7 +267,7 @@ private fun ShopCard(
         BasicText(name, style = Kw.type.titleSmall.copy(color = if (locked) KwColors.InkMuted else KwColors.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicText(
             line, Modifier.padding(top = 2.dp),
-            style = Kw.type.bodySmall.copy(color = if (warn) KwColors.Short else KwColors.InkFaint),
+            style = Kw.type.bodySmall.copy(color = if (warn) KwColors.InkMuted else KwColors.InkFaint),
             minLines = if (wide) 1 else 2, maxLines = 3,
         )
         // In the grid the cost sits on the card's floor, so the chips of a row line up.
@@ -295,17 +295,15 @@ private fun ShopCard(
 }
 
 /**
- * The parchment stage a thing stands on: a lit centre fading to a warm edge in a bronze ring.
+ * The tinted stage a thing stands on.
  * The build time sits in its lower left and the count in its upper right. Locked, the thing is
  * greyed and a lock stands in for the count.
  */
 @Composable
 private fun Stage(icon: KwIcon, modifier: Modifier, locked: Boolean, time: String?, count: String?, full: Boolean, iconSize: Dp) {
-    val light = if (locked) Color(0xFFEDE4D0) else KwColors.SelectedHi
-    val edge = if (locked) Color(0xFFD3C5A6) else Color(0xFFE6C88E)
     Box(
         modifier
-            .kwFrame(Corners(12.dp), CssRadial(0.5f, 0.42f, false, listOf(0f to light, 1f to edge)), rings = listOf(Ring(1.5.dp, if (locked) KwColors.Label else KwColors.BronzeMid))),
+            .kwFrame(Corners(KwRadius.Field), KwBrush.solid(if (locked) KwColors.Well else KwColors.LeafTint)),
         contentAlignment = Alignment.Center,
     ) {
         KwIconImage(icon, iconSize, dull = locked)
@@ -315,17 +313,13 @@ private fun Stage(icon: KwIcon, modifier: Modifier, locked: Boolean, time: Strin
     }
 }
 
-/** The count on a stage: oak while more can be built, worn brass once every one allowed is up. */
+/** The count on a stage: dark while more can be built, grey once every one allowed is up. */
 @Composable
 private fun Badge(text: String, full: Boolean, modifier: Modifier) {
     Box(
         modifier
-            .kwFrame(
-                Corners(9.dp),
-                if (full) KwBrush.vertical(KwColors.OffHi, KwColors.OffLo) else KwBrush.vertical(KwColors.WoodHi, KwColors.Wood),
-                rings = listOf(Ring(1.dp, if (full) KwColors.BronzeLo else KwColors.BronzeHi)),
-            )
-            .padding(horizontal = 6.dp, vertical = 1.dp),
+            .kwFrame(Corners.Circle, KwBrush.solid(if (full) KwColors.Edge else KwColors.Ink))
+            .padding(horizontal = 7.dp, vertical = 1.dp),
     ) { BasicText(text, style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.87f, color = if (full) KwColors.Ink else Color.White)) }
 }
 
@@ -333,13 +327,13 @@ private fun Badge(text: String, full: Boolean, modifier: Modifier) {
 private fun TimeChip(text: String, modifier: Modifier) {
     Row(
         modifier
-            .kwFrame(Corners(9.dp), KwBrush.vertical(Color(0xD93A2515), Color(0xD92C1C10)))
-            .padding(start = 3.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
+            .kwFrame(Corners.Circle, KwBrush.Glass)
+            .padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         KwIconImage(KwIcon.Timer, 15.dp)
-        BasicText(text, style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.8f, color = KwColors.LightCream))
+        BasicText(text, style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.86f, color = KwColors.InkSoft))
     }
 }
 
@@ -351,17 +345,13 @@ private fun CostChips(cost: Stock, store: Stock, modifier: Modifier = Modifier) 
             val short = store[r] < n
             Row(
                 Modifier
-                    .kwFrame(
-                        Corners(8.dp),
-                        if (short) KwBrush.vertical(Color(0xFFFBE1D8), Color(0xFFF3C9BC)) else KwBrush.vertical(KwColors.SelectedHi, KwColors.Brass),
-                        rings = listOf(Ring(1.dp, if (short) Color(0xA6B32A2A) else KwColors.BronzeMid)),
-                    )
-                    .padding(start = 2.dp, end = 5.dp),
+                    .kwFrame(Corners.Circle, KwBrush.solid(if (short) KwColors.BadTint else KwColors.Well))
+                    .padding(start = 5.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 KwIconImage(r.icon, 18.dp)
-                BasicText(compact(n), style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.93f, color = if (short) KwColors.Short else KwColors.Ink))
+                BasicText(compact(n), style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.93f, color = if (short) KwColors.Bad else KwColors.Ink))
             }
         }
     }
@@ -383,7 +373,7 @@ private fun SiteRow(kind: Kind, detail: String, left: String, progress: Float, o
     TapRow(
         onClick, clickLabel = "Open the ${kind.label.lowercase()}",
         modifier = Modifier.drawBehind {
-            drawRoundRect(Color(0x59A7D65A), size = size.copy(width = size.width * done), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            drawRoundRect(KwColors.LeafTint, size = size.copy(width = size.width * done), cornerRadius = androidx.compose.ui.geometry.CornerRadius(KwRadius.Row.toPx()))
         },
     ) {
         Stage(kind.icon, Modifier.size(56.dp), locked = false, time = null, count = null, full = false, iconSize = 52.dp)

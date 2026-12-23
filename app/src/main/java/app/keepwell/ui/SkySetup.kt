@@ -34,8 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,21 +45,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.keepwell.core.LocalSky
 import app.keepwell.core.Town
-import app.keepwell.ui.kit.BoxShadow
+import app.keepwell.ui.kit.kwField
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
-import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.FramedPanel
 import app.keepwell.ui.kit.GhostButton
 import app.keepwell.ui.kit.Kw
-import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.KwButton
 import app.keepwell.ui.kit.KwColors
-import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.KwToggle
-import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
-import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -148,7 +141,7 @@ fun SkyPanel(
                 Body((if (stage.unread) "The phone gave no location. " else "") + "Type the nearest town. Its name goes to open-meteo.com to find it.")
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     TownField(query, onQuery, onFind, Modifier.weight(1f))
-                    KwButton("Find", onFind, Modifier.padding(start = 8.dp), tone = ButtonTone.Ember, size = ButtonSize.Small, enabled = query.isNotBlank(), reason = "Type a town first")
+                    KwButton("Find", onFind, Modifier.padding(start = 8.dp), tone = ButtonTone.Coral, size = ButtonSize.Small, enabled = query.isNotBlank(), reason = "Type a town first")
                 }
                 when (val f = stage.found) {
                     Found.Idle -> {}
@@ -179,7 +172,7 @@ private fun Buttons(quiet: String, onQuiet: () -> Unit, action: String? = null, 
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         GhostButton(quiet, onQuiet, Modifier.offset(x = (-8).dp), color = KwColors.InkMuted)
         Spacer(Modifier.weight(1f))
-        if (action != null) KwButton(action, onAction, tone = ButtonTone.Ember, size = ButtonSize.Small)
+        if (action != null) KwButton(action, onAction, tone = ButtonTone.Coral, size = ButtonSize.Small)
     }
 }
 
@@ -191,17 +184,13 @@ private fun TownField(value: String, onChange: (String) -> Unit, onDone: () -> U
         modifier.semantics { contentDescription = "Town" },
         singleLine = true,
         textStyle = style,
-        cursorBrush = SolidColor(KwColors.Crimson),
+        cursorBrush = SolidColor(KwColors.Coral),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { if (value.isNotBlank()) onDone() }),
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().height(40.dp)
-                    .kwFrame(
-                        Corners(KwRadius.Field), KwBrush.vertical(Color(0xD9FFFCF2), Color(0xD9FFFCF2)),
-                        rings = listOf(Ring(1.dp, Color(0x4D7A5320))),
-                        shadows = listOf(BoxShadow(y = 2.dp, blur = 3.dp, color = Color(0x407A5320), inset = true)),
-                    )
+                    .kwField()
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -269,7 +258,7 @@ fun SkyStep(sky: SkyUi?, kicker: String, onDone: () -> Unit) {
     LightStatusIcons()
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.radialGradient(0f to Color(0x33281C14), 0.7f to Color(0xB31A141C), 1f to Color(0xE0141016)))
+            .background(KwColors.Shade.copy(alpha = 0.45f))
             // The village under the step takes no taps.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
         contentAlignment = Alignment.Center,

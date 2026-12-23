@@ -28,23 +28,22 @@ class KitIconTest {
         for (icon in KwIcon.entries) {
             val name = "kw_icon_" + icon.name.replaceFirstChar { it.lowercase() }
             captureRoboImage("src/test/screenshots/icons/$name.png") {
-                Box(Modifier.size(64.dp).background(Color(0xFFF0E0C0))) { KwIconImage(icon, 64.dp) }
+                Box(Modifier.size(64.dp).background(Color(0xFFF8F5F0))) { KwIconImage(icon, 64.dp) }
             }
         }
     }
 
     /**
-     * A row per icon at 24, 28, 29 and 48 dp. The first two draw the small, heavier-ink render and
-     * the last two the full one; Close is a vector and has only one.
+     * A row per icon at the sizes the screens draw them, to see that each still reads small.
      */
     @Test
     fun sizes() {
         val icons = listOf(KwIcon.Defeat, KwIcon.Belltower, KwIcon.Spider, KwIcon.Bat, KwIcon.Food, KwIcon.Close)
         captureRoboImage("src/test/screenshots/icons/sizes.png") {
-            Column(Modifier.background(Color(0xFFF0E0C0))) {
+            Column(Modifier.background(Color(0xFFF8F5F0))) {
                 for (icon in icons) {
                     Row {
-                        for (size in listOf(24.dp, 28.dp, 29.dp, 48.dp)) {
+                        for (size in listOf(18.dp, 24.dp, 32.dp, 48.dp)) {
                             Box(Modifier.size(52.dp)) { KwIconImage(icon, size) }
                         }
                     }

@@ -34,10 +34,10 @@ import app.keepwell.ui.kit.KwFill
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.LabeledProgressBar
 import app.keepwell.ui.kit.RowText
-import app.keepwell.ui.kit.SealState
+import app.keepwell.ui.kit.MarkState
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetFoot
-import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.KeptMark
 
 /**
  * The urge timer of a quit habit: the time left, what the owner does instead, and that the urge
@@ -89,9 +89,9 @@ fun UrgeSheet(vm: GameUi, habitId: String?, visible: Boolean, onClose: () -> Uni
         } else {
             val kept = vm.today in r.doneOn
             TapRow(null, Modifier.padding(vertical = 3.dp)) {
-                WaxSeal(if (kept) SealState.Kept else SealState.Open, size = 30.dp)
+                KeptMark(if (kept) MarkState.Kept else MarkState.Open, size = 30.dp)
                 RowText(r.name, if (kept) "Kept today" else "A habit of its own", Modifier.weight(1f))
-                if (!kept) KwButton("Keep it", { vm.checkHabit(r.id) }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+                if (!kept) KwButton("Keep it", { vm.checkHabit(r.id) }, tone = ButtonTone.Sun, size = ButtonSize.Small)
             }
         }
         Note(
@@ -123,8 +123,8 @@ fun CairnSheet(vm: GameUi, habitId: String?, visible: Boolean, onClose: () -> Un
         visible && q != null, onClose, q?.name ?: "",
         bottomBar = {
             if (q != null) SheetFoot {
-                KwButton("Move", { vm.liftCairn(q.id); onClose() }, Modifier.weight(1f), tone = ButtonTone.Gold)
-                KwButton("Urge", { onClose(); onUrge(q.id) }, Modifier.weight(1f), tone = ButtonTone.Ember)
+                KwButton("Move", { vm.liftCairn(q.id); onClose() }, Modifier.weight(1f), tone = ButtonTone.Sun)
+                KwButton("Urge", { onClose(); onUrge(q.id) }, Modifier.weight(1f), tone = ButtonTone.Coral)
             }
         },
     ) {

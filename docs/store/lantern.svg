@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a80"/><stop offset=".55" stop-color="#f9745a"/><stop offset="1" stop-color="#dc5442"/></linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8f75"/><stop offset="1" stop-color="#d04c3c"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdc82"/><stop offset="1" stop-color="#f0a838"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0"/><stop offset="1" stop-color="#fff8e4"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#ffc94d" stop-opacity=".75"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd657"/><stop offset="1" stop-color="#fff0ae"/></linearGradient>
+  </defs>
+  <circle cx="50" cy="13.5" r="7.2" fill="none" stroke="url(#gold)" stroke-width="4.6"/>
+  <rect x="26" y="42" width="48" height="40" rx="9" fill="url(#glass)"/>
+  <rect x="26" y="42" width="48" height="40" rx="9" fill="url(#glow)"/>
+  <path d="M50 45.5c2.2 6.2 11.4 10.6 11.4 19.8C61.4 72.4 56.400 77 50 77s-11.400-4.600-11.400-11.700c0-4.600 2.400-7.600 4.500-10 .8 1.700 1.800 2.700 3 3.200-.7-5 .9-9.700 3.900-13z" fill="url(#fire)"/>
+  <path d="M50.300 60.500c1.200 3.200 5.300 5 5.300 9.500 0 3.600-2.500 5.900-5.600 5.900s-5.600-2.300-5.600-5.700c0-4.300 4.500-5.900 5.900-9.700z" fill="url(#core)"/>
+  <rect x="22.500" y="42" width="7.400" height="42" rx="3.700" fill="url(#gold)"/>
+  <rect x="70.100" y="42" width="7.400" height="42" rx="3.700" fill="url(#gold)"/>
+  <path d="M26 46h48v3.500c-16 4.600-32 4.600-48 0z" fill="#c9772a" opacity=".28"/>
+  <path d="M50 17c7 0 11.500 6.200 18.500 11.200C75.500 33.200 85 36 85 42.500c0 5.500-15.700 8-35 8s-35-2.500-35-8c0-6.500 9.500-9.300 16.500-14.300C38.500 23.200 43 17 50 17z" fill="url(#roof)"/>
+  <path d="M46 21.500c-5 2-8.500 6.700-13.500 10.200-3.600 2.500-7.500 4.200-9.900 6.200" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="3.200" stroke-linecap="round"/>
+  <rect x="17" y="79" width="66" height="14" rx="7" fill="url(#base)"/>
+  <path d="M24 83.500h24" stroke="#fff" stroke-opacity=".32" stroke-width="2.800" stroke-linecap="round"/>
+</svg>

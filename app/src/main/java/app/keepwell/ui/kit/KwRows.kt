@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,12 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -33,42 +29,41 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Where a habit stands today, or on one day of a week strip. */
-enum class SealState { Open, Kept, Missed, Now }
+enum class MarkState { Open, Kept, Missed, Now }
 
 /**
- * The wax seal that marks a kept habit, or the dashed slot waiting for one. Missed days are a
- * faint filled slot; Now is the slot for today, ringed in ember.
+ * The green badge that marks a kept habit, or the empty ring waiting for one. A missed day is a
+ * faint filled dot; Now is the ring for today, in coral.
  */
 @Composable
-fun WaxSeal(state: SealState, modifier: Modifier = Modifier, size: Dp = 34.dp) {
-    // A seal pressed while the owner watches stamps down, squashes and settles; one already kept just sits there.
-    val stamped = rememberCheer(state == SealState.Kept)
-    if (state == SealState.Kept) {
+fun KeptMark(state: MarkState, modifier: Modifier = Modifier, size: Dp = 34.dp) {
+    // A mark earned while the owner watches stamps down, squashes and settles; one already there just sits.
+    val stamped = rememberCheer(state == MarkState.Kept)
+    if (state == MarkState.Kept) {
         KwIconImage(KwIcon.Seal, size + 2.dp, modifier.kwStamp(stamped))
         return
     }
     Box(
         modifier.size(size).drawBehind {
-            val w = 2.dp.toPx()
-            val r = this.size.minDimension / 2 - w / 2
-            val fill = if (state == SealState.Missed) Color(0x147A5320) else Color(0x66FFFAEC)
-            drawCircle(fill, r)
+            val w = 2.5.dp.toPx()
+            val r = this.size.minDimension / 2 - w
             when (state) {
-                SealState.Now -> {
-                    drawCircle(Color(0x99FF8A1F), r + 3.dp.toPx(), style = Stroke(4.dp.toPx()))
-                    drawCircle(Color(0xFFD9541C), r, style = Stroke(w))
+                MarkState.Missed -> drawCircle(KwColors.Well, r)
+                MarkState.Now -> {
+                    drawCircle(KwColors.CoralTint, r)
+                    drawCircle(KwColors.Coral, r, style = Stroke(w))
                 }
-                else -> drawCircle(
-                    if (state == SealState.Missed) Color(0x4D7A5320) else Color(0x807A5320), r,
-                    style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-                )
+                else -> {
+                    drawCircle(KwColors.Card, r)
+                    drawCircle(KwColors.Edge, r, style = Stroke(w))
+                }
             }
-        }
+        },
     )
 }
 
 /**
- * A habit in the Today list: the seal, the name, a line of detail and the reward. A kept habit
+ * A habit in the Today list: the mark, the name, a line of detail and the reward. A kept habit
  * steps back (lighter card, softer title) so the open ones read first.
  */
 @Composable
@@ -77,14 +72,14 @@ fun HabitRow(
     detail: String,
     rewardIcon: KwIcon,
     reward: String,
-    state: SealState,
+    state: MarkState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val kept = state == SealState.Kept
+    val kept = state == MarkState.Kept
     // Keeping a habit plays its own sound, so the row's tap stays quiet.
     ListRow(onClick, modifier, faded = kept, vertical = 6.dp, sound = null) {
-        WaxSeal(state)
+        KeptMark(state)
         RowText(title, detail, Modifier.weight(1f), titleColor = if (kept) KwColors.InkFaint else KwColors.Ink)
         Amount(rewardIcon, reward)
     }
@@ -110,22 +105,16 @@ fun ListRow(
             .then(if (onClick != null) Modifier.kwClickable(depth = 0.98f, sound = sound, onClick = onClick) else Modifier)
             .fillMaxWidth()
             .then(if (faded) Modifier.fadedCard() else Modifier.rowCard(live = live))
-            .padding(horizontal = 10.dp, vertical = vertical),
+            .padding(horizontal = 14.dp, vertical = vertical + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
 }
 
+/** The quiet version of a row's card, for what is done: no shadow, and the page shows through. */
 @Composable
-private fun Modifier.fadedCard() = kwFrame(Corners(KwRadius.Row), KwBrush.vertical(Color(0x66FFFAEC), Color(0x66FFFAEC)))
-    .drawBehind {
-        val w = 1.dp.toPx()
-        drawRoundRect(
-            KwColors.RowLine, Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-            androidx.compose.ui.geometry.CornerRadius(KwRadius.Row.toPx()), style = Stroke(w),
-        )
-    }
+internal fun Modifier.fadedCard() = kwFrame(Corners(KwRadius.Row), KwBrush.solid(KwColors.Card.copy(alpha = 0.55f)))
 
 /** A row's title over its detail line. */
 @Composable
@@ -142,7 +131,7 @@ enum class BuildingState { Ready, Busy, Short, Locked }
 /**
  * A building in the Build sheet: thumbnail, name, what the build does, how long it takes and
  * what it costs. Busy fills the card with green up to [progress]; Short paints the cost red;
- * Locked greys the thumbnail and shows [lockLabel] on a wax badge.
+ * Locked greys the thumbnail and shows [lockLabel] on a badge.
  */
 @Composable
 fun BuildingCard(
@@ -167,12 +156,12 @@ fun BuildingCard(
                 .then(
                     if (state == BuildingState.Busy) Modifier.drawBehind {
                         drawRoundRect(
-                            Color(0x59A7D65A), size = size.copy(width = size.width * busy),
+                            KwColors.LeafTint, size = size.copy(width = size.width * busy),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(KwRadius.Row.toPx()),
                         )
                     } else Modifier
                 )
-                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .alpha(if (state == BuildingState.Locked) 0.75f else 1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -182,8 +171,8 @@ fun BuildingCard(
                     thumbnail, null,
                     Modifier
                         .size(52.dp)
-                        .kwFrame(Corners(10.dp), KwBrush.vertical(KwColors.SelectedHi, KwColors.Brass), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid)))
-                        .clip(Corners(10.dp).shape),
+                        .kwFrame(Corners(KwRadius.Field), KwBrush.solid(KwColors.SunTint))
+                        .clip(Corners(KwRadius.Field).shape),
                     contentScale = ContentScale.Crop,
                     colorFilter = if (state == BuildingState.Locked) Greyed else null,
                 )
@@ -201,69 +190,44 @@ fun BuildingCard(
 private val Greyed = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
 
 /**
- * The crimson wax badge on something not open yet. With [label] (a level such as "IV") it shows
- * the label; without, the lock icon.
+ * The badge on something not open yet. With [label] (a level such as "IV") it shows the label;
+ * without, the lock icon.
  */
 @Composable
 fun LockBadge(label: String?, modifier: Modifier = Modifier, size: Dp = 34.dp) {
-    if (label == null) {
-        Box(
-            modifier.size(size).kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid))),
-            contentAlignment = Alignment.Center,
-        ) { KwIconImage(KwIcon.Lock, size * 0.7f) }
-        return
-    }
     Box(
-        modifier
-            .size(size)
-            .rotate(-6f)
-            .kwFrame(Corners.Circle, KwBrush.WaxSeal, shadows = listOf(BoxShadow(y = 2.dp, blur = 6.dp, color = Color.Black.copy(alpha = 0.5f)))),
+        modifier.size(size).kwFrame(Corners.Circle, if (label == null) KwBrush.Card else KwBrush.solid(KwColors.InkSoft), shadows = KwShadow.Row),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(label, style = Kw.type.number.copy(color = Color(0xFFF8D9C0)))
+        if (label == null) KwIconImage(KwIcon.Lock, size * 0.62f)
+        else BasicText(label, style = Kw.type.number.copy(color = KwColors.OnDark))
     }
 }
 
-/** A number over a small-caps label, as the profile's three stats. */
+/** A number over its label, as the profile's three stats. */
 @Composable
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.rowCard().padding(vertical = 6.dp, horizontal = 4.dp),
+        modifier.rowCard().padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BasicText(value, style = Kw.type.titleLarge.copy(fontSize = Kw.type.titleLarge.fontSize * 1.05f, color = KwColors.Ink))
-        BasicText(label, style = Kw.type.label.copy(fontSize = Kw.type.label.fontSize * 0.96f, color = KwColors.Label))
+        BasicText(label, style = Kw.type.label.copy(color = KwColors.Label))
     }
 }
 
 /** A progress bar with its label written across it, such as "18 of 30". */
 @Composable
-fun LabeledProgressBar(fraction: Float, label: String, modifier: Modifier = Modifier, fill: KwFill = KwFill.Embers, height: Dp = 22.dp) {
+fun LabeledProgressBar(fraction: Float, label: String, modifier: Modifier = Modifier, fill: KwFill = KwFill.Embers, height: Dp = 24.dp) {
     Box(
-        modifier
-            .fillMaxWidth()
-            .kwFrame(Corners(height / 2), KwBrush.vertical(Color(0x2E3A240C), Color(0x2E3A240C)))
-            .drawBehind {
-                val w = 1.5.dp.toPx()
-                drawRoundRect(
-                    Color(0x667A5320), Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-                    androidx.compose.ui.geometry.CornerRadius(size.height / 2 - w / 2), style = Stroke(w),
-                )
-            }
-            .padding(2.dp),
+        modifier.fillMaxWidth().height(height).kwFrame(Corners.Circle, KwBrush.solid(fill.tint)).clip(Corners.Circle.shape),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxWidth(animatedFill(fraction))
-                .height(height - 4.dp)
-                .kwFrame(Corners(height / 2 - 2.dp), KwBrush.vertical(fill.top, fill.bottom))
-        )
-        BasicText(label, style = Kw.type.number.copy(color = Color(0xFF2A1A0C)))
+        Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(animatedFill(fraction)).height(height).kwFrame(Corners.Circle, KwBrush.vertical(fill.top, fill.bottom)))
+        BasicText(label, style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.93f, color = KwColors.Ink))
     }
 }
 
 /** A row's trailing chevron, from the icon set. */
 @Composable
-fun Chevron(modifier: Modifier = Modifier) = KwIconImage(KwIcon.Forward, 18.dp, modifier)
+fun Chevron(modifier: Modifier = Modifier) = KwIconImage(KwIcon.Forward, 15.dp, modifier.alpha(0.55f))

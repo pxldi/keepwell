@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.keepwell.core.Evening
 import app.keepwell.core.Habit
-import app.keepwell.core.Morning
+import app.keepwell.core.Rhythms
 import app.keepwell.core.Open
 import app.keepwell.ui.kit.KwTheme
 import app.keepwell.ui.kit.stillMotion
@@ -36,41 +36,34 @@ class DayRhythmTest {
 
     private val cook = Habit("c", "Cook")
     private val read = Habit("r", "Read")
-    private val line = "Cook and Read are due. Each one brings a deed."
     private val evening = Evening(
         LocalDate.of(2026, 12, 7), kept = listOf(cook), left = listOf(read), due = 2,
         built = listOf("a farm", "the bell tower to level 2"), open = listOf(Open.Defence), line = "Kept 1 of 2.",
     )
 
-    /** A fake village with a morning line and an evening close, counting what the owner does with them. */
-    private class RhythmGame(override val morning: Morning?, override val evening: Evening?) : GameUi by FakeGame() {
-        var greeted = 0
-        override fun greet() { greeted++ }
-    }
+    /** A fake village with an evening close. */
+    private class RhythmGame(override val evening: Evening?) : GameUi by FakeGame()
 
-    @Test fun theMorningLineShowsInTheVillageAndATapPutsItAway() {
-        val vm = RhythmGame(Morning(listOf(cook, read), line), null)
-        rule.setContent { KwTheme { VillageHud(vm, Overlays(), {}, {}) } }
-        rule.onNodeWithText(line).assertExists()
-        rule.onNodeWithText(line).performClick()
-        assertEquals(1, vm.greeted)
-        rule.onAllNodesWithText("Evening").assertCountEquals(0)
+    @Test fun theBoardSaysWhatIsOpenAndATapOpensToday() {
+        val vm = FakeGame()
+        val overlays = Overlays()
+        rule.setContent { KwTheme { VillageHud(vm, overlays, {}, {}) } }
+        rule.onNodeWithText(Rhythms.boardLine(vm.state, vm.today, vm.timeOfDay)).assertExists().performClick()
+        assertTrue(overlays.today)
     }
 
     @Test fun theEveningTrayOpensTheClose() {
-        val vm = RhythmGame(null, evening)
+        val vm = RhythmGame(evening)
         val overlays = Overlays()
         rule.setContent { KwTheme { VillageHud(vm, overlays, {}, {}) } }
         rule.onNodeWithText("1/2 kept").assertExists()
-        rule.onAllNodesWithText(line).assertCountEquals(0)
         rule.onNodeWithContentDescription("Open the evening summary").performClick()
         assertTrue(overlays.evening)
     }
 
-    @Test fun neitherShowsWhenTheGameHasNone() {
+    @Test fun noEveningTrayWithoutAClose() {
         rule.setContent { KwTheme { VillageHud(FakeGame(), Overlays(), {}, {}) } }
         rule.onAllNodesWithText("Evening").assertCountEquals(0)
-        rule.onAllNodesWithText(line).assertCountEquals(0)
     }
 
     @Test fun theCloseListsTheDayAndGoesBackToTheVillage() {

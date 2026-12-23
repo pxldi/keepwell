@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import app.keepwell.ui.kit.fadedCard
+import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.KwPopover
 import app.keepwell.ui.kit.NewResourceBanner
 import app.keepwell.ui.kit.PopoverNotch
@@ -77,17 +79,13 @@ import app.keepwell.core.Village
 import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.Corners
-import app.keepwell.ui.kit.CssRadial
-import app.keepwell.ui.kit.FramedPanel
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwBrush
 import app.keepwell.ui.kit.KwColors
-import app.keepwell.ui.kit.PanelStyle
 import app.keepwell.ui.kit.KwFill
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
-import app.keepwell.ui.kit.KwTextShadow
-import app.keepwell.ui.kit.ParchmentSheet
+import app.keepwell.ui.kit.KwSheet
 import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.StorageChip
 import app.keepwell.ui.kit.kwClickable
@@ -344,7 +342,7 @@ fun StorePopover(s: GameState, r: Res, notchFromEnd: Dp, modifier: Modifier = Mo
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KwIconImage(r.icon, 26.dp)
             BasicText(r.label.capitalised(), Modifier.weight(1f), style = Kw.type.titleSmall.copy(color = KwColors.Ink))
-            BasicText("${s.store[r]} / $cap", style = Kw.type.number.copy(color = if (Storage.full(s, r)) KwColors.Short else KwColors.Ink))
+            BasicText("${s.store[r]} / $cap", style = Kw.type.number.copy(color = if (Storage.full(s, r)) KwColors.Bad else KwColors.Ink))
         }
         StoreLine(Storage.fill(s, r), r.fill, Modifier.padding(top = 6.dp))
         if (pile > 0) {
@@ -378,17 +376,16 @@ fun StorePopover(s: GameState, r: Res, notchFromEnd: Dp, modifier: Modifier = Mo
 /** "Hearth", "Granary", "Granary ×2". */
 private fun holderName(k: Kind, n: Int) = (if (k == Kind.Hall) "Hearth" else k.label.capitalised()) + if (n > 1) " ×$n" else ""
 
-/** A slim storage bar on parchment, in the resource's own fill. */
+/** A slim storage bar, in the resource's own fill. */
 @Composable
 private fun StoreLine(fraction: Float, fill: KwFill, modifier: Modifier = Modifier) {
     Box(
         modifier.fillMaxWidth().height(10.dp)
-            .kwFrame(Corners(5.dp), KwBrush.vertical(Color(0x2E3A240C), Color(0x2E3A240C)), rings = listOf(Ring(1.dp, Color(0x667A5320))))
-            .padding(1.5.dp),
+            .kwFrame(Corners.Circle, KwBrush.solid(fill.tint)),
     ) {
         Box(
             Modifier.fillMaxHeight().fillMaxWidth(app.keepwell.ui.kit.animatedFill(fraction).coerceAtLeast(0.03f))
-                .kwFrame(Corners(3.5.dp), KwBrush.vertical(fill.top, fill.bottom)),
+                .kwFrame(Corners.Circle, KwBrush.vertical(fill.top, fill.bottom)),
         )
     }
 }
@@ -413,10 +410,10 @@ fun TabSwap(tab: Int, content: @Composable ColumnScope.(Int) -> Unit) {
 @Composable
 fun Mist(top: Dp = 190.dp, bottom: Dp = 260.dp) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(top).background(Brush.verticalGradient(0f to Color(0xBF140E14), 0.65f to Color(0x401E1822), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxWidth().height(top).background(Brush.verticalGradient(0f to KwColors.Shade.copy(alpha = 0.22f), 1f to Color.Transparent)))
         if (bottom > 0.dp) Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottom)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99140E12)))),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, KwColors.Shade.copy(alpha = 0.16f)))),
         )
     }
 }
@@ -444,23 +441,17 @@ fun CostRow(cost: Stock, store: Stock?, modifier: Modifier = Modifier, iconSize:
     }
 }
 
-/** Body text on parchment. */
+/** Body text. */
 @Composable
 fun Note(text: String, modifier: Modifier = Modifier, color: Color = KwColors.InkMuted, small: Boolean = false) {
     BasicText(text, modifier, style = (if (small) Kw.type.bodySmall else Kw.type.body).copy(color = color))
 }
 
-/** Body text on the dark village, with the drop that keeps it readable over cloud. */
-@Composable
-fun LightNote(text: String, modifier: Modifier = Modifier) {
-    BasicText(text, modifier, style = Kw.type.body.copy(color = KwColors.LightCream, shadow = KwTextShadow.OnDark))
-}
-
-/** A thing in a brass medal, as rows lead with in the mockups. */
+/** A thing on a tinted disc, as rows lead with. */
 @Composable
 fun Medal(icon: KwIcon, size: Dp = 44.dp) {
     Box(
-        Modifier.size(size).kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeMid))),
+        Modifier.size(size).kwFrame(Corners.Circle, KwBrush.Well),
         contentAlignment = Alignment.Center,
     ) { KwIconImage(icon, size * 0.7f) }
 }
@@ -470,12 +461,12 @@ fun Medal(icon: KwIcon, size: Dp = 44.dp) {
 fun UnitTile(icon: KwIcon, count: Int, modifier: Modifier = Modifier, size: Dp = 52.dp, dark: Boolean = true) {
     Box(modifier.size(size + 5.dp)) {
         Box(
-            Modifier.size(size).kwFrame(Corners(11.dp), CssRadial(0.5f, 0.35f, false, listOf(0f to KwColors.SelectedHi, 1f to Color(0xFFE8CF9C))), rings = listOf(Ring(1.dp, KwColors.RowLine))),
+            Modifier.size(size).kwFrame(Corners(KwRadius.Field), KwBrush.Well),
             contentAlignment = Alignment.Center,
         ) { KwIconImage(icon, size * 0.8f) }
         Box(
             Modifier.align(Alignment.BottomEnd)
-                .kwFrame(Corners(11.dp), if (dark) KwBrush.vertical(KwColors.WoodHi, KwColors.Wood) else KwBrush.vertical(KwColors.BannerHi, KwColors.BannerLo), rings = listOf(Ring(1.5.dp, KwColors.BronzeHi)))
+                .kwFrame(Corners.Circle, KwBrush.solid(if (dark) KwColors.Ink else KwColors.CoralDeep), rings = listOf(Ring(1.5.dp, KwColors.Card)))
                 .padding(horizontal = 6.dp, vertical = 1.dp),
         ) { BasicText("$count", style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.93f, color = Color.White)) }
     }
@@ -506,7 +497,7 @@ fun TapRow(
             .kwAppear()
             .then(if (tappable) Modifier.kwPress(source, 0.98f) else Modifier)
             .fillMaxWidth()
-            .then(if (faded) Modifier.kwFrame(Corners(12.dp), KwBrush.vertical(Color(0x66FFFAEC), Color(0x66FFFAEC))) else Modifier.rowCard(live = live))
+            .then(if (faded) Modifier.fadedCard() else Modifier.rowCard(live = live))
             .then(
                 if (tappable) Modifier.combinedClickable(
                     interactionSource = source, indication = null,
@@ -514,21 +505,27 @@ fun TapRow(
                     onLongClickLabel = longClickLabel, onLongClick = onLongClick,
                 ) else Modifier,
             )
-            .padding(horizontal = 10.dp, vertical = vertical),
+            .padding(horizontal = 14.dp, vertical = vertical + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
 }
 
-/** A short blocking reason or warning on parchment. */
+/** A short blocking reason or warning. */
 @Composable
 fun Warning(text: String, modifier: Modifier = Modifier) {
-    BasicText(text, modifier, style = Kw.type.bodySmall.copy(color = KwColors.Short))
+    BasicText(text, modifier, style = Kw.type.bodySmall.copy(color = KwColors.Bad))
+}
+
+/** What something still waits for. It is a next step, so it stays out of red. */
+@Composable
+fun Needs(text: String, modifier: Modifier = Modifier) {
+    BasicText(text, modifier, style = Kw.type.bodySmall.copy(color = KwColors.InkMuted))
 }
 
 /**
- * A parchment sheet over everything, drawn in the app's own tree. Back, a tap on the dim layer,
+ * A sheet over everything, drawn in the app's own tree. Back, a tap on the dim layer,
  * the close button or a drag down past 120dp closes it. The body scrolls; the foot stays put.
  */
 @Composable
@@ -552,7 +549,7 @@ fun Sheet(
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible, enter = fadeIn(KwMotion.enter(KwMotion.Slow)), exit = fadeOut(KwMotion.exit(KwMotion.Base))) {
             Box(
-                Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color(0x33000000), 1f to Color(0x990A0604)))
+                Modifier.fillMaxSize().background(KwColors.Shade.copy(alpha = 0.38f))
                     .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Close", onClick = onDismiss),
             )
         }
@@ -582,7 +579,7 @@ fun SheetBody(
     val drag = remember { Animatable(0f) }
     val closeAt = with(LocalDensity.current) { 120.dp.toPx() }
     val scope = rememberCoroutineScope()
-    ParchmentSheet(
+    KwSheet(
         title,
         Modifier
             .layout { m, c ->
@@ -603,7 +600,7 @@ fun SheetBody(
         leading = leading,
         bottomBar = bottomBar?.let { bar ->
             {
-                Column(Modifier.background(KwBrush.vertical(KwColors.WoodBarHi, KwColors.WoodBarLo))) {
+                Column(Modifier.background(KwColors.Card)) {
                     bar()
                     Spacer(Modifier.navigationBarsPadding())
                 }

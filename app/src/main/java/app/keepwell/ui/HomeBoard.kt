@@ -65,8 +65,8 @@ import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.LocalFlights
 import app.keepwell.ui.kit.Ring
-import app.keepwell.ui.kit.SealState
-import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.MarkState
+import app.keepwell.ui.kit.KeptMark
 import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.kwBurst
 import app.keepwell.ui.kit.kwClickable
@@ -138,7 +138,7 @@ fun HomeBoard(vm: GameUi, modifier: Modifier = Modifier, onOpen: () -> Unit, onA
                     if (counted.isNotEmpty()) BasicText(
                         "$kept/${counted.size}",
                         Modifier.kwPop(rememberCheer(kept), delay = KwMotion.Stamp).semantics { contentDescription = "$kept of ${counted.size} habits kept" },
-                        style = Kw.type.number.copy(color = if (full) KwColors.LiveText else KwColors.InkMuted),
+                        style = Kw.type.number.copy(color = if (full) KwColors.LeafDeep else KwColors.InkMuted),
                     )
                 }
                 BasicText(line, Modifier.padding(top = 1.dp), style = Kw.type.bodySmall.copy(color = KwColors.InkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -173,11 +173,11 @@ fun HomeBoard(vm: GameUi, modifier: Modifier = Modifier, onOpen: () -> Unit, onA
 private fun Modifier.fadeEdges(scroll: ScrollState): Modifier = drawBehind {
     val w = 10.dp.toPx()
     if (scroll.canScrollForward) drawRect(
-        androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, KwColors.BronzeLo.copy(alpha = 0.3f)), size.width - w, size.width),
+        androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, KwColors.Shade.copy(alpha = 0.10f)), size.width - w, size.width),
         Offset(size.width - w, 0f), Size(w, size.height),
     )
     if (scroll.canScrollBackward) drawRect(
-        androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(KwColors.BronzeLo.copy(alpha = 0.3f), Color.Transparent), 0f, w),
+        androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(KwColors.Shade.copy(alpha = 0.10f), Color.Transparent), 0f, w),
         Offset.Zero, Size(w, size.height),
     )
 }
@@ -239,13 +239,13 @@ private fun HabitToken(vm: GameUi, h: Habit, onOpen: () -> Unit) {
                     .drawBehind { holdRing(hold.value, live) }
                     .kwFrame(
                         Corners.Circle,
-                        if (done) KwBrush.disc(KwColors.CoinHi, KwColors.Coin, KwColors.CoinLo) else KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo),
-                        rings = listOf(Ring(2.dp, if (live) KwColors.EmberPillHi else KwColors.Bronze), Ring(3.dp, KwColors.Outline)),
+                        KwBrush.solid(if (done) KwColors.LeafTint else if (live) KwColors.CoralTint else if (quiet) KwColors.Well else h.yields.fill.tint),
+                        rings = if (done) listOf(Ring(2.5.dp, KwColors.Leaf)) else emptyList(),
                     )
                     .kwBurst(cheer, CheerColors.of(h.yields.fill), BurstStyle.Sparks, count = 14, reach = 52.dp, delay = KwMotion.Stamp),
                 contentAlignment = Alignment.Center,
             ) { KwIconImage(h.picture, 36.dp, Modifier.alpha(if (quiet && !done) 0.45f else 1f)) }
-            if (done) WaxSeal(SealState.Kept, Modifier.align(Alignment.BottomEnd), size = 24.dp)
+            if (done) KeptMark(MarkState.Kept, Modifier.align(Alignment.BottomEnd), size = 24.dp)
             if (waiting) TimeTag(clockText(h.window!!.opens), Modifier.align(Alignment.BottomCenter))
             weekly(h, today)?.takeIf { !done && !waiting }?.let { TimeTag(it, Modifier.align(Alignment.BottomCenter)) }
             if (streak != null) FlameFlare(cheer, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp), size = 30.dp)
@@ -265,25 +265,24 @@ private fun weekly(h: Habit, today: java.time.LocalDate): String? {
     return "${h.doneOn.count { !it.isBefore(monday) && !it.isAfter(today) }}/$times"
 }
 
-/** The ember ring that fills round a medal while it is held; a live one glows faintly at rest. */
+/** The green ring that fills round a medal while it is held; a live one glows faintly at rest. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.holdRing(p: Float, live: Boolean) {
     val r = size.minDimension / 2 + 5.dp.toPx()
-    if (live) drawCircle(KwColors.EmberPillHi.copy(alpha = 0.28f), r + 1.dp.toPx())
+    if (live) drawCircle(KwColors.Coral.copy(alpha = 0.28f), r + 1.dp.toPx())
     if (p <= 0f) return
     val at = Offset(center.x - r, center.y - r)
     val box = Size(r * 2, r * 2)
-    drawCircle(KwColors.EmberHi.copy(alpha = 0.22f * p), r + 5.dp.toPx())
-    drawArc(KwColors.Outline.copy(alpha = 0.25f), 0f, 360f, false, at, box, style = Stroke(5.dp.toPx()))
-    drawArc(KwColors.EmberLo, -90f, 360f * p, false, at, box, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
-    drawArc(KwColors.EmberHi, -90f, 360f * p, false, at, box, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+    drawCircle(KwColors.Leaf.copy(alpha = 0.16f * p), r + 5.dp.toPx())
+    drawArc(KwColors.Line, 0f, 360f, false, at, box, style = Stroke(5.dp.toPx()))
+    drawArc(KwColors.Leaf, -90f, 360f * p, false, at, box, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
 }
 
 @Composable
 private fun TimeTag(text: String, modifier: Modifier = Modifier) {
     Box(
-        modifier.kwFrame(Corners(7.dp), KwBrush.vertical(KwColors.WoodHi, KwColors.Wood), rings = listOf(Ring(1.dp, KwColors.Outline)))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    ) { BasicText(text, style = Kw.type.caption.copy(color = KwColors.LightCream)) }
+        modifier.kwFrame(Corners.Circle, KwBrush.solid(KwColors.Ink), rings = listOf(Ring(1.5.dp, KwColors.Card)))
+            .padding(horizontal = 7.dp, vertical = 1.dp),
+    ) { BasicText(text, style = Kw.type.caption.copy(color = KwColors.OnDark)) }
 }
 
 /** The last medal: a new habit. On an empty board it is a whole row that asks for the first one. */
@@ -312,9 +311,9 @@ private fun AddToken(first: Boolean, onAdd: () -> Unit) {
 private fun Disc(size: Dp) {
     Box(
         Modifier.size(size).drawBehind {
-            drawCircle(Color(0x66FFFAEC))
+            drawCircle(KwColors.Page)
             drawCircle(
-                Color(0x807A5320), this.size.minDimension / 2 - 1.dp.toPx(),
+                KwColors.Edge, this.size.minDimension / 2 - 1.dp.toPx(),
                 style = Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
             )
         },

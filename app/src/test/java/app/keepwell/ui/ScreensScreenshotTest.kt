@@ -231,7 +231,7 @@ private fun farm(s: GameState) = s.buildings.first { it.kind == Kind.Farm }
 /** One habit's history on parchment, as the editor shows it under the fields. */
 @Composable
 private fun History(h: Habit) {
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFFF6EAD0)).padding(16.dp)) { HabitHistory(h, Today) }
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(app.keepwell.ui.kit.KwColors.Page).padding(16.dp)) { HabitHistory(h, Today) }
 }
 
 /** [Village3] with every camp place taken and the shrine full, so the Army sheet says so once. */

@@ -165,7 +165,6 @@ dependencies {
     implementation(libs.androidx.fragment)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
-    implementation(libs.compose.ui.text.google.fonts)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

@@ -26,9 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,7 +51,7 @@ import app.keepwell.ui.kit.LabeledProgressBar
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SegmentedChoice
 import app.keepwell.ui.kit.SheetHeader
-import app.keepwell.ui.kit.SmokeTablet
+import app.keepwell.ui.kit.GlassTablet
 import app.keepwell.ui.kit.countUp
 import app.keepwell.ui.kit.kwStamp
 import app.keepwell.ui.kit.rememberKwHaptics
@@ -91,15 +88,15 @@ fun FocusHud(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, onTr
     val running = left != null
     val outcome = vm.focusOutcome
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        // The same oak bar as a sheet's header, so Focus reads as one more place with an X to leave it.
+        // The same header as a sheet's, so Focus reads as one more place with an X to leave it.
         SheetHeader(
             if (running && busy(vm.state)) "Builders at work" else "Focus", onBack,
             modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp), floating = true,
         )
         // Before a start the picker below explains the session, so the notes up here are only for a running one.
-        if (running) SmokeTablet(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
-            LightNote(workLine(vm.state, true))
-            LightNote("Lock the phone if you like. Switching apps ends the session early, at half the embers.")
+        if (running) GlassTablet(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+            Note(workLine(vm.state, true))
+            Note("Lock the phone if you like. Switching apps ends the session early, at half the embers.")
         }
         Spacer(Modifier.weight(1f))
         if (left != null) {
@@ -109,8 +106,8 @@ fun FocusHud(vm: GameUi, onBack: () -> Unit, onBuild: (() -> Unit)? = null, onTr
                 "%d:%02d".format(left / 60, left % 60),
                 Modifier.fillMaxWidth(),
                 style = Kw.type.hero.copy(
-                    fontFamily = Kw.type.title.fontFamily, fontSize = Kw.type.hero.fontSize * 1.2f, lineHeight = Kw.type.hero.lineHeight * 1.2f,
-                    color = Color(0xFFFFF3D6), textAlign = TextAlign.Center, shadow = Shadow(Color(0xFF3A1A0A), Offset(0f, 6f), 0f),
+                    fontSize = Kw.type.hero.fontSize * 1.6f, lineHeight = Kw.type.hero.lineHeight * 1.6f,
+                    color = KwColors.OnDark, textAlign = TextAlign.Center, shadow = KwTextShadow.OnScene,
                 ),
             )
             FramedPanel(Modifier.padding(16.dp).fillMaxWidth()) {
@@ -167,7 +164,7 @@ fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit, onBuild: (() -> Unit
         SectionLabel("A session is running")
         Note("%d:%02d left. ".format(left / 60, left % 60) + workLine(vm.state, true), Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(12.dp))
-        KwButton("Back to the session", onOpen, Modifier.fillMaxWidth(), tone = ButtonTone.Ember, icon = KwIcon.Focus)
+        KwButton("Back to the session", onOpen, Modifier.fillMaxWidth(), tone = ButtonTone.Coral, icon = KwIcon.Focus)
         return
     }
     SectionLabel("Focus session")
@@ -181,8 +178,8 @@ fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit, onBuild: (() -> Unit
     if (!busy(vm.state) && (onBuild != null || onTrain != null)) {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onBuild != null) KwButton("Build", onBuild, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small, icon = KwIcon.Build)
-            if (onTrain != null) KwButton("Train", onTrain, Modifier.weight(1f), tone = ButtonTone.Gold, size = ButtonSize.Small, icon = KwIcon.Army)
+            if (onBuild != null) KwButton("Build", onBuild, Modifier.weight(1f), tone = ButtonTone.Sun, size = ButtonSize.Small, icon = KwIcon.Build)
+            if (onTrain != null) KwButton("Train", onTrain, Modifier.weight(1f), tone = ButtonTone.Sun, size = ButtonSize.Small, icon = KwIcon.Army)
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -193,7 +190,7 @@ fun ColumnScope.FocusPicker(vm: GameUi, onOpen: () -> Unit, onBuild: (() -> Unit
         { vm.focusPlanned = lengths[it] },
     )
     Spacer(Modifier.height(12.dp))
-    KwButton("Start · ${vm.focusPlanned} min", begin, Modifier.fillMaxWidth(), tone = ButtonTone.Ember, size = ButtonSize.Large, icon = KwIcon.Focus)
+    KwButton("Start · ${vm.focusPlanned} min", begin, Modifier.fillMaxWidth(), tone = ButtonTone.Coral, size = ButtonSize.Large, icon = KwIcon.Focus)
 }
 
 /** What a finished session paid, what it sped up and the screen time it banked. */

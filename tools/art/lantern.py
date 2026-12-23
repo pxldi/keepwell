@@ -63,15 +63,15 @@ def lantern():
     lamps.gd finds them."""
     m = Model("lantern")
     r, y0, y1 = 0.27, 0.15, 0.68  # the glass's radius, its bottom and its top
-    m.lathe("madder", (0, 0, 0), [(r + 0.07, 0), (r + 0.1, 0.05), (r + 0.06, 0.12), (0, 0.13)], n=20)
-    m.lathe("hearthgold", (0, 0.1, 0), [(r + 0.03, 0), (r + 0.03, 0.06), (0, 0.06)], n=20)
+    m.lathe("madder", (0, 0, 0), [(r + 0.07, 0), (r + 0.1, 0.05), (r + 0.06, 0.12), (0, 0.13)], n=48)
+    m.lathe("hearthgold", (0, 0.1, 0), [(r + 0.03, 0), (r + 0.03, 0.06), (0, 0.06)], n=48)
     # A dark back, so the flame is the brightest thing inside.
-    m.lathe("ash", (0, y0, 0), [(r - 0.04, 0), (r - 0.04, y1 - y0), (r - 0.08, y1 - y0), (r - 0.08, 0)], n=20, turn=135, arc=180)
+    m.lathe("ash", (0, y0, 0), [(r - 0.04, 0), (r - 0.04, y1 - y0), (r - 0.08, y1 - y0), (r - 0.08, 0)], n=48, turn=135, arc=180)
     for a in (0, 90, 180, 270):
         x, z = math.cos(math.radians(a)) * (r - 0.005), math.sin(math.radians(a)) * (r - 0.005)
         m.capsule("hearthgold_dark", (x, y0 - 0.01, z), (x, y1 + 0.03, z), 0.04)
-    m.lathe("hearthgold", (0, y1, 0), [(r + 0.03, 0), (r + 0.03, 0.06), (0, 0.06)], n=20)
-    cone_roof(m, "madder", "hearthgold", (0, y1 + 0.03, 0), r + 0.13, 0.27, n=20, thick=0.09)
+    m.lathe("hearthgold", (0, y1, 0), [(r + 0.03, 0), (r + 0.03, 0.06), (0, 0.06)], n=48)
+    cone_roof(m, "madder", "hearthgold", (0, y1 + 0.03, 0), r + 0.13, 0.27, n=48, thick=0.09)
     m.ring("hearthgold", (0, y1 + 0.5, 0), 0.07, 0.024, n=18, rot=(0, 45, 0))
     lantern_flame(m, y0 + 0.02, 0.46, y1 - y0 - 0.06)
     m.join()

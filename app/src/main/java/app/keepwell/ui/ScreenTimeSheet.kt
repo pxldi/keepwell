@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +36,7 @@ import app.keepwell.core.LockPlan
 import app.keepwell.core.LockSettings
 import app.keepwell.core.LockableApp
 import app.keepwell.core.ScreenLock
-import app.keepwell.ui.kit.BoxShadow
+import app.keepwell.ui.kit.kwField
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.Chevron
@@ -50,7 +49,6 @@ import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.KwStepper
 import app.keepwell.ui.kit.KwToggle
-import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.kwFrame
@@ -161,7 +159,7 @@ private fun ScreenTimeBody(ui: ScreenTimeUi, habits: Int, today: LocalDate, onPi
         ) {
             AppIcon(ui.icon(pkg), ui.label(pkg))
             RowText(ui.label(pkg), if (leaving) "Unlocks tomorrow. Tap to keep it locked." else null, Modifier.weight(1f))
-            if (!leaving) BasicText("Unlock", style = Kw.type.label.copy(color = KwColors.Crimson))
+            if (!leaving) BasicText("Unlock", style = Kw.type.label.copy(color = KwColors.CoralDeep))
         }
         Spacer(Modifier.height(6.dp))
     }
@@ -224,7 +222,7 @@ private fun Tomorrow(now: LockSettings, next: LockSettings, label: (String) -> S
     ) {
         app.keepwell.ui.kit.KwIconImage(KwIcon.Timer, 26.dp)
         Column(Modifier.weight(1f)) {
-            BasicText("Takes effect tomorrow", style = Kw.type.title.copy(color = KwColors.LiveText))
+            BasicText("Takes effect tomorrow", style = Kw.type.title.copy(color = KwColors.CoralDeep))
             BasicText(parts.joinToString("; ").capitalised() + ".", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
         }
     }
@@ -242,7 +240,7 @@ private fun Permission(title: String, why: String, granted: Boolean, onGrant: ()
             BasicText(why, style = Kw.type.bodySmall.copy(color = KwColors.InkFaint))
         }
         if (granted) BasicText("Granted", style = Kw.type.label.copy(color = KwColors.InkMuted))
-        else KwButton("Grant", onGrant, tone = ButtonTone.Gold, size = ButtonSize.Small)
+        else KwButton("Grant", onGrant, tone = ButtonTone.Sun, size = ButtonSize.Small)
     }
 }
 
@@ -254,7 +252,7 @@ private fun AppIcon(icon: ImageBitmap?, label: String) {
         return
     }
     Box(
-        Modifier.size(36.dp).kwFrame(Corners(10.dp), KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(1.dp, KwColors.BronzeMid))),
+        Modifier.size(36.dp).kwFrame(Corners(KwRadius.Chip), KwBrush.Well),
         contentAlignment = Alignment.Center,
     ) { BasicText(label.take(1).uppercase(), style = Kw.type.title.copy(color = KwColors.InkSoft)) }
 }
@@ -304,16 +302,12 @@ private fun SearchWell(value: String, onChange: (String) -> Unit) {
         Modifier.fillMaxWidth(),
         singleLine = true,
         textStyle = style,
-        cursorBrush = SolidColor(KwColors.Crimson),
+        cursorBrush = SolidColor(KwColors.Coral),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().height(42.dp)
-                    .kwFrame(
-                        Corners(KwRadius.Field), KwBrush.vertical(Color(0xD9FFFCF2), Color(0xD9FFFCF2)),
-                        rings = listOf(Ring(1.dp, Color(0x4D7A5320))),
-                        shadows = listOf(BoxShadow(y = 2.dp, blur = 3.dp, color = Color(0x407A5320), inset = true)),
-                    )
+                    .kwField()
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -341,10 +335,10 @@ fun ScreenTimeLine(ui: ScreenTimeUi, bankMinutes: Int, today: LocalDate, modifie
         ) {
             Medal(KwIcon.Lock, 36.dp)
             Column(Modifier.weight(1f)) {
-                BasicText("Screen lock is off", style = Kw.type.title.copy(color = KwColors.LiveText))
+                BasicText("Screen lock is off", style = Kw.type.title.copy(color = KwColors.CoralDeep))
                 BasicText("Keepwell has no $missing, so locked apps stay open.", style = Kw.type.bodySmall.copy(color = KwColors.InkSoft))
             }
-            KwButton("Grant", { if (!ui.usage) ui.grantUsage() else ui.grantOverlay() }, tone = ButtonTone.Gold, size = ButtonSize.Small)
+            KwButton("Grant", { if (!ui.usage) ui.grantUsage() else ui.grantOverlay() }, tone = ButtonTone.Sun, size = ButtonSize.Small)
         }
         return
     }
@@ -359,7 +353,7 @@ fun ScreenTimeLine(ui: ScreenTimeUi, bankMinutes: Int, today: LocalDate, modifie
             BasicText("Scrolling: ${ui.usedMinutes} of $bankMinutes min banked", style = Kw.type.titleSmall.copy(color = KwColors.InkSoft), maxLines = 1)
             BasicText(
                 if (left == 0) "Locked apps stay shut until you keep a habit." else "$left min left in locked apps today.",
-                style = Kw.type.bodySmall.copy(color = if (left == 0) KwColors.Crimson else KwColors.InkFaint),
+                style = Kw.type.bodySmall.copy(color = if (left == 0) KwColors.Coral else KwColors.InkFaint),
             )
         }
     }

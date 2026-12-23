@@ -33,10 +33,10 @@ import app.keepwell.ui.kit.KwColors
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwStepper
 import app.keepwell.ui.kit.RowText
-import app.keepwell.ui.kit.SealState
+import app.keepwell.ui.kit.MarkState
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetFoot
-import app.keepwell.ui.kit.WaxSeal
+import app.keepwell.ui.kit.KeptMark
 import app.keepwell.ui.kit.rowCard
 import java.time.LocalTime
 
@@ -87,7 +87,7 @@ fun EveningSheet(
         if (e.kept.isNotEmpty()) {
             SectionLabel("Kept")
             for (h in e.kept) TapRow(null, Modifier.padding(vertical = 3.dp)) {
-                WaxSeal(SealState.Kept, size = 30.dp)
+                KeptMark(MarkState.Kept, size = 30.dp)
                 RowText(h.name, null, Modifier.weight(1f))
             }
         }
@@ -95,7 +95,7 @@ fun EveningSheet(
             SectionLabel("How did today go?")
             for (h in e.quits) {
                 TapRow(null, Modifier.padding(top = 3.dp)) {
-                    WaxSeal(SealState.Open, size = 30.dp)
+                    KeptMark(MarkState.Open, size = 30.dp)
                     val n = Quits.days(h)
                     RowText(h.name, "$n ${if (n == 1) "day" else "days"} without", Modifier.weight(1f))
                 }
@@ -105,7 +105,7 @@ fun EveningSheet(
                 ) {
                     KwButton(
                         "Not today", { onNotToday(h.id) }, Modifier.weight(1f).semantics { role = Role.Button },
-                        tone = ButtonTone.Gold, size = ButtonSize.Small,
+                        tone = ButtonTone.Sun, size = ButtonSize.Small,
                     )
                     GhostButton("I slipped", { onSlip(h.id) }, Modifier.semantics { role = Role.Button }, color = KwColors.InkMuted)
                 }
@@ -114,7 +114,7 @@ fun EveningSheet(
         if (e.left.isNotEmpty()) {
             SectionLabel("Still open")
             for (h in e.left) TapRow(onToday, Modifier.padding(vertical = 3.dp), clickLabel = "Open today") {
-                WaxSeal(SealState.Open, size = 30.dp)
+                KeptMark(MarkState.Open, size = 30.dp)
                 RowText(h.name, window(h), Modifier.weight(1f))
             }
         }

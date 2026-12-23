@@ -1,5 +1,6 @@
 package app.keepwell.ui
 
+import app.keepwell.ui.kit.KwRadius
 import app.keepwell.ui.kit.kwClickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -66,7 +67,6 @@ import app.keepwell.core.Training
 import app.keepwell.core.Village
 import app.keepwell.ui.kit.coachTarget
 import app.keepwell.ui.kit.BackButton
-import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.Kw
 import app.keepwell.ui.kit.KwBrush
@@ -75,14 +75,11 @@ import app.keepwell.ui.kit.ButtonTone
 import app.keepwell.ui.kit.KwIcon
 import app.keepwell.ui.kit.KwIconImage
 import app.keepwell.ui.kit.KwShadow
-import app.keepwell.ui.kit.KwTextShadow
 import app.keepwell.ui.kit.PlaceMarker
 import app.keepwell.ui.kit.PlaceState
-import app.keepwell.ui.kit.Ring
 import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.StarRating
-import app.keepwell.ui.kit.BoxShadow
 import app.keepwell.ui.kit.kwFrame
 import app.keepwell.ui.kit.rowCard
 import kotlin.math.roundToInt
@@ -158,22 +155,21 @@ fun CampaignChrome(
             BackButton(onBack)
             val takenCount = places.count { Campaign.taken(s, it) }
             val stars = places.sumOf { s.stars[it.id] ?: 0 }
-            // One glass strip, since Godot's cloud is white where the bar sits.
             Row(
                 Modifier.weight(1f, fill = false)
                     .then(if (maps.size > 1) Modifier.kwClickable(onClickLabel = "Choose a land", depth = 0.98f) { choosing = !choosing } else Modifier)
-                    .glass().padding(start = 12.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                    .glass().padding(start = 16.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 BasicText(
                     mapName(map), Modifier.weight(1f, fill = false),
-                    style = Kw.type.title.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = Kw.type.title.copy(color = KwColors.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (maps.size > 1) Caret(up = choosing)
-                BasicText("$takenCount taken", style = Kw.type.label.copy(color = Color(0xFFE3CFA5), shadow = KwTextShadow.OnDark), maxLines = 1)
+                BasicText("$takenCount taken", style = Kw.type.label.copy(color = KwColors.InkMuted), maxLines = 1)
                 KwIconImage(KwIcon.Star, 18.dp)
-                BasicText("$stars/${places.size * 3}", style = Kw.type.number.copy(color = KwColors.LightCream))
+                BasicText("$stars/${places.size * 3}", style = Kw.type.number.copy(color = KwColors.Ink))
             }
         }
         if (choosing) Column(
@@ -191,11 +187,11 @@ fun CampaignChrome(
                 ) {
                     BasicText(
                         mapName(m), Modifier.widthIn(min = 170.dp),
-                        style = Kw.type.titleSmall.copy(color = if (m == map) KwColors.GoldHi else Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark),
+                        style = Kw.type.titleSmall.copy(color = if (m == map) KwColors.CoralDeep else KwColors.Ink),
                         maxLines = 1,
                     )
                     KwIconImage(KwIcon.Star, 16.dp)
-                    BasicText("${ps.sumOf { s.stars[it.id] ?: 0 }}/${ps.size * 3}", style = Kw.type.number.copy(color = KwColors.LightCream))
+                    BasicText("${ps.sumOf { s.stars[it.id] ?: 0 }}/${ps.size * 3}", style = Kw.type.number.copy(color = KwColors.Ink))
                 }
             }
         }
@@ -209,7 +205,7 @@ fun CampaignChrome(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Chip("Next")
-                BasicText(mapName(t.campaign), style = Kw.type.titleSmall.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark), maxLines = 1)
+                BasicText(mapName(t.campaign), style = Kw.type.titleSmall.copy(color = KwColors.Ink), maxLines = 1)
             }
         }
         }
@@ -237,29 +233,26 @@ private fun Caret(up: Boolean) {
         val (y0, y1) = if (up) h * 0.85f to h * 0.15f else h * 0.15f to h * 0.85f
         drawPath(
             Path().apply { moveTo(w * 0.1f, y0); lineTo(w / 2, y1); lineTo(w * 0.9f, y0) },
-            Color(0xFFE3CFA5), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            KwColors.InkMuted, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }
 
-/** The dark glass the map's labels sit on. */
-private fun Modifier.glass() = kwFrame(Corners(14.dp), KwBrush.vertical(KwColors.GlassDeep, KwColors.GlassDeep), rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)))
+/** The white pill the map's labels sit on. */
+private fun Modifier.glass() = kwFrame(Corners(22.dp), KwBrush.Glass, shadows = KwShadow.Float)
 
-/** A crimson chip over the map's foot for a taken place under attack. */
+/** A coral pill over the map's foot for a taken place under attack. */
 @Composable
 private fun MapChip(icon: KwIcon, label: String, onClick: () -> Unit) {
     Row(
         Modifier.kwClickable(onClickLabel = label, onClick = onClick)
-            .kwFrame(
-                Corners(16.dp), KwBrush.vertical(Color(0xE6A3302B), Color(0xE66A1719)),
-                rings = listOf(Ring(1.5.dp, KwColors.GlassRingStrong)),
-            )
-            .padding(start = 6.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+            .kwFrame(Corners.Circle, KwBrush.solid(KwColors.CoralDeep), shadows = KwShadow.Float)
+            .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         KwIconImage(icon, 26.dp)
-        BasicText(label, style = Kw.type.titleSmall.copy(color = Color(0xFFFFF3D6), shadow = KwTextShadow.OnDark))
+        BasicText(label, style = Kw.type.titleSmall.copy(color = KwColors.OnDark))
     }
 }
 
@@ -278,14 +271,14 @@ fun firstPick(s: GameState, map: Int? = null): Target? =
 fun elsewhere(s: GameState, map: Int): Target? = if (nextGoal(s, map) != null) null else nextGoal(s)?.takeIf { it.campaign != map }
 
 /**
- * The parchment card at the map's foot. Closed it is one row with the main button; a tap on the
+ * The white card at the map's foot. Closed it is one row with the main button; a tap on the
  * row or the handle opens [more] under it.
  */
 @Composable
 private fun MapCardFrame(open: Boolean, onOpen: (Boolean) -> Unit, head: @Composable () -> Unit, more: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth()
-            .kwFrame(Corners.top(20.dp), KwBrush.Parchment, rings = KwShadow.SheetRings, shadows = listOf(BoxShadow(y = (-10).dp, blur = 30.dp, color = Color.Black.copy(alpha = 0.45f))))
+            .kwFrame(Corners.top(KwRadius.Sheet), KwBrush.Page, shadows = KwShadow.Card)
             .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
     ) {
@@ -295,7 +288,7 @@ private fun MapCardFrame(open: Boolean, onOpen: (Boolean) -> Unit, head: @Compos
                 sound = if (open) Sfx.SheetClose else Sfx.SheetOpen,
             ) { onOpen(!open) },
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 7.dp, bottom = 7.dp).size(40.dp, 4.dp).kwFrame(Corners(2.dp), KwBrush.vertical(KwColors.InkMuted, KwColors.InkMuted)))
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp, bottom = 10.dp).size(38.dp, 4.dp).kwFrame(Corners.Circle, KwBrush.solid(KwColors.Edge)))
             head()
         }
         AnimatedVisibility(
@@ -321,7 +314,7 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
         head = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
-                    Modifier.size(50.dp).kwFrame(Corners.Circle, KwBrush.disc(KwColors.BrassHi, KwColors.Brass, KwColors.BrassLo), rings = listOf(Ring(2.5.dp, KwColors.Bronze), Ring(3.5.dp, KwColors.Outline))),
+                    Modifier.size(50.dp).kwFrame(Corners.Circle, KwBrush.solid(KwColors.LeafTint)),
                     contentAlignment = Alignment.Center,
                 ) { KwIconImage(KwIcon.Campaign, 34.dp) }
                 Column(Modifier.weight(1f)) {
@@ -329,7 +322,7 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // As the place's plaque says: Next, or Again on a camp won before.
                         if (next) Chip("Next") else if (t.repeatable && stars > 0) Chip("Again")
-                        if (taken) Chip(if (Incursions.isOne(t.id)) "Broken" else "Yours", crimson = false)
+                        if (taken) Chip(if (Incursions.isOne(t.id)) "Broken" else "Yours", hot = false)
                         StarRating(stars, size = 16.dp)
                     }
                 }
@@ -367,7 +360,7 @@ private fun PlaceCard(vm: GameUi, t: Target, open: Boolean, onOpen: (Boolean) ->
         ArmyLine(vm, onArmy, Modifier.padding(top = 8.dp))
         if (taken && !t.tribute.isEmpty && Village.hearth(s) >= Outposts.HEARTH) {
             if (vm.outpostRaid == t) {
-                KwButton("Defend", { vm.defendOutpost() }, Modifier.padding(top = 12.dp).fillMaxWidth(), tone = ButtonTone.Blue, icon = KwIcon.Defend)
+                KwButton("Defend", { vm.defendOutpost() }, Modifier.padding(top = 12.dp).fillMaxWidth(), tone = ButtonTone.Sky, icon = KwIcon.Defend)
                 Note("Optional. Defend it for iron, or let the raiders leave at midnight.", Modifier.padding(top = 6.dp).fillMaxWidth(), color = KwColors.InkMuted)
             } else if (t.id !in s.outposts) {
                 val why = Outposts.blocked(s, t)
@@ -402,7 +395,7 @@ private fun HomeCard(vm: GameUi, open: Boolean, onOpen: (Boolean) -> Unit) {
                     },
                     Modifier.weight(1f),
                 )
-                KwButton(if (paid) "Again" else "Defend", vm::defend, Modifier.coachTarget("defend"), tone = ButtonTone.Blue, enabled = why == null, reason = why)
+                KwButton(if (paid) "Again" else "Defend", vm::defend, Modifier.coachTarget("defend"), tone = ButtonTone.Sky, enabled = why == null, reason = why)
             }
         },
     ) {
@@ -439,13 +432,12 @@ private fun PayBox(label: String, modifier: Modifier, content: @Composable Colum
 
 /** A small enamel tag, such as Next on the place to take next. */
 @Composable
-fun Chip(text: String, crimson: Boolean = true) {
+fun Chip(text: String, hot: Boolean = true) {
     BasicText(
         text,
         Modifier.kwFrame(
             Corners(8.dp),
-            if (crimson) KwBrush.vertical(Color(0xFFC9473E), Color(0xFF7A1C1E)) else KwBrush.vertical(Color(0xFFA7D65A), Color(0xFF5B8D23)),
-            rings = listOf(Ring(1.dp, KwColors.BronzeHi)),
+            KwBrush.solid(if (hot) KwColors.Coral else KwColors.LeafDeep),
         ).padding(horizontal = 8.dp, vertical = 1.dp),
         style = Kw.type.caption.copy(fontSize = Kw.type.caption.fontSize * 1.1f, color = Color.White),
     )
@@ -484,7 +476,7 @@ fun ArmyLine(vm: GameUi, onArmy: () -> Unit, modifier: Modifier = Modifier) {
             BasicText(
                 "Edit",
                 Modifier.kwClickable(onClickLabel = "Open the army", depth = 0.97f, onClick = onArmy).padding(8.dp),
-                style = Kw.type.section.copy(color = KwColors.Crimson, textAlign = TextAlign.End),
+                style = Kw.type.section.copy(color = KwColors.CoralDeep, textAlign = TextAlign.End),
             )
         }
     }

@@ -63,7 +63,7 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
         }
         SectionLabel("Sound")
         Row(Modifier.fillMaxWidth().rowCard().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 BasicText("Mute", style = Kw.type.title.copy(color = KwColors.Ink))
                 BasicText("Effects also stay quiet while the phone is on silent.", style = Kw.type.body.copy(color = KwColors.InkSoft))
             }
@@ -131,10 +131,10 @@ fun SoundSheet(vm: GameUi, visible: Boolean, onClose: () -> Unit, onScreenTime: 
 private fun Confirm(title: String, text: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
-        containerColor = KwColors.Parchment,
+        containerColor = KwColors.Page,
         title = { Text(title, color = KwColors.Ink, style = Kw.type.titleLarge) },
         text = { Text(text, color = KwColors.InkSoft, style = Kw.type.body) },
-        confirmButton = { TextButton(onClick = onYes) { Text(yes, color = KwColors.Crimson, style = Kw.type.button) } },
+        confirmButton = { TextButton(onClick = onYes) { Text(yes, color = KwColors.CoralDeep, style = Kw.type.button) } },
         dismissButton = { TextButton(onClick = onNo) { Text("Cancel", color = KwColors.InkMuted, style = Kw.type.button) } },
     )
 }
