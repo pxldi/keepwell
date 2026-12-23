@@ -90,6 +90,8 @@ data class Habit(
     val slipped: Set<LocalDate> = emptySet(),
     /** For a quit habit: the urges held to the end on the last day one was. */
     val urges: Urges = Urges(),
+    /** The picture the owner picked for it, or null for the one its name suggests ([HabitIcon.of]). */
+    val icon: HabitIcon? = null,
 ) {
     val quit: Boolean get() = kind == HabitKind.Quit
 }

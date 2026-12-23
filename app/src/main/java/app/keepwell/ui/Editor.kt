@@ -1,5 +1,11 @@
 package app.keepwell.ui
 
+import androidx.compose.ui.semantics.selected
+import app.keepwell.ui.kit.kwClickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import app.keepwell.core.HabitIcon
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -210,6 +216,7 @@ private fun ColumnScope.QuitFields(
 private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, short: Boolean, onChange: (Habit) -> Unit) {
     FieldLabel("Name")
     EditWell(h.name, "Read, stretch, water the plants") { onChange(h.copy(name = it)) }
+    if (!short) PictureField(h, onChange)
     if (!short) Often(h, onChange)
     GoalField(h, onChange)
     if (short) {
@@ -229,6 +236,29 @@ private fun ColumnScope.HabitFields(h: Habit, cues: List<String>, short: Boolean
     }
     Spacer(Modifier.height(12.dp))
     ReminderRow(h.remindAt) { onChange(h.copy(remindAt = it)) }
+}
+
+/** The habit's picture: its name suggests one, which leads the row, and a tap picks another. */
+@Composable
+private fun ColumnScope.PictureField(h: Habit, onChange: (Habit) -> Unit) {
+    FieldLabel("Picture")
+    val now = HabitIcon.of(h)
+    val first = remember { now }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 3.dp, horizontal = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (i in listOf(first) + (HabitIcon.entries - first)) {
+            val on = i == now
+            Box(
+                Modifier.size(46.dp)
+                    .kwClickable(role = Role.RadioButton, onClickLabel = "Pick ${i.label}") { onChange(h.copy(icon = i)) }
+                    .kwFrame(
+                        Corners(KwRadius.Field), KwBrush.vertical(if (on) KwColors.SelectedHi else KwColors.RowFill, if (on) KwColors.SelectedLo else KwColors.RowFill),
+                        rings = listOf(Ring(if (on) 2.dp else 1.dp, if (on) KwColors.Bronze else KwColors.RowLine)),
+                    )
+                    .semantics { contentDescription = i.label; selected = on },
+                contentAlignment = Alignment.Center,
+            ) { KwIconImage(i.icon, 32.dp) }
+        }
+    }
 }
 
 @Composable

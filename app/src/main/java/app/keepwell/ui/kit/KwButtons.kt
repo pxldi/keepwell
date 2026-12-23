@@ -210,8 +210,57 @@ fun CornerTile(
     }
 }
 
+/**
+ * One tile of the row under the home board: a place to go, with a [detail] line that says how it
+ * stands ("Army 12"). [pip] puts a word in an orange tag at the top, for what waits there.
+ */
+@Composable
+fun NavTile(
+    label: String,
+    detail: String?,
+    icon: KwIcon,
+    tone: TileTone,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    pip: String? = null,
+    pipModifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        Column(
+            Modifier
+                .kwClickable(depth = 0.94f, onClick = onClick)
+                .fillMaxWidth()
+                .height(74.dp)
+                .kwFrame(
+                    Corners(KwRadius.Button), CssRadial(0.5f, 0.25f, false, listOf(0f to tone.hi, 0.85f to tone.lo)),
+                    rings = KwShadow.ButtonRings, shadows = KwShadow.Button,
+                )
+                .padding(horizontal = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            KwIconImage(icon, 32.dp)
+            BasicText(label, style = Kw.type.tile.copy(color = Color.White, shadow = KwTextShadow.OnEnamel, lineHeight = Kw.type.tile.fontSize * 1.05f), maxLines = 1)
+            if (detail != null) BasicText(
+                detail, style = Kw.type.caption.copy(color = KwColors.LightCream, shadow = KwTextShadow.OnEnamel, lineHeight = Kw.type.caption.fontSize * 1.1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (pip != null) Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 4.dp, y = (-9).dp)
+                .then(pipModifier)
+                .kwFrame(Corners(10.dp), KwBrush.vertical(Color(0xFFFFB35A), Color(0xFFD9541C)), rings = listOf(Ring(2.dp, KwColors.Outline)))
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+            contentAlignment = Alignment.Center,
+        ) { BasicText(pip, style = Kw.type.number.copy(fontSize = Kw.type.number.fontSize * 0.82f, color = Color.White, shadow = KwTextShadow.OnEnamel)) }
+    }
+}
+
 enum class TileTone(val hi: Color, val lo: Color) {
     Battle(Color(0xFFC9473E), Color(0xFF7A1C1E)),
     Build(Color(0xFFF2C75C), Color(0xFFB07A1C)),
     Army(Color(0xFF8A6A4A), Color(0xFF3A2515)),
+    Focus(Color(0xFFF09A48), Color(0xFFA9431A)),
 }

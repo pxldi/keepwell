@@ -30,11 +30,18 @@ data class Find(val kind: FindKind, val x: Int, val z: Int, val day: LocalDate)
  * grew) and how many the owner has cleared.
  */
 @Serializable
-data class Finds(val standing: List<Find> = emptyList(), val grown: LocalDate? = null, val cleared: Int = 0)
+data class Finds(
+    val standing: List<Find> = emptyList(),
+    val grown: LocalDate? = null,
+    val cleared: Int = 0,
+    /** How many grew on [grown], the seeds left out. */
+    val today: Int = 0,
+)
 
 /**
- * Finds: on each kept day one wild thing grows into the village near the Hearth, a berry bush, a
- * fallen log, a mushroom ring, a mossy boulder or now and then a lost chest. A tap clears it and
+ * Finds: with each habit kept a wild thing grows into the village near the Hearth, at most
+ * [PER_DAY] a day, a berry bush, a fallen log, a mushroom ring, a mossy boulder or now and then a
+ * lost chest. So a keep shows in the village at once. A tap clears it and
  * its dew, gold, embers or iron go straight to the store as far as it has room ([Piles.refund]),
  * since the tap was already the collect. The first time
  * the village has finds, [SEED] grow at once, so an owner who updates sees them straight away.
@@ -49,7 +56,10 @@ object Wilds {
     const val SEED = 3
 
     /** The most finds that stand at once; none grows while this many wait to be cleared. */
-    const val MAX = 5
+    const val MAX = 6
+
+    /** The most finds a day brings, so many small habits never pay more than a few real ones. */
+    const val PER_DAY = 3
 
     /** What a find pays at each Hearth level, as a multiple of its Spark amount, in tenths. */
     val SCALE = listOf(10, 15, 20, 30, 40)
@@ -77,15 +87,18 @@ object Wilds {
     }
 
     /**
-     * Grows the finds that are due on [day]: [SEED] the first time, then one on each kept day,
-     * never past [MAX]. Nothing grows while the tour runs.
+     * Grows the finds that are due on [day]: [SEED] the first time, then one for each habit kept
+     * that day up to [PER_DAY], never past [MAX]. A day kept with a focus session alone brings one.
+     * A find the full village has no room for is not made up later. Nothing grows while the tour runs.
      */
     fun grow(s: GameState, day: LocalDate): GameState {
         if (s.tour != Tour.Done) return s
         val f = s.finds
+        val earned = if (day !in s.activeDays) 0 else s.habits.count { day in it.doneOn }.coerceIn(1, PER_DAY)
+        val before = if (f.grown == day) f.today else 0
         val count = when {
             f.grown == null -> SEED
-            f.grown < day && day in s.activeDays -> 1
+            f.grown <= day && earned > before -> earned - before
             else -> return s
         }
         val rnd = Random(day.toEpochDay() * 7919 + f.cleared * 31 + f.standing.size)
@@ -95,7 +108,7 @@ object Wilds {
             val find = Find(pick(rnd), x, z, day)
             next = next.copy(finds = next.finds.copy(standing = next.finds.standing + find))
         }
-        return next.copy(finds = next.finds.copy(grown = day))
+        return next.copy(finds = next.finds.copy(grown = day, today = earned))
     }
 
     private fun pick(rnd: Random): FindKind {

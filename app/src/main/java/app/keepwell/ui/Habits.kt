@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -109,30 +110,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
-
-/** The Today pill: a seal per habit, kept or still open. A tap opens the Today sheet, where habits are ticked. */
-@Composable
-fun TodayChip(vm: GameUi, onOpen: () -> Unit) {
-    val habits = Rules.forToday(vm.state.habits, vm.today)
-    val kept = habits.count { vm.today in it.doneOn }
-    Row(
-        Modifier
-            .kwClickable(onClickLabel = "Open today", onClick = onOpen)
-            .height(30.dp)
-            .kwFrame(
-                Corners(15.dp), CssRadial(0.5f, 0.3f, true, listOf(0f to Color(0xFFF8EDD2), 1f to Color(0xFFE6CF9E))),
-                rings = listOf(Ring(1.5.dp, KwColors.Bronze)),
-            )
-            .semantics { contentDescription = "Today, $kept of ${habits.size} habits kept" }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        BasicText("Today", Modifier.padding(end = 3.dp), style = Kw.type.section.copy(color = KwColors.Crimson))
-        for (h in habits.take(6)) WaxSeal(if (vm.today in h.doneOn) SealState.Kept else SealState.Open, size = 16.dp)
-        if (habits.size > 6) BasicText("+${habits.size - 6}", style = Kw.type.label.copy(color = KwColors.InkMuted))
-    }
-}
 
 /** The day's list: habits to tick, and the focus session. A tap ticks a habit; a long press opens the editor. */
 @Composable
@@ -435,6 +412,7 @@ private fun HabitLine(
                 )
                 if (streak != null) FlameFlare(cheer, Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-10).dp))
             }
+            KwIconImage(h.picture, 28.dp, Modifier.alpha(if (done || met || closed) 0.5f else 1f))
             RowText(h.name, habitMeta(h, today, done, at), Modifier.weight(1f), titleColor = if (done || met || closed) KwColors.InkFaint else KwColors.Ink)
             // A weekly habit whose count is met pays nothing more this week, so it shows no amount.
             if (n > 0) Column(
@@ -554,7 +532,7 @@ private fun LiveHabit(vm: GameUi, h: Habit, onEdit: (Draft) -> Unit, onTrader: (
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Medal(KwIcon.Timer)
+            Medal(h.picture)
             RowText(h.name, "Open ${clockText(w.opens)} to ${clockText(w.closes)} · $left min left", Modifier.weight(1f), large = true)
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val pay = Rules.harvestShare(vm.state, h, vm.today)

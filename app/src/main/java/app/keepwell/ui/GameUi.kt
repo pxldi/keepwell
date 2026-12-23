@@ -34,6 +34,8 @@ interface GameUi {
 
     // Habits.
     fun checkHabit(id: String)
+    /** The last habit kept while the owner looks, so the village turns to its home once. */
+    val keptNow: KeptNow? get() = null
     fun newId(): String
     fun saveHabit(habit: Habit)
     fun deleteHabit(id: String)
@@ -83,10 +85,6 @@ interface GameUi {
     fun closeNews() {}
 
     // The day's rhythm ([app.keepwell.core.Rhythms]).
-    /** The morning line while it waits to be read, or null. */
-    val morning: app.keepwell.core.Morning? get() = null
-    /** Puts the morning line away for the day. */
-    fun greet() {}
     /** The evening close while the owner can open it, or null. */
     val evening: app.keepwell.core.Evening? get() = null
     /** The owner read the evening close, so it does not show again this evening. */

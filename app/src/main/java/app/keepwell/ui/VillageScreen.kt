@@ -97,7 +97,9 @@ import app.keepwell.ui.kit.KwMotion
 import app.keepwell.ui.kit.Amount
 import app.keepwell.ui.kit.ButtonSize
 import app.keepwell.ui.kit.ButtonTone
-import app.keepwell.ui.kit.CornerTile
+import app.keepwell.ui.kit.NavTile
+import app.keepwell.core.Habit
+import app.keepwell.core.Homes
 import app.keepwell.ui.kit.Corners
 import app.keepwell.ui.kit.FlameMedallion
 import app.keepwell.ui.kit.FramedPanel
@@ -173,6 +175,13 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
     val reduced = kwReducedMotion()
     val scope = rememberCoroutineScope()
     LaunchedEffect(home?.id, s.tour) { home?.let { glide(cam, it, reduced) } }
+    // A habit kept on the home board turns the camera to its home, where its villager goes to work.
+    val kept = vm.keptNow
+    LaunchedEffect(kept) {
+        if (kept == null || overlays.today) return@LaunchedEffect
+        val b = Homes.of(vm.state)[kept.habit]?.let { id -> vm.state.buildings.firstOrNull { it.id == id } } ?: return@LaunchedEffect
+        glide(cam, b, reduced)
+    }
     Box(Modifier.fillMaxSize()) {
         World(see = true) {
             VillageScene(
@@ -245,8 +254,8 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
                 cleared = vm.cleared,
                 onFright = { kw.light() },
                 onCollect = vm::collect,
-                // The keep step's villager waits at its door while the camera turns to it.
-                walkLead = if (s.tour == Tour.Keep) WALK_LEAD else 0f,
+                // A kept habit's villager waits at its door while the camera turns to it.
+                walkLead = WALK_LEAD,
                 overlay = { size -> home?.let { HomeMark(cam, size, it) } },
             )
         }
@@ -261,8 +270,8 @@ fun VillageScreen(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: (
  */
 private const val LOOK_AHEAD = 2.5f
 
-/** Seconds the tour's kept villager waits at its door: the Today sheet closes and the camera turns first. */
-private const val WALK_LEAD = 1.0f
+/** Seconds a kept habit's villager waits at its door while the camera turns to it. */
+private const val WALK_LEAD = 0.7f
 
 /** Moves the camera so [b] sits where the Hearth sits on a fresh village. */
 private suspend fun glide(cam: IsoCam, b: Building, reduced: Boolean) {
@@ -519,70 +528,16 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
                 Foot.Keepsake -> KeepsakeBar(vm)
                 Foot.Place -> PlacementBar(vm)
                 Foot.Tiles -> {
-                    // The line keeps each open habit on a copy of the village, so it is worked out once per change.
-                    val morning = remember(vm.state, vm.today, vm.timeOfDay) { vm.morning }
-                    morning?.let { m ->
-                        MorningLine(m, onTap = vm::greet, Modifier.align(Alignment.CenterHorizontally).padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
-                    }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // Counted in camp places, as the army sheet counts them, so a shield counts twice.
-                        val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
-                        val queued = Training.queuedSpace(s)
-                        val armyLabel = when {
-                            Training.armyReady(s) -> "Army $ready · ready"
-                            queued > 0 -> "Army $ready · +$queued"
-                            Training.busy(s) -> "Army $ready · brewing"
-                            else -> "Army $ready"
-                        }
-                        ResourceChip(
-                            KwIcon.Army, armyLabel,
-                            Modifier.coachTarget("army").kwClickable(onClickLabel = "Open the army", onClick = onArmy),
-                        )
-                        Spacer(Modifier.weight(1f))
-                        vm.focusSecondsLeft?.let { left ->
-                            ResourceChip(KwIcon.Focus, "%d:%02d".format(left / 60, left % 60), Modifier.kwClickable(onClickLabel = "Open the focus session", onClick = onFocus))
-                            Spacer(Modifier.weight(1f))
-                        }
-                        ResourceChip(
-                            KwIcon.Seal, "${s.deeds}",
-                            Modifier.coachTarget("deeds").kwClickable(onClickLabel = "Open today") { overlays.todayTab = 0; overlays.today = true }
-                                .semantics { contentDescription = "${s.deeds} deeds left. Each kept habit gives one." },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        ResourceChip(KwIcon.Builder, "${Village.buildersFree(s)}/${Village.builders(s)}", Modifier.semantics { contentDescription = "${Village.buildersFree(s)} of ${Village.builders(s)} builders free" })
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 18.dp),
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        // The tag says today's defence still pays, in the word the map's Defend button uses.
-                        // No tag while the defence waits for a tower, since the map would only refuse it.
-                        // When today's defence is done, show a subtle badge if a weekly blight camp waits.
-                        val defend = s.defendedOn != vm.today && Defence.blocked(s) == null
-                        val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
-                        CornerTile(
-                            "Battle", KwIcon.Battle, TileTone.Battle, onBattle,
-                            Modifier.coachTarget("battle").semantics {
-                                role = Role.Button
-                                when {
-                                    defend -> stateDescription = "Today's defence still pays"
-                                    blight -> stateDescription = "Blight camps on the map"
-                                }
-                            },
-                            pipText = when {
-                                defend -> "Defend"
-                                blight -> "Blight"
-                                else -> null
-                            },
-                            pipModifier = Modifier.coachExtent("battle"),
-                        )
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.coachTarget("today")) { TodayChip(vm) { overlays.todayTab = 0; overlays.today = true } }
-                        }
-                        CornerTile("Build", KwIcon.Build, TileTone.Build, { overlays.building = true }, Modifier.coachTarget("build").semantics { role = Role.Button })
-                    }
+                    HomeBoard(
+                        vm, Modifier.padding(horizontal = 12.dp),
+                        onOpen = { overlays.todayTab = 0; overlays.today = true },
+                        onAdd = { overlays.editing = Draft.HabitDraft(Habit(vm.newId(), ""), isNew = true) },
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    NavRow(vm, onArmy = onArmy, onFocus = {
+                        // A running session opens its own screen; otherwise the picker, where its length is set.
+                        if (vm.focusSecondsLeft != null) onFocus() else { overlays.todayTab = 1; overlays.today = true }
+                    }, onBattle = onBattle, onBuild = { overlays.building = true })
                 }
             }
         } }
@@ -592,6 +547,64 @@ fun VillageHud(vm: GameUi, overlays: Overlays, onArmy: () -> Unit, onFocus: () -
 }
 
 private enum class Foot { Tiles, Place, Wall, Trap, Keepsake }
+
+/** The row under the home board: the map, the army, a focus session and building. */
+@Composable
+private fun NavRow(vm: GameUi, onArmy: () -> Unit, onFocus: () -> Unit, onBattle: () -> Unit, onBuild: () -> Unit) {
+    val s = vm.state
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // The tag says today's defence still pays, in the word the map's Defend button uses.
+        // No tag while the defence waits for a tower, since the map would only refuse it.
+        // When today's defence is done, it says a weekly blight camp waits.
+        val defend = s.defendedOn != vm.today && Defence.blocked(s) == null
+        val blight = !defend && Incursions.of(s, vm.today).any { !Incursions.cleared(s, it) }
+        NavTile(
+            "Battle", if (s.taken.isEmpty()) "Map" else "${s.taken.size} taken", KwIcon.Battle, TileTone.Battle, onBattle,
+            Modifier.weight(1f).coachTarget("battle").semantics {
+                role = Role.Button
+                when {
+                    defend -> stateDescription = "Today's defence still pays"
+                    blight -> stateDescription = "Blight camps on the map"
+                }
+            },
+            pip = when {
+                defend -> "Defend"
+                blight -> "Blight"
+                else -> null
+            },
+            pipModifier = Modifier.coachExtent("battle"),
+        )
+        // Counted in camp places, as the army sheet counts them, so a shield counts twice.
+        val ready = Troop.entries.sumOf { Village.ready(s, it) * it.space }
+        val queued = Training.queuedSpace(s)
+        NavTile(
+            "Army",
+            when {
+                Training.armyReady(s) -> "$ready ready"
+                queued > 0 -> "$ready +$queued"
+                Training.busy(s) -> "$ready, brewing"
+                else -> "$ready"
+            },
+            KwIcon.Army, TileTone.Army, onArmy, Modifier.weight(1f).coachTarget("army").semantics { role = Role.Button },
+        )
+        val left = vm.focusSecondsLeft
+        NavTile(
+            "Focus", if (left != null) "%d:%02d".format(left / 60, left % 60) else "${vm.focusPlanned} min",
+            KwIcon.Focus, TileTone.Focus, onFocus, Modifier.weight(1f).coachTarget("focus").semantics { role = Role.Button },
+        )
+        val free = Village.buildersFree(s)
+        NavTile(
+            "Build", if (free > 0) "$free free" else "All busy", KwIcon.Build, TileTone.Build, onBuild,
+            Modifier.weight(1f).coachTarget("build").semantics {
+                role = Role.Button
+                stateDescription = "$free of ${Village.builders(s)} builders free"
+            },
+        )
+    }
+}
 
 /** The Hearth's medallion and name. A tap opens the settings; debug builds hide shortcuts behind a long press. */
 @OptIn(ExperimentalFoundationApi::class)

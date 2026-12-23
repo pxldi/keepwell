@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.keepwell.core.Evening
 import app.keepwell.core.Habit
-import app.keepwell.core.Morning
 import app.keepwell.core.Open
 import app.keepwell.core.Quits
 import app.keepwell.core.Rhythms
@@ -38,29 +36,9 @@ import app.keepwell.ui.kit.RowText
 import app.keepwell.ui.kit.SealState
 import app.keepwell.ui.kit.SectionLabel
 import app.keepwell.ui.kit.SheetFoot
-import app.keepwell.ui.kit.SmokeTablet
 import app.keepwell.ui.kit.WaxSeal
-import app.keepwell.ui.kit.kwAppear
-import app.keepwell.ui.kit.kwClickable
 import app.keepwell.ui.kit.rowCard
 import java.time.LocalTime
-
-/**
- * The morning line over the village: which habits are due and what keeping one brings today. It
- * stays until the owner taps it or keeps a habit, once a day ([Rhythms.morning]).
- */
-@Composable
-fun MorningLine(m: Morning, onTap: () -> Unit, modifier: Modifier = Modifier) {
-    SmokeTablet(
-        modifier
-            .widthIn(max = 340.dp)
-            .kwAppear()
-            .kwClickable(onClickLabel = "Put the morning line away", depth = 0.97f, onClick = onTap)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        LightNote(m.line)
-    }
-}
 
 /** The tray under the profile from 18:00 that opens the evening close. */
 @Composable
