@@ -8,7 +8,7 @@ android
 
 ## Stack
 
-Kotlin, Jetpack Compose, single-activity app, minSdk 33. Local-first: one versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile), AlarmManager for reminders and the end of a focus session, a foreground service for the running session. 3D on an embedded Godot 4.7 engine (Compatibility renderer). No account. No network unless the owner turns on the local sky (in the first tour or in Settings): then the app sends a rough location, rounded to one decimal (about 10 km), to Open-Meteo (open-meteo.com) for the weather, at most every 30 minutes while it is open. A town typed instead of the location goes to Open-Meteo's geocoding. Nothing else leaves the phone.
+Kotlin, Jetpack Compose, single-activity app, minSdk 33. Local-first: one versioned JSON snapshot of the game state (kotlinx.serialization, AtomicFile), AlarmManager for reminders and the end of a focus session, a foreground service for the running session. 3D on an embedded Godot 4.7 engine (Compatibility renderer). No account. No network unless the owner turns on the local sky (in Settings): then the app sends a rough location, rounded to one decimal (about 10 km), to Open-Meteo (open-meteo.com) for the weather, at most every 30 minutes while it is open. A town typed instead of the location goes to Open-Meteo's geocoding. Nothing else leaves the phone.
 
 ## Users
 
@@ -16,7 +16,7 @@ The owner first: one person who wants to keep good habits and stop putting thing
 
 ## Product Purpose
 
-A habit tracker wrapped in a village builder. Habits and focus minutes become resources; resources build a village, train an army and win a campaign. The village and the war are the reason to come back. Success: the owner opens it daily and keeps more habits.
+A habit tracker wrapped in a village builder. Habits and focus minutes become resources; resources build a village, train an army and win a campaign. The village and the war are the reason to come back. Habits come first on the home screen, and every kept habit visibly changes something in the village (decided 2026-12-23). Success: the owner opens it daily and keeps more habits.
 
 ## Positioning
 
@@ -34,6 +34,8 @@ v1 pillars:
 1. Habits build a village: each kept habit brings in its share of the day's harvest and one deed; a focus session held to the end gives a deed too. Starting a building or an upgrade, building an outpost and launching an attack each take a deed, so the habits kept today set how much the village can do (`core/Deeds.kt`, decided 2026-12-07). Unspent deeds carry over up to a cap. Focus minutes and timed habits kept in their window pay embers.
 2. War the user starts: a campaign map of seven targets over three Hearth levels; deploy-and-watch battles; iron only comes from war; taken places pay tribute.
 3. Defence the user starts: raiders attack the hall in three waves; whatever breaks is repaired at once, win or lose.
+4. A reason to come back: a full day brings a gift, some gifts bring an animal that moves in for good, and coming back after four days or more brings one too. Gifts count full days, never days in a row (`core/Gifts.kt`).
+5. One reminder a day for the whole village, off by default, and a home screen widget that keeps a habit with a tap (`core/DayCall.kt`, `widget/TodayWidget.kt`).
 Habits only: the owner decided on 2026-12-06 that the game has no tasks or to-do list, and no easier version of a habit.
 Quit habits (decided 2026-12-07): a habit can be one to stop, such as smoking. It names a normal habit the owner does instead when the urge comes. The owner confirms each evening that they did not ("Not today"); nothing keeps it by itself. A kept day pays like any kept habit. A slip takes nothing away and resets no count: the game shows the total of kept days ("23 days without"), with marks at 1, 3, 7, 14, 30 and 90 days. An Urge button runs a ten-minute timer that shows the replacement; holding to the end pays a few embers, at most three times a day. Its place in the village is a cairn that gains a stone per kept day. Its name never shows in a notification, a reminder or on the lock screen (`core/Quits.kt`).
 

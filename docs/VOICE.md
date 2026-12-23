@@ -69,6 +69,8 @@ Use the word on the left. Never the ones on the right.
 | keep / kept | doing a habit today | tick, check, mark done, complete, done |
 | kept day | a day with at least one habit kept or a focus session held | active day, day you show up |
 | full day | a day every habit due was kept (levels the Keeper) | steady day |
+| gift | what a full day brings, opened with a tap | present, reward, chest |
+| animal | who moves into the village with a gift and stays | pet, friend, companion |
 | routine | habits that share one cue | chain, stack |
 | window | the time a timed habit counts in | slot |
 | goal / goal building | what a habit is for; the building that grows with it | |
